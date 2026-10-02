@@ -220,7 +220,7 @@ namespace PSADT.Invoke.Tests
             File.WriteAllText(scriptPath, GetDebugConsoleScript(), Encoding.UTF8);
 
             Assert.Equal(0, RunDebugInvoker(invokerPath, scriptPath));
-            Assert.Contains(DebugOutputMarker, File.ReadAllText(Path.Join(temporaryDirectory.DirectoryPath, DebugOutputFileName)), StringComparison.Ordinal);
+            Assert.Contains(DebugOutputMarker, ReadDebugOutput(temporaryDirectory.DirectoryPath), StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -246,6 +246,22 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
+        /// Verifies that with /Debug, a key pressed at the closing prompt lets the launcher free its console and return
+        /// PowerShell's exit code.
+        /// </summary>
+        /// <remarks>The other /Debug tests read input from a file, where the prompt throws before the console is freed.</remarks>
+        [Fact(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
+        public static void Main_ReturnsPowerShellExitCodeOnceAKeyIsPressedInDebugMode()
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            string scriptPath = GetScriptPath(temporaryDirectory.DirectoryPath, DefaultMode);
+            File.WriteAllText(scriptPath, GetKeyPressScript(42), Encoding.UTF8);
+
+            Assert.Equal(42, RunDebugInvokerOnItsConsole(invokerPath, scriptPath));
+        }
+
+        /// <summary>
         /// Verifies that with /Debug, a Ctrl+C or Ctrl+Break in the console reaches PowerShell, even though the launcher
         /// was started ignoring Ctrl+C, but leaves the launcher waiting for its exit code.
         /// </summary>
@@ -261,6 +277,26 @@ namespace PSADT.Invoke.Tests
             File.WriteAllText(scriptPath, GetConsoleControlScript(ctrlEvent), Encoding.UTF8);
 
             Assert.Equal(0, RunDebugInvoker(invokerPath, scriptPath));
+        }
+
+        /// <summary>
+        /// Verifies that with /Debug, a failure while preparing to run the script is written to the console and returns
+        /// 60010, rather than ending the launcher through FailFast.
+        /// </summary>
+        /// <param name="arguments">The launcher's arguments.</param>
+        /// <param name="expectedMessage">Part of the message expected for the failure.</param>
+        [Theory(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
+        [InlineData("-Command Get-Date", "The [-Command] parameter was specified on the command line.")]
+        [InlineData("-File", "The [-File] parameter was specified without a file path.")]
+        [InlineData("", "Unable to find the deployment script file at")]
+        [InlineData("/32 /Core", "The use of both [/32] and [/Core] on the command line is not supported.")]
+        public static void Main_ReturnsPreparationFailuresInDebugMode(string arguments, string expectedMessage)
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+
+            Assert.Equal(60010, RunDebugInvokerWithArguments(invokerPath, arguments));
+            Assert.Contains(expectedMessage, ReadDebugOutput(temporaryDirectory.DirectoryPath), StringComparison.Ordinal);
         }
 
         private static Process StartInvoker(string invokerPath, string invocationMode, string scriptPath)
@@ -297,18 +333,25 @@ namespace PSADT.Invoke.Tests
             return await Task.WhenAny(closed, Task.Delay(ProcessTimeoutMilliseconds, TestContext.Current.CancellationToken)).ConfigureAwait(false) == closed;
         }
 
+        private static int RunDebugInvoker(string invokerPath, string scriptPath)
+        {
+            return RunDebugInvokerWithArguments(invokerPath, BuildProcessArguments(DefaultMode, scriptPath));
+        }
+
+        private static string ReadDebugOutput(string directoryPath)
+        {
+            return File.ReadAllText(Path.Join(directoryPath, DebugOutputFileName));
+        }
+
         /// <summary>
         /// Runs a launcher with /Debug, its console hidden and its input read from an empty file so that the closing key
         /// prompt returns at once, and writes its output to a file beside it.
         /// </summary>
-        /// <remarks>The framework drops <c language="csharp">WindowStyle</c> outside ShellExecute, so the launcher is started
-        /// through its own CreateProcess wrapper for SW_HIDE to reach the console it allocates. It starts in a new process
-        /// group, which ignores Ctrl+C, so it always begins the way a parent ignoring Ctrl+C would leave it.</remarks>
         /// <param name="invokerPath">The path to the launcher.</param>
-        /// <param name="scriptPath">The path to the script to run.</param>
+        /// <param name="arguments">The launcher's arguments after /Debug.</param>
         /// <returns>The exit code of the launcher.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the launcher's directory cannot be resolved.</exception>
-        private static int RunDebugInvoker(string invokerPath, string scriptPath)
+        private static int RunDebugInvokerWithArguments(string invokerPath, string arguments)
         {
             string directoryPath = Path.GetDirectoryName(invokerPath) ?? throw new InvalidOperationException("Failed to resolve the launcher directory.");
             File.WriteAllText(Path.Join(directoryPath, DebugInputFileName), string.Empty);
@@ -324,9 +367,49 @@ namespace PSADT.Invoke.Tests
                 hStdOutput = (HANDLE)output.SafeFileHandle.DangerousGetHandle(),
                 hStdError = (HANDLE)output.SafeFileHandle.DangerousGetHandle(),
             };
-            _ = NativeMethods.CreateProcess(invokerPath, $"\"{invokerPath}\" /Debug {BuildProcessArguments(DefaultMode, scriptPath)}\0".ToCharArray(), bInheritHandles: true, PROCESS_CREATION_FLAGS.CREATE_NEW_PROCESS_GROUP, directoryPath, in startupInfo, out PROCESS_INFORMATION pi);
+            return RunDebugInvokerWithStartupInfo(invokerPath, arguments, in startupInfo, inheritHandles: true);
+        }
+
+        /// <summary>
+        /// Runs a launcher with /Debug, its console hidden and its standard handles left to that console, so that the closing
+        /// key prompt waits for a key pressed there.
+        /// </summary>
+        /// <param name="invokerPath">The path to the launcher.</param>
+        /// <param name="scriptPath">The path to the script for the launcher to run, which has to press that key itself.</param>
+        /// <returns>The exit code of the launcher.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the launcher's directory cannot be resolved.</exception>
+        private static int RunDebugInvokerOnItsConsole(string invokerPath, string scriptPath)
+        {
+            // A wShowWindow of zero is SW_HIDE.
+            STARTUPINFOW startupInfo = new()
+            {
+                cb = (uint)Marshal.SizeOf<STARTUPINFOW>(),
+                dwFlags = STARTUPINFOW_FLAGS.STARTF_USESHOWWINDOW,
+            };
+            return RunDebugInvokerWithStartupInfo(invokerPath, BuildProcessArguments(DefaultMode, scriptPath), in startupInfo, inheritHandles: false);
+        }
+
+        /// <summary>
+        /// Runs a launcher with /Debug from the given startup information, waiting for it to exit.
+        /// </summary>
+        /// <remarks>The framework drops <c language="csharp">WindowStyle</c> outside ShellExecute, so the launcher is started
+        /// through its own CreateProcess wrapper for SW_HIDE to reach the console it allocates. It starts in a new process
+        /// group, which ignores Ctrl+C, so it always begins the way a parent ignoring Ctrl+C would leave it.</remarks>
+        /// <param name="invokerPath">The path to the launcher.</param>
+        /// <param name="arguments">The launcher's arguments after /Debug.</param>
+        /// <param name="startupInfo">The startup information to start the launcher with.</param>
+        /// <param name="inheritHandles">Whether the launcher inherits this process's inheritable handles.</param>
+        /// <returns>The exit code of the launcher.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the launcher's directory cannot be resolved.</exception>
+        private static int RunDebugInvokerWithStartupInfo(string invokerPath, string arguments, in STARTUPINFOW startupInfo, bool inheritHandles)
+        {
+            string directoryPath = Path.GetDirectoryName(invokerPath) ?? throw new InvalidOperationException("Failed to resolve the launcher directory.");
+            _ = NativeMethods.CreateProcess(invokerPath, $"\"{invokerPath}\" /Debug {arguments}\0".ToCharArray(), inheritHandles, PROCESS_CREATION_FLAGS.CREATE_NEW_PROCESS_GROUP, directoryPath, in startupInfo, out PROCESS_INFORMATION pi);
             using SafeProcessHandle hProcess = new(pi.hProcess, ownsHandle: true);
             using SafeWaitHandle hThread = new(pi.hThread, ownsHandle: true);
+
+            // It starts nothing until its runtime has loaded, by which time it is in the job.
+            HelperProcessJob.Add(hProcess);
             if (NativeMethods.WaitForSingleObject(hProcess, ProcessTimeoutMilliseconds) is not WAIT_EVENT.WAIT_OBJECT_0)
             {
                 string survivors = KillProcessTree((int)pi.dwProcessId);
@@ -845,6 +928,43 @@ namespace PSADT.Invoke.Tests
                 "}",
                 "exit 0",
                 "");
+        }
+
+        /// <summary>
+        /// Gets a script that queues an Enter key press in the console it shares with the launcher, then exits, with 2 if it
+        /// could not queue it, as an error alone exits with 1.
+        /// </summary>
+        /// <param name="exitCode">The exit code for the script to exit with once the key is queued.</param>
+        /// <returns>The script source.</returns>
+        private static string GetKeyPressScript(int exitCode)
+        {
+            return string.Join(
+                Environment.NewLine,
+                "$ErrorActionPreference = 'Stop'",
+                "Add-Type -Namespace PSADT.Invoke.Tests -Name KeyPressProbe -MemberDefinition '",
+                "    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit, Size = 20)]",
+                "    public struct KeyEventRecord",
+                "    {",
+                "        [System.Runtime.InteropServices.FieldOffset(0)] public ushort EventType;",
+                "        [System.Runtime.InteropServices.FieldOffset(4)] public int KeyDown;",
+                "        [System.Runtime.InteropServices.FieldOffset(8)] public ushort RepeatCount;",
+                "        [System.Runtime.InteropServices.FieldOffset(10)] public ushort VirtualKeyCode;",
+                "        [System.Runtime.InteropServices.FieldOffset(14)] public ushort UnicodeChar;",
+                "    }",
+                "    [System.Runtime.InteropServices.DllImport(\"kernel32.dll\")] private static extern System.IntPtr GetStdHandle(int stdHandle);",
+                "    [System.Runtime.InteropServices.DllImport(\"kernel32.dll\")] private static extern bool WriteConsoleInputW(System.IntPtr consoleInput, KeyEventRecord[] buffer, uint length, out uint written);",
+                "    public static bool PressEnter()",
+                "    {",
+                "        uint written;",
+                "        KeyEventRecord[] keys = { new KeyEventRecord { EventType = 1, KeyDown = 1, RepeatCount = 1, VirtualKeyCode = 13, UnicodeChar = 13 } };",
+                "        return WriteConsoleInputW(GetStdHandle(-10), keys, 1, out written) && written == 1;",
+                "    }",
+                "'",
+                "if (![PSADT.Invoke.Tests.KeyPressProbe]::PressEnter())",
+                "{",
+                "    exit 2",
+                "}",
+                GetExitScript(exitCode));
         }
 
         private static void StopPing(string directoryPath)
