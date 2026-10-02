@@ -85,6 +85,44 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that each process in the parent chain is the parent of the one before it.
+        /// </summary>
+        [Fact]
+        public void GetParentProcesses_ReturnsEachParentInTurn()
+        {
+            // Act
+            IReadOnlyList<int> ancestorIds = [.. ProcessUtilities.GetParentProcesses().Select(static p =>
+            {
+                using (p)
+                {
+                    return p.Id;
+                }
+            })];
+
+            // Assert
+            for (int i = 1; i < ancestorIds.Count; i++)
+            {
+                Assert.Equal(ProcessUtilities.GetParentProcessId(ancestorIds[i - 1]), ancestorIds[i]);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a process this host starts walks up through this host to this host's own parent, so the walk
+        /// carries on past the immediate parent.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task GetParentProcesses_WalksPastTheImmediateParentAsync()
+        {
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync("([PSADT.ProcessManagement.ProcessUtilities]::GetParentProcesses() | Select-Object -First 2 | ForEach-Object -MemberName Id) -join ','").ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal(PInvoke.GetCurrentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + ProcessUtilities.GetParentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture), result.Value);
+        }
+
+        /// <summary>
         /// Verifies that the three ways of asking for a parent identifier agree for this process.
         /// </summary>
         [Fact]
