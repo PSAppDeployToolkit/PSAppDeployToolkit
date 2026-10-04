@@ -176,13 +176,20 @@ namespace PSADT.Tests.Security
         {
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
             ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
+            bool obliged = SessionHoldsAnUnelevatedCandidate(session, uiAccess: false);
             bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, ElevatedTokenType.None, uiAccess: false, out SafeFileHandle? token);
             using (token)
             {
                 Assert.Equal(token is not null, success);
-                Assert.SkipWhen(!success, "No accessible ordinary desktop token was available.");
+                Assert.SkipUnless(obliged || success, "No process in the session holds the caller's own unelevated token.");
+                Assert.True(success, "Acquisition must succeed while the session holds an unelevated process of the caller's own logon.");
                 Assert.NotNull(token);
                 ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(token);
+                Assert.False(metadata.Elevated);
+                Assert.False(metadata.UIAccess);
+                Assert.Equal(TOKEN_TYPE.TokenPrimary, metadata.TokenType);
+                Assert.Equal(session.Sid, metadata.Sid);
+                Assert.Equal(session.SessionId, metadata.SessionId);
                 Assert.True(ProcessTokenProvider.IsSuitable(session, new(metadata.Logon), metadata));
                 Assert.False(token.IsInvalid);
             }
