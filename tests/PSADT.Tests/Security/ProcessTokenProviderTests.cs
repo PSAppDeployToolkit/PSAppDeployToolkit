@@ -189,6 +189,64 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
+        /// Acquires the caller's own elevated token, in a situation where acquisition is obliged to succeed.
+        /// </summary>
+        /// <remarks>Once the caller is an elevated administrator owning its own session, its own process is a
+        /// qualifying source, so this asserts rather than skipping. A failure still has one environmental cause - logon
+        /// evidence that cannot be reconciled, such as a stale record under a reused session identifier - and failing loudly
+        /// on that is wanted, because it is indistinguishable from the bug at the point of use. An unsplit caller is admitted
+        /// deliberately: that is the only configuration in which the no-counterpart fallback can be reached.</remarks>
+        [Fact(Skip = "Requires an elevated interactive desktop.", SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
+        public void TryGetToken_AcquiresTheCallersOwnElevatedToken()
+        {
+            Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
+            using SafeFileHandle self = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(self);
+            ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
+            Assert.SkipUnless(metadata.Elevated && !metadata.UIAccess && metadata.TokenType is TOKEN_TYPE.TokenPrimary
+                && metadata.ElevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeFull or TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault
+                && session.Sid.Equals(metadata.Sid),
+                "Requires an elevated caller that owns its own session.");
+            foreach (ElevatedTokenType elevation in new[] { ElevatedTokenType.HighestMandatory, ElevatedTokenType.HighestAvailable })
+            {
+                bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, elevation, uiAccess: false, out SafeFileHandle? token);
+                using (token)
+                {
+                    Assert.True(success, $"{elevation} must succeed when the caller's own elevated token is itself a candidate.");
+                    Assert.NotNull(token);
+                    ProcessTokenMetadata acquired = ProcessTokenProvider.ReadToken(token);
+                    Assert.True(acquired.Elevated);
+                    Assert.Equal(TOKEN_TYPE.TokenPrimary, acquired.TokenType);
+                    Assert.Equal(session.Sid, acquired.Sid);
+                    Assert.Equal(session.SessionId, acquired.SessionId);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Acquires a UIAccess token from a process that already has one, the only route open without SeTcbPrivilege.
+        /// </summary>
+        [Fact(Skip = "Requires an elevated interactive desktop.", SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
+        public void TryGetToken_AcquiresUiAccessFromAnExistingUiAccessProcess()
+        {
+            Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
+            ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
+            bool obliged = SessionHoldsAnUnelevatedCandidate(session, uiAccess: true);
+            bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, ElevatedTokenType.None, uiAccess: true, out SafeFileHandle? token);
+            using (token)
+            {
+                Assert.Equal(token is not null, success);
+                Assert.SkipUnless(obliged || success, "No process in the session holds the caller's own unelevated UIAccess token.");
+                Assert.True(success, "Acquisition must succeed while the session holds a UIAccess process of the caller's own logon.");
+                Assert.NotNull(token);
+                ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(token);
+                Assert.True(metadata.UIAccess);
+                Assert.False(metadata.Elevated);
+                Assert.Equal(TOKEN_TYPE.TokenPrimary, metadata.TokenType);
+            }
+        }
+
+        /// <summary>
         /// Selects elevation without treating an inaccessible split token as an unsplit standard user.
         /// </summary>
         /// <param name="request">The requested elevation.</param>
@@ -264,6 +322,8 @@ namespace PSADT.Tests.Security
         [Theory]
         [InlineData(true, true, "S-1-16-8192", true)]
         [InlineData(true, true, "S-1-16-8448", true)]
+        [InlineData(true, true, "S-1-16-12288", true)]
+        [InlineData(false, false, "S-1-16-12288", false)]
         [InlineData(true, false, "S-1-16-8192", false)]
         [InlineData(false, true, "S-1-16-8448", false)]
         [InlineData(false, false, "S-1-16-8448", false)]
@@ -474,6 +534,64 @@ namespace PSADT.Tests.Security
                 Elevated: true, new("S-1-16-12288"), Restricted: false, AppContainer: false, UIAccess: false, unflagged, TOKEN_ELEVATION_TYPE.TokenElevationTypeFull);
             ProcessTokenReference reference = spoilCounterpart ? new(valid, unflagged) : new(unflagged);
             Assert.False(ProcessTokenProvider.IsSuitable(session, reference, candidate, ElevatedTokenType.None, linkedToken: spoilCounterpart ? counterpart : null));
+        }
+
+        /// <summary>
+        /// Determines whether the session holds a process the provider is obliged to be able to serve.
+        /// </summary>
+        /// <remarks>Judged from the kernel's own token data rather than from the rules under test, so a regression in those
+        /// rules fails the test instead of quietly turning it into a skip.</remarks>
+        /// <param name="session">The desktop owner.</param>
+        /// <param name="uiAccess">Whether the token must carry UIAccess.</param>
+        /// <returns>Whether acquisition of an unelevated token must succeed.</returns>
+        private static bool SessionHoldsAnUnelevatedCandidate(ProcessTokenSession session, bool uiAccess)
+        {
+            using SafeFileHandle self = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            ProcessTokenMetadata caller = ProcessTokenProvider.ReadToken(self);
+            if (!session.Sid.Equals(caller.Sid) || caller.ElevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault)
+            {
+                return false;
+            }
+            LUID unelevated = caller.AuthenticationId;
+            if (caller.Elevated)
+            {
+                using SafeFileHandle linked = TokenManager.GetLinkedToken(self);
+                unelevated = ProcessTokenProvider.ReadToken(linked).AuthenticationId;
+            }
+            foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcesses())
+            {
+                using (process)
+                {
+                    try
+                    {
+                        if (process.Id is 0 || process.SessionId != session.SessionId)
+                        {
+                            continue;
+                        }
+                        using SafeFileHandle handle = Interop.NativeMethods.OpenProcess(Windows.Win32.System.Threading.PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)process.Id);
+                        _ = Interop.NativeMethods.OpenProcessToken(handle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeFileHandle token);
+                        using (token)
+                        {
+                            ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(token);
+                            if (metadata.AuthenticationId.LowPart == unelevated.LowPart && metadata.AuthenticationId.HighPart == unelevated.HighPart
+                                && metadata.TokenType is TOKEN_TYPE.TokenPrimary && !metadata.Elevated && !metadata.Restricted && !metadata.AppContainer
+                                && metadata.UIAccess == uiAccess && metadata.SessionId == session.SessionId && session.Sid.Equals(metadata.Sid)
+                                && (uiAccess
+                                    ? metadata.IntegritySid.Equals(new SecurityIdentifier("S-1-16-8448")) || metadata.IntegritySid.Equals(new SecurityIdentifier("S-1-16-12288"))
+                                    : metadata.IntegritySid.Equals(new SecurityIdentifier("S-1-16-8192"))))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+                    {
+                        // Refused, or gone since the snapshot was taken.
+                        continue;
+                    }
+                }
+            }
+            return false;
         }
 
         /// <summary>
