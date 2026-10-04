@@ -557,6 +557,21 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
+        /// Accepts a record carrying the other user flags a real logon arrives with, not just the Winlogon bit alone.
+        /// </summary>
+        /// <remarks>A console logon reports `LOGON_CACHED_ACCOUNT | LOGON_OPTIMIZED | LOGON_WINLOGON`, so comparing the
+        /// flags for equality rather than testing the bit would refuse every one of them.</remarks>
+        [Fact]
+        public void FindReference_AcceptsARecordCarryingTheOtherUserFlags()
+        {
+            ProcessTokenSession session = new(5, new("S-1-5-21-1-2-3-1001"), 100);
+            ProcessTokenLogon decorated = new(new LUID { LowPart = 42 }, session.SessionId, session.Sid, SECURITY_LOGON_TYPE.Interactive,
+                Interop.MSV_SUB_AUTHENTICATION_FILTER.LOGON_CACHED_ACCOUNT | Interop.MSV_SUB_AUTHENTICATION_FILTER.LOGON_OPTIMIZED
+                    | Interop.MSV_SUB_AUTHENTICATION_FILTER.LOGON_WINLOGON, 101);
+            Assert.Same(decorated, ProcessTokenProvider.FindReference(session, [decorated])?.Logon);
+        }
+
+        /// <summary>
         /// Ties a split pair's halves together by the kernel token link, because LSA alone cannot say they are one logon.
         /// </summary>
         /// <remarks>Run against both orderings of the pair, because which half the candidate belongs to decides which member
