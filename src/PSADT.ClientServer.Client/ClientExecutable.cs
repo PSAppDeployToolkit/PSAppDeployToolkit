@@ -373,6 +373,15 @@ namespace PSADT.ClientServer
                                                             throw;
                                                         }
 
+                                                        // This list was taken before the first window was closed, so a window later in it
+                                                        // can have been closed by the user in the meantime. That is the outcome we asked
+                                                        // for, not a failure: recording one would skip the kill of the windowless leftovers.
+                                                        if (!WindowTools.IsWindow((HWND)window.WindowHandle))
+                                                        {
+                                                            await closeAppsDialogState.LogAction($"Window [{window.WindowTitle}] for process [{process.ProcessName}] was closed by the user.", LogSeverity.Info).ConfigureAwait(false);
+                                                            continue;
+                                                        }
+
                                                         // Bring the window to the front and attempt to close out it.
                                                         await closeAppsDialogState.LogAction($"Closing window with title [{window.WindowTitle}] for process [{process.ProcessName}], prompting to save if necessary.", LogSeverity.Info).ConfigureAwait(false);
                                                         try
@@ -381,8 +390,16 @@ namespace PSADT.ClientServer
                                                         }
                                                         catch (Exception ex)
                                                         {
-                                                            await closeAppsDialogState.LogAction($"Failed to bring window [{window.WindowTitle}] for process [{process.ProcessName}] to the foreground for closing: {ex}", LogSeverity.Error).ConfigureAwait(false);
-                                                            failures.Add(window.WindowHandle);
+                                                            // Only a window that is still there failed us.
+                                                            if (WindowTools.IsWindow((HWND)window.WindowHandle))
+                                                            {
+                                                                await closeAppsDialogState.LogAction($"Failed to bring window [{window.WindowTitle}] for process [{process.ProcessName}] to the foreground for closing: {ex}", LogSeverity.Error).ConfigureAwait(false);
+                                                                failures.Add(window.WindowHandle);
+                                                            }
+                                                            else
+                                                            {
+                                                                await closeAppsDialogState.LogAction($"Window [{window.WindowTitle}] for process [{process.ProcessName}] was closed by the user while being brought to the foreground.", LogSeverity.Info).ConfigureAwait(false);
+                                                            }
                                                             continue;
                                                             throw;
                                                         }
@@ -395,8 +412,16 @@ namespace PSADT.ClientServer
                                                         }
                                                         catch (Exception ex)
                                                         {
-                                                            await closeAppsDialogState.LogAction($"The call to CloseMainWindow() method on process [{process.ProcessName}] with window title [{window.WindowTitle}] failed: {ex}", LogSeverity.Error).ConfigureAwait(false);
-                                                            failures.Add(window.WindowHandle);
+                                                            // A window the user closed out from under the call took the main window with it.
+                                                            if (WindowTools.IsWindow((HWND)window.WindowHandle))
+                                                            {
+                                                                await closeAppsDialogState.LogAction($"The call to CloseMainWindow() method on process [{process.ProcessName}] with window title [{window.WindowTitle}] failed: {ex}", LogSeverity.Error).ConfigureAwait(false);
+                                                                failures.Add(window.WindowHandle);
+                                                            }
+                                                            else
+                                                            {
+                                                                await closeAppsDialogState.LogAction($"Window [{window.WindowTitle}] for process [{process.ProcessName}] was closed by the user while being asked to close.", LogSeverity.Info).ConfigureAwait(false);
+                                                            }
                                                             continue;
                                                             throw;
                                                         }
