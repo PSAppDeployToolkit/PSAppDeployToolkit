@@ -39,8 +39,7 @@ namespace PSADT.FileSystem
             // Internal helper to get the required buffer size for object types information.
             static int GetObjectTypesBufferSize(int queryBufferSize)
             {
-                Span<byte> queryBuffer = stackalloc byte[queryBufferSize];
-                _ = NativeMethods.NtQueryObject(Handle: null, Interop.OBJECT_INFORMATION_CLASS.ObjectTypesInformation, queryBuffer, out uint requiredLength, retrievingLength: true);
+                _ = NativeMethods.NtQueryObject(Handle: null, Interop.OBJECT_INFORMATION_CLASS.ObjectTypesInformation, stackalloc byte[queryBufferSize], out uint requiredLength, retrievingLength: true);
                 return (int)requiredLength;
             }
 
@@ -216,8 +215,7 @@ namespace PSADT.FileSystem
             // Internal helper to get the required buffer size for extended handle information.
             static int GetExtendedHandleBufferSize(int queryBufferSize)
             {
-                Span<byte> queryBuffer = stackalloc byte[queryBufferSize];
-                _ = NativeMethods.NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS.SystemExtendedHandleInformation, queryBuffer, out uint requiredLength, retrievingLength: true);
+                _ = NativeMethods.NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS.SystemExtendedHandleInformation, stackalloc byte[queryBufferSize], out uint requiredLength, retrievingLength: true);
                 return (int)requiredLength;
             }
 
