@@ -28,11 +28,11 @@ namespace PSADT.Tests.Foundation
     /// whatever the site's own policy left there. Every remediation test therefore asserts up front that the
     /// caller already reaches the client, and skips rather than reaching the repair.
     /// <para>
-    /// Those tests are unelevated, which is the only way to ask for a user's access without a token being
-    /// brokered for it: brokering registers a scheduled task running as the local system account, which is
-    /// another change to the machine. That gate is also what makes the refusals below observable, since
-    /// brokering refuses an unelevated caller before it registers anything. The one test without it asks only
-    /// for the caller's own access, which is tested with the caller's own token and so brokers nothing.
+    /// The tests that ask after someone other than the caller are unelevated, which is the only way to do so
+    /// without a token being brokered: brokering registers a scheduled task running as the local system
+    /// account, which is another change to the machine. That gate is also what makes their refusals
+    /// observable, since brokering refuses an unelevated caller before it registers anything. The caller's own
+    /// access needs no gate, as it is tested with the caller's own token and so brokers nothing.
     /// </para>
     /// <para>
     /// Remediating a user by identifier alone - the path taken for a user with no session of their own -
@@ -164,7 +164,6 @@ namespace PSADT.Tests.Foundation
         {
             // Arrange
             Assert.SkipUnless(CallerReachesTheClient, ClientAccessRequired);
-            Assert.SkipUnless(!TestEnvironment.IsElevated, UnelevatedRequired);
 
             // Act & Assert
             await ClientServerPermissions.RemediateAsync(AccountUtilities.CallerRunAsActiveUser).ConfigureAwait(true);
@@ -180,7 +179,6 @@ namespace PSADT.Tests.Foundation
         {
             // Arrange
             Assert.SkipUnless(CallerReachesTheClient, ClientAccessRequired);
-            Assert.SkipUnless(!TestEnvironment.IsElevated, UnelevatedRequired);
             FileInfo missing = new(Path.Join(Path.GetTempPath(), "PSADT.Tests.NoSuchAsset.png"));
 
             // Act
@@ -200,7 +198,6 @@ namespace PSADT.Tests.Foundation
         {
             // Arrange
             Assert.SkipUnless(CallerReachesTheClient, ClientAccessRequired);
-            Assert.SkipUnless(!TestEnvironment.IsElevated, UnelevatedRequired);
             FileInfo probe = ClientServerUtilities.ClientCompatiblePath;
             string before = FileSystemUtilities.GetAccessControl(probe, AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access);
 
