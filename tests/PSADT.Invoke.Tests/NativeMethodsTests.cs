@@ -103,7 +103,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void WaitForSingleObject_ReportsTimeoutForARunningProcess()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, PInvoke.GetCurrentProcessId());
 
             Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(hProcess, 0));
         }
@@ -126,7 +126,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void GetExitCodeProcess_ReportsStillActiveForARunningProcess()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
 
             _ = NativeMethods.GetExitCodeProcess(hProcess, out uint exitCode);
             Assert.Equal(StillActive, exitCode);
@@ -138,7 +138,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void GetExitCodeProcess_ThrowsForAnInvalidHandle()
         {
-            using SafeWaitHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
 
             Win32Exception ex = Assert.Throws<Win32Exception>(() => NativeMethods.GetExitCodeProcess(hProcess, out _));
             Assert.Equal(ErrorInvalidHandle, ex.NativeErrorCode);
@@ -170,7 +170,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void OpenProcess_OpensTheCurrentProcess()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
 
             Assert.False(hProcess.IsInvalid);
         }
@@ -216,7 +216,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void NtQueryInformationProcess_ReportsTheProcessId()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
 
             Assert.Equal(0, NativeMethods.NtQueryInformationProcess(hProcess, out PROCESS_BASIC_INFORMATION pbi));
             Assert.Equal(PInvoke.GetCurrentProcessId(), pbi.UniqueProcessId);
@@ -228,7 +228,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void NtQueryInformationProcess_ThrowsForAnInvalidHandle()
         {
-            using SafeWaitHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
 
             Win32Exception ex = Assert.Throws<Win32Exception>(() => NativeMethods.NtQueryInformationProcess(hProcess, out _));
             Assert.Equal(ErrorInvalidHandle, ex.NativeErrorCode);
@@ -243,7 +243,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void GetProcessTimes_ReportsWhenTheProcessStarted()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
             using Process current = Process.GetCurrentProcess();
 
             _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
@@ -257,7 +257,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void GetProcessTimes_ThrowsForAnInvalidHandle()
         {
-            using SafeWaitHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
 
             Win32Exception ex = Assert.Throws<Win32Exception>(() => NativeMethods.GetProcessTimes(hProcess, out _, out _, out _, out _));
             Assert.Equal(ErrorInvalidHandle, ex.NativeErrorCode);
@@ -269,7 +269,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void QueryFullProcessImageName_ReturnsTheExecutablePath()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
             char[] exeName = new char[short.MaxValue];
             uint size = (uint)exeName.Length;
 
@@ -283,7 +283,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void QueryFullProcessImageName_ThrowsForAnInvalidHandle()
         {
-            using SafeWaitHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle hProcess = new(IntPtr.Zero, ownsHandle: false);
             char[] exeName = new char[short.MaxValue];
             uint size = (uint)exeName.Length;
 
@@ -297,7 +297,7 @@ namespace PSADT.Invoke.Tests
         [Fact]
         public void QueryFullProcessImageName_ThrowsForASizeLargerThanTheBuffer()
         {
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
             char[] exeName = new char[1];
             uint size = 2;
 

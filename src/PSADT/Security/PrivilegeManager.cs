@@ -26,7 +26,7 @@ namespace PSADT.Security
         /// available, the collection will be empty.</returns>
         internal static ReadOnlyCollection<SE_PRIVILEGE> GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES? attributes = null)
         {
-            using SafeFileHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             return GetPrivileges(hToken, attributes);
         }
 
@@ -39,7 +39,7 @@ namespace PSADT.Security
         /// <returns>true if the current caller has the specified privilege; otherwise, false.</returns>
         internal static bool HasPrivilege(SE_PRIVILEGE privilege)
         {
-            using SafeFileHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             return HasPrivilege(hToken, privilege);
         }
 
@@ -52,7 +52,7 @@ namespace PSADT.Security
         /// <returns>true if the specified privilege is enabled; otherwise, false.</returns>
         internal static bool IsPrivilegeEnabled(SE_PRIVILEGE privilege)
         {
-            using SafeFileHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             return HasPrivilege(hToken, privilege, TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED);
         }
 
@@ -65,7 +65,7 @@ namespace PSADT.Security
         /// <param name="privilege">The privilege to enable, specified as a value of the SE_PRIVILEGE enumeration.</param>
         internal static void EnablePrivilege(SE_PRIVILEGE privilege)
         {
-            using SafeFileHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
             EnablePrivilege(hToken, privilege);
         }
 
@@ -79,7 +79,7 @@ namespace PSADT.Security
         /// checked and enabled if necessary.</param>
         internal static void EnablePrivilegeIfDisabled(SE_PRIVILEGE privilege)
         {
-            using SafeFileHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
             EnablePrivilegeIfDisabled(hToken, privilege);
         }
 
@@ -89,12 +89,12 @@ namespace PSADT.Security
         /// <remarks>This method queries the privileges of the provided token and optionally filters them
         /// based on the specified attributes. If no attributes are provided, all privileges associated with the token
         /// are returned.</remarks>
-        /// <param name="token">A <see cref="SafeFileHandle"/> representing the token from which privileges are retrieved.</param>
+        /// <param name="token">A <see cref="SafeAccessTokenHandle"/> representing the token from which privileges are retrieved.</param>
         /// <param name="attributes">Optional attributes used to filter the privileges. If specified, only privileges matching the given <see
         /// cref="TOKEN_PRIVILEGES_ATTRIBUTES"/> will be included in the result.</param>
         /// <returns>A <see cref="ReadOnlyCollection{T}"/> containing the privileges associated with the token.</returns>
         /// <exception cref="InvalidProgramException">Thrown if a privilege name retrieved from the token cannot be mapped to a known <see cref="SE_PRIVILEGE"/> value.</exception>
-        private static ReadOnlyCollection<SE_PRIVILEGE> GetPrivileges(SafeFileHandle token, TOKEN_PRIVILEGES_ATTRIBUTES? attributes = null)
+        private static ReadOnlyCollection<SE_PRIVILEGE> GetPrivileges(SafeAccessTokenHandle token, TOKEN_PRIVILEGES_ATTRIBUTES? attributes = null)
         {
             // Internal worker function to retrieve the privilege name from the token attributes.
             static SE_PRIVILEGE GetPrivilege(in LUID_AND_ATTRIBUTES attr, Span<char> buffer)
@@ -150,7 +150,7 @@ namespace PSADT.Security
         /// <param name="attributes">Optional attributes to filter the privileges. If specified, only privileges matching these attributes will be considered.</param>
         /// <returns>true if the access token contains the specified privilege; otherwise, false.</returns>
         /// <exception cref="InvalidProgramException">Thrown when the size of the LUID structure is unexpected.</exception>
-        private static bool HasPrivilege(SafeFileHandle token, SE_PRIVILEGE privilege, TOKEN_PRIVILEGES_ATTRIBUTES? attributes = null)
+        private static bool HasPrivilege(SafeAccessTokenHandle token, SE_PRIVILEGE privilege, TOKEN_PRIVILEGES_ATTRIBUTES? attributes = null)
         {
             // Internal worker function to perform LUID equality at a value level.
             static bool PrivilegeValuesAreEqual(in LUID left, in LUID right)
@@ -205,7 +205,7 @@ namespace PSADT.Security
         /// privilege available.</param>
         /// <param name="privilege">The privilege to enable, specified as a value of the SE_PRIVILEGE enumeration.</param>
         /// <exception cref="UnauthorizedAccessException">Thrown if the specified privilege is not available in the provided access token.</exception>
-        private static void EnablePrivilege(SafeFileHandle token, SE_PRIVILEGE privilege)
+        private static void EnablePrivilege(SafeAccessTokenHandle token, SE_PRIVILEGE privilege)
         {
             if (!HasPrivilege(token, privilege))
             {
@@ -237,7 +237,7 @@ namespace PSADT.Security
         /// The token must have the specified privilege available and appropriate access rights to adjust privileges.</param>
         /// <param name="privilege">The privilege to enable for the current process. This value specifies which system privilege should be
         /// checked and enabled if necessary.</param>
-        private static void EnablePrivilegeIfDisabled(SafeFileHandle token, SE_PRIVILEGE privilege)
+        private static void EnablePrivilegeIfDisabled(SafeAccessTokenHandle token, SE_PRIVILEGE privilege)
         {
             if (!HasPrivilege(token, privilege, TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED))
             {

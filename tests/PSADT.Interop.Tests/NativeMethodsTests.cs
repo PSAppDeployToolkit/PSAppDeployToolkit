@@ -14,6 +14,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Security;
 using Windows.Win32.Security.Authentication.Identity;
+using Windows.Win32.Security.Authorization;
 using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Power;
 using Windows.Win32.System.Registry;
@@ -21,6 +22,7 @@ using Windows.Win32.System.Services;
 using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
 using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.WindowsAndMessaging;
 using Xunit;
 
 namespace PSADT.Interop.Tests
@@ -116,7 +118,7 @@ namespace PSADT.Interop.Tests
             // Arrange
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
             using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
-            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeFileHandle token);
+            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle token);
 
             using (token)
             {
@@ -136,6 +138,65 @@ namespace PSADT.Interop.Tests
                 }
                 Assert.Equal(length, written);
                 Assert.Equal(identity.User, user);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a sizing call through a token that may not be queried is raised as the refusal it is, rather than
+        /// as a return length of zero, since a buffer too small is all a sizing call expects.
+        /// </summary>
+        [Fact]
+        public void GetTokenInformation_RaisesATokenItMayNotQueryWhenSizing()
+        {
+            // Arrange: this process's token, opened only to be duplicated
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
+
+            using (token)
+            {
+                // Act & Assert
+                _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenUser, default, out _));
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a token without restricting SIDs is reported as such rather than raised, even when an earlier call
+        /// left an error behind. The API answers that and a failure alike, so the wrapper has to tell them apart by the
+        /// error it clears beforehand.
+        /// </summary>
+        [Fact]
+        public void IsTokenRestricted_ReportsATokenWithoutRestrictingSidsWithoutRaising()
+        {
+            // Arrange: this process's own token, which restricts nothing
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle token);
+
+            using (token)
+            {
+                // Act
+                PInvoke.SetLastError(WIN32_ERROR.ERROR_ACCESS_DENIED);
+                BOOL restricted = NativeMethods.IsTokenRestricted(token);
+
+                // Assert
+                Assert.False(restricted);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a token that may not be queried is raised as the refusal it is, rather than read as a token
+        /// without restricting SIDs.
+        /// </summary>
+        [Fact]
+        public void IsTokenRestricted_RaisesATokenItMayNotQuery()
+        {
+            // Arrange: this process's token, opened only to be duplicated
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
+
+            using (token)
+            {
+                // Act & Assert
+                _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.IsTokenRestricted(token));
             }
         }
 
@@ -171,7 +232,7 @@ namespace PSADT.Interop.Tests
             using Process current = Process.GetCurrentProcess();
             byte[] source = [1, 2, 3, 5, 8, 13, 21, 34];
             byte[] destination = new byte[source.Length];
-            using SafeFileHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)current.Id);
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)current.Id);
 
             // Act
             unsafe
@@ -197,7 +258,7 @@ namespace PSADT.Interop.Tests
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using SafeFileHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)current.Id);
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)current.Id);
 
             // Act & Assert
             Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(process, 0));
@@ -285,7 +346,7 @@ namespace PSADT.Interop.Tests
             Assert.NotNull(child);
             try
             {
-                using SafeFileHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)child.Id);
+                using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)child.Id);
 
                 // Act
                 _ = NativeMethods.IsWow64Process2(process, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE processMachine, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE nativeMachine);
@@ -308,7 +369,7 @@ namespace PSADT.Interop.Tests
         public void OpenProcess_RaisesAFailureForAnUnopenableProcess()
         {
             // Act & Assert
-            _ = Assert.ThrowsAny<Exception>(static () => { using SafeFileHandle idle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, 0); });
+            _ = Assert.ThrowsAny<Exception>(static () => { using SafeProcessHandle idle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, 0); });
         }
 
         /// <summary>
@@ -420,6 +481,58 @@ namespace PSADT.Interop.Tests
 
             // Act & Assert
             _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.SetFileInformationByHandle(file, FILE_INFO_BY_HANDLE_CLASS.FileDispositionInfo, keepFile));
+        }
+
+        /// <summary>
+        /// Verifies that an invalid handle in any of the four optional places is refused as a bad argument before the
+        /// call. A zero DACL would otherwise reach Windows as a null DACL, which grants everyone full access.
+        /// </summary>
+        [Fact]
+        public void SetNamedSecurityInfo_RefusesAnInvalidHandle()
+        {
+            // Arrange: a file of the test's own, which a call let through could only change
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.txt");
+                File.WriteAllText(path, "contents");
+                using LocalFreeSafeHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+                // Act & Assert
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetNamedSecurityInfo(path, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.OWNER_SECURITY_INFORMATION, psidOwner: invalid, psidGroup: null, pDacl: null, pSacl: null));
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetNamedSecurityInfo(path, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.GROUP_SECURITY_INFORMATION, psidOwner: null, psidGroup: invalid, pDacl: null, pSacl: null));
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetNamedSecurityInfo(path, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: null, psidGroup: null, pDacl: invalid, pSacl: null));
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetNamedSecurityInfo(path, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.SACL_SECURITY_INFORMATION, psidOwner: null, psidGroup: null, pDacl: null, pSacl: invalid));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that an invalid handle in any of the four optional places is refused as a bad argument before the
+        /// call, as for the single object.
+        /// </summary>
+        [Fact]
+        public void TreeResetNamedSecurityInfo_RefusesAnInvalidHandle()
+        {
+            // Arrange: a directory of the test's own, which a call let through could only change
+            string directory = CreateScratchDirectory();
+            try
+            {
+                using LocalFreeSafeHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+                // Act & Assert
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.TreeResetNamedSecurityInfo(directory, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.OWNER_SECURITY_INFORMATION, pOwner: invalid, pGroup: null, pDacl: null, pSacl: null, KeepExplicit: true));
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.TreeResetNamedSecurityInfo(directory, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.GROUP_SECURITY_INFORMATION, pOwner: null, pGroup: invalid, pDacl: null, pSacl: null, KeepExplicit: true));
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.TreeResetNamedSecurityInfo(directory, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, pOwner: null, pGroup: null, pDacl: invalid, pSacl: null, KeepExplicit: true));
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.TreeResetNamedSecurityInfo(directory, SE_OBJECT_TYPE.SE_FILE_OBJECT, OBJECT_SECURITY_INFORMATION.SACL_SECURITY_INFORMATION, pOwner: null, pGroup: null, pDacl: null, pSacl: invalid, KeepExplicit: true));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
 
         /// <summary>
@@ -650,7 +763,7 @@ namespace PSADT.Interop.Tests
         public void LsaQueryInformationPolicy_RefusesAClassWithNoKnownSize(int informationClass)
         {
             // Arrange
-            using SafeNoReleaseHandle policy = new(1);
+            using LsaCloseSafeHandle policy = new(new IntPtr(1), ownsHandle: false);
 
             // Act & Assert
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.LsaQueryInformationPolicy(policy, (POLICY_INFORMATION_CLASS)informationClass, out _));
@@ -716,7 +829,7 @@ namespace PSADT.Interop.Tests
         public void TerminateProcess_RaisesAFailureForAHandleWithoutTheRight()
         {
             // Arrange
-            using SafeFileHandle limited = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle limited = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
 
             // Act & Assert
             _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.TerminateProcess(limited, 1));
@@ -741,7 +854,7 @@ namespace PSADT.Interop.Tests
         public void NtResumeProcess_RaisesAFailureForAHandleWithoutTheRight()
         {
             // Arrange
-            using SafeFileHandle limited = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeProcessHandle limited = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
 
             // Act & Assert
             _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.NtResumeProcess(limited));
@@ -919,6 +1032,20 @@ namespace PSADT.Interop.Tests
             Assert.Equal(HRESULT.S_OK, copied);
             Assert.Equal("\"%1\" %*", new string(buffer).TrimEnd('\0'));
             Assert.Equal(PInvoke.HRESULT_FROM_WIN32(WIN32_ERROR.ERROR_NO_ASSOCIATION), missing);
+        }
+
+        /// <summary>
+        /// Verifies that an invalid menu handle is refused as a bad argument before the call, rather than reported as a
+        /// menu item that does not exist, which is how Windows answers it.
+        /// </summary>
+        [Fact]
+        public void EnableMenuItem_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using DestroyMenuSafeHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.EnableMenuItem(invalid, WM_SYSCOMMAND.SC_CLOSE, MENU_ITEM_FLAGS.MF_GRAYED));
         }
 
         /// <summary>

@@ -3,9 +3,9 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
 using PSADT.FileSystem;
 using PSADT.Security;
@@ -38,7 +38,7 @@ namespace PSADT.Foundation
             // Test the user's access with their token where one can be had, and with their identifier where one can't.
             // Only a user with no session of their own legitimately has no token; for anyone else its absence means the
             // brokering was refused, and nothing could use the answer anyway as launching a client for them needs it too.
-            using SafeHandle? hPrimaryToken = await GetEffectiveAccessTokenAsync(runAsActiveUser, elevatedTokenType).ConfigureAwait(false);
+            using SafeAccessTokenHandle? hPrimaryToken = await GetEffectiveAccessTokenAsync(runAsActiveUser, elevatedTokenType).ConfigureAwait(false);
             if (hPrimaryToken is null && runAsActiveUser.SessionId != uint.MaxValue)
             {
                 throw new NotSupportedException("Cannot remediate another user's session as their token cannot be brokered in this execution context.");
@@ -97,7 +97,7 @@ namespace PSADT.Foundation
         /// <param name="runAsActiveUser">The user whose access is to be tested.</param>
         /// <param name="elevatedTokenType">The type of elevated token to request when one has to be brokered.</param>
         /// <returns>The user's token, or <see langword="null"/> if they have no session of their own or their token cannot be brokered.</returns>
-        private static async ValueTask<SafeHandle?> GetEffectiveAccessTokenAsync(RunAsActiveUser runAsActiveUser, ElevatedTokenType elevatedTokenType)
+        private static async ValueTask<SafeAccessTokenHandle?> GetEffectiveAccessTokenAsync(RunAsActiveUser runAsActiveUser, ElevatedTokenType elevatedTokenType)
         {
             // Our own token needs nothing brokered, and describes our own session exactly.
             if (runAsActiveUser == AccountUtilities.CallerRunAsActiveUser)

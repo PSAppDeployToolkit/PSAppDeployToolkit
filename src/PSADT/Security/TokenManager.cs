@@ -65,7 +65,7 @@ namespace PSADT.Security
         /// <param name="uiAccess">Whether UIAccess is requested.</param>
         /// <returns>The owned primary token, or <see langword="null"/> if none could be had.</returns>
         /// <exception cref="ArgumentOutOfRangeException">The elevation value is not defined.</exception>
-        internal static async Task<SafeFileHandle?> TryGetUserPrimaryTokenAsync(uint sessionId, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
+        internal static async Task<SafeAccessTokenHandle?> TryGetUserPrimaryTokenAsync(uint sessionId, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
         {
             if (!SessionIdIsValidForVending(sessionId))
             {
@@ -92,7 +92,7 @@ namespace PSADT.Security
         /// <param name="uiAccess">Whether UIAccess is requested.</param>
         /// <returns>The owned token for the expected user, or <see langword="null"/> if none could be had.</returns>
         /// <exception cref="ArgumentOutOfRangeException">The elevation value is not defined.</exception>
-        internal static async ValueTask<SafeFileHandle?> TryGetUserPrimaryTokenAsync(RunAsActiveUser user, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
+        internal static async ValueTask<SafeAccessTokenHandle?> TryGetUserPrimaryTokenAsync(RunAsActiveUser user, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
         {
             if (!SessionIdIsValidForVending(user.SessionId))
             {
@@ -130,7 +130,7 @@ namespace PSADT.Security
         /// <param name="uiAccess">Whether UIAccess is requested.</param>
         /// <returns>The owned primary token.</returns>
         /// <exception cref="ArgumentOutOfRangeException">The elevation value is not defined.</exception>
-        internal static Task<SafeFileHandle> GetUserPrimaryTokenAsync(uint sessionId, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
+        internal static Task<SafeAccessTokenHandle> GetUserPrimaryTokenAsync(uint sessionId, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
         {
             return GetUserPrimaryTokenAsync(sessionId, sessionSid: null, elevatedTokenType, uiAccess);
         }
@@ -144,9 +144,9 @@ namespace PSADT.Security
         /// <returns>The owned token for the expected user.</returns>
         /// <exception cref="UnauthorizedAccessException">The session now belongs to a different account.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The elevation value is not defined.</exception>
-        internal static async ValueTask<SafeFileHandle> GetUserPrimaryTokenAsync(RunAsActiveUser user, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
+        internal static async ValueTask<SafeAccessTokenHandle> GetUserPrimaryTokenAsync(RunAsActiveUser user, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false)
         {
-            SafeFileHandle token = await GetUserPrimaryTokenAsync(user.SessionId, user.SID, elevatedTokenType, uiAccess).ConfigureAwait(false);
+            SafeAccessTokenHandle token = await GetUserPrimaryTokenAsync(user.SessionId, user.SID, elevatedTokenType, uiAccess).ConfigureAwait(false);
             try
             {
                 return TokenUtilities.GetTokenSid(token) != user.SID || TokenUtilities.GetTokenSessionId(token) != user.SessionId
@@ -165,11 +165,11 @@ namespace PSADT.Security
         /// Retrieves the access token for the current process with the specified desired access rights.
         /// </summary>
         /// <param name="DesiredAccess">The desired access rights for the token.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the access token for the current process.</returns>
-        internal static SafeFileHandle GetCurrentProcessToken(TOKEN_ACCESS_MASK DesiredAccess)
+        /// <returns>A <see cref="SafeAccessTokenHandle"/> representing the access token for the current process.</returns>
+        internal static SafeAccessTokenHandle GetCurrentProcessToken(TOKEN_ACCESS_MASK DesiredAccess)
         {
             using SafeProcessHandle hProcess = NativeMethods.GetCurrentProcess();
-            _ = NativeMethods.OpenProcessToken(hProcess, DesiredAccess, out SafeFileHandle hToken);
+            _ = NativeMethods.OpenProcessToken(hProcess, DesiredAccess, out SafeAccessTokenHandle hToken);
             return hToken;
         }
 
@@ -181,11 +181,11 @@ namespace PSADT.Security
         /// permissions to access and duplicate the token.</remarks>
         /// <param name="tokenHandle">A handle to the security token. This handle must have the necessary access rights to allow duplication.</param>
         /// <param name="uiAccess">A boolean value indicating whether the retrieved primary token should have UI access enabled.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the duplicated primary token.</returns>
+        /// <returns>A <see cref="SafeAccessTokenHandle"/> representing the duplicated primary token.</returns>
         /// <exception cref="UnauthorizedAccessException">Thrown if the caller does not have the required privileges to duplicate the token with UI access enabled.</exception>
-        internal static SafeFileHandle GetPrimaryToken(SafeHandle tokenHandle, bool uiAccess = false)
+        internal static SafeAccessTokenHandle GetPrimaryToken(SafeAccessTokenHandle tokenHandle, bool uiAccess = false)
         {
-            _ = NativeMethods.DuplicateTokenEx(tokenHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE | TOKEN_ACCESS_MASK.TOKEN_ASSIGN_PRIMARY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_DEFAULT | TOKEN_ACCESS_MASK.TOKEN_ADJUST_SESSIONID, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityAnonymous, TOKEN_TYPE.TokenPrimary, out SafeFileHandle hPrimaryToken);
+            _ = NativeMethods.DuplicateTokenEx(tokenHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE | TOKEN_ACCESS_MASK.TOKEN_ASSIGN_PRIMARY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_DEFAULT | TOKEN_ACCESS_MASK.TOKEN_ADJUST_SESSIONID, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityAnonymous, TOKEN_TYPE.TokenPrimary, out SafeAccessTokenHandle hPrimaryToken);
             try
             {
                 if (uiAccess)
@@ -217,15 +217,15 @@ namespace PSADT.Security
         /// <remarks>This method retrieves the linked token, which is typically used in scenarios
         /// involving user impersonation or elevated privileges. The caller must ensure that the provided token handle
         /// is valid and has the necessary permissions to query linked token information.</remarks>
-        /// <param name="tokenHandle">A <see cref="SafeHandle"/> representing the token handle for which the linked token is to be retrieved.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the linked token associated with the specified token
+        /// <param name="tokenHandle">A <see cref="SafeAccessTokenHandle"/> representing the token handle for which the linked token is to be retrieved.</param>
+        /// <returns>A <see cref="SafeAccessTokenHandle"/> representing the linked token associated with the specified token
         /// handle.</returns>
-        internal static SafeFileHandle GetLinkedToken(SafeHandle tokenHandle)
+        internal static SafeAccessTokenHandle GetLinkedToken(SafeAccessTokenHandle tokenHandle)
         {
             Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<TOKEN_LINKED_TOKEN>()];
             _ = NativeMethods.GetTokenInformation(tokenHandle, TOKEN_INFORMATION_CLASS.TokenLinkedToken, buffer, out _);
             ref readonly TOKEN_LINKED_TOKEN tokenLinkedToken = ref buffer.AsReadOnlyStructure<TOKEN_LINKED_TOKEN>();
-            return new(tokenLinkedToken.LinkedToken, ownsHandle: true);
+            return new(tokenLinkedToken.LinkedToken);
         }
 
         /// <summary>
@@ -234,13 +234,13 @@ namespace PSADT.Security
         /// <remarks>This method uses the provided token handle to obtain a linked token and then
         /// retrieves its primary token. The caller is responsible for ensuring the validity of the input token
         /// handle.</remarks>
-        /// <param name="tokenHandle">A <see cref="SafeHandle"/> representing the token handle for which the linked primary token is to be
+        /// <param name="tokenHandle">A <see cref="SafeAccessTokenHandle"/> representing the token handle for which the linked primary token is to be
         /// retrieved.</param>
         /// <param name="uiAccess">A boolean value indicating whether the retrieved primary token should have UI access enabled.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the linked primary token.</returns>
-        internal static SafeFileHandle GetLinkedPrimaryToken(SafeHandle tokenHandle, bool uiAccess = false)
+        /// <returns>A <see cref="SafeAccessTokenHandle"/> representing the linked primary token.</returns>
+        internal static SafeAccessTokenHandle GetLinkedPrimaryToken(SafeAccessTokenHandle tokenHandle, bool uiAccess = false)
         {
-            using SafeFileHandle linkedToken = GetLinkedToken(tokenHandle);
+            using SafeAccessTokenHandle linkedToken = GetLinkedToken(tokenHandle);
             return GetPrimaryToken(linkedToken, uiAccess);
         }
 
@@ -250,10 +250,10 @@ namespace PSADT.Security
         /// <remarks>This method attempts to retrieve the linked primary token associated with the
         /// specified token handle. If the linked token is unavailable, it falls back to retrieving the primary token of
         /// the original token handle.</remarks>
-        /// <param name="tokenHandle">A <see cref="SafeHandle"/> representing the token handle for which the primary token is to be retrieved.</param>
+        /// <param name="tokenHandle">A <see cref="SafeAccessTokenHandle"/> representing the token handle for which the primary token is to be retrieved.</param>
         /// <param name="uiAccess">A boolean value indicating whether the retrieved primary token should have UI access enabled.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the highest available primary token.</returns>
-        internal static SafeFileHandle GetHighestPrimaryToken(SafeHandle tokenHandle, bool uiAccess = false)
+        /// <returns>A <see cref="SafeAccessTokenHandle"/> representing the highest available primary token.</returns>
+        internal static SafeAccessTokenHandle GetHighestPrimaryToken(SafeAccessTokenHandle tokenHandle, bool uiAccess = false)
         {
             try
             {
@@ -277,7 +277,7 @@ namespace PSADT.Security
         /// <exception cref="ArgumentOutOfRangeException">The session cannot be vended or the elevation value is not defined.</exception>
         /// <exception cref="UnauthorizedAccessException">The caller must be an administrator to retrieve another user's primary token.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0046:Convert to conditional expression", Justification = "Using a conditional expression here gives a CA2000 warning, the more severe of the two.")]
-        private static Task<SafeFileHandle> GetUserPrimaryTokenAsync(uint sessionId, SecurityIdentifier? sessionSid, ElevatedTokenType elevatedTokenType, bool uiAccess)
+        private static Task<SafeAccessTokenHandle> GetUserPrimaryTokenAsync(uint sessionId, SecurityIdentifier? sessionSid, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             if (!SessionIdIsValidForVending(sessionId))
             {
@@ -295,7 +295,7 @@ namespace PSADT.Security
             {
                 return Task.FromResult(GetUserPrimaryTokenViaWts(sessionId, elevatedTokenType, uiAccess));
             }
-            if (GetUserPrimaryTokenFromProcess(sessionId, sessionSid, elevatedTokenType, uiAccess) is not SafeFileHandle token)
+            if (GetUserPrimaryTokenFromProcess(sessionId, sessionSid, elevatedTokenType, uiAccess) is not SafeAccessTokenHandle token)
             {
                 return GetUserPrimaryTokenViaBrokerAsync(sessionId, elevatedTokenType, uiAccess);
             }
@@ -309,14 +309,14 @@ namespace PSADT.Security
         /// <param name="sessionSid">The optional expected owner.</param>
         /// <param name="elevatedTokenType">The requested elevation.</param>
         /// <param name="uiAccess">Whether UIAccess is required.</param>
-        /// <returns>A SafeFileHandle representing the user's primary access token, or null if the token could not be retrieved.</returns>
+        /// <returns>A SafeAccessTokenHandle representing the user's primary access token, or null if the token could not be retrieved.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the session ID is not valid for vending.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the caller is not an administrator.</exception>
-        private static SafeFileHandle? GetUserPrimaryTokenFromProcess(uint sessionId, SecurityIdentifier? sessionSid, ElevatedTokenType elevatedTokenType, bool uiAccess)
+        private static SafeAccessTokenHandle? GetUserPrimaryTokenFromProcess(uint sessionId, SecurityIdentifier? sessionSid, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             return !SessionIdIsValidForVending(sessionId) ? throw new ArgumentOutOfRangeException(nameof(sessionId), sessionId, "The session cannot be vended.")
                 : !CanGetTokenFromProcess ? throw new UnauthorizedAccessException("The caller must be an administrator to retrieve another user's primary token.")
-                : ProcessTokenProvider.TryGetToken(sessionId, sessionSid, elevatedTokenType, uiAccess, out SafeFileHandle? token) ? token
+                : ProcessTokenProvider.TryGetToken(sessionId, sessionSid, elevatedTokenType, uiAccess, out SafeAccessTokenHandle? token) ? token
                 : null;
         }
 
@@ -330,18 +330,18 @@ namespace PSADT.Security
         /// <param name="elevatedTokenType">The type of elevated token to retrieve. Specify a value from the ElevatedTokenType enumeration. The default
         /// is None.</param>
         /// <param name="uiAccess">A boolean value indicating whether the retrieved primary token should have UI access enabled.</param>
-        /// <returns>A SafeFileHandle representing the user's primary access token. The caller is responsible for disposing of
+        /// <returns>A SafeAccessTokenHandle representing the user's primary access token. The caller is responsible for disposing of
         /// the handle when it is no longer needed.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the session Id is invalid or cannot be vended.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the caller is not an administrator or if an elevated token of type HighestMandatory cannot be
         /// obtained.</exception>
         /// <exception cref="InvalidProgramException">Thrown if the token broker fails to provide a valid token or if an invalid token length is received.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the token broker fails to provide a valid token or if an invalid token length is received.</exception>
-        private static Task<SafeFileHandle> GetUserPrimaryTokenViaBrokerAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
+        private static Task<SafeAccessTokenHandle> GetUserPrimaryTokenViaBrokerAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             // Internal worker to abstract parameter validation away from the task.
             [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0004:Cast is redundant.", Justification = "This cast is needed for our net472 target.")]
-            static async Task<SafeFileHandle> GetUserPrimaryTokenViaBrokerImplAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
+            static async Task<SafeAccessTokenHandle> GetUserPrimaryTokenViaBrokerImplAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
             {
                 // Set up the pipe server and start the client/server token broker process.
                 PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeDebugPrivilege);
@@ -511,8 +511,8 @@ namespace PSADT.Security
 
                         // Return the token handle.
                         return tokenSizeIndicator is 8
-                            ? new((nint)tokenBuf.AsReadOnlyStructure<long>(), ownsHandle: true)
-                            : new((nint)tokenBuf.AsReadOnlyStructure<int>(), ownsHandle: true);
+                            ? new((nint)tokenBuf.AsReadOnlyStructure<long>())
+                            : new((nint)tokenBuf.AsReadOnlyStructure<int>());
                     }
                     catch (Exception ex)
                     {
@@ -538,7 +538,7 @@ namespace PSADT.Security
         /// <exception cref="ArgumentOutOfRangeException">The session Id is invalid or cannot be vended.</exception>
         /// <exception cref="UnauthorizedAccessException">The caller is not SYSTEM or the session cannot be vended.</exception>
         /// <exception cref="InvalidOperationException">Mandatory linked-token acquisition failed.</exception>
-        private static SafeFileHandle GetUserPrimaryTokenViaWts(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
+        private static SafeAccessTokenHandle GetUserPrimaryTokenViaWts(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             if (!SessionIdIsValidForVending(sessionId))
             {
@@ -549,7 +549,7 @@ namespace PSADT.Security
                 throw new UnauthorizedAccessException("Direct WTS token acquisition requires Local System.");
             }
             PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTcbPrivilege);
-            _ = NativeMethods.WTSQueryUserToken(sessionId, out SafeFileHandle hUserToken);
+            _ = NativeMethods.WTSQueryUserToken(sessionId, out SafeAccessTokenHandle hUserToken);
             using (hUserToken)
             {
                 if (elevatedTokenType is not ElevatedTokenType.None)

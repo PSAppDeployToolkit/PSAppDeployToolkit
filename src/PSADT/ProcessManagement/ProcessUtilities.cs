@@ -105,7 +105,7 @@ namespace PSADT.ProcessManagement
         internal static IEnumerable<Process> GetParentProcesses(SafeProcessHandle hProcess)
         {
             // Internal method to get when a process started.
-            static long GetCreationTime(SafeHandle hProcess)
+            static long GetCreationTime(SafeProcessHandle hProcess)
             {
                 _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
                 return creationTime.ToLong();
@@ -114,7 +114,7 @@ namespace PSADT.ProcessManagement
             // Internal method to open a parent, with the right to wait on it too where the parent allows that.
             static SafeProcessHandle OpenParentProcess(uint processId, out bool canWait)
             {
-                SafeFileHandle hParent;
+                SafeProcessHandle hParent;
                 try
                 {
                     hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, processId);
@@ -125,14 +125,7 @@ namespace PSADT.ProcessManagement
                     hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
                     canWait = false;
                 }
-
-                // A Process only takes a SafeProcessHandle, so move the handle into one.
-                using (hParent)
-                {
-                    SafeProcessHandle res = new(hParent.DangerousGetHandle(), ownsHandle: true);
-                    hParent.SetHandleAsInvalid();
-                    return res;
-                }
+                return hParent;
             }
 
             // Walk up from this process, stopping at a parent that can't be opened, was seen already, or started after its child.
@@ -198,7 +191,7 @@ namespace PSADT.ProcessManagement
         public static int GetParentProcessId(int processId)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
             return (int)GetParentProcessId(hProcess);
         }
 
@@ -221,10 +214,10 @@ namespace PSADT.ProcessManagement
         /// <remarks>This method uses the NtQueryInformationProcess function to retrieve information about
         /// the specified process. Ensure that the provided process handle is valid and has the required
         /// permissions.</remarks>
-        /// <param name="hProcess">A <see cref="SafeHandle"/> representing the handle to the process whose parent process is to be retrieved.
+        /// <param name="hProcess">A SafeProcessHandle representing the handle to the process whose parent process is to be retrieved.
         /// The handle must have the necessary access rights to query process information.</param>
         /// <returns>The process Id representing the parent process of the specified process.</returns>
-        internal static uint GetParentProcessId(SafeHandle hProcess)
+        internal static uint GetParentProcessId(SafeProcessHandle hProcess)
         {
             Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
             _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _);
@@ -291,7 +284,7 @@ namespace PSADT.ProcessManagement
             try
             {
                 // Only a wait can tell an exit code of 259 from STILL_ACTIVE.
-                using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)processId);
+                using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)processId);
                 return NativeMethods.WaitForSingleObject(hProcess, 0) is WAIT_EVENT.WAIT_OBJECT_0;
             }
             catch (UnauthorizedAccessException)
@@ -305,7 +298,7 @@ namespace PSADT.ProcessManagement
             }
             try
             {
-                using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
+                using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
                 return NativeMethods.GetExitCodeProcess(hProcess, out uint exitCode) && exitCode != NTSTATUS.STATUS_PENDING;
             }
             catch
@@ -341,8 +334,8 @@ namespace PSADT.ProcessManagement
         public static SecurityIdentifier GetProcessSid(int processId)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
-            _ = NativeMethods.OpenProcessToken(hProcess, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeFileHandle hToken);
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
+            _ = NativeMethods.OpenProcessToken(hProcess, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle hToken);
             using (hToken)
             {
                 return TokenUtilities.GetTokenSid(hToken);
@@ -375,7 +368,7 @@ namespace PSADT.ProcessManagement
         public static string GetProcessCommandLine(int processId)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            using SafeFileHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
             return GetProcessCommandLine(hProcess);
         }
 
@@ -385,10 +378,10 @@ namespace PSADT.ProcessManagement
         /// <remarks>This method requires that the caller has sufficient permissions to query information
         /// about the target process. If the process has already exited or access is denied, the returned string may be
         /// empty.</remarks>
-        /// <param name="hProcess">A <see cref="SafeHandle"/> representing the handle to the process whose command-line arguments are to be retrieved.</param>
+        /// <param name="hProcess">A SafeProcessHandle representing the handle to the process whose command-line arguments are to be retrieved.</param>
         /// <returns>A string containing the complete command-line used to launch the specified process. Returns an empty string
         /// if the command-line cannot be retrieved.</returns>
-        internal static string GetProcessCommandLine(SafeHandle hProcess)
+        internal static string GetProcessCommandLine(SafeProcessHandle hProcess)
         {
             // Get the required length we need for the buffer.
             _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessCommandLineInformation, ProcessInformation: null, out uint requiredLength);
@@ -476,7 +469,7 @@ namespace PSADT.ProcessManagement
             catch (Exception ex1)
             {
                 // The kernel API call failed. Open a handle to the target process. If this fails, something is seriously wrong and we cannot continue.
-                SafeFileHandle hProcess;
+                SafeProcessHandle hProcess;
                 try
                 {
                     hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
@@ -514,7 +507,7 @@ namespace PSADT.ProcessManagement
         /// <returns>The full path to the process's executable image.</returns>
         /// <exception cref="AggregateException">Thrown if all available methods for retrieving the process image name fail. The exception contains details
         /// of each failure encountered during the retrieval attempts.</exception>
-        internal static FileInfo GetProcessImageName(SafeHandle hProcess, ReadOnlyDictionary<string, string>? ntPathLookupTable = null)
+        internal static FileInfo GetProcessImageName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string>? ntPathLookupTable = null)
         {
             // Get the process image name via the same waterfall the identifier overloads use once they have a handle.
             ArgumentNullException.ThrowIfNull(hProcess);
@@ -611,7 +604,7 @@ namespace PSADT.ProcessManagement
         /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
         /// <returns>A string containing the full path to the executable file of the process.</returns>
         /// <exception cref="InvalidProgramException">Thrown if the process image name cannot be retrieved or the result is null or empty.</exception>
-        private static FileInfo QueryFullProcessImageName(SafeHandle hProcess)
+        private static FileInfo QueryFullProcessImageName(SafeProcessHandle hProcess)
         {
             Span<char> buffer = stackalloc char[1024];
             _ = NativeMethods.QueryFullProcessImageName(hProcess, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, buffer, out uint requiredLength);
@@ -633,7 +626,7 @@ namespace PSADT.ProcessManagement
         /// table to convert the native NT path returned by the system to a standard Win32 path.</param>
         /// <returns>A string containing the full Win32 file system path of the process's executable image.</returns>
         /// <exception cref="InvalidProgramException">Thrown if the underlying system call does not return a valid image file name.</exception>
-        private static FileInfo GetProcessImageFileName(SafeHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
+        private static FileInfo GetProcessImageFileName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
             Span<char> buffer = stackalloc char[1024];
             string result = buffer[..(int)NativeMethods.GetProcessImageFileName(hProcess, buffer)].ToString();
@@ -649,7 +642,7 @@ namespace PSADT.ProcessManagement
         /// rights to query information about the process.</param>
         /// <returns>A string containing the Win32 path of the process's executable image, or null if the path cannot be
         /// determined.</returns>
-        private static FileInfo QueryProcessImageFileNameWin32(SafeHandle hProcess)
+        private static FileInfo QueryProcessImageFileNameWin32(SafeProcessHandle hProcess)
         {
             return new(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileNameWin32));
         }
@@ -665,7 +658,7 @@ namespace PSADT.ProcessManagement
         /// <param name="ntPathLookupTable">A read-only dictionary used to map NT device paths to Win32 file system paths. This table is applied to
         /// translate the native path format returned by the system.</param>
         /// <returns>A string containing the full Win32 path to the executable image of the specified process.</returns>
-        private static FileInfo QueryProcessImageFileName(SafeHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
+        private static FileInfo QueryProcessImageFileName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
             return new(TranslateNtPathToWin32Path(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileName), ntPathLookupTable));
         }
@@ -677,7 +670,7 @@ namespace PSADT.ProcessManagement
         /// rights for the requested information.</param>
         /// <param name="processInfoClass">The type of process information to query, specifying how the image file name should be retrieved.</param>
         /// <returns>A string containing the image file name of the specified process.</returns>
-        private static string QueryProcessImageFileNameCommon(SafeHandle hProcess, PROCESSINFOCLASS processInfoClass)
+        private static string QueryProcessImageFileNameCommon(SafeProcessHandle hProcess, PROCESSINFOCLASS processInfoClass)
         {
             // Determine required buffer size.
             _ = NativeMethods.NtQueryInformationProcess(hProcess, processInfoClass, ProcessInformation: null, out uint requiredLength);

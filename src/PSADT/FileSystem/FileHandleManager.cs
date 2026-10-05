@@ -257,7 +257,7 @@ namespace PSADT.FileSystem
                     }
 
                     // Open the owning process with rights to duplicate handles and to read its image name.
-                    SafeFileHandle fileProcessHandle;
+                    SafeProcessHandle fileProcessHandle;
                     try
                     {
                         fileProcessHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, (uint)sysHandle.UniqueProcessId);
@@ -344,7 +344,7 @@ namespace PSADT.FileSystem
                             // every later load. Its routine reaches everything through baked-in addresses.
                             fileDupHandle.DangerousAddRef(ref fileDupHandleAddRef); objectBuffer.DangerousAddRef(ref objectBufferAddRef);
                             PatchStartRoutineBuffer(startRoutineBuffer, fileDupHandle.DangerousGetHandle(), objectBuffer.DangerousGetHandle(), objectBuffer.Length);
-                            _ = NativeMethods.NtCreateThreadEx(out SafeThreadHandle hThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, startRoutineBuffer, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
+                            _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, startRoutineBuffer, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
                             NTSTATUS res;
                             using (hThread)
                             {
@@ -431,7 +431,7 @@ namespace PSADT.FileSystem
             using SafeProcessHandle currentProcessHandle = NativeMethods.GetCurrentProcess();
             foreach (SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX handleEntry in handleEntries)
             {
-                using SafeFileHandle fileProcessHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, (uint)handleEntry.UniqueProcessId);
+                using SafeProcessHandle fileProcessHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, (uint)handleEntry.UniqueProcessId);
                 using SafeFileHandle fileOpenHandle = new((HANDLE)handleEntry.HandleValue, ownsHandle: false);
                 _ = NativeMethods.DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, out SafeFileHandle localHandle, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE);
                 using (localHandle)

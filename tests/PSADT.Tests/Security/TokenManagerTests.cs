@@ -88,17 +88,17 @@ namespace PSADT.Tests.Security
         public async Task TryGetUserPrimaryTokenAsync_ReportsRefusalButRaisesCallerErrorAsync(uint session)
         {
             RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), session, isLocalAdmin: null);
-            using (SafeFileHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(session).ConfigureAwait(true))
+            using (SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(session).ConfigureAwait(true))
             {
                 Assert.Null(token);
             }
-            using (SafeFileHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(user).ConfigureAwait(true))
+            using (SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(user).ConfigureAwait(true))
             {
                 Assert.Null(token);
             }
             ArgumentOutOfRangeException failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(static async () =>
             {
-                using SafeFileHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(5u, (ElevatedTokenType)99).ConfigureAwait(false);
+                using SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(5u, (ElevatedTokenType)99).ConfigureAwait(false);
             }).ConfigureAwait(true);
             Assert.Equal("elevatedTokenType", failure.ParamName);
         }
@@ -118,14 +118,14 @@ namespace PSADT.Tests.Security
             ElevatedTokenType elevation = (ElevatedTokenType)value;
             ArgumentOutOfRangeException sessionFailure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             {
-                using SafeFileHandle token = await TokenManager.GetUserPrimaryTokenAsync(session, elevation).ConfigureAwait(false);
+                using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(session, elevation).ConfigureAwait(false);
             });
             Assert.Equal("elevatedTokenType", sessionFailure.ParamName);
             Assert.Equal(elevation, sessionFailure.ActualValue);
             RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), session, isLocalAdmin: null);
             ArgumentOutOfRangeException userFailure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             {
-                using SafeFileHandle token = await TokenManager.GetUserPrimaryTokenAsync(user, elevation, uiAccess: true).ConfigureAwait(false);
+                using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(user, elevation, uiAccess: true).ConfigureAwait(false);
             });
             Assert.Equal("elevatedTokenType", userFailure.ParamName);
             Assert.Equal(elevation, userFailure.ActualValue);
@@ -139,7 +139,7 @@ namespace PSADT.Tests.Security
         public void GetCurrentProcessToken_OpensAUsableHandle()
         {
             // Act
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
 
             // Assert
             Assert.False(token.IsInvalid);
@@ -154,10 +154,10 @@ namespace PSADT.Tests.Security
         public void GetPrimaryToken_DuplicatesTheCurrentToken()
         {
             // Arrange
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
 
             // Act
-            using SafeFileHandle primary = TokenManager.GetPrimaryToken(token);
+            using SafeAccessTokenHandle primary = TokenManager.GetPrimaryToken(token);
 
             // Assert: a distinct handle, still describing the same account
             Assert.False(primary.IsInvalid);
@@ -173,7 +173,7 @@ namespace PSADT.Tests.Security
         public void GetPrimaryToken_RefusesATokenItMayNotDuplicate()
         {
             // Arrange: opened for reading only
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
 
             // Act & Assert
             _ = Assert.Throws<UnauthorizedAccessException>(() => TokenManager.GetPrimaryToken(token));
@@ -192,7 +192,7 @@ namespace PSADT.Tests.Security
         public void GetPrimaryToken_RefusesInterfaceAccessWithoutThePrivilege()
         {
             // Arrange
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
 
             // Act & Assert
             _ = Assert.Throws<UnauthorizedAccessException>(() => TokenManager.GetPrimaryToken(token, uiAccess: true));
@@ -213,10 +213,10 @@ namespace PSADT.Tests.Security
         public void GetHighestPrimaryToken_FallsBackWhenThereIsNoLinkedToken()
         {
             // Arrange
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
 
             // Act
-            using SafeFileHandle highest = TokenManager.GetHighestPrimaryToken(token);
+            using SafeAccessTokenHandle highest = TokenManager.GetHighestPrimaryToken(token);
 
             // Assert
             Assert.False(highest.IsInvalid);
@@ -242,8 +242,8 @@ namespace PSADT.Tests.Security
         public void GetLinkedToken_IsTheOtherHalfOfASplitToken()
         {
             // Arrange
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
-            SafeFileHandle? linked = null;
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            SafeAccessTokenHandle? linked = null;
             if (Record.Exception(() => linked = TokenManager.GetLinkedToken(token)) is not null)
             {
                 // This account's token was never split, so there is no other half to compare against.
@@ -268,8 +268,8 @@ namespace PSADT.Tests.Security
         public void GetLinkedPrimaryToken_ProducesAUsableTokenForTheSameAccount()
         {
             // Arrange
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
-            SafeFileHandle? primary = null;
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            SafeAccessTokenHandle? primary = null;
             if (Record.Exception(() => primary = TokenManager.GetLinkedPrimaryToken(token)) is not null)
             {
                 // This account's token was never split, which the fallback above covers instead.
@@ -299,14 +299,14 @@ namespace PSADT.Tests.Security
         {
             ArgumentOutOfRangeException sessionFailure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             {
-                using SafeFileHandle token = await TokenManager.GetUserPrimaryTokenAsync(session, elevation).ConfigureAwait(false);
+                using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(session, elevation).ConfigureAwait(false);
             });
             Assert.Equal("sessionId", sessionFailure.ParamName);
             Assert.Equal(session, sessionFailure.ActualValue);
             RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), session, isLocalAdmin: null);
             ArgumentOutOfRangeException userFailure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             {
-                using SafeFileHandle token = await TokenManager.GetUserPrimaryTokenAsync(user, elevation, uiAccess: true).ConfigureAwait(false);
+                using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(user, elevation, uiAccess: true).ConfigureAwait(false);
             });
             Assert.Equal("sessionId", userFailure.ParamName);
             Assert.Equal(session, userFailure.ActualValue);
@@ -324,12 +324,12 @@ namespace PSADT.Tests.Security
         {
             _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(static async () =>
             {
-                using SafeFileHandle token = await TokenManager.GetUserPrimaryTokenAsync(1).ConfigureAwait(false);
+                using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(1).ConfigureAwait(false);
             });
             RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), 1, isLocalAdmin: null);
             _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(async () =>
             {
-                using SafeFileHandle token = await TokenManager.GetUserPrimaryTokenAsync(user).ConfigureAwait(false);
+                using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(user).ConfigureAwait(false);
             });
         }
     }

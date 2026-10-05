@@ -163,7 +163,7 @@ namespace PSADT.ProcessManagement
                     {
                         throw new NotSupportedException("Cannot retrieve the necessary user token as no acquisition route is available in this execution context.");
                     }
-                    using SafeFileHandle hPrimaryToken = TokenManager.GetUserPrimaryTokenAsync(RunAsActiveUser).AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
+                    using SafeAccessTokenHandle hPrimaryToken = TokenManager.GetUserPrimaryTokenAsync(RunAsActiveUser).AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
                     _ = NativeMethods.CreateEnvironmentBlock(out SafeEnvironmentBlockHandle lpEnvironment, hPrimaryToken, InheritEnvironmentVariables);
                     using (lpEnvironment)
                     {

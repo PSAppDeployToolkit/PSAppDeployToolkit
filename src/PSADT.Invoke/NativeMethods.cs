@@ -28,7 +28,7 @@ namespace PSADT.Invoke
         /// <returns>An NTSTATUS code indicating the result of the operation. A value of 0 indicates success.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying NtQueryInformationProcess call fails. The exception's error code corresponds to the
         /// converted NTSTATUS value.</exception>
-        internal static int NtQueryInformationProcess(SafeHandle ProcessHandle, out PROCESS_BASIC_INFORMATION ProcessBasicInformation)
+        internal static int NtQueryInformationProcess(SafeProcessHandle ProcessHandle, out PROCESS_BASIC_INFORMATION ProcessBasicInformation)
         {
             uint ReturnLengthLocal = 0; NTSTATUS res;
             bool ProcessHandleAddRef = false;
@@ -64,13 +64,13 @@ namespace PSADT.Invoke
         /// <param name="bInheritHandle">A value that determines whether the returned handle can be inherited by child processes. Specify <see
         /// langword="true"/> to allow handle inheritance; otherwise, <see langword="false"/>.</param>
         /// <param name="dwProcessId">The identifier of the local process to open. This must be the process ID of an existing process.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the opened process handle. The caller is responsible for
+        /// <returns>A SafeProcessHandle representing the opened process handle. The caller is responsible for
         /// releasing the handle when it is no longer needed.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying OpenProcess system call fails. The exception's error code corresponds to the Win32 error code returned by the system.</exception>
-        internal static SafeFileHandle OpenProcess(PROCESS_ACCESS_RIGHTS dwDesiredAccess, in BOOL bInheritHandle, uint dwProcessId)
+        internal static SafeProcessHandle OpenProcess(PROCESS_ACCESS_RIGHTS dwDesiredAccess, in BOOL bInheritHandle, uint dwProcessId)
         {
-            SafeFileHandle res = Windows.Win32.PInvoke.OpenProcess_SafeHandle(dwDesiredAccess, bInheritHandle, dwProcessId);
-            return res.IsInvalid ? throw new Win32Exception() : res;
+            HANDLE res = Windows.Win32.PInvoke.OpenProcess(dwDesiredAccess, bInheritHandle, dwProcessId);
+            return res.IsNull ? throw new Win32Exception() : new SafeProcessHandle(res, ownsHandle: true);
         }
 
         /// <summary>
@@ -141,7 +141,7 @@ namespace PSADT.Invoke
         /// <param name="lpExitCode">When this method returns, contains the exit code of the process, or STILL_ACTIVE if it has not terminated.</param>
         /// <returns>true if the termination status was retrieved; otherwise, an exception is thrown.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying GetExitCodeProcess call fails. The exception's error code corresponds to the Win32 error code returned by the system.</exception>
-        internal static BOOL GetExitCodeProcess(SafeHandle hProcess, out uint lpExitCode)
+        internal static BOOL GetExitCodeProcess(SafeProcessHandle hProcess, out uint lpExitCode)
         {
             BOOL res = Windows.Win32.PInvoke.GetExitCodeProcess(hProcess, out lpExitCode);
             return !res ? throw new Win32Exception() : res;
@@ -157,7 +157,7 @@ namespace PSADT.Invoke
         /// <param name="lpUserTime">When this method returns, contains the amount of time that the process has executed in user mode.</param>
         /// <returns>true if the timing information was retrieved; otherwise, an exception is thrown.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying GetProcessTimes call fails. The exception's error code corresponds to the Win32 error code returned by the system.</exception>
-        internal static BOOL GetProcessTimes(SafeHandle hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME lpCreationTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpExitTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpKernelTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpUserTime)
+        internal static BOOL GetProcessTimes(SafeProcessHandle hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME lpCreationTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpExitTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpKernelTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpUserTime)
         {
             BOOL res = Windows.Win32.PInvoke.GetProcessTimes(hProcess, out lpCreationTime, out lpExitTime, out lpKernelTime, out lpUserTime);
             return !res ? throw new Win32Exception() : res;
@@ -174,7 +174,7 @@ namespace PSADT.Invoke
         /// <returns>true if the path was retrieved; otherwise, an exception is thrown.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="lpdwSize"/> is larger than <paramref name="lpExeName"/>.</exception>
         /// <exception cref="Win32Exception">Thrown if the underlying QueryFullProcessImageName call fails. The exception's error code corresponds to the Win32 error code returned by the system.</exception>
-        internal static BOOL QueryFullProcessImageName(SafeHandle hProcess, PROCESS_NAME_FORMAT dwFlags, char[] lpExeName, ref uint lpdwSize)
+        internal static BOOL QueryFullProcessImageName(SafeProcessHandle hProcess, PROCESS_NAME_FORMAT dwFlags, char[] lpExeName, ref uint lpdwSize)
         {
             if (lpdwSize > lpExeName.Length)
             {

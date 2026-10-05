@@ -130,7 +130,7 @@ namespace PSADT.ProcessManagement
             }
 
             // Get the main module base address and read the version resource from memory.
-            byte[] versionResource; using (SafeFileHandle processHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)process.Id))
+            byte[] versionResource; using (SafeProcessHandle processHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)process.Id))
             {
                 try
                 {
@@ -196,7 +196,7 @@ namespace PSADT.ProcessManagement
         /// <param name="processHandle">A handle to the process.</param>
         /// <returns>A <see cref="MODULEINFO"/> structure containing information about the main module.</returns>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the specified process has a different architecture.</exception>
-        private static MODULEINFO GetMainModuleInfo(SafeFileHandle processHandle)
+        private static MODULEINFO GetMainModuleInfo(SafeProcessHandle processHandle)
         {
             // A 32-bit caller can only enumerate the modules of a process with the same architecture.
             if (!Environment.Is64BitProcess)
@@ -225,7 +225,7 @@ namespace PSADT.ProcessManagement
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="BadImageFormatException">Thrown if the process does not have a valid PE header or resource directory.</exception>
         /// <exception cref="FileFormatException">Thrown if the process does not contain a valid RT_VERSION resource.</exception>
-        private static byte[] ReadVersionResource(SafeFileHandle processHandle, in MODULEINFO moduleInfo)
+        private static byte[] ReadVersionResource(SafeProcessHandle processHandle, in MODULEINFO moduleInfo)
         {
             // Read the DOS header to make sure we have a valid PE header.
             nint baseAddress; unsafe { baseAddress = (nint)moduleInfo.lpBaseOfDll; }
@@ -297,7 +297,7 @@ namespace PSADT.ProcessManagement
         /// <param name="baseAddress">The base address of the module in the process's memory.</param>
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="FileFormatException">Thrown if the process does not contain an RT_VERSION resource in its Level 1 data.</exception>
-        private static byte[] FindVersionResource(SafeFileHandle processHandle, nint resourceDirectoryAddress, nint baseAddress)
+        private static byte[] FindVersionResource(SafeProcessHandle processHandle, nint resourceDirectoryAddress, nint baseAddress)
         {
             // Read the resource directory
             int resourceDirSize = Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
@@ -332,7 +332,7 @@ namespace PSADT.ProcessManagement
         /// <param name="offsetToData">The offset to the version resource data.</param>
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="BadImageFormatException">Thrown if the process does not have a valid PE header or resource directory.</exception>
-        private static byte[] ReadVersionResourceData(SafeFileHandle processHandle, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
+        private static byte[] ReadVersionResourceData(SafeProcessHandle processHandle, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
         {
             // Navigate through the directory levels using a do/while loop.
             Span<byte> currentEntryBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY_ENTRY>()];

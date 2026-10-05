@@ -72,7 +72,7 @@ namespace PSADT.Interop
         /// operation fails, this value is set to an invalid handle.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns WIN32_ERROR.ERROR_SUCCESS if the key is
         /// opened successfully; otherwise, an error code is returned.</returns>
-        internal static WIN32_ERROR RegOpenKeyEx(SafeHandle hKey, string? lpSubKey, REG_OPEN_CREATE_OPTIONS ulOptions, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
+        internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_OPEN_CREATE_OPTIONS ulOptions, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey);
             if (lpSubKey is not null)
@@ -99,7 +99,7 @@ namespace PSADT.Interop
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the key is opened successfully; otherwise, returns a nonzero error
         /// code.</returns>
-        internal static WIN32_ERROR RegOpenKeyEx(SafeHandle hKey, string? lpSubKey, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
+        internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             return RegOpenKeyEx(hKey, lpSubKey, REG_OPEN_CREATE_OPTIONS.REG_OPTION_RESERVED, samDesired, out phkResult);
         }
@@ -127,7 +127,7 @@ namespace PSADT.Interop
         /// <param name="lpftLastWriteTime">When this method returns, contains the last write time of the key as a FILETIME structure.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the call succeeds;
         /// otherwise, an error code is returned.</returns>
-        internal static WIN32_ERROR RegQueryInfoKey(SafeHandle hKey, Span<char> lpClass, out uint lpcchClass, out uint lpcSubKeys, out uint lpcbMaxSubKeyLen, out uint lpcbMaxClassLen, out uint lpcValues, out uint lpcbMaxValueNameLen, out uint lpcbMaxValueLen, out uint lpcbSecurityDescriptor, out System.Runtime.InteropServices.ComTypes.FILETIME lpftLastWriteTime)
+        internal static WIN32_ERROR RegQueryInfoKey(SafeRegistryHandle hKey, Span<char> lpClass, out uint lpcchClass, out uint lpcSubKeys, out uint lpcbMaxSubKeyLen, out uint lpcbMaxClassLen, out uint lpcValues, out uint lpcbMaxValueNameLen, out uint lpcbMaxValueLen, out uint lpcbSecurityDescriptor, out System.Runtime.InteropServices.ComTypes.FILETIME lpftLastWriteTime)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey); lpcchClass = (uint)lpClass.Length;
             return PInvoke.RegQueryInfoKey(hKey, lpClass, ref lpcchClass, out lpcSubKeys, out lpcbMaxSubKeyLen, out lpcbMaxClassLen, out lpcValues, out lpcbMaxValueNameLen, out lpcbMaxValueLen, out lpcbSecurityDescriptor, out lpftLastWriteTime).ThrowOnFailure();
@@ -173,15 +173,17 @@ namespace PSADT.Interop
         /// <param name="TokenType">Specifies whether the new token is a primary token or an impersonation token.</param>
         /// <param name="phNewToken">When this method returns, contains a handle to the newly created access token.</param>
         /// <returns>true if the token was duplicated successfully; otherwise, false.</returns>
-        internal static BOOL DuplicateTokenEx(SafeHandle hExistingToken, TOKEN_ACCESS_MASK dwDesiredAccess, in SECURITY_ATTRIBUTES? lpTokenAttributes, SECURITY_IMPERSONATION_LEVEL ImpersonationLevel, TOKEN_TYPE TokenType, out SafeFileHandle phNewToken)
+        internal static BOOL DuplicateTokenEx(SafeAccessTokenHandle hExistingToken, TOKEN_ACCESS_MASK dwDesiredAccess, in SECURITY_ATTRIBUTES? lpTokenAttributes, SECURITY_IMPERSONATION_LEVEL ImpersonationLevel, TOKEN_TYPE TokenType, out SafeAccessTokenHandle phNewToken)
         {
             ArgumentException.ThrowIfNullOrInvalid(hExistingToken);
-            BOOL res = PInvoke.DuplicateTokenEx(hExistingToken, dwDesiredAccess, lpTokenAttributes, ImpersonationLevel, TokenType, out phNewToken);
+            BOOL res = PInvoke.DuplicateTokenEx(hExistingToken, dwDesiredAccess, lpTokenAttributes, ImpersonationLevel, TokenType, out SafeFileHandle phNewTokenLocal);
             if (!res)
             {
                 throw ExceptionUtilities.GetExceptionForLastWin32Error();
             }
-            InvalidOperationException.ThrowIfNullOrInvalid(phNewToken, "The returned token handle from 'DuplicateTokenEx()' is invalid.");
+            InvalidOperationException.ThrowIfNullOrInvalid(phNewTokenLocal, "The returned token handle from 'DuplicateTokenEx()' is invalid.");
+            phNewToken = new(phNewTokenLocal.DangerousGetHandle());
+            phNewTokenLocal.SetHandleAsInvalid();
             return res;
         }
 
@@ -198,15 +200,17 @@ namespace PSADT.Interop
         /// <param name="TokenHandle">When this method returns, contains a handle to the newly opened access token if the operation succeeds.</param>
         /// <returns>A value indicating whether the operation succeeded. Returns <see langword="true"/> if the access token was
         /// opened successfully; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL OpenProcessToken(SafeHandle ProcessHandle, TOKEN_ACCESS_MASK DesiredAccess, out SafeFileHandle TokenHandle)
+        internal static BOOL OpenProcessToken(SafeProcessHandle ProcessHandle, TOKEN_ACCESS_MASK DesiredAccess, out SafeAccessTokenHandle TokenHandle)
         {
             ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
-            BOOL res = PInvoke.OpenProcessToken(ProcessHandle, DesiredAccess, out TokenHandle);
+            BOOL res = PInvoke.OpenProcessToken(ProcessHandle, DesiredAccess, out SafeFileHandle TokenHandleLocal);
             if (!res)
             {
                 throw ExceptionUtilities.GetExceptionForLastWin32Error();
             }
-            InvalidOperationException.ThrowIfNullOrInvalid(TokenHandle, "The returned token handle from 'OpenProcessToken()' is invalid.");
+            InvalidOperationException.ThrowIfNullOrInvalid(TokenHandleLocal, "The returned token handle from 'OpenProcessToken()' is invalid.");
+            TokenHandle = new(TokenHandleLocal.DangerousGetHandle());
+            TokenHandleLocal.SetHandleAsInvalid();
             return res;
         }
 
@@ -229,7 +233,8 @@ namespace PSADT.Interop
         /// Retrieves information about the specified access token.
         /// </summary>
         /// <remarks>If the buffer specified by TokenInformation is too small, the method throws an
-        /// exception. The required buffer size is returned in ReturnLength.</remarks>
+        /// exception. An empty TokenInformation sizes the buffer instead: the call's ERROR_INSUFFICIENT_BUFFER is not
+        /// thrown, and the required size is returned in ReturnLength. Any other failure is thrown.</remarks>
         /// <param name="TokenHandle">A handle to the access token from which information is retrieved. This handle must have appropriate access
         /// rights for the requested information class.</param>
         /// <param name="TokenInformationClass">A value that specifies the type of information to retrieve about the token.</param>
@@ -238,7 +243,7 @@ namespace PSADT.Interop
         /// <param name="ReturnLength">When this method returns, contains the number of bytes returned in the TokenInformation buffer or, if the
         /// buffer is too small, the number of bytes required.</param>
         /// <returns>A value that is <see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL GetTokenInformation(SafeHandle TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, Span<byte> TokenInformation, out uint ReturnLength)
+        internal static BOOL GetTokenInformation(SafeAccessTokenHandle TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, Span<byte> TokenInformation, out uint ReturnLength)
         {
             ArgumentException.ThrowIfNullOrInvalid(TokenHandle);
             BOOL res;
@@ -249,9 +254,13 @@ namespace PSADT.Interop
                     res = PInvoke.GetTokenInformation(TokenHandle, TokenInformationClass, pTokenInformation, (uint)TokenInformation.Length, out ReturnLength);
                 }
             }
-            if (!res && TokenInformation.Length is not 0)
+            if (!res)
             {
-                throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (TokenInformation.Length is not 0 || lastWin32Error is not WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
             }
             InvalidOperationException.ThrowIfZero(ReturnLength, "The return length from 'GetTokenInformation()' is zero.");
             return res;
@@ -267,7 +276,7 @@ namespace PSADT.Interop
         /// <param name="TokenInformation">A read-only span of bytes containing the information to set. The structure and content depend on the
         /// specified TokenInformationClass.</param>
         /// <returns>A value indicating whether the operation succeeded. If the operation fails, an exception is thrown.</returns>
-        internal static BOOL SetTokenInformation(SafeHandle TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, ReadOnlySpan<byte> TokenInformation)
+        internal static BOOL SetTokenInformation(SafeAccessTokenHandle TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, ReadOnlySpan<byte> TokenInformation)
         {
             ArgumentException.ThrowIfNullOrInvalid(TokenHandle);
             BOOL res = PInvoke.SetTokenInformation(TokenHandle, TokenInformationClass, TokenInformation);
@@ -292,7 +301,7 @@ namespace PSADT.Interop
         /// <param name="ReturnLength">When this method returns, contains the number of bytes required to store the previous state of the token's
         /// privileges.</param>
         /// <returns>A value indicating whether the operation succeeded. If the function fails, an exception is thrown.</returns>
-        internal static BOOL AdjustTokenPrivileges(SafeHandle TokenHandle, BOOL DisableAllPrivileges, in TOKEN_PRIVILEGES NewState, Span<byte> PreviousState, out uint ReturnLength)
+        internal static BOOL AdjustTokenPrivileges(SafeAccessTokenHandle TokenHandle, BOOL DisableAllPrivileges, in TOKEN_PRIVILEGES NewState, Span<byte> PreviousState, out uint ReturnLength)
         {
             ArgumentException.ThrowIfNullOrInvalid(TokenHandle);
             BOOL res; PInvoke.SetLastError(WIN32_ERROR.NO_ERROR);
@@ -326,7 +335,7 @@ namespace PSADT.Interop
         /// <param name="NewState">A structure that specifies the privileges to enable or disable for the access token.</param>
         /// <returns>A value that indicates whether the function succeeds. Returns <see langword="true"/> if the operation is
         /// successful; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL AdjustTokenPrivileges(SafeHandle TokenHandle, in TOKEN_PRIVILEGES NewState)
+        internal static BOOL AdjustTokenPrivileges(SafeAccessTokenHandle TokenHandle, in TOKEN_PRIVILEGES NewState)
         {
             return AdjustTokenPrivileges(TokenHandle, DisableAllPrivileges: false, in NewState, PreviousState: null, out _);
         }
@@ -369,15 +378,16 @@ namespace PSADT.Interop
         /// <param name="lpCommandLine">The command line to be executed, including the application name if <paramref name="lpApplicationName"/> is
         /// null.</param>
         /// <param name="dwCreationFlags">Flags that control the creation of the process, such as whether it is created in a suspended state.</param>
-        /// <param name="lpEnvironment">A handle to the environment block for the new process. This handle must not be null, closed, or invalid.</param>
+        /// <param name="lpEnvironment">A handle to the environment block for the new process, or null for an environment Windows creates from
+        /// the profile of the token's user.</param>
         /// <param name="lpCurrentDirectory">The full path to the current directory for the new process. Can be null to use the current directory of the
         /// calling process.</param>
         /// <param name="lpStartupInfo">A structure containing startup information for the new process, such as window settings and standard
         /// handles.</param>
         /// <param name="lpProcessInformation">When the method returns, contains information about the newly created process and its primary thread.</param>
         /// <returns><see langword="true"/> if the process is successfully created; otherwise, <see langword="false"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="lpEnvironment"/> is null, closed, or invalid.</exception>
-        internal static BOOL CreateProcessWithToken(SafeHandle hToken, CREATE_PROCESS_LOGON_FLAGS dwLogonFlags, string lpApplicationName, ref Span<char> lpCommandLine, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="lpEnvironment"/> has been closed.</exception>
+        internal static BOOL CreateProcessWithToken(SafeAccessTokenHandle hToken, CREATE_PROCESS_LOGON_FLAGS dwLogonFlags, string lpApplicationName, ref Span<char> lpCommandLine, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
         {
             ArgumentException.ThrowIfNullOrInvalid(hToken);
             ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
@@ -424,7 +434,8 @@ namespace PSADT.Interop
         /// process. Specify <see langword="true"/> to inherit handles; otherwise, <see langword="false"/>.</param>
         /// <param name="dwCreationFlags">Flags that control the priority class and the creation of the process. This parameter can be a combination
         /// of PROCESS_CREATION_FLAGS values.</param>
-        /// <param name="lpEnvironment">A handle to the environment block for the new process. Must not be null or closed.</param>
+        /// <param name="lpEnvironment">A handle to the environment block for the new process. If null, the new process uses the environment of
+        /// the calling process.</param>
         /// <param name="lpCurrentDirectory">The full path to the current directory for the new process. If this parameter is null, the new process will
         /// have the same current drive and directory as the calling process.</param>
         /// <param name="lpStartupInfo">A reference to a STARTUPINFOW structure that specifies the window station, desktop, standard handles, and
@@ -433,8 +444,8 @@ namespace PSADT.Interop
         /// process and its primary thread.</param>
         /// <returns>A value indicating whether the process was created successfully. Returns <see langword="true"/> if the
         /// process was created; otherwise, <see langword="false"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="lpEnvironment"/> is null or closed.</exception>
-        internal static BOOL CreateProcessAsUser(SafeHandle hToken, string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="lpEnvironment"/> has been closed.</exception>
+        internal static BOOL CreateProcessAsUser(SafeAccessTokenHandle hToken, string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
         {
             ArgumentException.ThrowIfNullOrInvalid(hToken);
             ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
@@ -494,7 +505,7 @@ namespace PSADT.Interop
         /// <param name="lpProcessInformation">When this method returns, contains information about the newly created process and its primary thread.</param>
         /// <returns>true if the process is created successfully; otherwise, false.</returns>
         /// <exception cref="ArgumentException">Thrown if <paramref name="lpCommandLine"/> is not null-terminated.</exception>
-        internal static BOOL CreateProcessAsUser(SafeHandle hToken, string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOEXW lpStartupInfoEx, out PROCESS_INFORMATION lpProcessInformation)
+        internal static BOOL CreateProcessAsUser(SafeAccessTokenHandle hToken, string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOEXW lpStartupInfoEx, out PROCESS_INFORMATION lpProcessInformation)
         {
             ArgumentException.ThrowIfNullOrInvalid(hToken);
             ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
@@ -569,7 +580,7 @@ namespace PSADT.Interop
         /// <param name="dwDesiredAccess">The access rights to the service. This parameter specifies the access level required for the service.</param>
         /// <returns>A <see cref="CloseServiceHandleSafeHandle"/> that represents the handle to the opened service. The handle
         /// must be closed using the appropriate method when it is no longer needed.</returns>
-        internal static CloseServiceHandleSafeHandle OpenService(SafeHandle hSCManager, string lpServiceName, SERVICE_ACCESS_RIGHTS dwDesiredAccess)
+        internal static CloseServiceHandleSafeHandle OpenService(CloseServiceHandleSafeHandle hSCManager, string lpServiceName, SERVICE_ACCESS_RIGHTS dwDesiredAccess)
         {
             ArgumentException.ThrowIfNullOrInvalid(hSCManager);
             ArgumentException.ThrowIfNullOrWhiteSpace(lpServiceName);
@@ -589,7 +600,7 @@ namespace PSADT.Interop
         /// <param name="pcbBytesNeeded">When the method returns, contains the number of bytes needed to store all the status information, if the
         /// buffer is too small.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL QueryServiceStatusEx(SafeHandle hService, SC_STATUS_TYPE InfoLevel, Span<byte> lpBuffer, out uint pcbBytesNeeded)
+        internal static BOOL QueryServiceStatusEx(CloseServiceHandleSafeHandle hService, SC_STATUS_TYPE InfoLevel, Span<byte> lpBuffer, out uint pcbBytesNeeded)
         {
             ArgumentException.ThrowIfNullOrInvalid(hService);
             BOOL res = PInvoke.QueryServiceStatusEx(hService, InfoLevel, lpBuffer, out pcbBytesNeeded);
@@ -775,8 +786,8 @@ namespace PSADT.Interop
         /// Retrieves security information for a specified object, such as its owner, group, DACL, or SACL.
         /// </summary>
         /// <remarks>This method wraps the native <c language="csharp">GetNamedSecurityInfo</c> function and provides a
-        /// managed interface for retrieving security information. The caller is responsible for freeing any handles or
-        /// memory returned by this method to avoid resource leaks.</remarks>
+        /// managed interface for retrieving security information. The caller is responsible for freeing the security
+        /// descriptor returned by this method, which the other handles point into.</remarks>
         /// <param name="pObjectName">The name of the object for which to retrieve security information. This can be a file, registry key, or
         /// other securable object.</param>
         /// <param name="ObjectType">The type of the object specified by <paramref name="pObjectName"/>. This determines how the object name is
@@ -784,9 +795,9 @@ namespace PSADT.Interop
         /// <param name="SecurityInfo">A combination of flags that specify the type of security information to retrieve, such as owner, group,
         /// DACL, or SACL.</param>
         /// <param name="ppsidOwner">When the method returns, contains a handle to the security identifier (SID) of the object's owner. This
-        /// handle must be freed by the caller using the appropriate method.</param>
+        /// handle points into <paramref name="ppSecurityDescriptor"/> and is valid only while that is; it must not be freed itself.</param>
         /// <param name="ppsidGroup">When the method returns, contains a handle to the security identifier (SID) of the object's primary group.
-        /// This handle must be freed by the caller using the appropriate method.</param>
+        /// This handle points into <paramref name="ppSecurityDescriptor"/> and is valid only while that is; it must not be freed itself.</param>
         /// <param name="ppDacl">A pointer to a pointer that, when the method returns, contains the discretionary access control list (DACL)
         /// of the object. This value is null if the DACL is not requested or does not exist.</param>
         /// <param name="ppSacl">A pointer to a pointer that, when the method returns, contains the system access control list (SACL) of the
@@ -795,7 +806,7 @@ namespace PSADT.Interop
         /// responsible for freeing this memory.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation succeeds.</returns>
-        internal static WIN32_ERROR GetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, out SafeNoReleaseHandle? ppsidOwner, out SafeNoReleaseHandle? ppsidGroup, out LocalFreeSafeHandle? ppDacl, out LocalFreeSafeHandle? ppSacl, out LocalFreeSafeHandle ppSecurityDescriptor)
+        internal static WIN32_ERROR GetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, out LocalFreeSafeHandle? ppsidOwner, out LocalFreeSafeHandle? ppsidGroup, out LocalFreeSafeHandle? ppDacl, out LocalFreeSafeHandle? ppSacl, out LocalFreeSafeHandle ppSecurityDescriptor)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pObjectName);
             WIN32_ERROR res;
@@ -811,7 +822,7 @@ namespace PSADT.Interop
                 if (psidOwner != default)
                 {
                     InvalidOperationException.ThrowIfZeroOrInvalid((nint)psidOwner.Value, "Failed to retrieve a valid owner SID for the specified object.");
-                    ppsidOwner = new((nint)psidOwner.Value);
+                    ppsidOwner = new((nint)psidOwner.Value, ownsHandle: false);
                 }
                 else
                 {
@@ -820,7 +831,7 @@ namespace PSADT.Interop
                 if (pSidGroup != default)
                 {
                     InvalidOperationException.ThrowIfZeroOrInvalid((nint)pSidGroup.Value, "Failed to retrieve a valid group SID for the specified object.");
-                    ppsidGroup = new((nint)pSidGroup.Value);
+                    ppsidGroup = new((nint)pSidGroup.Value, ownsHandle: false);
                 }
                 else
                 {
@@ -871,9 +882,27 @@ namespace PSADT.Interop
         /// leave the SACL unchanged.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation succeeds.</returns>
-        internal static WIN32_ERROR SetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, SafeNoReleaseHandle? psidOwner, SafeNoReleaseHandle? psidGroup, LocalFreeSafeHandle? pDacl, LocalFreeSafeHandle? pSacl)
+        /// <exception cref="ObjectDisposedException">Thrown if a handle given has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if a handle given is invalid.</exception>
+        internal static WIN32_ERROR SetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, LocalFreeSafeHandle? psidOwner, LocalFreeSafeHandle? psidGroup, LocalFreeSafeHandle? pDacl, LocalFreeSafeHandle? pSacl)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pObjectName);
+            if (psidOwner is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(psidOwner);
+            }
+            if (psidGroup is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(psidGroup);
+            }
+            if (pDacl is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(pDacl);
+            }
+            if (pSacl is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(pSacl);
+            }
             bool psidOwnerAddRef = false;
             bool psidGroupAddRef = false;
             bool pDaclAddRef = false;
@@ -966,9 +995,27 @@ namespace PSADT.Interop
         /// <param name="Args">An optional pointer to additional arguments passed to the progress callback function.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation completes successfully.</returns>
-        internal static WIN32_ERROR TreeResetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, SafeNoReleaseHandle? pOwner, SafeNoReleaseHandle? pGroup, LocalFreeSafeHandle? pDacl, LocalFreeSafeHandle? pSacl, BOOL KeepExplicit, FN_PROGRESS? fnProgress = null, PROG_INVOKE_SETTING ProgressInvokeSetting = PROG_INVOKE_SETTING.ProgressInvokeNever, nint Args = 0)
+        /// <exception cref="ObjectDisposedException">Thrown if a handle given has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if a handle given is invalid.</exception>
+        internal static WIN32_ERROR TreeResetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, LocalFreeSafeHandle? pOwner, LocalFreeSafeHandle? pGroup, LocalFreeSafeHandle? pDacl, LocalFreeSafeHandle? pSacl, BOOL KeepExplicit, FN_PROGRESS? fnProgress = null, PROG_INVOKE_SETTING ProgressInvokeSetting = PROG_INVOKE_SETTING.ProgressInvokeNever, nint Args = 0)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pObjectName);
+            if (pOwner is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(pOwner);
+            }
+            if (pGroup is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(pGroup);
+            }
+            if (pDacl is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(pDacl);
+            }
+            if (pSacl is not null)
+            {
+                ArgumentException.ThrowIfNullOrInvalid(pSacl);
+            }
             bool pOwnerAddRef = false;
             bool pGroupAddRef = false;
             bool pDaclAddRef = false;
@@ -1076,9 +1123,9 @@ namespace PSADT.Interop
         /// authorization context. This parameter is passed uninitialized.</param>
         /// <returns><see langword="true"/> if the authorization context is successfully initialized; otherwise, <see
         /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the initialization fails due to a Win32 error, or if the resulting authorization context is
-        /// invalid.</exception>
-        private static BOOL AuthzInitializeContextFromSid(AUTHZ_CONTEXT_FLAGS Flags, SafeHandle UserSid, SafeHandle hAuthzResourceManager, long? pExpirationTime, in LUID Identifier, nint DynamicGroupArgs, out AuthzFreeContextSafeHandle phAuthzClientContext)
+        /// <exception cref="Win32Exception">Thrown if the initialization fails due to a Win32 error.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the resulting authorization context is invalid.</exception>
+        private static BOOL AuthzInitializeContextFromSid(AUTHZ_CONTEXT_FLAGS Flags, SafeHandle UserSid, AuthzFreeResourceManagerSafeHandle hAuthzResourceManager, long? pExpirationTime, in LUID Identifier, nint DynamicGroupArgs, out AuthzFreeContextSafeHandle phAuthzClientContext)
         {
             ArgumentException.ThrowIfNullOrInvalid(hAuthzResourceManager);
             ArgumentException.ThrowIfNullOrInvalid(UserSid);
@@ -1120,10 +1167,10 @@ namespace PSADT.Interop
         /// authorization context. This parameter is passed uninitialized.</param>
         /// <returns><see langword="true"/> if the authorization context is successfully initialized; otherwise, <see
         /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the initialization fails due to a Win32 error, or if the resulting authorization context is
-        /// invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the initialization fails due to a Win32 error.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the resulting authorization context is invalid.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
-        internal static BOOL AuthzInitializeContextFromSid(SafeHandle UserSid, SafeHandle hAuthzResourceManager, out AuthzFreeContextSafeHandle phAuthzClientContext)
+        internal static BOOL AuthzInitializeContextFromSid(SafeHandle UserSid, AuthzFreeResourceManagerSafeHandle hAuthzResourceManager, out AuthzFreeContextSafeHandle phAuthzClientContext)
         {
             return AuthzInitializeContextFromSid(0, UserSid, hAuthzResourceManager, pExpirationTime: null, default, default, out phAuthzClientContext);
         }
@@ -1146,8 +1193,9 @@ namespace PSADT.Interop
         /// authorization context. This handle must be released by the caller when no longer needed.</param>
         /// <returns><see langword="true"/> if the authorization context is successfully initialized; otherwise, <see
         /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the authorization context is initialized but the resulting handle is invalid.</exception>
-        private static BOOL AuthzInitializeContextFromToken(AUTHZ_CONTEXT_FLAGS Flags, SafeHandle TokenHandle, SafeHandle hAuthzResourceManager, long? pExpirationTime, in LUID Identifier, nint DynamicGroupArgs, out AuthzFreeContextSafeHandle phAuthzClientContext)
+        /// <exception cref="Win32Exception">Thrown if the initialization fails due to a Win32 error.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the authorization context is initialized but the resulting handle is invalid.</exception>
+        private static BOOL AuthzInitializeContextFromToken(AUTHZ_CONTEXT_FLAGS Flags, SafeAccessTokenHandle TokenHandle, AuthzFreeResourceManagerSafeHandle hAuthzResourceManager, long? pExpirationTime, in LUID Identifier, nint DynamicGroupArgs, out AuthzFreeContextSafeHandle phAuthzClientContext)
         {
             ArgumentException.ThrowIfNullOrInvalid(hAuthzResourceManager);
             ArgumentException.ThrowIfNullOrInvalid(TokenHandle);
@@ -1174,9 +1222,10 @@ namespace PSADT.Interop
         /// authorization context. This handle must be released by the caller when no longer needed.</param>
         /// <returns><see langword="true"/> if the authorization context is successfully initialized; otherwise, <see
         /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the authorization context is initialized but the resulting handle is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the initialization fails due to a Win32 error.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the authorization context is initialized but the resulting handle is invalid.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
-        internal static BOOL AuthzInitializeContextFromToken(SafeHandle TokenHandle, SafeHandle hAuthzResourceManager, out AuthzFreeContextSafeHandle phAuthzClientContext)
+        internal static BOOL AuthzInitializeContextFromToken(SafeAccessTokenHandle TokenHandle, AuthzFreeResourceManagerSafeHandle hAuthzResourceManager, out AuthzFreeContextSafeHandle phAuthzClientContext)
         {
             return AuthzInitializeContextFromToken(0, TokenHandle, hAuthzResourceManager, pExpirationTime: null, default, default, out phAuthzClientContext);
         }
@@ -1204,8 +1253,9 @@ namespace PSADT.Interop
         /// releasing this handle when it is no longer needed.</param>
         /// <returns><see langword="true"/> if the access check is successful and the results are valid; otherwise, <see
         /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the access check fails or if the results handle is invalid.</exception>
-        private static BOOL AuthzAccessCheck(AUTHZ_ACCESS_CHECK_FLAGS Flags, SafeHandle hAuthzClientContext, in AUTHZ_ACCESS_REQUEST pRequest, SafeHandle? hAuditEvent, LocalFreeSafeHandle pSecurityDescriptor, ReadOnlySpan<PSECURITY_DESCRIPTOR> OptionalSecurityDescriptorArray, ref AUTHZ_ACCESS_REPLY pReply, out AuthzFreeHandleSafeHandle phAccessCheckResults)
+        /// <exception cref="Win32Exception">Thrown if the access check fails.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the results handle is invalid.</exception>
+        private static BOOL AuthzAccessCheck(AUTHZ_ACCESS_CHECK_FLAGS Flags, AuthzFreeContextSafeHandle hAuthzClientContext, in AUTHZ_ACCESS_REQUEST pRequest, SafeHandle? hAuditEvent, LocalFreeSafeHandle pSecurityDescriptor, ReadOnlySpan<PSECURITY_DESCRIPTOR> OptionalSecurityDescriptorArray, ref AUTHZ_ACCESS_REPLY pReply, out AuthzFreeHandleSafeHandle phAccessCheckResults)
         {
             ArgumentException.ThrowIfNullOrInvalid(hAuthzClientContext);
             ArgumentException.ThrowIfNullOrInvalid(pSecurityDescriptor);
@@ -1251,9 +1301,10 @@ namespace PSADT.Interop
         /// releasing this handle when it is no longer needed.</param>
         /// <returns><see langword="true"/> if the access check is successful and the results are valid; otherwise, <see
         /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the access check fails or if the results handle is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the access check fails.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the results handle is invalid.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
-        internal static BOOL AuthzAccessCheck(SafeHandle hAuthzClientContext, in AUTHZ_ACCESS_REQUEST pRequest, LocalFreeSafeHandle pSecurityDescriptor, ref AUTHZ_ACCESS_REPLY pReply, out AuthzFreeHandleSafeHandle phAccessCheckResults)
+        internal static BOOL AuthzAccessCheck(AuthzFreeContextSafeHandle hAuthzClientContext, in AUTHZ_ACCESS_REQUEST pRequest, LocalFreeSafeHandle pSecurityDescriptor, ref AUTHZ_ACCESS_REPLY pReply, out AuthzFreeHandleSafeHandle phAccessCheckResults)
         {
             return AuthzAccessCheck(0, hAuthzClientContext, in pRequest, hAuditEvent: null, pSecurityDescriptor, OptionalSecurityDescriptorArray: null, ref pReply, out phAccessCheckResults);
         }
@@ -1297,7 +1348,7 @@ namespace PSADT.Interop
         /// cref="NTSTATUS.STATUS_SUCCESS"/> indicates success.</returns>
         /// <exception cref="Win32Exception">Thrown if the operation fails, wrapping the corresponding Windows error code.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the specified <paramref name="InformationClass"/> is not supported.</exception>
-        internal static NTSTATUS LsaQueryInformationPolicy(SafeHandle PolicyHandle, POLICY_INFORMATION_CLASS InformationClass, out SafeLsaFreeMemoryHandle Buffer)
+        internal static NTSTATUS LsaQueryInformationPolicy(LsaCloseSafeHandle PolicyHandle, POLICY_INFORMATION_CLASS InformationClass, out SafeLsaFreeMemoryHandle Buffer)
         {
             if (!PolicyInfoClassSizes.TryGetValue(InformationClass, out int bufferLength))
             {
@@ -1387,12 +1438,24 @@ namespace PSADT.Interop
         /// <summary>
         /// Determines whether a token contains restricting SIDs.
         /// </summary>
+        /// <remarks>A token without restricting SIDs is not a failure; an exception is thrown only when the call itself fails,
+        /// as it does for a token opened without TOKEN_QUERY.</remarks>
         /// <param name="TokenHandle">The token to inspect.</param>
         /// <returns>The native <see cref="BOOL"/> indicating whether restricting SIDs are present.</returns>
-        internal static BOOL IsTokenRestricted(SafeHandle TokenHandle)
+        internal static BOOL IsTokenRestricted(SafeAccessTokenHandle TokenHandle)
         {
             ArgumentException.ThrowIfNullOrInvalid(TokenHandle);
-            return PInvoke.IsTokenRestricted(TokenHandle);
+            // Microsoft documents the error only for failures; a token without restricting SIDs leaves it alone (measured), so it is cleared first.
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); BOOL res = PInvoke.IsTokenRestricted(TokenHandle);
+            if (!res)
+            {
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.NO_ERROR)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
+            }
+            return res;
         }
 
         /// <summary>
@@ -1463,7 +1526,7 @@ namespace PSADT.Interop
         /// loading the module with a method such as LoadLibrary. Cannot be null.</param>
         /// <param name="lpProcName">The name of the function or variable to retrieve, or the ordinal value as a string. Cannot be null or empty.</param>
         /// <returns>A FARPROC representing the address of the specified function or variable.</returns>
-        internal static FARPROC GetProcAddress(SafeHandle hModule, string lpProcName)
+        internal static FARPROC GetProcAddress(FreeLibrarySafeHandle hModule, string lpProcName)
         {
             ArgumentException.ThrowIfNullOrInvalid(hModule);
             ArgumentException.ThrowIfNullOrWhiteSpace(lpProcName);
@@ -1618,7 +1681,7 @@ namespace PSADT.Interop
         /// existing port.</param>
         /// <returns>A SafeFileHandle representing the I/O completion port. The handle is valid and must be released by the
         /// caller.</returns>
-        private static SafeFileHandle CreateIoCompletionPort(SafeHandle FileHandle, SafeHandle? ExistingCompletionPort, nuint CompletionKey, uint NumberOfConcurrentThreads)
+        private static SafeFileHandle CreateIoCompletionPort(SafeFileHandle FileHandle, SafeFileHandle? ExistingCompletionPort, nuint CompletionKey, uint NumberOfConcurrentThreads)
         {
             ArgumentException.ThrowIfNullOrClosed(FileHandle);
             if (ExistingCompletionPort is not null)
@@ -1678,7 +1741,7 @@ namespace PSADT.Interop
         /// depend on the value of the JobObjectInformationClass parameter.</param>
         /// <param name="cbJobObjectInformationLength">The size, in bytes, of the information buffer pointed to by lpJobObjectInformation.</param>
         /// <returns>true if the information was set successfully; otherwise, false.</returns>
-        private static BOOL SetInformationJobObject(SafeHandle hJob, JOBOBJECTINFOCLASS JobObjectInformationClass, nint lpJobObjectInformation, uint cbJobObjectInformationLength)
+        private static BOOL SetInformationJobObject(SafeFileHandle hJob, JOBOBJECTINFOCLASS JobObjectInformationClass, nint lpJobObjectInformation, uint cbJobObjectInformationLength)
         {
             ArgumentException.ThrowIfNullOrInvalid(hJob);
             bool hJobAddRef = false;
@@ -1711,7 +1774,7 @@ namespace PSADT.Interop
         /// <param name="lpJobObjectInformation">A structure that specifies the completion port and completion key to associate with the job object.</param>
         /// <returns>A nonzero value if the function succeeds; otherwise, zero. To get extended error information, call
         /// GetLastError.</returns>
-        internal static BOOL SetInformationJobObject(SafeHandle hJob, in JOBOBJECT_ASSOCIATE_COMPLETION_PORT lpJobObjectInformation)
+        internal static BOOL SetInformationJobObject(SafeFileHandle hJob, in JOBOBJECT_ASSOCIATE_COMPLETION_PORT lpJobObjectInformation)
         {
             unsafe
             {
@@ -1731,7 +1794,7 @@ namespace PSADT.Interop
         /// <param name="hJob">A handle to the job object to be updated. This handle must have the JOB_OBJECT_SET_ATTRIBUTES access right.</param>
         /// <param name="lpJobObjectInformation">A structure that contains the extended limit information to set for the job object.</param>
         /// <returns>A nonzero value if the function succeeds; otherwise, zero.</returns>
-        internal static BOOL SetInformationJobObject(SafeHandle hJob, in JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpJobObjectInformation)
+        internal static BOOL SetInformationJobObject(SafeFileHandle hJob, in JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpJobObjectInformation)
         {
             unsafe
             {
@@ -1888,7 +1951,7 @@ namespace PSADT.Interop
         /// PROCESS_TERMINATE access rights and must not be null.</param>
         /// <returns>A value indicating whether the process was successfully assigned to the job object. Returns <see
         /// langword="true"/> if the operation succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL AssignProcessToJobObject(SafeHandle hJob, SafeHandle hProcess)
+        internal static BOOL AssignProcessToJobObject(SafeFileHandle hJob, SafeProcessHandle hProcess)
         {
             ArgumentException.ThrowIfNullOrInvalid(hJob);
             ArgumentException.ThrowIfNullOrClosed(hProcess);
@@ -1902,7 +1965,7 @@ namespace PSADT.Interop
         /// <param name="hThread">A handle to the thread to be resumed. The handle must have the THREAD_SUSPEND_RESUME access right and must
         /// not be closed or invalid.</param>
         /// <returns>The thread's previous suspend count. If the return value is zero, the thread was not previously suspended.</returns>
-        internal static uint ResumeThread(SafeHandle hThread)
+        internal static uint ResumeThread(SafeWaitHandle hThread)
         {
             ArgumentException.ThrowIfNullOrInvalid(hThread);
             uint res = PInvoke.ResumeThread(hThread);
@@ -1923,7 +1986,7 @@ namespace PSADT.Interop
         /// operation was started.</param>
         /// <param name="dwMilliseconds">The number of milliseconds to wait for a completion packet. Specify INFINITE to wait indefinitely.</param>
         /// <returns>true if a completion packet was successfully dequeued; otherwise, false.</returns>
-        internal static BOOL GetQueuedCompletionStatus(SafeHandle CompletionPort, out uint lpCompletionCode, out nuint lpCompletionKey, out nuint lpOverlapped, uint dwMilliseconds)
+        internal static BOOL GetQueuedCompletionStatus(SafeFileHandle CompletionPort, out uint lpCompletionCode, out nuint lpCompletionKey, out nuint lpOverlapped, uint dwMilliseconds)
         {
             ArgumentException.ThrowIfNullOrClosed(CompletionPort);
             BOOL res;
@@ -1946,7 +2009,7 @@ namespace PSADT.Interop
         /// <param name="lpExitCode">When this method returns, contains the exit code of the specified process if the function succeeds.</param>
         /// <returns>A value indicating whether the exit code was successfully retrieved. Returns <see langword="true"/> if
         /// successful; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL GetExitCodeProcess(SafeHandle hProcess, out uint lpExitCode)
+        internal static BOOL GetExitCodeProcess(SafeProcessHandle hProcess, out uint lpExitCode)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             BOOL res = PInvoke.GetExitCodeProcess(hProcess, out lpExitCode);
@@ -1954,15 +2017,15 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Terminates all processes associated with the specified job object and closes the job object handle.
+        /// Terminates all processes associated with the specified job object.
         /// </summary>
-        /// <remarks>After termination, the job object handle is closed and cannot be used in subsequent
-        /// operations. This method throws an exception if the termination fails.</remarks>
+        /// <remarks>The job object handle stays open, for the caller to close. This method throws an exception if the
+        /// termination fails.</remarks>
         /// <param name="hJob">A handle to the job object to terminate. This handle must have the JOB_OBJECT_TERMINATE access right and
         /// must not be null.</param>
         /// <param name="uExitCode">The exit code to be used by all processes and threads in the job object.</param>
         /// <returns>true if the job object and all associated processes were terminated successfully; otherwise, false.</returns>
-        internal static BOOL TerminateJobObject(SafeHandle hJob, uint uExitCode)
+        internal static BOOL TerminateJobObject(SafeFileHandle hJob, uint uExitCode)
         {
             ArgumentException.ThrowIfNullOrInvalid(hJob);
             BOOL res = PInvoke.TerminateJobObject(hJob, uExitCode);
@@ -1976,7 +2039,7 @@ namespace PSADT.Interop
         /// must not be closed.</param>
         /// <param name="uExitCode">The exit code to be used by the process and threads terminated as a result of this call.</param>
         /// <returns>true if the process was terminated successfully; otherwise, false.</returns>
-        internal static BOOL TerminateProcess(SafeHandle hProcess, uint uExitCode)
+        internal static BOOL TerminateProcess(SafeProcessHandle hProcess, uint uExitCode)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             BOOL res = PInvoke.TerminateProcess(hProcess, uExitCode);
@@ -2001,7 +2064,7 @@ namespace PSADT.Interop
         /// <param name="Process">A safe handle to the process whose identifier is to be retrieved. The handle must have the
         /// PROCESS_QUERY_INFORMATION or PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
         /// <returns>The process identifier (PID) associated with the specified process handle.</returns>
-        internal static uint GetProcessId(SafeHandle Process)
+        internal static uint GetProcessId(SafeProcessHandle Process)
         {
             ArgumentException.ThrowIfNullOrClosed(Process);
             uint res = PInvoke.GetProcessId(Process);
@@ -2018,7 +2081,7 @@ namespace PSADT.Interop
         /// <param name="lpKernelTime">When this method returns, contains the amount of time that the process has executed in kernel mode.</param>
         /// <param name="lpUserTime">When this method returns, contains the amount of time that the process has executed in user mode.</param>
         /// <returns><see langword="true"/> if the timing information was retrieved; otherwise, an exception is thrown.</returns>
-        internal static BOOL GetProcessTimes(SafeHandle hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME lpCreationTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpExitTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpKernelTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpUserTime)
+        internal static BOOL GetProcessTimes(SafeProcessHandle hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME lpCreationTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpExitTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpKernelTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpUserTime)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             BOOL res = PInvoke.GetProcessTimes(hProcess, out lpCreationTime, out lpExitTime, out lpKernelTime, out lpUserTime);
@@ -2046,7 +2109,7 @@ namespace PSADT.Interop
         /// DUPLICATE_HANDLE_OPTIONS flags.</param>
         /// <returns>A value that is <see langword="true"/> if the handle was duplicated successfully; otherwise, <see
         /// langword="false"/>.</returns>
-        internal static BOOL DuplicateHandle(SafeHandle hSourceProcessHandle, SafeHandle hSourceHandle, SafeHandle hTargetProcessHandle, out SafeFileHandle lpTargetHandle, PROCESS_ACCESS_RIGHTS dwDesiredAccess, BOOL bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions)
+        internal static BOOL DuplicateHandle(SafeProcessHandle hSourceProcessHandle, SafeHandle hSourceHandle, SafeProcessHandle hTargetProcessHandle, out SafeFileHandle lpTargetHandle, PROCESS_ACCESS_RIGHTS dwDesiredAccess, BOOL bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions)
         {
             ArgumentException.ThrowIfNullOrClosed(hSourceProcessHandle); ArgumentException.ThrowIfNullOrInvalid(hSourceHandle); ArgumentException.ThrowIfNullOrClosed(hTargetProcessHandle);
             BOOL res = PInvoke.DuplicateHandle(hSourceProcessHandle, hSourceHandle, hTargetProcessHandle, out lpTargetHandle, (uint)dwDesiredAccess, bInheritHandle, dwOptions);
@@ -2069,12 +2132,12 @@ namespace PSADT.Interop
         /// <param name="bInheritHandle">A value that determines whether the returned handle can be inherited by child processes. Specify <see
         /// langword="true"/> to allow handle inheritance; otherwise, <see langword="false"/>.</param>
         /// <param name="dwProcessId">The identifier of the local process to open. This must be the process ID of an existing process.</param>
-        /// <returns>A <see cref="SafeFileHandle"/> representing the opened process handle. The caller is responsible for
+        /// <returns>A SafeProcessHandle representing the opened process handle. The caller is responsible for
         /// releasing the handle when it is no longer needed.</returns>
-        internal static SafeFileHandle OpenProcess(PROCESS_ACCESS_RIGHTS dwDesiredAccess, BOOL bInheritHandle, uint dwProcessId)
+        internal static SafeProcessHandle OpenProcess(PROCESS_ACCESS_RIGHTS dwDesiredAccess, BOOL bInheritHandle, uint dwProcessId)
         {
-            SafeFileHandle res = PInvoke.OpenProcess_SafeHandle(dwDesiredAccess, bInheritHandle, dwProcessId);
-            return res.IsInvalid ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            HANDLE res = PInvoke.OpenProcess(dwDesiredAccess, bInheritHandle, dwProcessId);
+            return res.IsNull ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : new(res, ownsHandle: true);
         }
 
         /// <summary>
@@ -2104,7 +2167,7 @@ namespace PSADT.Interop
         /// or THREAD_QUERY_LIMITED_INFORMATION access right.</param>
         /// <param name="lpExitCode">When this method returns, contains the exit code of the specified thread if the function succeeds.</param>
         /// <returns>true if the exit code was successfully retrieved; otherwise, false.</returns>
-        internal static BOOL GetExitCodeThread(SafeHandle hThread, out uint lpExitCode)
+        internal static BOOL GetExitCodeThread(SafeWaitHandle hThread, out uint lpExitCode)
         {
             ArgumentException.ThrowIfNullOrInvalid(hThread);
             BOOL res = PInvoke.GetExitCodeThread(hThread, out lpExitCode);
@@ -2197,7 +2260,7 @@ namespace PSADT.Interop
         /// <param name="Result">When this method returns, contains a <see langword="true"/> if the process is in the specified job;
         /// otherwise, <see langword="false"/>.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        private static BOOL IsProcessInJob(SafeHandle ProcessHandle, SafeHandle? JobHandle, out BOOL Result)
+        private static BOOL IsProcessInJob(SafeProcessHandle ProcessHandle, SafeFileHandle? JobHandle, out BOOL Result)
         {
             ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
             if (JobHandle is not null)
@@ -2216,7 +2279,7 @@ namespace PSADT.Interop
         /// <param name="Result">When this method returns, contains a <see langword="true"/> if the process is in the specified job;
         /// otherwise, <see langword="false"/>.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL IsProcessInJob(SafeHandle ProcessHandle, out BOOL Result)
+        internal static BOOL IsProcessInJob(SafeProcessHandle ProcessHandle, out BOOL Result)
         {
             return IsProcessInJob(ProcessHandle, JobHandle: null, out Result);
         }
@@ -2230,7 +2293,7 @@ namespace PSADT.Interop
         /// <c language="csharp">IMAGE_FILE_MACHINE_UNKNOWN</c> if it is not running under WOW64.</param>
         /// <param name="pNativeMachine">When this method returns, contains the native architecture of the system.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL IsWow64Process2(SafeHandle hProcess, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE pProcessMachine, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE pNativeMachine)
+        internal static BOOL IsWow64Process2(SafeProcessHandle hProcess, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE pProcessMachine, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE pNativeMachine)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             BOOL res = PInvoke.IsWow64Process2(hProcess, out pProcessMachine, out pNativeMachine);
@@ -2250,7 +2313,7 @@ namespace PSADT.Interop
         /// <param name="lpReturnLength">When this method returns, contains the size of the data returned in the <paramref
         /// name="lpJobObjectInformation"/> buffer, in bytes.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        private static BOOL QueryInformationJobObject(SafeHandle? hJob, JOBOBJECTINFOCLASS JobObjectInformationClass, Span<byte> lpJobObjectInformation, out uint lpReturnLength)
+        private static BOOL QueryInformationJobObject(SafeFileHandle? hJob, JOBOBJECTINFOCLASS JobObjectInformationClass, Span<byte> lpJobObjectInformation, out uint lpReturnLength)
         {
             if (hJob is not null)
             {
@@ -2286,16 +2349,16 @@ namespace PSADT.Interop
         /// Reads data from an area of memory in a specified process. The process is identified by a handle.
         /// </summary>
         /// <remarks>This method wraps the PInvoke call to ReadProcessMemory and throws an exception if
-        /// the operation fails. Ensure that the buffer is large enough to hold the data being read to avoid an <see
-        /// cref="OverflowException"/>.</remarks>
+        /// the operation fails, including when only part of the memory could be read.</remarks>
         /// <param name="hProcess">A handle to the process with memory that is being read. The handle must have PROCESS_VM_READ access.</param>
         /// <param name="lpBaseAddress">A pointer to the base address in the specified process from which to read.</param>
         /// <param name="lpBuffer">A pointer to a buffer that receives the contents from the address space of the specified process.</param>
         /// <param name="lpNumberOfBytesRead">A pointer to a variable that receives the number of bytes transferred into the specified buffer. This
         /// parameter can be null.</param>
         /// <returns>A <see cref="BOOL"/> indicating whether the operation succeeded.</returns>
-        /// <exception cref="OverflowException">Thrown if the buffer was too small and the value was truncated.</exception>
-        internal static BOOL ReadProcessMemory(SafeHandle hProcess, nint lpBaseAddress, Span<byte> lpBuffer, out nuint lpNumberOfBytesRead)
+        /// <exception cref="Win32Exception">Thrown if the memory could not be read, as when only part of it could be.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the call reports that nothing was read.</exception>
+        internal static BOOL ReadProcessMemory(SafeProcessHandle hProcess, nint lpBaseAddress, Span<byte> lpBuffer, out nuint lpNumberOfBytesRead)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             BOOL res;
@@ -2344,7 +2407,7 @@ namespace PSADT.Interop
         /// <param name="lpOverlapped">A reference to a NativeOverlapped structure to be associated with the completion packet, or the default
         /// value if no overlapped structure is required.</param>
         /// <returns>true if the operation succeeds; otherwise, false.</returns>
-        internal static BOOL PostQueuedCompletionStatus(SafeHandle CompletionPort, uint dwNumberOfBytesTransferred, nuint dwCompletionKey, in NativeOverlapped lpOverlapped = default)
+        internal static BOOL PostQueuedCompletionStatus(SafeFileHandle CompletionPort, uint dwNumberOfBytesTransferred, nuint dwCompletionKey, in NativeOverlapped lpOverlapped = default)
         {
             ArgumentException.ThrowIfNullOrInvalid(CompletionPort);
             unsafe
@@ -2396,7 +2459,7 @@ namespace PSADT.Interop
         /// <param name="lpFileInformation">A read-only span of bytes containing the information to set, laid out as the specified
         /// FileInformationClass requires.</param>
         /// <returns>A value indicating whether the operation succeeded. If the operation fails, an exception is thrown.</returns>
-        internal static BOOL SetFileInformationByHandle(SafeHandle hFile, FILE_INFO_BY_HANDLE_CLASS FileInformationClass, ReadOnlySpan<byte> lpFileInformation)
+        internal static BOOL SetFileInformationByHandle(SafeFileHandle hFile, FILE_INFO_BY_HANDLE_CLASS FileInformationClass, ReadOnlySpan<byte> lpFileInformation)
         {
             ArgumentException.ThrowIfNullOrInvalid(hFile);
             BOOL res = PInvoke.SetFileInformationByHandle(hFile, FileInformationClass, lpFileInformation);
@@ -2470,7 +2533,7 @@ namespace PSADT.Interop
         /// <param name="hFile">A safe handle to the file or device whose type is to be determined. The handle must be valid and open.</param>
         /// <returns>A value of the FILE_TYPE enumeration that indicates the type of the specified handle. Returns
         /// FILE_TYPE.FILE_TYPE_UNKNOWN if the type cannot be determined and no error occurred.</returns>
-        internal static FILE_TYPE GetFileType(SafeHandle hFile)
+        internal static FILE_TYPE GetFileType(SafeFileHandle hFile)
         {
             ArgumentException.ThrowIfNullOrInvalid(hFile);
             FILE_TYPE res = PInvoke.GetFileType(hFile);
@@ -2499,7 +2562,7 @@ namespace PSADT.Interop
         /// <param name="lpdwSize">When this method returns, contains the number of characters written to lpExeName, not including the null
         /// terminator.</param>
         /// <returns>A nonzero value if the function succeeds; otherwise, an exception is thrown.</returns>
-        internal static BOOL QueryFullProcessImageName(SafeHandle hProcess, PROCESS_NAME_FORMAT dwFlags, Span<char> lpExeName, out uint lpdwSize)
+        internal static BOOL QueryFullProcessImageName(SafeProcessHandle hProcess, PROCESS_NAME_FORMAT dwFlags, Span<char> lpExeName, out uint lpdwSize)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess); lpdwSize = (uint)lpExeName.Length;
             BOOL res = PInvoke.QueryFullProcessImageName(hProcess, dwFlags, lpExeName, ref lpdwSize);
@@ -2591,7 +2654,7 @@ namespace PSADT.Interop
         /// with the appropriate method when no longer needed.</param>
         /// <returns>A value of the WIN32_ERROR enumeration that indicates the result of the operation. Returns
         /// WIN32_ERROR.SUCCESS if the operation succeeds; otherwise, returns an error code.</returns>
-        internal static WIN32_ERROR MsiGetSummaryInformation(SafeHandle hDatabase, out MsiCloseHandleSafeHandle phSummaryInfo)
+        internal static WIN32_ERROR MsiGetSummaryInformation(MsiCloseHandleSafeHandle hDatabase, out MsiCloseHandleSafeHandle phSummaryInfo)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); MSIHANDLE phSummaryInfoLocal = default;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiGetSummaryInformation(hDatabase, szDatabasePath: null, 0, ref phSummaryInfoLocal)).ThrowOnFailure();
@@ -2619,7 +2682,7 @@ namespace PSADT.Interop
         /// size if szValueBuf is too small.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the property was
         /// retrieved successfully; otherwise, returns an error code.</returns>
-        internal static WIN32_ERROR MsiSummaryInfoGetProperty(SafeHandle hSummaryInfo, MSI_PROPERTY_ID uiProperty, out VARENUM puiDataType, out int piValue, out System.Runtime.InteropServices.ComTypes.FILETIME pftValue, Span<char> szValueBuf, out uint pcchValueBuf)
+        internal static WIN32_ERROR MsiSummaryInfoGetProperty(MsiCloseHandleSafeHandle hSummaryInfo, MSI_PROPERTY_ID uiProperty, out VARENUM puiDataType, out int piValue, out System.Runtime.InteropServices.ComTypes.FILETIME pftValue, Span<char> szValueBuf, out uint pcchValueBuf)
         {
             ArgumentException.ThrowIfNullOrInvalid(hSummaryInfo); pcchValueBuf = (uint)szValueBuf.Length;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiSummaryInfoGetProperty(hSummaryInfo, (uint)uiProperty, out uint puiDataTypeLocal, out piValue, out pftValue, szValueBuf, ref pcchValueBuf)).ThrowOnFailure();
@@ -2780,7 +2843,7 @@ namespace PSADT.Interop
         /// the Windows native thread creation API. The caller is responsible for ensuring that all parameters,
         /// especially handles and memory addresses, are valid and appropriate for the target process. Improper use may
         /// result in process instability or security risks.</remarks>
-        /// <param name="ThreadHandle">When this method returns, contains a SafeThreadHandle representing the newly created thread. This parameter
+        /// <param name="ThreadHandle">When this method returns, contains a SafeWaitHandle representing the newly created thread. This parameter
         /// is passed uninitialized.</param>
         /// <param name="DesiredAccess">The access rights requested for the new thread. Specify a combination of THREAD_ACCESS_RIGHTS flags that
         /// determine the permitted operations on the thread.</param>
@@ -2800,10 +2863,11 @@ namespace PSADT.Interop
         /// code specifies the error.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null or closed, or if StartRoutine is null, closed, or invalid.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
-        internal static NTSTATUS NtCreateThreadEx(out SafeThreadHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, SafeProcessHandle ProcessHandle, SafeVirtualAllocHandle StartRoutine, nint? Argument = null, THREAD_CREATE_FLAGS CreateFlags = 0, uint ZeroBits = 0, uint StackSize = 0, uint MaximumStackSize = 0)
+        internal static NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, SafeProcessHandle ProcessHandle, SafeVirtualAllocHandle StartRoutine, nint? Argument = null, THREAD_CREATE_FLAGS CreateFlags = 0, nuint ZeroBits = 0, nuint StackSize = 0, nuint MaximumStackSize = 0)
         {
+            // ZeroBits and the two stack sizes are SIZE_T, so pointer-sized.
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern NTSTATUS NtCreateThreadEx(out nint ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, nint ProcessHandle, nint StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, uint ZeroBits, uint StackSize, uint MaximumStackSize, nint AttributeList);
+            static extern NTSTATUS NtCreateThreadEx(out nint ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, nint ProcessHandle, nint StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, nuint ZeroBits, nuint StackSize, nuint MaximumStackSize, nint AttributeList);
             ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
             ArgumentException.ThrowIfNullOrInvalid(StartRoutine);
             bool ProcessHandleAddRef = false;
@@ -2842,7 +2906,7 @@ namespace PSADT.Interop
         /// <returns>An NTSTATUS value indicating the result of the operation. Returns STATUS_SUCCESS if the thread was
         /// terminated successfully; otherwise, returns an error code.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ThreadHandle is null or has already been closed.</exception>
-        internal static NTSTATUS NtTerminateThread(SafeThreadHandle ThreadHandle, NTSTATUS ExitStatus)
+        internal static NTSTATUS NtTerminateThread(SafeWaitHandle ThreadHandle, NTSTATUS ExitStatus)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern NTSTATUS NtTerminateThread(nint ThreadHandle, NTSTATUS ExitStatus);
@@ -2875,7 +2939,7 @@ namespace PSADT.Interop
         /// <returns>An NTSTATUS value indicating the result of the operation. Returns STATUS_SUCCESS if the process was
         /// resumed; otherwise, returns an error code.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null or has already been closed.</exception>
-        internal static NTSTATUS NtResumeProcess(SafeHandle ProcessHandle)
+        internal static NTSTATUS NtResumeProcess(SafeProcessHandle ProcessHandle)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern NTSTATUS NtResumeProcess(nint ProcessHandle);
@@ -2940,7 +3004,7 @@ namespace PSADT.Interop
         /// <returns>An NTSTATUS code that indicates the result of the operation. STATUS_SUCCESS indicates success;
         /// STATUS_INFO_LENGTH_MISMATCH indicates that the buffer was too small.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null, closed, or invalid, or if ProcessInformation is empty.</exception>
-        internal static NTSTATUS NtQueryInformationProcess(SafeHandle ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, Span<byte> ProcessInformation, out uint ReturnLength)
+        internal static NTSTATUS NtQueryInformationProcess(SafeProcessHandle ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, Span<byte> ProcessInformation, out uint ReturnLength)
         {
             ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
             bool ProcessHandleAddRef = false;
@@ -2983,7 +3047,7 @@ namespace PSADT.Interop
         /// <param name="lpcbNeeded">When this method returns, contains the number of bytes required to store all module handles in the lphModule
         /// buffer.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL EnumProcessModules(SafeHandle hProcess, Span<byte> lphModule, out uint lpcbNeeded)
+        internal static BOOL EnumProcessModules(SafeProcessHandle hProcess, Span<byte> lphModule, out uint lpcbNeeded)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             bool hProcessAddRef = false;
@@ -3017,7 +3081,7 @@ namespace PSADT.Interop
         /// information.</param>
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
-        internal static BOOL GetModuleInformation(SafeHandle hProcess, in HMODULE hModule, out MODULEINFO lpmodinfo)
+        internal static BOOL GetModuleInformation(SafeProcessHandle hProcess, in HMODULE hModule, out MODULEINFO lpmodinfo)
         {
             unsafe
             {
@@ -3056,9 +3120,8 @@ namespace PSADT.Interop
         /// PROCESS_QUERY_LIMITED_INFORMATION or PROCESS_QUERY_INFORMATION access right.</param>
         /// <param name="lpImageFileName">A span of characters that receives the full path to the executable image file. The buffer must be large
         /// enough to receive the path, including the null terminator.</param>
-        /// <returns>The number of characters written to <paramref name="lpImageFileName"/>, not including the null terminator.
-        /// Returns 0 if the function fails.</returns>
-        internal static uint GetProcessImageFileName(SafeHandle hProcess, Span<char> lpImageFileName)
+        /// <returns>The number of characters written to <paramref name="lpImageFileName"/>, not including the null terminator.</returns>
+        internal static uint GetProcessImageFileName(SafeProcessHandle hProcess, Span<char> lpImageFileName)
         {
             ArgumentException.ThrowIfNullOrClosed(hProcess);
             uint res = PInvoke.GetProcessImageFileName(hProcess, lpImageFileName);
@@ -3256,10 +3319,14 @@ namespace PSADT.Interop
         /// be enabled, disabled, or grayed.</param>
         /// <param name="uEnable">A combination of flags that determine the action to take on the menu item, such as enabling, disabling, or
         /// graying it. Must be a valid combination of MENU_ITEM_FLAGS values.</param>
-        /// <returns>A value indicating the previous state of the menu item. Returns a nonzero value if successful; otherwise,
-        /// returns zero.</returns>
-        internal static BOOL EnableMenuItem(SafeHandle hMenu, WM_SYSCOMMAND uIDEnableItem, MENU_ITEM_FLAGS uEnable)
+        /// <returns>The menu item's previous state: MF_ENABLED, which is zero, MF_DISABLED or MF_GRAYED.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hMenu is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hMenu has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hMenu is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the menu item does not exist.</exception>
+        internal static BOOL EnableMenuItem(DestroyMenuSafeHandle hMenu, WM_SYSCOMMAND uIDEnableItem, MENU_ITEM_FLAGS uEnable)
         {
+            ArgumentException.ThrowIfNullOrInvalid(hMenu);
             BOOL res = PInvoke.EnableMenuItem(hMenu, (uint)uIDEnableItem, uEnable);
             return res == -1
                 ? throw ExceptionUtilities.GetException(WIN32_ERROR.ERROR_GEN_FAILURE, "The specified menu item does not exist.")
@@ -3669,7 +3736,7 @@ namespace PSADT.Interop
         /// <param name="uPosition">The position of the menu item to be removed. The interpretation of this value depends on the <paramref name="uFlags"/> parameter.</param>
         /// <param name="uFlags">Specifies how the <paramref name="uPosition"/> parameter is interpreted. This can be a combination of <see cref="MENU_ITEM_FLAGS"/> values.</param>
         /// <returns><see langword="true"/> if the menu item was successfully removed; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL RemoveMenu(SafeHandle hMenu, WM_SYSCOMMAND uPosition, MENU_ITEM_FLAGS uFlags)
+        internal static BOOL RemoveMenu(DestroyMenuSafeHandle hMenu, WM_SYSCOMMAND uPosition, MENU_ITEM_FLAGS uFlags)
         {
             ArgumentException.ThrowIfNullOrInvalid(hMenu);
             BOOL res = PInvoke.RemoveMenu(hMenu, (uint)uPosition, uFlags);
@@ -3799,7 +3866,7 @@ namespace PSADT.Interop
         /// langword="true"/> to allow inheritance; otherwise, <see langword="false"/>.</param>
         /// <returns>Returns <see langword="true"/> if the environment block is successfully created; otherwise, <see
         /// langword="false"/>.</returns>
-        internal static BOOL CreateEnvironmentBlock(out SafeEnvironmentBlockHandle lpEnvironment, SafeFileHandle hToken, BOOL bInherit)
+        internal static BOOL CreateEnvironmentBlock(out SafeEnvironmentBlockHandle lpEnvironment, SafeAccessTokenHandle hToken, BOOL bInherit)
         {
             BOOL res;
             unsafe
@@ -3912,7 +3979,7 @@ namespace PSADT.Interop
         /// session. The caller is responsible for releasing the handle.</param>
         /// <returns>A value that indicates whether the operation succeeded. Returns <see langword="true"/> if the token was
         /// retrieved successfully; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL WTSQueryUserToken(uint SessionId, out SafeFileHandle phToken)
+        internal static BOOL WTSQueryUserToken(uint SessionId, out SafeAccessTokenHandle phToken)
         {
             HANDLE phTokenLocal;
             BOOL res;
@@ -3924,7 +3991,7 @@ namespace PSADT.Interop
                 }
             }
             InvalidOperationException.ThrowIfZeroOrInvalid((nint)phTokenLocal, "The user token handle returned from 'WTSQueryUserToken()' is null or invalid.");
-            phToken = new(phTokenLocal, ownsHandle: true);
+            phToken = new(phTokenLocal);
             return res;
         }
 
@@ -3942,7 +4009,7 @@ namespace PSADT.Interop
         /// applying the transform. The default is MSITRANSFORM_ERROR_NONE.</param>
         /// <returns>A WIN32_ERROR code that indicates the result of the operation. A value of ERROR_SUCCESS indicates success;
         /// otherwise, the error code represents the failure reason.</returns>
-        internal static WIN32_ERROR MsiDatabaseApplyTransform(SafeHandle hDatabase, string szTransformFile, MSITRANSFORM_ERROR iErrorConditions = MSITRANSFORM_ERROR.MSITRANSFORM_ERROR_NONE)
+        internal static WIN32_ERROR MsiDatabaseApplyTransform(MsiCloseHandleSafeHandle hDatabase, string szTransformFile, MSITRANSFORM_ERROR iErrorConditions = MSITRANSFORM_ERROR.MSITRANSFORM_ERROR_NONE)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase);
             return ((WIN32_ERROR)PInvoke.MsiDatabaseApplyTransform(hDatabase, szTransformFile.ThrowIfFileDoesNotExist(), iErrorConditions)).ThrowOnFailure();
@@ -3960,7 +4027,7 @@ namespace PSADT.Interop
         /// appropriate method when no longer needed.</param>
         /// <returns>Returns a WIN32_ERROR code indicating the result of the operation. A value of ERROR_SUCCESS indicates that
         /// the view was opened successfully.</returns>
-        internal static WIN32_ERROR MsiDatabaseOpenView(SafeHandle hDatabase, string szQuery, out MsiCloseHandleSafeHandle phView)
+        internal static WIN32_ERROR MsiDatabaseOpenView(MsiCloseHandleSafeHandle hDatabase, string szQuery, out MsiCloseHandleSafeHandle phView)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(szQuery); ArgumentException.ThrowIfNullOrInvalid(hDatabase); MSIHANDLE phViewLocal = default;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiDatabaseOpenView(hDatabase, szQuery, ref phViewLocal)).ThrowOnFailure();
@@ -3993,7 +4060,7 @@ namespace PSADT.Interop
         /// <param name="iField">The zero-based index of the field in the record. Must be within the bounds of the record's fields.</param>
         /// <returns>The integer value contained in the specified field. If the field does not contain an integer value, an
         /// exception is thrown.</returns>
-        internal static int? MsiRecordGetInteger(SafeHandle hRecord, uint iField)
+        internal static int? MsiRecordGetInteger(MsiCloseHandleSafeHandle hRecord, uint iField)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord);
             int res = PInvoke.MsiRecordGetInteger(hRecord, iField);
@@ -4018,7 +4085,7 @@ namespace PSADT.Interop
         /// an empty string, or holding nothing at all, reports that length.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the string is retrieved
         /// successfully; otherwise, returns an error code.</returns>
-        internal static WIN32_ERROR MsiRecordGetString(SafeHandle hRecord, uint iField, [Optional] Span<char> szValueBuf, out uint pcchValueBuf)
+        internal static WIN32_ERROR MsiRecordGetString(MsiCloseHandleSafeHandle hRecord, uint iField, [Optional] Span<char> szValueBuf, out uint pcchValueBuf)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord); pcchValueBuf = (uint)szValueBuf.Length;
             return ((WIN32_ERROR)PInvoke.MsiRecordGetString(hRecord, iField, szValueBuf, ref pcchValueBuf)).ThrowOnFailure();
@@ -4035,7 +4102,7 @@ namespace PSADT.Interop
         /// <param name="iValue">The integer value to assign to the specified field. This value replaces any existing value in that field.</param>
         /// <returns>A WIN32_ERROR code that indicates the result of the operation. Zero indicates success; otherwise, an error
         /// code is returned.</returns>
-        internal static WIN32_ERROR MsiRecordSetInteger(SafeHandle hRecord, uint iField, int iValue)
+        internal static WIN32_ERROR MsiRecordSetInteger(MsiCloseHandleSafeHandle hRecord, uint iField, int iValue)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord);
             return ((WIN32_ERROR)PInvoke.MsiRecordSetInteger(hRecord, iField, iValue)).ThrowOnFailure();
@@ -4050,7 +4117,7 @@ namespace PSADT.Interop
         /// <param name="iField">The zero-based index of the field within the record to set.</param>
         /// <param name="szValue">The string value to assign to the specified field. Can be null.</param>
         /// <returns>A WIN32_ERROR code indicating the result of the operation. Throws an exception if the operation fails.</returns>
-        internal static WIN32_ERROR MsiRecordSetString(SafeHandle hRecord, uint iField, string? szValue)
+        internal static WIN32_ERROR MsiRecordSetString(MsiCloseHandleSafeHandle hRecord, uint iField, string? szValue)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord);
             if (szValue is not null)
@@ -4072,12 +4139,12 @@ namespace PSADT.Interop
         /// initialized and contain the required fields for execution.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Zero indicates success; a non-zero value
         /// indicates an error.</returns>
-        internal static WIN32_ERROR MsiViewExecute(SafeHandle hView, SafeHandle? hRecord = null)
+        internal static WIN32_ERROR MsiViewExecute(MsiCloseHandleSafeHandle hView, MsiCloseHandleSafeHandle? hRecord = null)
         {
             ArgumentException.ThrowIfNullOrInvalid(hView);
             if (hRecord is null)
             {
-                using SafeFileHandle nullHandle = new(default, ownsHandle: true);
+                using MsiCloseHandleSafeHandle nullHandle = new(default);
                 return ((WIN32_ERROR)PInvoke.MsiViewExecute(hView, nullHandle)).ThrowOnFailure();
             }
             ArgumentException.ThrowIfNullOrInvalid(hRecord);
@@ -4095,7 +4162,7 @@ namespace PSADT.Interop
         /// this handle when it is no longer needed.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Zero indicates success; a nonzero value
         /// indicates an error or that no more records are available.</returns>
-        internal static WIN32_ERROR MsiViewFetch(SafeHandle hView, out MsiCloseHandleSafeHandle phRecord)
+        internal static WIN32_ERROR MsiViewFetch(MsiCloseHandleSafeHandle hView, out MsiCloseHandleSafeHandle phRecord)
         {
             ArgumentException.ThrowIfNullOrInvalid(hView); MSIHANDLE phRecordLocal = default;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiViewFetch(hView, ref phRecordLocal)).ThrowOnFailure();
@@ -4118,7 +4185,7 @@ namespace PSADT.Interop
         /// contain the required fields for the specified modification mode.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the modification operation. Zero indicates success; a non-zero
         /// value indicates an error.</returns>
-        internal static WIN32_ERROR MsiViewModify(SafeHandle hView, MSIMODIFY eModifyMode, SafeHandle hRecord)
+        internal static WIN32_ERROR MsiViewModify(MsiCloseHandleSafeHandle hView, MSIMODIFY eModifyMode, MsiCloseHandleSafeHandle hRecord)
         {
             ArgumentException.ThrowIfNullOrInvalid(hView); ArgumentException.ThrowIfNullOrInvalid(hRecord);
             return ((WIN32_ERROR)PInvoke.MsiViewModify(hView, eModifyMode, hRecord)).ThrowOnFailure();
@@ -4132,7 +4199,7 @@ namespace PSADT.Interop
         /// <param name="hDatabase">A handle to the database to be committed. The handle must be valid and opened in a writable state.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the commit operation. Returns zero if the operation succeeds;
         /// otherwise, returns an error code.</returns>
-        internal static WIN32_ERROR MsiDatabaseCommit(SafeHandle hDatabase)
+        internal static WIN32_ERROR MsiDatabaseCommit(MsiCloseHandleSafeHandle hDatabase)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase);
             return ((WIN32_ERROR)PInvoke.MsiDatabaseCommit(hDatabase)).ThrowOnFailure();
@@ -4153,7 +4220,7 @@ namespace PSADT.Interop
         /// <param name="szTransformFile">The file path where the generated transform will be saved. The path must be valid and writable.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns zero if successful; otherwise, returns a
         /// nonzero error code.</returns>
-        internal static WIN32_ERROR MsiDatabaseGenerateTransform(SafeHandle hDatabase, SafeHandle hDatabaseReference, string szTransformFile)
+        internal static WIN32_ERROR MsiDatabaseGenerateTransform(MsiCloseHandleSafeHandle hDatabase, MsiCloseHandleSafeHandle hDatabaseReference, string szTransformFile)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); ArgumentException.ThrowIfNullOrInvalid(hDatabaseReference);
             return ((WIN32_ERROR)PInvoke.MsiDatabaseGenerateTransform(hDatabase, hDatabaseReference, szTransformFile.ThrowIfFileDirectoryDoesNotExist())).ThrowOnFailure();
@@ -4175,7 +4242,7 @@ namespace PSADT.Interop
         /// applied.</param>
         /// <returns>A WIN32_ERROR code that indicates the result of the operation. Returns zero if successful; otherwise,
         /// returns an error code.</returns>
-        internal static WIN32_ERROR MsiCreateTransformSummaryInfo(SafeHandle hDatabase, SafeHandle hDatabaseReference, string szTransformFile, MSITRANSFORM_ERROR iErrorConditions, MSITRANSFORM_VALIDATE iValidation)
+        internal static WIN32_ERROR MsiCreateTransformSummaryInfo(MsiCloseHandleSafeHandle hDatabase, MsiCloseHandleSafeHandle hDatabaseReference, string szTransformFile, MSITRANSFORM_ERROR iErrorConditions, MSITRANSFORM_VALIDATE iValidation)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); ArgumentException.ThrowIfNullOrInvalid(hDatabaseReference);
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiCreateTransformSummaryInfo(hDatabase, hDatabaseReference, szTransformFile.ThrowIfFileDoesNotExist(), iErrorConditions, iValidation)).ThrowOnFailure();
@@ -4391,7 +4458,7 @@ namespace PSADT.Interop
         /// freeing the memory allocated for this path.</param>
         /// <returns>An HRESULT value that indicates the result of the operation. S_OK indicates success; otherwise, an exception
         /// is thrown.</returns>
-        internal static HRESULT SHGetKnownFolderPath(in Guid rfid, KNOWN_FOLDER_FLAG dwFlags, [Optional] SafeHandle? hToken, out CoTaskMemFreePWSTRSafeHandle ppszPath)
+        internal static HRESULT SHGetKnownFolderPath(in Guid rfid, KNOWN_FOLDER_FLAG dwFlags, [Optional] SafeAccessTokenHandle? hToken, out CoTaskMemFreePWSTRSafeHandle ppszPath)
         {
             HRESULT res = PInvoke.SHGetKnownFolderPath(in rfid, dwFlags, hToken, out ppszPath);
             try

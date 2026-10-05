@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
@@ -98,11 +99,11 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenSession session = new(5, new("S-1-5-21-1-2-3-1001"), 100);
             ProcessTokenLogon reference = CreateLogon();
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
-            using SafeFileHandle duplicate = new(new IntPtr(456), ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
+            using SafeAccessTokenHandle duplicate = OpenStandInToken();
             bool success = ProcessTokenProvider.TryDuplicate(source, session, new(reference),
                 handle => CreateToken(reference, elevated: ReferenceEquals(handle, duplicate) && !suitableDuplicate),
-                _ => duplicate, () => stableReference, out SafeFileHandle? result);
+                _ => duplicate, () => stableReference, out SafeAccessTokenHandle? result);
             using (result)
             {
                 Assert.Equal(suitableDuplicate && stableReference, success);
@@ -128,8 +129,8 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenSession session = new(5, new("S-1-5-21-1-2-3-1001"), 100);
             ProcessTokenLogon reference = CreateLogon();
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
-            using SafeFileHandle duplicate = new(new IntPtr(456), ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
+            using SafeAccessTokenHandle duplicate = OpenStandInToken();
             _ = Assert.Throws<UnauthorizedAccessException>(() => ProcessTokenProvider.TryDuplicate(source, session, new(reference),
                 handle => ReferenceEquals(handle, source) ? CreateToken(reference) : throw new UnauthorizedAccessException(),
                 _ => duplicate, static () => true, out _));
@@ -145,10 +146,10 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenSession session = new(5, new("S-1-5-21-1-2-3-1001"), 100);
             ProcessTokenLogon reference = CreateLogon();
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
             bool success = ProcessTokenProvider.TryDuplicate(source, session, new(reference),
                 _ => CreateToken(reference, elevated: true),
-                static _ => throw new InvalidOperationException("Must not duplicate."), static () => throw new InvalidOperationException("Must not recheck."), out SafeFileHandle? result);
+                static _ => throw new InvalidOperationException("Must not duplicate."), static () => throw new InvalidOperationException("Must not recheck."), out SafeAccessTokenHandle? result);
             using (result)
             {
                 Assert.False(success);
@@ -167,13 +168,13 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenLogon reference = CreateLogon();
             ProcessTokenSession session = new(reference.SessionId, reference.Sid!, 100);
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
-            using SafeFileHandle duplicate = new(new IntPtr(456), ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
+            using SafeAccessTokenHandle duplicate = OpenStandInToken();
             bool success = ProcessTokenProvider.TryDuplicate(source, session, new(reference),
                 handle => new(reference.Sid!, reference.SessionId, reference.AuthenticationId, TOKEN_TYPE.TokenPrimary, Elevated: false,
                     new("S-1-16-8192"), Restricted: false, AppContainer: false, UIAccess: false, reference,
                     ReferenceEquals(handle, source) ? TOKEN_ELEVATION_TYPE.TokenElevationTypeLimited : TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault),
-                _ => duplicate, static () => true, out SafeFileHandle? result);
+                _ => duplicate, static () => true, out SafeAccessTokenHandle? result);
             using (result)
             {
                 Assert.False(success);
@@ -190,10 +191,10 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenLogon reference = CreateLogon();
             ProcessTokenSession session = new(reference.SessionId, reference.Sid!, 100);
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
-            using SafeFileHandle duplicate = new(IntPtr.Zero, ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
+            using SafeAccessTokenHandle duplicate = new(IntPtr.Zero);
             bool success = ProcessTokenProvider.TryDuplicate(source, session, new(reference),
-                _ => CreateToken(reference), _ => duplicate, static () => true, out SafeFileHandle? result);
+                _ => CreateToken(reference), _ => duplicate, static () => true, out SafeAccessTokenHandle? result);
             using (result)
             {
                 Assert.False(success);
@@ -211,12 +212,12 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenLogon reference = CreateLogon();
             ProcessTokenSession session = new(reference.SessionId, reference.Sid!, 100);
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
             bool success = ProcessTokenProvider.TryDuplicate(source, session, new(reference),
                 _ => new(reference.Sid!, reference.SessionId, reference.AuthenticationId, TOKEN_TYPE.TokenPrimary, Elevated: false,
                     new("S-1-16-8448"), Restricted: false, AppContainer: false, UIAccess: true, reference),
                 static _ => throw new InvalidOperationException("Must not duplicate."), static () => throw new InvalidOperationException("Must not recheck."),
-                out SafeFileHandle? result);
+                out SafeAccessTokenHandle? result);
             using (result)
             {
                 Assert.False(success);
@@ -231,7 +232,7 @@ namespace PSADT.Tests.Security
         [Fact]
         public void ReadToken_PreservesNativeElevationType()
         {
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             TOKEN_ELEVATION_TYPE expected = TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType);
             Assert.Equal(expected, ProcessTokenProvider.ReadToken(token).ElevationType);
         }
@@ -245,7 +246,7 @@ namespace PSADT.Tests.Security
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
             ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
             bool obliged = SessionHoldsAnUnelevatedCandidate(session, uiAccess: false);
-            bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, ElevatedTokenType.None, uiAccess: false, out SafeFileHandle? token);
+            bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, ElevatedTokenType.None, uiAccess: false, out SafeAccessTokenHandle? token);
             using (token)
             {
                 Assert.Equal(token is not null, success);
@@ -275,7 +276,7 @@ namespace PSADT.Tests.Security
         public void TryGetToken_AcquiresTheCallersOwnElevatedToken()
         {
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
-            using SafeFileHandle self = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle self = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(self);
             ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
             Assert.SkipUnless(metadata.Elevated && !metadata.UIAccess && metadata.TokenType is TOKEN_TYPE.TokenPrimary
@@ -284,7 +285,7 @@ namespace PSADT.Tests.Security
                 "Requires an elevated caller that owns its own session.");
             foreach (ElevatedTokenType elevation in new[] { ElevatedTokenType.HighestMandatory, ElevatedTokenType.HighestAvailable })
             {
-                bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, elevation, uiAccess: false, out SafeFileHandle? token);
+                bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, elevation, uiAccess: false, out SafeAccessTokenHandle? token);
                 using (token)
                 {
                     Assert.True(success, $"{elevation} must succeed when the caller's own elevated token is itself a candidate.");
@@ -307,7 +308,7 @@ namespace PSADT.Tests.Security
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
             ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
             bool obliged = SessionHoldsAnUnelevatedCandidate(session, uiAccess: true);
-            bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, ElevatedTokenType.None, uiAccess: true, out SafeFileHandle? token);
+            bool success = ProcessTokenProvider.TryGetToken(session.SessionId, session.Sid, ElevatedTokenType.None, uiAccess: true, out SafeAccessTokenHandle? token);
             using (token)
             {
                 Assert.Equal(token is not null, success);
@@ -432,12 +433,12 @@ namespace PSADT.Tests.Security
         {
             ProcessTokenLogon reference = CreateLogon();
             ProcessTokenSession session = new(reference.SessionId, reference.Sid!, 100);
-            using SafeFileHandle source = new(new IntPtr(123), ownsHandle: false);
-            using SafeFileHandle duplicate = new(new IntPtr(456), ownsHandle: false);
+            using SafeAccessTokenHandle source = OpenStandInToken();
+            using SafeAccessTokenHandle duplicate = OpenStandInToken();
             bool success = ProcessTokenProvider.TryDuplicate(source, session, new(reference),
                 handle => new(reference.Sid!, reference.SessionId, reference.AuthenticationId, TOKEN_TYPE.TokenPrimary, Elevated: false,
                     new("S-1-16-8192"), Restricted: false, AppContainer: false, ReferenceEquals(handle, source) ? sourceUiAccess : duplicateUiAccess, reference),
-                _ => duplicate, static () => true, out SafeFileHandle? result, uiAccess: true);
+                _ => duplicate, static () => true, out SafeAccessTokenHandle? result, uiAccess: true);
             using (result)
             {
                 Assert.Equal(duplicateUiAccess, success);
@@ -454,7 +455,7 @@ namespace PSADT.Tests.Security
         {
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
             Assert.SkipWhen(PrivilegeManager.HasPrivilege(Interop.SE_PRIVILEGE.SeTcbPrivilege), "Requires a caller without SeTcbPrivilege.");
-            using SafeFileHandle source = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle source = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
             ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(source);
             ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
             ElevatedTokenType elevation = metadata.Elevated ? ElevatedTokenType.HighestMandatory : ElevatedTokenType.None;
@@ -471,7 +472,7 @@ namespace PSADT.Tests.Security
 
             AppDomain.CurrentDomain.FirstChanceException += RecordException;
             bool success;
-            SafeFileHandle? duplicate;
+            SafeAccessTokenHandle? duplicate;
             try
             {
                 success = TryGetCandidateToken(source, metadata, session, new(metadata.Logon), elevation, uiAccess: true, linkedToken: null, out duplicate);
@@ -498,25 +499,25 @@ namespace PSADT.Tests.Security
         public void TryGetCandidateToken_RefusesAnObservationThatChangedBeforeTheRecheck(bool sessionChanged)
         {
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
-            using SafeFileHandle source = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle source = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
             ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(source);
             ProcessTokenSession session = ProcessTokenProvider.ReadSession(AccountUtilities.CallerSessionId);
             ProcessTokenMetadata? linked = null;
             if (metadata.ElevationType is not TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault)
             {
-                using SafeFileHandle linkedSource = TokenManager.GetLinkedToken(source);
+                using SafeAccessTokenHandle linkedSource = TokenManager.GetLinkedToken(source);
                 linked = ProcessTokenProvider.ReadToken(linkedSource);
             }
             ProcessTokenReference reference = linked is not null ? new(metadata.Logon, linked.Logon) : new(metadata.Logon);
             Assert.SkipUnless(ProcessTokenProvider.IsSuitable(session, reference, metadata, ElevatedTokenType.HighestMandatory, linkedToken: linked), "Requires an elevated caller whose own token belongs to its session's logon.");
             Assert.SkipUnless(sessionChanged || linked is not null, "Only a split logon offers a second reference the host's token satisfies.");
-            bool acquired = TryGetCandidateToken(source, metadata, session, reference, ElevatedTokenType.HighestMandatory, uiAccess: false, linked, out SafeFileHandle? control);
+            bool acquired = TryGetCandidateToken(source, metadata, session, reference, ElevatedTokenType.HighestMandatory, uiAccess: false, linked, out SafeAccessTokenHandle? control);
             using (control)
             {
                 Assert.True(acquired, "The host's own token must be acquirable against its own logon.");
             }
             bool success = sessionChanged
-                ? TryGetCandidateToken(source, metadata, new(session.SessionId, session.Sid, session.LogonTime + 1), reference, ElevatedTokenType.HighestMandatory, uiAccess: false, linked, out SafeFileHandle? duplicate)
+                ? TryGetCandidateToken(source, metadata, new(session.SessionId, session.Sid, session.LogonTime + 1), reference, ElevatedTokenType.HighestMandatory, uiAccess: false, linked, out SafeAccessTokenHandle? duplicate)
                 : TryGetCandidateToken(source, metadata, session, new(metadata.Logon), ElevatedTokenType.HighestMandatory, uiAccess: false, linkedToken: null, out duplicate);
             using (duplicate)
             {
@@ -533,7 +534,7 @@ namespace PSADT.Tests.Security
         {
             Assert.SkipWhen(AccountUtilities.CallerIsLocalSystem || AccountUtilities.CallerSessionId is 0, "Requires a non-SYSTEM desktop caller.");
             Assert.False(ProcessTokenProvider.TryGetToken(AccountUtilities.CallerSessionId, new(WellKnownSidType.LocalSystemSid, domainSid: null),
-                ElevatedTokenType.None, uiAccess: false, out SafeFileHandle? token));
+                ElevatedTokenType.None, uiAccess: false, out SafeAccessTokenHandle? token));
             using (token)
             {
                 Assert.Null(token);
@@ -547,7 +548,7 @@ namespace PSADT.Tests.Security
         public void TryGetToken_InvalidSessionReturnsFalse()
         {
             Assert.False(ProcessTokenProvider.TryGetToken(uint.MaxValue, expectedSid: null, ElevatedTokenType.HighestMandatory,
-                uiAccess: true, out SafeFileHandle? token));
+                uiAccess: true, out SafeAccessTokenHandle? token));
             using (token)
             {
                 Assert.Null(token);
@@ -727,7 +728,7 @@ namespace PSADT.Tests.Security
         /// <returns>Whether acquisition of an unelevated token must succeed.</returns>
         private static bool SessionHoldsAnUnelevatedCandidate(ProcessTokenSession session, bool uiAccess)
         {
-            using SafeFileHandle self = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle self = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             ProcessTokenMetadata caller = ProcessTokenProvider.ReadToken(self);
             if (!session.Sid.Equals(caller.Sid) || caller.ElevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault)
             {
@@ -736,7 +737,7 @@ namespace PSADT.Tests.Security
             LUID unelevated = caller.AuthenticationId;
             if (caller.Elevated)
             {
-                using SafeFileHandle linked = TokenManager.GetLinkedToken(self);
+                using SafeAccessTokenHandle linked = TokenManager.GetLinkedToken(self);
                 unelevated = ProcessTokenProvider.ReadToken(linked).AuthenticationId;
             }
             foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcesses())
@@ -749,8 +750,8 @@ namespace PSADT.Tests.Security
                         {
                             continue;
                         }
-                        using SafeFileHandle handle = Interop.NativeMethods.OpenProcess(Windows.Win32.System.Threading.PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)process.Id);
-                        _ = Interop.NativeMethods.OpenProcessToken(handle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeFileHandle token);
+                        using SafeProcessHandle handle = Interop.NativeMethods.OpenProcess(Windows.Win32.System.Threading.PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)process.Id);
+                        _ = Interop.NativeMethods.OpenProcessToken(handle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
                         using (token)
                         {
                             ProcessTokenMetadata metadata = ProcessTokenProvider.ReadToken(token);
@@ -797,6 +798,16 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
+        /// Opens this process's token to stand in for a source or a duplicate. A <see cref="SafeAccessTokenHandle"/> always
+        /// owns the handle it wraps, so only a real one can be closed safely and still show whether it was.
+        /// </summary>
+        /// <returns>An owned handle to this process's token.</returns>
+        private static SafeAccessTokenHandle OpenStandInToken()
+        {
+            return TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+        }
+
+        /// <summary>
         /// Asks the provider about one candidate source, which stays private rather than being widened for the tests.
         /// </summary>
         /// <param name="source">The borrowed token.</param>
@@ -810,12 +821,12 @@ namespace PSADT.Tests.Security
         /// <returns>Whether acquisition succeeded.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the method cannot be found or does not return a boolean.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The candidate step is deliberately private, so the tests reach it by reflection rather than widening it.")]
-        private static bool TryGetCandidateToken(SafeFileHandle source, ProcessTokenMetadata metadata, ProcessTokenSession session, ProcessTokenReference reference, ElevatedTokenType elevatedTokenType, bool uiAccess, ProcessTokenMetadata? linkedToken, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SafeFileHandle? duplicate)
+        private static bool TryGetCandidateToken(SafeHandle source, ProcessTokenMetadata metadata, ProcessTokenSession session, ProcessTokenReference reference, ElevatedTokenType elevatedTokenType, bool uiAccess, ProcessTokenMetadata? linkedToken, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SafeAccessTokenHandle? duplicate)
         {
             MethodInfo method = typeof(ProcessTokenProvider).GetMethod("TryGetCandidateToken", BindingFlags.Static | BindingFlags.NonPublic) ?? throw new InvalidOperationException("The TryGetCandidateToken method was not found.");
             object?[] arguments = [source, metadata, session, reference, elevatedTokenType, uiAccess, linkedToken, null];
             bool success = method.Invoke(null, arguments) is bool result ? result : throw new InvalidOperationException("The TryGetCandidateToken method did not return a boolean.");
-            duplicate = arguments[7] as SafeFileHandle;
+            duplicate = arguments[7] as SafeAccessTokenHandle;
             return success && duplicate is not null;
         }
     }

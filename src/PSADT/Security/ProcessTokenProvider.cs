@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
@@ -33,10 +32,10 @@ namespace PSADT.Security
         /// <param name="uiAccess">Whether UIAccess is required.</param>
         /// <param name="token">The owned validated token on success.</param>
         /// <returns>Whether acquisition succeeded.</returns>
-        internal static bool TryGetToken(uint sessionId, SecurityIdentifier? expectedSid, ElevatedTokenType elevatedTokenType, bool uiAccess, [NotNullWhen(true)] out SafeFileHandle? token)
+        internal static bool TryGetToken(uint sessionId, SecurityIdentifier? expectedSid, ElevatedTokenType elevatedTokenType, bool uiAccess, [NotNullWhen(true)] out SafeAccessTokenHandle? token)
         {
             // Internal worker method for repeated calling if `ElevatedTokenType.HighestAvailable`.
-            static bool TryGetTokenForElevation(Process[] processes, uint sessionId, ElevatedTokenType selection, bool uiAccess, ProcessTokenSession session, ProcessTokenReference reference, [NotNullWhen(true)] out SafeFileHandle? selectedToken)
+            static bool TryGetTokenForElevation(Process[] processes, uint sessionId, ElevatedTokenType selection, bool uiAccess, ProcessTokenSession session, ProcessTokenReference reference, [NotNullWhen(true)] out SafeAccessTokenHandle? selectedToken)
             {
                 foreach (Process process in processes)
                 {
@@ -113,7 +112,7 @@ namespace PSADT.Security
         /// <param name="uiAccess">Whether UIAccess is required.</param>
         /// <param name="linkedToken">Metadata read from the source's kernel-provided linked token.</param>
         /// <returns>Whether the duplicate passed all validation checks.</returns>
-        internal static bool TryDuplicate(SafeHandle source, ProcessTokenSession session, ProcessTokenReference reference, Func<SafeHandle, ProcessTokenMetadata> readToken, Func<SafeHandle, SafeFileHandle> duplicateToken, Func<bool> referenceIsStable, [NotNullWhen(true)] out SafeFileHandle? result, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false, ProcessTokenMetadata? linkedToken = null)
+        internal static bool TryDuplicate(SafeAccessTokenHandle source, ProcessTokenSession session, ProcessTokenReference reference, Func<SafeAccessTokenHandle, ProcessTokenMetadata> readToken, Func<SafeAccessTokenHandle, SafeAccessTokenHandle> duplicateToken, Func<bool> referenceIsStable, [NotNullWhen(true)] out SafeAccessTokenHandle? result, ElevatedTokenType elevatedTokenType = ElevatedTokenType.None, bool uiAccess = false, ProcessTokenMetadata? linkedToken = null)
         {
             // Duplication can add UIAccess but not remove it, so only the copy must match exactly.
             ProcessTokenMetadata original = readToken(source); if (!IsSuitable(session, reference, original, elevatedTokenType, original.UIAccess, linkedToken) || (original.UIAccess && !uiAccess))
@@ -121,7 +120,7 @@ namespace PSADT.Security
                 result = null;
                 return false;
             }
-            SafeFileHandle duplicate = duplicateToken(source);
+            SafeAccessTokenHandle duplicate = duplicateToken(source);
             bool accepted = false;
             try
             {
@@ -312,10 +311,10 @@ namespace PSADT.Security
         /// <param name="uiAccess">Whether UIAccess is required.</param>
         /// <param name="duplicate">The owned duplicate on success, or null if the candidate is unsuitable.</param>
         /// <returns>Whether a suitable primary token was obtained.</returns>
-        private static bool TryGetProcessToken(uint processId, ProcessTokenSession session, ProcessTokenReference reference, ElevatedTokenType elevatedTokenType, bool uiAccess, [NotNullWhen(true)] out SafeFileHandle? duplicate)
+        private static bool TryGetProcessToken(uint processId, ProcessTokenSession session, ProcessTokenReference reference, ElevatedTokenType elevatedTokenType, bool uiAccess, [NotNullWhen(true)] out SafeAccessTokenHandle? duplicate)
         {
-            using SafeFileHandle processHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
-            _ = NativeMethods.OpenProcessToken(processHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeFileHandle token);
+            using SafeProcessHandle processHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
+            _ = NativeMethods.OpenProcessToken(processHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
             using (token)
             {
                 // A split pair is only ever proven through the counterpart, so the routes that have one go first and the
@@ -325,7 +324,7 @@ namespace PSADT.Security
                 {
                     // Duplicating from the linked token needs the primary token that only SeTcbPrivilege gets you. For everyone
                     // else it arrives at identification level, so it can corroborate the pair but cannot itself be copied.
-                    using SafeFileHandle linked = TokenManager.GetLinkedToken(token);
+                    using SafeAccessTokenHandle linked = TokenManager.GetLinkedToken(token);
                     ProcessTokenMetadata linkedMetadata = ReadToken(linked);
                     if (TryGetCandidateToken(token, primary, session, reference, elevatedTokenType, uiAccess, linkedMetadata, out duplicate) || TryGetCandidateToken(linked, linkedMetadata, session, reference, elevatedTokenType, uiAccess, primary, out duplicate))
                     {
@@ -348,7 +347,7 @@ namespace PSADT.Security
         /// <param name="linkedToken">The kernel-linked counterpart.</param>
         /// <param name="duplicate">The validated duplicate.</param>
         /// <returns>Whether acquisition succeeded.</returns>
-        private static bool TryGetCandidateToken(SafeHandle source, ProcessTokenMetadata metadata, ProcessTokenSession session, ProcessTokenReference reference, ElevatedTokenType elevatedTokenType, bool uiAccess, ProcessTokenMetadata? linkedToken, [NotNullWhen(true)] out SafeFileHandle? duplicate)
+        private static bool TryGetCandidateToken(SafeAccessTokenHandle source, ProcessTokenMetadata metadata, ProcessTokenSession session, ProcessTokenReference reference, ElevatedTokenType elevatedTokenType, bool uiAccess, ProcessTokenMetadata? linkedToken, [NotNullWhen(true)] out SafeAccessTokenHandle? duplicate)
         {
             // Without SeTcbPrivilege, UIAccess can't be added, so only a source that already has it qualifies.
             if (uiAccess && !metadata.UIAccess && !CanSetUIAccess)
@@ -387,7 +386,7 @@ namespace PSADT.Security
         /// </summary>
         /// <param name="token">The borrowed token handle.</param>
         /// <returns>The copied candidate metadata.</returns>
-        internal static ProcessTokenMetadata ReadToken(SafeHandle token)
+        internal static ProcessTokenMetadata ReadToken(SafeAccessTokenHandle token)
         {
             TOKEN_STATISTICS statistics = TokenUtilities.GetTokenInformation<TOKEN_STATISTICS>(token, TOKEN_INFORMATION_CLASS.TokenStatistics);
             _ = NativeMethods.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenIntegrityLevel, TokenInformation: null, out uint length);

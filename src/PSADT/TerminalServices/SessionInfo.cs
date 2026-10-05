@@ -131,7 +131,7 @@ namespace PSADT.TerminalServices
             SecurityIdentifier sid; bool? isLocalAdmin = null;
             if (ntAccount != AccountUtilities.CallerUsername)
             {
-                using SafeFileHandle? hPrimaryToken = await TokenManager.TryGetUserPrimaryTokenAsync(session.SessionId, ElevatedTokenType.HighestAvailable).ConfigureAwait(false);
+                using SafeAccessTokenHandle? hPrimaryToken = await TokenManager.TryGetUserPrimaryTokenAsync(session.SessionId, ElevatedTokenType.HighestAvailable).ConfigureAwait(false);
                 if (hPrimaryToken is not null)
                 {
                     sid = TokenUtilities.GetTokenSid(hPrimaryToken); isLocalAdmin = TokenUtilities.IsTokenAdministrative(hPrimaryToken);

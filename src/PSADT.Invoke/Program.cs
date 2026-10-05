@@ -336,13 +336,13 @@ namespace PSADT.Invoke
         private static IEnumerable<string> GetParentProcessPaths()
         {
             // Internal method to open a process for the queries made of it.
-            static SafeFileHandle OpenForQuery(uint processId)
+            static SafeProcessHandle OpenForQuery(uint processId)
             {
                 return NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
             }
 
             // Internal method to get when a process started, and the ID of the process that started it.
-            static (System.Runtime.InteropServices.ComTypes.FILETIME CreationTime, uint ParentProcessId) QueryProcess(SafeHandle hProcess)
+            static (System.Runtime.InteropServices.ComTypes.FILETIME CreationTime, uint ParentProcessId) QueryProcess(SafeProcessHandle hProcess)
             {
                 _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
                 _ = NativeMethods.NtQueryInformationProcess(hProcess, out PROCESS_BASIC_INFORMATION pbi);
@@ -350,7 +350,7 @@ namespace PSADT.Invoke
             }
 
             // Internal method to get the executable path of a process.
-            static string GetExecutablePath(SafeFileHandle hProcess)
+            static string GetExecutablePath(SafeProcessHandle hProcess)
             {
                 char[] exeName = new char[short.MaxValue];
                 uint size = (uint)exeName.Length;
@@ -369,7 +369,7 @@ namespace PSADT.Invoke
                 string executablePath;
                 try
                 {
-                    using SafeFileHandle hParent = OpenForQuery(parentProcessId);
+                    using SafeProcessHandle hParent = OpenForQuery(parentProcessId);
                     (creationTime, grandparentProcessId) = QueryProcess(hParent);
                     if (PInvoke.CompareFileTime(in creationTime, in childCreationTime) > 0)
                     {

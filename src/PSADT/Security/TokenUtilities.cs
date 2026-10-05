@@ -2,6 +2,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using Windows.Win32.Security;
 
@@ -24,7 +25,7 @@ namespace PSADT.Security
         /// <param name="informationClass">The information class matching the structure.</param>
         /// <returns>The copied information value.</returns>
         /// <exception cref="InvalidOperationException">Windows returned incomplete token information.</exception>
-        internal static T GetTokenInformation<T>(SafeHandle tokenHandle, TOKEN_INFORMATION_CLASS informationClass) where T : unmanaged
+        internal static T GetTokenInformation<T>(SafeAccessTokenHandle tokenHandle, TOKEN_INFORMATION_CLASS informationClass) where T : unmanaged
         {
             Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<T>()];
             _ = NativeMethods.GetTokenInformation(tokenHandle, informationClass, buffer, out uint length);
@@ -40,7 +41,7 @@ namespace PSADT.Security
         /// for the duration of the call. This method does not take ownership of the handle.</remarks>
         /// <param name="tokenHandle">A handle to the access token to evaluate. The handle must be valid and have appropriate access rights.</param>
         /// <returns>true if the token represents a user who is a member of the Administrators group; otherwise, false.</returns>
-        internal static bool IsTokenAdministrative(SafeHandle tokenHandle)
+        internal static bool IsTokenAdministrative(SafeAccessTokenHandle tokenHandle)
         {
             bool tokenHandleAddRef = false;
             try
@@ -67,7 +68,7 @@ namespace PSADT.Security
         /// <param name="tokenHandle">A handle to the access token from which the SID is to be retrieved. The handle must be valid and have
         /// appropriate access rights.</param>
         /// <returns>A <see cref="SecurityIdentifier"/> object representing the SID associated with the specified token handle.</returns>
-        internal static SecurityIdentifier GetTokenSid(SafeHandle tokenHandle)
+        internal static SecurityIdentifier GetTokenSid(SafeAccessTokenHandle tokenHandle)
         {
             // Get the required buffer size and allocate it.
             _ = NativeMethods.GetTokenInformation(tokenHandle, TOKEN_INFORMATION_CLASS.TokenUser, TokenInformation: null, out uint returnLength);
@@ -87,7 +88,7 @@ namespace PSADT.Security
         /// <param name="tokenHandle">The handle to the token from which to retrieve the session ID. This handle must have appropriate access
         /// rights.</param>
         /// <returns>The session ID as an unsigned integer.</returns>
-        internal static uint GetTokenSessionId(SafeHandle tokenHandle)
+        internal static uint GetTokenSessionId(SafeAccessTokenHandle tokenHandle)
         {
             Span<byte> buffer = stackalloc byte[sizeof(uint)];
             _ = NativeMethods.GetTokenInformation(tokenHandle, TOKEN_INFORMATION_CLASS.TokenSessionId, buffer, out _);

@@ -14,7 +14,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
-using PSADT.Interop.SafeHandles;
 using PSADT.SafeHandles;
 using PSADT.Security;
 using Windows.Win32;
@@ -397,7 +396,7 @@ namespace PSADT.FileSystem
         /// cref="FileSystemRights"/> flags.</param>
         /// <returns><see langword="true"/> if the specified token has all the requested access rights to the path; otherwise,
         /// <see langword="false"/>.</returns>
-        public static bool TestEffectiveAccess(FileSystemInfo path, SafeHandle token, FileSystemRights desiredAccessMask)
+        public static bool TestEffectiveAccess(FileSystemInfo path, SafeAccessTokenHandle token, FileSystemRights desiredAccessMask)
         {
             return GetEffectiveAccess(path, token, desiredAccessMask).HasFlag(desiredAccessMask);
         }
@@ -437,7 +436,7 @@ namespace PSADT.FileSystem
         /// <returns>The effective access rights, represented as a <see cref="FileSystemRights"/> value, that the specified token
         /// has for the given path.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="token"/> is null or invalid.</exception>
-        public static FileSystemRights GetEffectiveAccess(FileSystemInfo path, SafeHandle token, FileSystemRights desiredAccessMask)
+        public static FileSystemRights GetEffectiveAccess(FileSystemInfo path, SafeAccessTokenHandle token, FileSystemRights desiredAccessMask)
         {
             return GetEffectiveAccess(path, token, desiredAccessMask, NativeMethods.AuthzInitializeContextFromToken);
         }
@@ -469,7 +468,7 @@ namespace PSADT.FileSystem
 
             // Retrieve the set security descriptor for the path and reapply it to all child objects. This is the same as the
             // "Replace all child object permission entries with inheritable permission entries from this object" checkbox.
-            _ = NativeMethods.GetNamedSecurityInfo(path, SE_OBJECT_TYPE.SE_FILE_OBJECT, getSiFlags, out SafeNoReleaseHandle? ppsidOwner, out SafeNoReleaseHandle? ppsidGroup, out LocalFreeSafeHandle? ppDacl, out LocalFreeSafeHandle? ppSacl, out LocalFreeSafeHandle ppSecurityDescriptor);
+            _ = NativeMethods.GetNamedSecurityInfo(path, SE_OBJECT_TYPE.SE_FILE_OBJECT, getSiFlags, out LocalFreeSafeHandle? ppsidOwner, out LocalFreeSafeHandle? ppsidGroup, out LocalFreeSafeHandle? ppDacl, out LocalFreeSafeHandle? ppSacl, out LocalFreeSafeHandle ppSecurityDescriptor);
             using (ppSecurityDescriptor)
             using (ppsidOwner)
             using (ppsidGroup)
@@ -575,7 +574,7 @@ namespace PSADT.FileSystem
         /// <param name="fileHandle">A handle to the file, opened with the DELETE access right.</param>
         /// <param name="destinationPath">The full path to give the file.</param>
         /// <param name="replaceIfExists">Whether a file already at the new path is replaced rather than the rename failing.</param>
-        internal static void RenameFile(SafeHandle fileHandle, string destinationPath, bool replaceIfExists = false)
+        internal static void RenameFile(SafeFileHandle fileHandle, string destinationPath, bool replaceIfExists = false)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
             Span<byte> fileInformation = new byte[FILE_RENAME_INFO.SizeOf(destinationPath.Length + 1)];
@@ -592,6 +591,7 @@ namespace PSADT.FileSystem
         /// an access check against the security descriptor of the file or directory. The effective access rights are
         /// determined based on the discretionary access control list (DACL) and the specified desired access
         /// mask.</remarks>
+        /// <typeparam name="THandle">The type of handle the authorization context is initialized from.</typeparam>
         /// <param name="path">The full path to the file or directory for which to evaluate access rights.</param>
         /// <param name="token">A valid security token representing the user or group for which to evaluate access rights. This cannot be
         /// null or invalid.</param>
@@ -603,7 +603,7 @@ namespace PSADT.FileSystem
         /// <exception cref="DirectoryNotFoundException">Thrown if the specified path refers to a directory that does not exist.</exception>
         /// <exception cref="FileNotFoundException">Thrown if the specified path refers to a file that does not exist.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
-        private static FileSystemRights GetEffectiveAccess(FileSystemInfo path, SafeHandle token, FileSystemRights desiredAccessMask, AuthzInitializeContext AuthzInitializeContext)
+        private static FileSystemRights GetEffectiveAccess<THandle>(FileSystemInfo path, THandle token, FileSystemRights desiredAccessMask, AuthzInitializeContext<THandle> AuthzInitializeContext) where THandle : SafeHandle
         {
             // Validate that the path exists.
             ArgumentException.ThrowIfNullOrInvalid(token);
@@ -619,8 +619,8 @@ namespace PSADT.FileSystem
 
             // Retrieve the security descriptor for the file.
             LocalFreeSafeHandle? ppSecurityDescriptor = null;
-            SafeNoReleaseHandle? ppsidOwner = null;
-            SafeNoReleaseHandle? ppsidGroup = null;
+            LocalFreeSafeHandle? ppsidOwner = null;
+            LocalFreeSafeHandle? ppsidGroup = null;
             LocalFreeSafeHandle? ppDacl = null;
             LocalFreeSafeHandle? ppSacl = null;
             try
@@ -680,12 +680,13 @@ namespace PSADT.FileSystem
         /// <remarks>This delegate is typically used to customize the initialization of authorization
         /// contexts in advanced scenarios, such as when integrating with the Windows Authz API. The caller is
         /// responsible for ensuring that all handles provided remain valid for the duration of the callback.</remarks>
+        /// <typeparam name="THandle">The type of handle the authorization context is initialized from.</typeparam>
         /// <param name="Handle">A handle to a security token or object used as the basis for the new authorization context. This handle must
         /// be valid and remain open for the duration of the callback.</param>
         /// <param name="hAuthzResourceManager">A handle to the resource manager with which the authorization context is associated. This handle must be
         /// valid.</param>
         /// <param name="phAuthzClientContext">When this method returns, contains a handle to the newly created authorization client context.</param>
         /// <returns>A BOOL value that is nonzero if the context was successfully initialized; otherwise, zero.</returns>
-        private delegate BOOL AuthzInitializeContext(SafeHandle Handle, SafeHandle hAuthzResourceManager, out AuthzFreeContextSafeHandle phAuthzClientContext);
+        private delegate BOOL AuthzInitializeContext<in THandle>(THandle Handle, AuthzFreeResourceManagerSafeHandle hAuthzResourceManager, out AuthzFreeContextSafeHandle phAuthzClientContext) where THandle : SafeHandle;
     }
 }

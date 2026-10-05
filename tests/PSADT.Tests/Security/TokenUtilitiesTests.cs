@@ -24,7 +24,7 @@ namespace PSADT.Tests.Security
         {
             // Arrange
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
 
             // Act & Assert
             Assert.Equal(identity.User, TokenUtilities.GetTokenSid(token));
@@ -38,7 +38,7 @@ namespace PSADT.Tests.Security
         {
             // Arrange
             using System.Diagnostics.Process current = System.Diagnostics.Process.GetCurrentProcess();
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
 
             // Act & Assert
             Assert.Equal((uint)current.SessionId, TokenUtilities.GetTokenSessionId(token));
@@ -59,7 +59,7 @@ namespace PSADT.Tests.Security
             // Arrange
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
             bool expected = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
 
             // Act & Assert
             Assert.Equal(expected, TokenUtilities.IsTokenAdministrative(token));
@@ -73,10 +73,10 @@ namespace PSADT.Tests.Security
         public void GetTokenSid_SurvivesDuplication()
         {
             // Arrange
-            using SafeFileHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
 
             // Act
-            using SafeFileHandle duplicate = TokenManager.GetPrimaryToken(token);
+            using SafeAccessTokenHandle duplicate = TokenManager.GetPrimaryToken(token);
 
             // Assert
             Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(duplicate));
