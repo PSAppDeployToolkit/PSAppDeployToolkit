@@ -1,13 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
 using PSADT.FileSystem;
 using PSADT.Foundation;
+using PSADT.Interop;
+using PSADT.Security;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.Security;
 using Xunit;
 
 namespace PSADT.Tests.Foundation
@@ -25,7 +31,8 @@ namespace PSADT.Tests.Foundation
     /// Those tests are unelevated, which is the only way to ask for a user's access without a token being
     /// brokered for it: brokering registers a scheduled task running as the local system account, which is
     /// another change to the machine. That gate is also what makes the refusals below observable, since
-    /// brokering refuses an unelevated caller before it registers anything.
+    /// brokering refuses an unelevated caller before it registers anything. The one test without it asks only
+    /// for the caller's own access, which is tested with the caller's own token and so brokers nothing.
     /// </para>
     /// <para>
     /// Remediating a user by identifier alone - the path taken for a user with no session of their own -
@@ -205,6 +212,38 @@ namespace PSADT.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the caller's access is answered from their own token rather than their identifier, whatever
+        /// their elevation.
+        /// </summary>
+        /// <remarks>
+        /// The extra file grants read and execute to the caller's logon identifier alone, which only a token carries, so
+        /// an answer worked out from the identifier would find no access and repair the file.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task RemediateAsync_AnswersTheCallerFromTheirTokenRatherThanTheirIdentifierAsync()
+        {
+            // Arrange
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            Assert.SkipUnless(TestEnvironment.ClientServerExecutablesPresent && ReachesEveryClientServerFile(token), ClientAccessRequired);
+            SecurityIdentifier? logonSid = GetLogonSid(token);
+            Assert.SkipUnless(logonSid is not null, "Requires a caller whose token carries a logon identifier.");
+            using TempDirectory temp = new();
+            FileInfo extra = new(temp.WriteFile("logon-only.txt", "contents"));
+            FileSecurity logonOnly = new();
+            logonOnly.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            logonOnly.AddAccessRule(new(logonSid, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            FileSystemUtilities.SetAccessControl(extra, logonOnly);
+            string before = FileSystemUtilities.GetAccessControl(extra, AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+
+            // Act
+            await ClientServerPermissions.RemediateAsync(AccountUtilities.CallerRunAsActiveUser, [extra]).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(before, FileSystemUtilities.GetAccessControl(extra, AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access));
+        }
+
+        /// <summary>
         /// Determines whether the caller's own token reaches the client executable.
         /// </summary>
         /// <returns><see langword="true"/> if it does; otherwise, <see langword="false"/>.</returns>
@@ -212,6 +251,40 @@ namespace PSADT.Tests.Foundation
         {
             using WindowsIdentity currentUser = WindowsIdentity.GetCurrent();
             return FileSystemUtilities.TestEffectiveAccess(ClientServerUtilities.ClientCompatiblePath, currentUser.AccessToken, FileSystemRights.ReadAndExecute);
+        }
+
+        /// <summary>
+        /// Determines whether a token reaches every file remediation checks, so remediating with it repairs none of them.
+        /// </summary>
+        /// <param name="token">The token to check with.</param>
+        /// <returns><see langword="true"/> if it reaches them all; otherwise, <see langword="false"/>.</returns>
+        private static bool ReachesEveryClientServerFile(SafeAccessTokenHandle token)
+        {
+            return Array.TrueForAll(ClientServerUtilities.ClientServerDirectory.GetFiles("*", SearchOption.AllDirectories), file => FileSystemUtilities.TestEffectiveAccess(file, token, FileSystemRights.ReadAndExecute));
+        }
+
+        /// <summary>
+        /// Reads the logon identifier out of a token's groups.
+        /// </summary>
+        /// <param name="token">The token to read, opened for querying.</param>
+        /// <returns>The logon identifier, or <see langword="null"/> if the token carries none.</returns>
+        private static SecurityIdentifier? GetLogonSid(SafeAccessTokenHandle token)
+        {
+            // A TOKEN_GROUPS holds its count, then its groups from the next pointer-aligned offset.
+            const uint SE_GROUP_LOGON_ID = 0xC0000000;
+            _ = NativeMethods.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenGroups, TokenInformation: null, out uint length);
+            Span<byte> buffer = stackalloc byte[(int)length];
+            _ = NativeMethods.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenGroups, buffer, out _);
+            int count = MemoryMarshal.Read<int>(buffer);
+            for (int i = 0; i < count; i++)
+            {
+                ref readonly SID_AND_ATTRIBUTES group = ref buffer[(IntPtr.Size + (i * Unsafe.SizeOf<SID_AND_ATTRIBUTES>()))..].AsReadOnlyStructure<SID_AND_ATTRIBUTES>();
+                if ((group.Attributes & SE_GROUP_LOGON_ID) == SE_GROUP_LOGON_ID)
+                {
+                    return group.Sid.ToSecurityIdentifier();
+                }
+            }
+            return null;
         }
     }
 }
