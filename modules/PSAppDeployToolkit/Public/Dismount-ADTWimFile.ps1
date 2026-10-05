@@ -118,7 +118,7 @@ function Dismount-ADTWimFile
                         foreach ($handle in $pathHandles)
                         {
                             Write-ADTLogEntry -Message "Closing handle [$($handle.HandleInfo.HandleValue)] for process [$($handle.ProcessName) ($($handle.HandleInfo.UniqueProcessId))]."
-                            [PSADT.FileSystem.FileHandleManager]::CloseHandles($handle.HandleInfo)
+                            [PSADT.FileSystem.FileHandleManager]::CloseHandles([PSADT.Interop.SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX[]]$handle.HandleInfo)
                         }
 
                         # Attempt the dismount again.
