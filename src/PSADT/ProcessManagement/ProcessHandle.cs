@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -45,7 +44,7 @@ namespace PSADT.ProcessManagement
             // Confirm all inputs are valid and set up fields.
             ArgumentException.ThrowIfNullOrWhiteSpace(commandLine);
             ArgumentException.ThrowIfNullOrClosed(hProcess);
-            Process = GetProcessByIdAndHandle(dwProcessId, hProcess);
+            Process = ProcessUtilities.GetProcessByIdAndHandle(dwProcessId, hProcess);
             LaunchInfo = launchInfo; CommandLine = commandLine;
 
             // Post-process the handle to ensure it is in the correct state for the requested launch configuration.
@@ -251,33 +250,6 @@ namespace PSADT.ProcessManagement
         public ConfiguredTaskAwaitable<ProcessResult> ConfigureAwait(bool continueOnCapturedContext)
         {
             return Task.ConfigureAwait(continueOnCapturedContext);
-        }
-
-        /// <summary>
-        /// Creates a Process object from an existing process ID and handle.
-        /// </summary>
-        /// <param name="dwProcessId">The ID of the existing process.</param>
-        /// <param name="hProcess">The handle of the existing process.</param>
-        /// <returns>A Process object representing the existing process.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the Process object cannot be created or the handle cannot be set.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "This is unfortunately deliberate as the CLR does not provide a way to instantiate a Process object using an existing handle.")]
-        private static Process GetProcessByIdAndHandle(uint dwProcessId, SafeProcessHandle hProcess)
-        {
-            // Use reflection to create a Process instance using its private constructor, then set the handle via its private `SetProcessHandle` method.
-            Process process = (Process?)Activator.CreateInstance(typeof(Process), BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [".", false, (int)dwProcessId, null], culture: null, activationAttributes: null) ?? throw new InvalidOperationException($"Failed to create process with ID {dwProcessId}.");
-            try
-            {
-                _ = (typeof(Process).GetMethod("SetProcessHandle", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new InvalidOperationException("Failed to get SetProcessHandle method.")).Invoke(process, [hProcess]);
-                return process;
-            }
-            catch (Exception ex)
-            {
-                using (process)
-                {
-                    ExceptionDispatchInfo.Capture(ex).Throw();
-                    throw;
-                }
-            }
         }
 
         /// <summary>

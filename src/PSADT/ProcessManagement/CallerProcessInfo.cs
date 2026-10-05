@@ -29,32 +29,36 @@ namespace PSADT.ProcessManagement
         /// </summary>
         private static readonly Lazy<bool> UsingServiceUIValue = new(static () =>
         {
-            return AccountUtilities.CallerIsLocalSystem && ProcessUtilities.GetParentProcesses().Any(static p =>
+            return AccountUtilities.CallerIsLocalSystem && ProcessUtilities.GetParentProcesses().Any(static process =>
             {
-                if (ProcessUtilities.HasProcessExited(p))
+                // Each parent can hold a handle to its process, so dispose of it once it's checked.
+                using (process)
                 {
-                    return false;
-                }
-                try
-                {
-                    return ProcessVersionInfo.GetVersionInfo(p).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
-                }
-                catch (NotSupportedException)
-                {
+                    if (ProcessUtilities.HasProcessExited(process))
+                    {
+                        return false;
+                    }
                     try
                     {
-                        return FileVersionInfo.GetVersionInfo(p.GetFilePath().FullName).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
+                        return ProcessVersionInfo.GetVersionInfo(process).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
+                    }
+                    catch (NotSupportedException)
+                    {
+                        try
+                        {
+                            return FileVersionInfo.GetVersionInfo(process.GetFilePath().FullName).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
+                        }
+                        catch
+                        {
+                            return false;
+                            throw;
+                        }
                     }
                     catch
                     {
                         return false;
                         throw;
                     }
-                }
-                catch
-                {
-                    return false;
-                    throw;
                 }
             });
         });

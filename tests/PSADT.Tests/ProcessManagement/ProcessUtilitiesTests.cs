@@ -130,6 +130,27 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a parent the walk returns holds a handle to its process, so it can still give its exit code
+        /// once every other handle to that process has closed.
+        /// </summary>
+        [Fact]
+        public void GetParentProcesses_ReturnsParentsThatHoldTheirOwnHandle()
+        {
+            // Arrange: a child of a process started for it, walked up to that process
+            using SuspendedProcess parent = SuspendedProcess.Start();
+            using SuspendedProcess child = SuspendedProcess.Start(parent);
+            using Process? walked = ProcessUtilities.GetParentProcesses(child.Handle).FirstOrDefault();
+            Assert.NotNull(walked);
+            Assert.Equal((int)parent.Id, walked.Id);
+
+            // Act: the parent exits with 1, and the test's own handle to it closes
+            parent.Dispose();
+
+            // Assert: a Process gives an exit code only through a handle it holds
+            Assert.Equal(1, walked.ExitCode);
+        }
+
+        /// <summary>
         /// Verifies that a process this host starts walks up through this host to this host's own parent, so the walk
         /// carries on past the immediate parent.
         /// </summary>

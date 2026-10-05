@@ -5,7 +5,9 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.ServiceProcess;
@@ -72,7 +74,9 @@ namespace PSADT.ProcessManagement
         /// continuing up the hierarchy until no further parent processes are found.
         /// </summary>
         /// <remarks>The walk ends at the first parent that cannot be opened, was already seen, or started after its child, as a
-        /// process given the identifier of a parent that has since exited does.</remarks>
+        /// process given the identifier of a parent that has since exited does. Where a parent lets the caller wait on it, its
+        /// <see cref="Process"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
+        /// exit code, so dispose of each one when done.</remarks>
         /// <returns>An enumerable of <see cref="Process"/> objects representing the parent processes of the current process. The enumerable
         /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
         /// will be empty.</returns>
@@ -92,7 +96,9 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="hProcess">A SafeProcessHandle for the process to walk up from. The handle must have the necessary access rights to query process information.</param>
         /// <remarks>The walk ends at the first parent that cannot be opened, was already seen, or started after its child, as a
-        /// process given the identifier of a parent that has since exited does.</remarks>
+        /// process given the identifier of a parent that has since exited does. Where a parent lets the caller wait on it, its
+        /// <see cref="Process"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
+        /// exit code, so dispose of each one when done.</remarks>
         /// <returns>An enumerable of <see cref="Process"/> objects representing the parent processes of the current process. The enumerable
         /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
         /// will be empty.</returns>
@@ -105,29 +111,67 @@ namespace PSADT.ProcessManagement
                 return creationTime.ToLong();
             }
 
+            // Internal method to open a parent, with the right to wait on it too where the parent allows that.
+            static SafeProcessHandle OpenParentProcess(uint processId, out bool canWait)
+            {
+                SafeFileHandle hParent;
+                try
+                {
+                    hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, processId);
+                    canWait = true;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
+                    canWait = false;
+                }
+
+                // A Process only takes a SafeProcessHandle, so move the handle into one.
+                using (hParent)
+                {
+                    SafeProcessHandle res = new(hParent.DangerousGetHandle(), ownsHandle: true);
+                    hParent.SetHandleAsInvalid();
+                    return res;
+                }
+            }
+
             // Walk up from this process, stopping at a parent that can't be opened, was seen already, or started after its child.
             uint parentProcessId = GetParentProcessId(hProcess); long childCreationTime = GetCreationTime(hProcess);
             HashSet<uint> processIds = [NativeMethods.GetProcessId(hProcess)];
             while (processIds.Add(parentProcessId))
             {
                 Process parentProcess; long creationTime;
+                SafeProcessHandle? hParent = null;
                 uint nextParentProcessId;
                 try
                 {
-                    // Hold the parent open while its Process is created, so its identifier can't be reused in between.
-                    using SafeFileHandle hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, parentProcessId);
+                    hParent = OpenParentProcess(parentProcessId, out bool canWait);
                     creationTime = GetCreationTime(hParent);
                     if (creationTime > childCreationTime)
                     {
                         break;
                     }
-                    parentProcess = Process.GetProcessById((int)parentProcessId);
                     nextParentProcessId = GetParentProcessId(hParent);
+                    if (canWait)
+                    {
+                        // The Process keeps the handle, so the parent's identifier can't be reused while the caller holds it.
+                        parentProcess = GetProcessByIdAndHandle(parentProcessId, hParent); hParent = null;
+                    }
+                    else
+                    {
+                        // A Process waits on the handle it holds, so a parent that refuses a wait is looked up by identifier
+                        // instead, while hParent still holds it open so its identifier can't be reused in between.
+                        parentProcess = Process.GetProcessById((int)parentProcessId);
+                    }
                 }
                 catch
                 {
                     break;
                     throw;
+                }
+                finally
+                {
+                    hParent?.Dispose();
                 }
                 yield return parentProcess;
                 parentProcessId = nextParentProcessId;
@@ -186,6 +230,33 @@ namespace PSADT.ProcessManagement
             _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _);
             ref readonly PROCESS_BASIC_INFORMATION pbi = ref buffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>();
             return (uint)pbi.InheritedFromUniqueProcessId;
+        }
+
+        /// <summary>
+        /// Creates a Process object from an existing process ID and handle.
+        /// </summary>
+        /// <param name="dwProcessId">The ID of the existing process.</param>
+        /// <param name="hProcess">The handle of the existing process.</param>
+        /// <returns>A Process object representing the existing process.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the Process object cannot be created or the handle cannot be set.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "This is unfortunately deliberate as the CLR does not provide a way to instantiate a Process object using an existing handle.")]
+        internal static Process GetProcessByIdAndHandle(uint dwProcessId, SafeProcessHandle hProcess)
+        {
+            // Use reflection to create a Process instance using its private constructor, then set the handle via its private `SetProcessHandle` method.
+            Process process = (Process?)Activator.CreateInstance(typeof(Process), BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [".", false, (int)dwProcessId, null], culture: null, activationAttributes: null) ?? throw new InvalidOperationException($"Failed to create process with ID {dwProcessId}.");
+            try
+            {
+                _ = (typeof(Process).GetMethod("SetProcessHandle", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new InvalidOperationException("Failed to get SetProcessHandle method.")).Invoke(process, [hProcess]);
+                return process;
+            }
+            catch (Exception ex)
+            {
+                using (process)
+                {
+                    ExceptionDispatchInfo.Capture(ex).Throw();
+                    throw;
+                }
+            }
         }
 
         /// <summary>
