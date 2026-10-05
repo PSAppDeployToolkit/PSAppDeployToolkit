@@ -873,13 +873,14 @@ namespace PSADT.ClientServer
                     using NamedPipeClientStream pipe = new(".", pipeName, PipeDirection.InOut, PipeOptions.None);
                     await pipe.ConnectAsync((int)ClientServerUtilities.ClientOperationTimeout.TotalMilliseconds, CancellationToken.None).ConfigureAwait(false);
 
-                    // Duplicate the token to the specified process ID.
+                    // Duplicate the token to the specified process ID. The copy is only valid in that process, so it's marked invalid to stop this process closing it.
                     SafeFileHandle hDupToken;
                     using (SafeAccessTokenHandle hPrimaryToken = await TokenManager.GetUserPrimaryTokenAsync(sessionId, elevatedTokenType, uiAccess).ConfigureAwait(false))
                     using (SafeProcessHandle hSourceProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, processId))
                     using (SafeProcessHandle hCurrentProcess = NativeMethods.GetCurrentProcess())
                     {
                         _ = NativeMethods.DuplicateHandle(hCurrentProcess, hPrimaryToken, hSourceProcess, out hDupToken, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+                        hDupToken.SetHandleAsInvalid();
                     }
 
                     // Write the duplicated token to the pipe.
