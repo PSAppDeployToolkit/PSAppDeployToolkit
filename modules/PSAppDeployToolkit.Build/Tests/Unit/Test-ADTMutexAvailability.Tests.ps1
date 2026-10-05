@@ -94,6 +94,59 @@ Describe 'Test-ADTMutexAvailability' {
                 $mutexAcquired.Dispose()
             }
         }
+        It 'Should return $false and name the MSI installation holding the installer mutex' {
+            # Held on another thread, as above, so that this one finds the installer's mutex taken.
+            $mutexAcquired = [System.Threading.ManualResetEventSlim]::new($false)
+            $cts = [System.Threading.CancellationTokenSource]::new()
+            $ps = [System.Management.Automation.PowerShell]::Create()
+            ($ps.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()).Open()
+            $ps.Runspace.SessionStateProxy.SetVariable('mutexAcquired', $mutexAcquired)
+            $ps.Runspace.SessionStateProxy.SetVariable('cts', $cts)
+            $asyncResult = $ps.AddScript({
+                    try
+                    {
+                        $mutex = [System.Threading.Mutex]::new($false, 'Global\_MSIExecute')
+                        if ($mutex.WaitOne(1000))
+                        {
+                            $mutexAcquired.Set()
+                            [void]$cts.Token.WaitHandle.WaitOne(30000)
+                            $mutex.ReleaseMutex()
+                        }
+                    }
+                    finally
+                    {
+                        if ($null -ne $mutex)
+                        {
+                            $mutex.Dispose()
+                        }
+                    }
+                }).BeginInvoke()
+            try
+            {
+                if (-not $mutexAcquired.Wait(5000))
+                {
+                    Set-ItResult -Skipped -Because 'the installer mutex could not be taken to test against'
+                }
+
+                # An msiexec installing a package, reduced to the members the function reports.
+                Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses {
+                    [pscustomobject]@{ FileName = [System.IO.FileInfo]"$env:SystemRoot\System32\msiexec.exe"; ArgumentList = [System.String[]]('/i', 'Pester.msi') }
+                }
+                Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+
+                Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -ErrorAction Stop | Should -BeFalse
+                Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Message -join ' ').Contains("[$env:SystemRoot\System32\msiexec.exe /i Pester.msi]") }
+            }
+            finally
+            {
+                $cts.Cancel()
+                $null = $ps.EndInvoke($asyncResult)
+                $ps.Runspace.Dispose()
+                $ps.Dispose()
+                $cts.Dispose()
+                $mutexAcquired.Dispose()
+            }
+        }
         It 'Should return $true when the mutex does not exist' {
             $mutexName = $null
             $maxAttempts = 100

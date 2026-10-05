@@ -146,7 +146,7 @@ function Test-ADTMutexAvailability
             }
             elseif (($MutexName -eq 'Global\_MSIExecute') -and ($msiInProgress = Get-ADTRunningProcesses -ProcessObjects msiexec | Where-Object { $_.ArgumentList -match '\.msi' }))
             {
-                Write-ADTLogEntry -Message "Mutex [$MutexName] is not available for an exclusive lock because the following MSI installation is in progress [$($msiInProgress.FilePath) $([System.String]::Join(' ', $msiInProgress.ArgumentList))]." -Severity Warning
+                Write-ADTLogEntry -Message "Mutex [$MutexName] is not available for an exclusive lock because the following MSI installation is in progress [$($msiInProgress.FileName) $([System.String]::Join(' ', $msiInProgress.ArgumentList))]." -Severity Warning
             }
             else
             {
