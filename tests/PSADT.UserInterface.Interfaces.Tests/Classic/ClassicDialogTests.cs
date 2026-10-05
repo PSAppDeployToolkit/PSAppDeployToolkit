@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using PSADT.UserInterface.DialogOptions;
 using PSADT.UserInterface.DialogResults;
@@ -21,9 +22,9 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
     /// <c language="csharp">private protected</c>, a derived type here reaches the tag stripper, the countdown formatter,
     /// the close guard and the window procedure directly rather than by reflection.
     /// <para>
-    /// No dialog is ever shown. Everything asserted on is applied by the constructor or reachable by
-    /// handing the dialog a message, and showing one would need a real desktop, block on a message loop,
-    /// and put a window in front of whoever is running the suite.
+    /// No dialog is ever shown. Everything asserted on is applied by the constructor or the load handler,
+    /// or reachable by handing the dialog a message, and showing one would need a real desktop, block on a
+    /// message loop, and put a window in front of whoever is running the suite.
     /// </para>
     /// </remarks>
     public sealed class ClassicDialogTests
@@ -327,6 +328,46 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that loading greys out Close and, when moving is disallowed, removes Move, without
+        /// destroying the system menu it changed.
+        /// </summary>
+        /// <remarks>
+        /// The menu belongs to the window. Destroying it after the changes left the window handing back a
+        /// dead handle in its place.
+        /// </remarks>
+        /// <param name="allowMove">Whether the dialog may be moved.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void FormLoad_AdjustsTheSystemMenuWithoutDestroyingIt(bool allowMove)
+        {
+            // Arrange
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr GetSystemMenu(IntPtr hWnd, int bRevert);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int IsMenu(IntPtr hMenu);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint GetMenuState(IntPtr hMenu, uint uId, uint uFlags);
+            const uint MF_BYCOMMAND = 0x0;
+            const uint MF_GRAYED = 0x1;
+            Hashtable table = SampleOptions.CustomDialog();
+            table["DialogAllowMove"] = allowMove;
+            using ProbeDialog dialog = Build(table);
+
+            // Act
+            dialog.RunLoadHandler();
+
+            // Assert: the state of an item the menu does not have reads as all bits set
+            DialogHost.Run(() =>
+            {
+                IntPtr menu = GetSystemMenu(dialog.Handle, bRevert: 0);
+                Assert.True(IsMenu(menu) is not 0);
+                Assert.Equal(MF_GRAYED, GetMenuState(menu, SystemCommandClose, MF_BYCOMMAND) & MF_GRAYED);
+                Assert.Equal(allowMove, GetMenuState(menu, SystemCommandMove, MF_BYCOMMAND) is not uint.MaxValue);
+            });
+        }
+
+        /// <summary>
         /// Verifies that an elapsed time is rendered as hours, minutes and seconds.
         /// </summary>
         /// <remarks>
@@ -619,6 +660,11 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         private const int SystemCommandMove = 0xF010;
 
         /// <summary>
+        /// The system command asking a window to close, whose menu item the dialog greys out.
+        /// </summary>
+        private const int SystemCommandClose = 0xF060;
+
+        /// <summary>
         /// A system command that is not a move, used to show the guard does not swallow its neighbours.
         /// </summary>
         private const int SystemCommandContextHelp = 0xF180;
@@ -690,6 +736,19 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             public bool MayClose()
             {
                 return CanClose();
+            }
+
+            /// <summary>
+            /// Runs the load handler as the first showing would, then the closed handler so its
+            /// subscriptions to system events do not outlive the test.
+            /// </summary>
+            public void RunLoadHandler()
+            {
+                DialogHost.Run(() =>
+                {
+                    Form_Load(this, EventArgs.Empty);
+                    Form_FormClosed(this, new(CloseReason.None));
+                });
             }
 
             /// <summary>

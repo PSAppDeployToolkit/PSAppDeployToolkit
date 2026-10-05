@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
@@ -34,10 +35,10 @@ namespace PSADT.Interop.Tests
     /// back safe handles. Each test here targets one of those.
     /// </summary>
     /// <remarks>
-    /// Every call made here queries state and changes none, apart from starting the short-lived 32-bit process
-    /// one test inspects and writing a file of its own in a temporary directory. Where a wrapper can only be
-    /// exercised with elevation the test is written but skipped, so an unelevated run reports what it could
-    /// not cover rather than silently omitting it.
+    /// Every call made here queries state and changes none, apart from creating a hidden window, starting the
+    /// short-lived 32-bit process one test inspects and writing a file of its own in a temporary directory.
+    /// Where a wrapper can only be exercised with elevation the test is written but skipped, so an unelevated
+    /// run reports what it could not cover rather than silently omitting it.
     /// </remarks>
     public sealed class NativeMethodsTests
     {
@@ -1032,6 +1033,41 @@ namespace PSADT.Interop.Tests
             Assert.Equal(HRESULT.S_OK, copied);
             Assert.Equal("\"%1\" %*", new string(buffer).TrimEnd('\0'));
             Assert.Equal(PInvoke.HRESULT_FROM_WIN32(WIN32_ERROR.ERROR_NO_ASSOCIATION), missing);
+        }
+
+        /// <summary>
+        /// Verifies that disposing a window's system menu handle leaves the menu with the window, which owns it.
+        /// A destroyed system menu stays dead, because the window keeps handing back the same handle.
+        /// </summary>
+        [Fact]
+        public void GetSystemMenu_LeavesTheMenuWithItsWindow()
+        {
+            // Arrange: a hidden window of the test's own, which has a system menu because it has a caption
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int IsMenu(IntPtr hMenu);
+            const uint WS_OVERLAPPEDWINDOW = 0x00CF0000;
+            IntPtr window = CreateWindowExW(0, "STATIC", nameof(GetSystemMenu_LeavesTheMenuWithItsWindow), WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                // Act
+                IntPtr menu;
+                using (DestroyMenuSafeHandle handle = NativeMethods.GetSystemMenu((HWND)window, bRevert: false))
+                {
+                    menu = handle.DangerousGetHandle();
+                }
+
+                // Assert
+                Assert.True(IsMenu(menu) is not 0);
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
         }
 
         /// <summary>

@@ -3637,8 +3637,10 @@ namespace PSADT.Interop
         /// <param name="hWnd">The handle to the window whose system menu is to be retrieved or reset.</param>
         /// <param name="bRevert">A value that determines the operation to perform. Specify <see langword="false"/> to retrieve the current
         /// system menu, or <see langword="true"/> to reset the system menu to its default state.</param>
-        /// <returns>A safe handle to the system menu associated with the specified window.</returns>
-        /// <exception cref="ArgumentException">Thrown if the system menu handle cannot be retrieved.</exception>
+        /// <returns>A safe handle to the system menu associated with the specified window. The menu belongs to the window, so
+        /// disposing the handle leaves it in place.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="hWnd"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the system menu handle cannot be retrieved.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static DestroyMenuSafeHandle GetSystemMenu(HWND hWnd, BOOL bRevert)
         {
@@ -3646,7 +3648,7 @@ namespace PSADT.Interop
             {
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
             }
-            DestroyMenuSafeHandle res = PInvoke.GetSystemMenu_SafeHandle(hWnd, bRevert);
+            DestroyMenuSafeHandle res = new(PInvoke.GetSystemMenu(hWnd, bRevert), ownsHandle: false);
             if (!bRevert)
             {
                 InvalidOperationException.ThrowIfNullOrInvalid(res, "Failed to retrieve the system menu handle for the specified window.");
