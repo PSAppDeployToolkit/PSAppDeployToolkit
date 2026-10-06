@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using PSADT.ProcessManagement;
 using Xunit;
 
@@ -92,6 +93,47 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process standing for nothing is not this process, rather than being asked about and
+        /// throwing: this one was opened, so it is associated with a process by definition.
+        /// </summary>
+        [Fact]
+        public void IsSameProcess_RejectsAProcessStandingForNothing()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using Process unassociated = new();
+
+            // Act & Assert
+            Assert.False(opened.IsSameProcess(unassociated));
+            Assert.False(opened == unassociated);
+        }
+
+        /// <summary>
+        /// Verifies that a plain process for a different process is not this one.
+        /// </summary>
+        [Fact]
+        public void IsSameProcess_RejectsADifferentProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            try
+            {
+                using ValueProcess opened = ValueProcess.Open(current.Id);
+
+                // Act & Assert
+                Assert.False(opened.IsSameProcess(child));
+                Assert.True(opened != child);
+            }
+            finally
+            {
+                child.Kill();
+            }
+        }
+
+        /// <summary>
         /// Verifies that two openings of one process are equal, and agree on their hash, since that is what this
         /// type exists to do and a <see cref="Process"/> on its own does not.
         /// </summary>
@@ -167,22 +209,57 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a plain process is never equal to one of these, since nothing was read from it while its
-        /// identifier was pinned to say which process it is.
+        /// Verifies that nothing is never this process.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Assertions", "xUnit2024:Do not use boolean asserts for simple equality tests", Justification = "The operators are what is under test here, and Assert.NotNull would never reach them.")]
         [Fact]
-        public void Equality_RejectsAProcessThatIsNotOneOfThese()
+        public void Equality_RejectsNothing()
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
             using ValueProcess opened = ValueProcess.Open(current.Id);
 
             // Act & Assert
-            Assert.False(opened.Equals(current));
             Assert.False(opened.Equals(other: null));
+            Assert.False(opened.IsSameProcess(null));
             Assert.False(opened == null);
             Assert.True(opened != null);
+        }
+
+        /// <summary>
+        /// Verifies that a plain process for the same process is found to be the same process, which is what makes
+        /// the comparison usable from PowerShell, where equality is reached and an operator never is.
+        /// </summary>
+        [Fact]
+        public void Equality_FindsAPlainProcessForTheSameProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.Open(current.Id);
+
+            // Act & Assert
+            Assert.True(opened.IsSameProcess(current));
+            Assert.True(opened.Equals(current));
+        }
+
+        /// <summary>
+        /// Verifies that the comparison against a plain process is one-sided, which is asserted rather than left to
+        /// be discovered: a plain process compares by reference and cannot be taught otherwise, so it never finds one
+        /// of these equal however this finds it.
+        /// </summary>
+        [Fact]
+        public void Equality_IsOneSidedAgainstAPlainProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.Open(current.Id);
+
+            // Act & Assert: this way round yes, that way round no
+            Assert.True(opened.Equals(current));
+            Assert.False(current.Equals(opened));
+
+            // ... and the hashes can agree only by chance, since a plain process hashes by reference
+            Assert.Equal(RuntimeHelpers.GetHashCode(current), current.GetHashCode());
         }
 
         /// <summary>
@@ -202,6 +279,23 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             _ = Assert.Throws<InvalidOperationException>(() => _ = opened.Id);
+        }
+
+        /// <summary>
+        /// Verifies that the operators answer the same either way round, which the comparison itself cannot.
+        /// </summary>
+        [Fact]
+        public void Operators_CompareWithAPlainProcessEitherWayRound()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.Open(current.Id);
+
+            // Act & Assert
+            Assert.True(opened == current);
+            Assert.True(current == opened);
+            Assert.False(opened != current);
+            Assert.False(current != opened);
         }
     }
 }

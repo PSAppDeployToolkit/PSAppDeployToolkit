@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
@@ -86,17 +87,63 @@ namespace PSADT.ProcessManagement
         }
 
         /// <inheritdoc/>
-        /// <remarks>A <see cref="Process"/> that is not one of these is never equal to one, however it was obtained:
-        /// without a creation time read while its identifier was pinned there is nothing to say which process it is.</remarks>
+        /// <remarks>Any <see cref="Process"/> is compared, not only one of these, so that the comparison reads the
+        /// same from PowerShell - where <c language="text">-eq</c> reaches equality and never an operator - as it does
+        /// from here. That makes this one-sided, since a plain <see cref="Process"/> compares by reference and cannot
+        /// be taught otherwise: this finds one of those equal where it would not find this equal to it. For the same
+        /// reason the two cannot share a hash, as <see cref="Process"/> hashes by reference, so a hashed container
+        /// holding both will not match one against the other however they compare.</remarks>
         public override bool Equals([NotNullWhen(true)] object? obj)
         {
-            return Equals(obj as ValueProcess);
+            return IsSameProcess(obj as Process);
         }
 
         /// <inheritdoc/>
+        /// <remarks>Over the identifier and the start time, which is all of what this compares by. A plain
+        /// <see cref="Process"/> that <see cref="IsSameProcess(Process)"/> calls this one cannot hash to the same
+        /// value, since it hashes by reference.</remarks>
         public override int GetHashCode()
         {
             return HashCode.Combine(ProcessIdValue, CreationTimeValue);
+        }
+
+        /// <summary>
+        /// Determines whether the given process is this process.
+        /// </summary>
+        /// <remarks>A process says which one it is by its identifier and when it started, and both are read from the
+        /// one given here rather than trusted. A process that says nothing - one standing for nothing at all, one this
+        /// caller may not ask about, or one on another machine - is answered no, which is the truthful answer: this is
+        /// a process that was opened, so it is none of those.
+        /// <para>
+        /// A process given here that holds no handle of its own can only say when whatever holds its identifier now
+        /// started, which while this is undisposed of is this very process, since the handle held here is what stops
+        /// the identifier being given away. So for one of those the identifier is the whole of the answer, and an
+        /// object left over from before this process started cannot be told from a freshly made one. Nothing in the
+        /// framework can tell them apart either, and holding a handle is what a caller does about it.
+        /// </para></remarks>
+        /// <param name="process">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> if the given process is this one; otherwise, <see langword="false"/>.</returns>
+        public bool IsSameProcess([NotNullWhen(true)] Process? process)
+        {
+            // One of these already knows what it is, and says so after it has been disposed of.
+            if (process is ValueProcess other)
+            {
+                return Equals(other);
+            }
+            if (process is null)
+            {
+                return false;
+            }
+            try
+            {
+                return ProcessIdValue == process.Id && CreationTimeValue == process.StartTime.ToFileTime();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+            {
+                // A process that will not say which one it is, is not this one as far as anything here can tell.
+                return false;
+                throw;
+            }
         }
 
         /// <summary>
@@ -119,6 +166,54 @@ namespace PSADT.ProcessManagement
         /// <param name="right">The second process, which may be <see langword="null"/>.</param>
         /// <returns><see langword="true"/> if the two are different processes, or one is <see langword="null"/> and the other is not; otherwise, <see langword="false"/>.</returns>
         public static bool operator !=(ValueProcess? left, ValueProcess? right)
+        {
+            return !(left == right);
+        }
+
+        /// <summary>
+        /// Determines whether a process is the same process as one of these.
+        /// </summary>
+        /// <remarks>Defined in both directions, which the comparison itself cannot be: a plain <see cref="Process"/>
+        /// compares by reference whichever side of <see cref="Equals(object)"/> it is on, where the operator is chosen
+        /// by what the compiler sees and so can be made to answer the same either way round. It is only the compiler
+        /// that sees it: PowerShell reaches equality rather than operators, and so is one-sided there.</remarks>
+        /// <param name="left">The process, which may be <see langword="null"/>.</param>
+        /// <param name="right">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> if the two are the same process, or both are <see langword="null"/>; otherwise, <see langword="false"/>.</returns>
+        public static bool operator ==(ValueProcess? left, Process? right)
+        {
+            return left is not null ? left.IsSameProcess(right) : right is null;
+        }
+
+        /// <summary>
+        /// Determines whether a process is a different process to one of these.
+        /// </summary>
+        /// <param name="left">The process, which may be <see langword="null"/>.</param>
+        /// <param name="right">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> if the two are different processes, or one is <see langword="null"/> and the other is not; otherwise, <see langword="false"/>.</returns>
+        public static bool operator !=(ValueProcess? left, Process? right)
+        {
+            return !(left == right);
+        }
+
+        /// <summary>
+        /// Determines whether one of these is the same process as a process.
+        /// </summary>
+        /// <param name="left">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <param name="right">The process, which may be <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> if the two are the same process, or both are <see langword="null"/>; otherwise, <see langword="false"/>.</returns>
+        public static bool operator ==(Process? left, ValueProcess? right)
+        {
+            return right is not null ? right.IsSameProcess(left) : left is null;
+        }
+
+        /// <summary>
+        /// Determines whether a process is a different process to one of these.
+        /// </summary>
+        /// <param name="left">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <param name="right">The process, which may be <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> if the two are different processes, or one is <see langword="null"/> and the other is not; otherwise, <see langword="false"/>.</returns>
+        public static bool operator !=(Process? left, ValueProcess? right)
         {
             return !(left == right);
         }
