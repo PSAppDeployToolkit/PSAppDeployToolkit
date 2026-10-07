@@ -1286,7 +1286,7 @@ function Show-ADTInstallationWelcome
                                     foreach ($runningApp in $runningApps)
                                     {
                                         Write-ADTLogEntry -Message "Stopping process [$($runningApp.Process.ProcessName)]..."
-                                        Stop-Process -Id $runningApp.Process.Id -Force -ErrorAction Ignore
+                                        Stop-Process -InputObject $runningApp.Process -Force -ErrorAction Ignore
                                     }
                                 }
                                 else
