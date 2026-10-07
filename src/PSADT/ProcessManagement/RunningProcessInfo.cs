@@ -238,7 +238,7 @@ namespace PSADT.ProcessManagement
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(description);
             ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-            ProcessValue = process;
+            Process = process;
             Description = description;
             FileNameValue = fileName;
             ArgumentListValue = new(argumentList.Where(static a => !string.IsNullOrWhiteSpace(a)));
@@ -261,17 +261,15 @@ namespace PSADT.ProcessManagement
         /// match once either has been disposed of, which is what lets one be held in a hashed container.</remarks>
         public void Dispose()
         {
-            ProcessValue.Dispose();
+            Process.Dispose();
         }
 
         /// <summary>
         /// Gets the process associated with the running process.
         /// </summary>
-        /// <remarks>A <see cref="ValueProcess"/>, which holds its own handle and compares by which process it is, so
-        /// that two descriptions of one process match and so that whatever is done to the process is done to the one
-        /// described. A plain <see cref="Process"/> would give neither: it compares by reference, and holding no
-        /// handle it names whichever process holds its identifier by the time anything acts on it.</remarks>
-        public Process Process => ProcessValue;
+        /// <remarks>Typed as the <see cref="ValueProcess"/> it is, so that a caller reaches the members reading the
+        /// handle this already holds rather than the base ones, which reopen the process by its identifier.</remarks>
+        public ValueProcess Process { get; }
 
         /// <summary>
         /// Gets the description of the running process.
@@ -299,14 +297,6 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This is <see langword="null"/> where the process refused this caller its token.</remarks>
         public SecurityIdentifier? SID { get; }
-
-        /// <summary>
-        /// The process recorded for <see cref="Process"/>.
-        /// </summary>
-        /// <remarks>Compares by which process it is, which is what lets this record do the same. The pairing
-        /// of an identifier with a creation time that does it is read when the process is opened, while that
-        /// identifier is pinned, so it says which process this is rather than which one holds its identifier.</remarks>
-        private readonly ValueProcess ProcessValue;
 
         /// <summary>
         /// The path recorded for <see cref="FileName"/>.

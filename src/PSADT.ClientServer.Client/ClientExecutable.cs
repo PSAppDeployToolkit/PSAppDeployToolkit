@@ -375,7 +375,7 @@ namespace PSADT.ClientServer
                                                             foreach (RunningProcessInfo runningProcess in runningProcesses)
                                                             {
                                                                 await closeAppsDialogState.LogAction($"Stopping process {runningProcess.Process.ProcessName}...", LogSeverity.Info).ConfigureAwait(false);
-                                                                if (!ProcessUtilities.HasProcessExited(runningProcess.Process))
+                                                                if (!runningProcess.Process.HasExited)
                                                                 {
                                                                     runningProcess.Process.Kill(); await runningProcess.Process.WaitForExitAsync(default).ConfigureAwait(false);
                                                                 }
@@ -388,7 +388,7 @@ namespace PSADT.ClientServer
                                                     foreach (WindowInfo window in windows)
                                                     {
                                                         // Take the process from the list just read, which holds a real handle to it.
-                                                        if (runningProcesses.FirstOrDefault(rp => rp.Process.Id == window.ParentProcessId)?.Process is not Process process)
+                                                        if (runningProcesses.FirstOrDefault(rp => rp.Process.Id == window.ParentProcessId)?.Process is not ValueProcess process)
                                                         {
                                                             continue;
                                                         }
