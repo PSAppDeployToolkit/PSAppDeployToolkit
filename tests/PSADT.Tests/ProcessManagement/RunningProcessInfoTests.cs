@@ -269,6 +269,46 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process several definitions match is described once, by the first of them.
+        /// </summary>
+        /// <remarks>Each description holds a handle to the process it describes, so a second one would open the
+        /// process again and show the user the same application twice.</remarks>
+        [Fact]
+        public void Get_DescribesAProcessOnceWhenSeveralDefinitionsMatchIt()
+        {
+            // Arrange: two definitions that both match the test host, the second naming what it is to be called
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName), new($"{current.ProcessName}*", "PSADT Test Host")]);
+
+            // Assert: described once, and by the definition that matched first
+            Assert.NotNull(running);
+            RunningProcessInfo host = Assert.Single(running, info => info.Process.Id == current.Id);
+            Assert.NotEqual("PSADT Test Host", host.Description, StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a definition declining a process does not stop a later one describing it.
+        /// </summary>
+        /// <remarks>A definition naming a full path matches on the name before the path is known, so it can take
+        /// a process as far as being opened and then decline it. Recording that as described would lose the
+        /// process altogether.</remarks>
+        [Fact]
+        public void Get_LetsALaterDefinitionDescribeWhatAnEarlierOneDeclined()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+
+            // Act: the host's own file name somewhere it is not, and then the plain name
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new($@"C:\PSADTNoSuchDirectory\{current.ProcessName}.exe"), new(current.ProcessName)]);
+
+            // Assert
+            Assert.NotNull(running);
+            _ = Assert.Single(running, info => info.Process.Id == current.Id);
+        }
+
+        /// <summary>
         /// Verifies that a process this caller cannot end is left out of the results rather than ending the
         /// enumeration, which is what the refusal being passed over is for.
         /// </summary>

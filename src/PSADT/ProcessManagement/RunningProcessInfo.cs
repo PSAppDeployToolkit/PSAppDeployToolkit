@@ -158,8 +158,8 @@ namespace PSADT.ProcessManagement
             Dictionary<ValueProcess, string> processFilePathMap = new(EqualityComparer<ValueProcess>.Default);
             Dictionary<ValueProcess, string[]> processArgvMap = new(EqualityComparer<ValueProcess>.Default);
             ReadOnlyCollection<SystemProcessInformation> systemProcesses = SystemProcessInformation.Get();
+            List<RunningProcessInfo> runningProcesses = []; HashSet<uint> describedProcesses = [];
             bool canUseProcessVersionInfo = ProcessVersionInfo.CanGet;
-            List<RunningProcessInfo> runningProcesses = [];
             try
             {
                 // Loop through each process definition as it can match multiple processes.
@@ -169,6 +169,12 @@ namespace PSADT.ProcessManagement
                     bool nameIsFullyQualifiedPath = processDefinition.NameIsFullyQualifiedPath();
                     foreach (SystemProcessInformation systemProcess in systemProcesses.Where(entry => processDefinition.ProcessNameIsMatch(entry.ProcessName)))
                     {
+                        // The first definition to match a process describes it; later ones pass it over.
+                        if (describedProcesses.Contains(systemProcess.ProcessId))
+                        {
+                            continue;
+                        }
+
                         // Only throw if the ProcessDefinition's name doesn't contain a wildcard character.
                         try
                         {
@@ -178,6 +184,7 @@ namespace PSADT.ProcessManagement
                             {
                                 if (runningProcess is not null)
                                 {
+                                    describedProcesses.Add(systemProcess.ProcessId);
                                     runningProcesses.Add(runningProcess);
                                     runningProcess = null;
                                 }
