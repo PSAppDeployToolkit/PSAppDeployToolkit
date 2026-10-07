@@ -41,31 +41,32 @@ namespace PSADT.ProcessManagement
     public sealed class ValueProcess : Process, IEquatable<ValueProcess>
     {
         /// <summary>
-        /// Opens the process with the given identifier for reading what it is.
+        /// Opens the process with the given identifier with the given rights.
         /// </summary>
+        /// <remarks>Ask for every right the process will be used for. A right left out cannot be added later, and
+        /// one asked for needlessly narrows what opens at all, since a process may grant some and refuse others.</remarks>
         /// <param name="processId">The identifier of the process to open.</param>
+        /// <param name="accessRights">The rights to open it with.</param>
         /// <returns>The process, which the caller must dispose of.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is not a valid identifier.</exception>
         /// <exception cref="ArgumentException">Thrown if no process has that identifier.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process.</exception>
-        internal static ValueProcess Open(uint processId)
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process with those rights.</exception>
+        internal static ValueProcess Open(uint processId, PROCESS_ACCESS_RIGHTS accessRights)
         {
-            return Open(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
-        }
-
-        /// <summary>
-        /// Opens the process with the given identifier for waiting on it to end.
-        /// </summary>
-        /// <remarks>Some processes refuse a wait while still allowing a limited query, and this asks for both, so it
-        /// fails for one of those where <see cref="Open(uint)"/> would not.</remarks>
-        /// <param name="processId">The identifier of the process to open.</param>
-        /// <returns>The process, which the caller must dispose of.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is not a valid identifier.</exception>
-        /// <exception cref="ArgumentException">Thrown if no process has that identifier.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not wait on that process.</exception>
-        internal static ValueProcess OpenToWait(uint processId)
-        {
-            return Open(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            // The handle is the process object's once it has been handed over, and disposing of that closes it. Until
+            // then it is this method's to close, which is what the finally is for: nulling it out is the handover.
+            ArgumentOutOfRangeException.ThrowIfZero(processId);
+            SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, processId);
+            try
+            {
+                ValueProcess process = FromHandle(hProcess, processId, accessRights, ProcessUtilities.GetCreationTime(hProcess));
+                hProcess = null;
+                return process;
+            }
+            finally
+            {
+                hProcess?.Dispose();
+            }
         }
 
         /// <summary>
@@ -305,43 +306,19 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Opens the process with the given identifier with the given rights.
-        /// </summary>
-        /// <param name="processId">The identifier of the process to open.</param>
-        /// <param name="access">The rights to open it with.</param>
-        /// <returns>The process, which the caller must dispose of.</returns>
-        private static ValueProcess Open(uint processId, PROCESS_ACCESS_RIGHTS access)
-        {
-            // The handle is the process object's once it has been handed over, and disposing of that closes it. Until
-            // then it is this method's to close, which is what the finally is for: nulling it out is the handover.
-            ArgumentOutOfRangeException.ThrowIfZero(processId);
-            SafeProcessHandle? hProcess = NativeMethods.OpenProcess(access, bInheritHandle: false, processId);
-            try
-            {
-                ValueProcess process = FromHandle(hProcess, access, processId, ProcessUtilities.GetCreationTime(hProcess));
-                hProcess = null;
-                return process;
-            }
-            finally
-            {
-                hProcess?.Dispose();
-            }
-        }
-
-        /// <summary>
         /// Builds a <see cref="ValueProcess"/> around an open process handle.
         /// </summary>
         /// <remarks>What the process is, is read from the handle before the handle is handed over, so that this goes
         /// on saying which process it was for after it has been disposed of, where every member inherited from
         /// <see cref="Process"/> stops answering.</remarks>
         /// <param name="hProcess">The handle to the process, which the returned process takes ownership of.</param>
-        /// <param name="access">The rights the process was opened with.</param>
         /// <param name="processId">The identifier of the process.</param>
+        /// <param name="accessRights">The rights the process was opened with.</param>
         /// <param name="creationTime">When the process started, as a file time.</param>
         /// <returns>The process, which the caller must dispose of.</returns>
-        private static ValueProcess FromHandle(SafeProcessHandle hProcess, PROCESS_ACCESS_RIGHTS access, uint processId, DateTime creationTime)
+        private static ValueProcess FromHandle(SafeProcessHandle hProcess, uint processId, PROCESS_ACCESS_RIGHTS accessRights, DateTime creationTime)
         {
-            ValueProcess process = new(processId, creationTime, access);
+            ValueProcess process = new(processId, creationTime, accessRights);
             try
             {
                 ReflectionCache.ProcessIdField.SetValue(process, (int)processId);
@@ -365,12 +342,12 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="processId">The identifier of the process.</param>
         /// <param name="creationTime">When the process started, as a file time.</param>
-        /// <param name="access">The rights the process was opened with.</param>
-        private ValueProcess(uint processId, DateTime creationTime, PROCESS_ACCESS_RIGHTS access)
+        /// <param name="accessRights">The rights the process was opened with.</param>
+        private ValueProcess(uint processId, DateTime creationTime, PROCESS_ACCESS_RIGHTS accessRights)
         {
             Id = (int)processId;
             StartTime = creationTime;
-            ProcessAccess = access;
+            AccessRights = accessRights;
         }
 
         /// <inheritdoc/>
@@ -407,7 +384,7 @@ namespace PSADT.ProcessManagement
             get
             {
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
-                return !ProcessAccess.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
+                return !AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
                     ? throw new InvalidOperationException("The process was not opened with the right to query whether it has exited.")
                     : NativeMethods.WaitForSingleObject(SafeHandle, 0) is WAIT_EVENT.WAIT_OBJECT_0;
             }
@@ -426,7 +403,7 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Gets the access rights the process was opened with, so that this still knows them once disposed of.
         /// </summary>
-        private readonly PROCESS_ACCESS_RIGHTS ProcessAccess;
+        private readonly PROCESS_ACCESS_RIGHTS AccessRights;
 
         /// <summary>
         /// A cache of reflection information used to access private members of the <see cref="Process"/> class.

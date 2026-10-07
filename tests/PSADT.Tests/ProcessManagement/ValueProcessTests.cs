@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Win32.SafeHandles;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.System.Threading;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -30,7 +31,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Assert
             Assert.Equal(current.Id, opened.Id);
@@ -71,14 +72,14 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that a process opened to be waited on can be waited on.
         /// </summary>
         [Fact]
-        public void OpenToWait_YieldsAProcessThatCanBeWaitedOn()
+        public void Open_YieldsAProcessThatCanBeWaitedOn()
         {
             // Arrange
             using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
 
             // Act & Assert
-            using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
             Assert.True(opened.WaitForExit(30000), "The wait did not complete.");
         }
 
@@ -88,8 +89,8 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void Open_RefusesAnIdentifierOfZero()
         {
-            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.Open(0));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.OpenToWait(0));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.Open(0, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.Open(0, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
             _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.OpenToEnd(0));
         }
 
@@ -101,8 +102,8 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void Open_RefusesAnIdentifierNoProcessCanHave()
         {
-            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.Open(uint.MaxValue));
-            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.OpenToWait(uint.MaxValue));
+            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.Open(uint.MaxValue, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION));
+            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.Open(uint.MaxValue, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
             _ = Assert.Throws<ArgumentException>(static () => ValueProcess.OpenToEnd(uint.MaxValue));
         }
 
@@ -162,7 +163,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
             try
             {
-                using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+                using ValueProcess opened = ValueProcess.Open((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 
                 // Act & Assert
                 Assert.Equal(expected, opened.GetFilePath().FullName, ignoreCase: true);
@@ -182,7 +183,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            ValueProcess opened = ValueProcess.OpenToWait((uint)current.Id);
+            ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 
             // Act
             opened.Dispose();
@@ -201,7 +202,7 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange
             using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
-            using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
             Assert.True(opened.WaitForExit(30000), "The process did not end.");
 
             // Act & Assert
@@ -219,7 +220,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
             try
             {
-                using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+                using ValueProcess opened = ValueProcess.Open((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 
                 // Act & Assert
                 Assert.Contains("-n 120 127.0.0.1", opened.GetCommandLine(), StringComparison.OrdinalIgnoreCase);
@@ -239,7 +240,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            ValueProcess opened = ValueProcess.OpenToWait((uint)current.Id);
+            ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 
             // Act
             opened.Dispose();
@@ -257,7 +258,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
             using Process unassociated = new();
 
             // Act & Assert
@@ -277,7 +278,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
             try
             {
-                using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+                using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
                 // Act & Assert
                 Assert.False(opened.IsSameProcess(child));
@@ -300,8 +301,8 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act: two separate openings of the same process
-            using ValueProcess first = ValueProcess.Open((uint)current.Id);
-            using ValueProcess second = ValueProcess.Open((uint)current.Id);
+            using ValueProcess first = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            using ValueProcess second = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Assert: separate objects, separate handles, same process
             Assert.NotSame(first, second);
@@ -325,8 +326,8 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess first = ValueProcess.Open((uint)current.Id);
-            ValueProcess second = ValueProcess.Open((uint)current.Id);
+            using ValueProcess first = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            ValueProcess second = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act
             second.Dispose();
@@ -350,8 +351,8 @@ namespace PSADT.Tests.ProcessManagement
             try
             {
                 // Act
-                using ValueProcess host = ValueProcess.Open((uint)current.Id);
-                using ValueProcess other = ValueProcess.Open((uint)child.Id);
+                using ValueProcess host = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+                using ValueProcess other = ValueProcess.Open((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
                 // Assert
                 Assert.NotEqual(host, other);
@@ -373,7 +374,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act & Assert
             Assert.False(opened.Equals(other: null));
@@ -391,7 +392,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act & Assert
             Assert.True(opened.IsSameProcess(current));
@@ -408,7 +409,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act & Assert: this way round yes, that way round no
             Assert.True(opened.Equals(current));
@@ -427,7 +428,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
             SafeProcessHandle handle = opened.SafeHandle;
             Assert.False(handle.IsClosed);
 
@@ -446,7 +447,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act & Assert
             Assert.True(opened == current);
@@ -464,7 +465,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act & Assert
             _ = Assert.Throws<InvalidOperationException>(() => _ = opened.HasExited);
@@ -479,7 +480,7 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange
             using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
-            using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 
             // Act & Assert
             Assert.False(opened.HasExited);
@@ -497,7 +498,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            ValueProcess opened = ValueProcess.OpenToWait((uint)current.Id);
+            ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 
             // Act
             opened.Dispose();
@@ -517,7 +518,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Assert
             Assert.Equal(current.StartTime, opened.StartTime);
