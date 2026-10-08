@@ -3456,11 +3456,30 @@ namespace PSADT.Interop
         /// and the application-defined value specified by <paramref name="lParam"/>.</param>
         /// <param name="lParam">An application-defined value to be passed to the callback function. This value can be used to pass
         /// information to the callback.</param>
-        /// <returns>A nonzero value if the enumeration succeeds; otherwise, the method throws an exception.</returns>
+        /// <returns>A nonzero value if every window was enumerated, or zero if the callback stopped the enumeration or there was no window to enumerate.</returns>
         internal static BOOL EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam)
         {
-            BOOL res = PInvoke.EnumWindows(lpEnumFunc, lParam);
-            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            // EnumWindows also returns FALSE when the callback stops it, or when there is no window to enumerate.
+            bool stopped = false; BOOL lpEnumFuncLocal(HWND hWnd, LPARAM param)
+            {
+                if (lpEnumFunc(hWnd, param))
+                {
+                    return true;
+                }
+                stopped = true;
+                return false;
+            }
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR);
+            BOOL res = PInvoke.EnumWindows(lpEnumFuncLocal, lParam);
+            if (!res && !stopped)
+            {
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.NO_ERROR)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
+            }
+            return res;
         }
 
         /// <summary>
@@ -3562,6 +3581,35 @@ namespace PSADT.Interop
                 }
             }
             InvalidOperationException.ThrowIfZero(lpdwProcessId, "The process ID returned from 'GetWindowThreadProcessId()' is zero.");
+            return res;
+        }
+
+        /// <summary>
+        /// Retrieves a handle to a window that has the specified relationship to the specified window.
+        /// </summary>
+        /// <remarks>A window with no such relative is not a failure; an exception is thrown only when the call itself fails.</remarks>
+        /// <param name="hWnd">A handle to the window whose relative is to be retrieved.</param>
+        /// <param name="uCmd">The relationship between the specified window and the window to retrieve.</param>
+        /// <returns>A handle to the related window, or <see cref="HWND.Null"/> if no window has that relationship.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hWnd is null.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails, as it does for a handle that names no window.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
+        internal static HWND GetWindow(HWND hWnd, GET_WINDOW_CMD uCmd)
+        {
+            unsafe
+            {
+                ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
+            }
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR);
+            HWND res = PInvoke.GetWindow(hWnd, uCmd);
+            if (res == HWND.Null)
+            {
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.NO_ERROR)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
+            }
             return res;
         }
 

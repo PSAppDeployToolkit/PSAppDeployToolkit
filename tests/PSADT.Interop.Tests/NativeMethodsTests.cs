@@ -38,7 +38,7 @@ namespace PSADT.Interop.Tests
     /// back safe handles. Each test here targets one of those.
     /// </summary>
     /// <remarks>
-    /// Every call made here queries state and changes none, apart from creating a hidden window, starting the
+    /// Every call made here queries state and changes none, apart from creating hidden windows, starting the
     /// short-lived 32-bit process one test inspects and writing a file of its own in a temporary directory.
     /// Where a wrapper can only be exercised with elevation the test is written but skipped, so an unelevated
     /// run reports what it could not cover rather than silently omitting it.
@@ -1443,6 +1443,141 @@ namespace PSADT.Interop.Tests
 
             // Act & Assert
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.EnableMenuItem(invalid, WM_SYSCOMMAND.SC_CLOSE, MENU_ITEM_FLAGS.MF_GRAYED));
+        }
+
+        /// <summary>
+        /// Verifies that a window's owner is reported, and that a window with no owner is reported as having none even
+        /// when an earlier call left an error behind. The API answers both with a handle alone, so the wrapper has to
+        /// tell a missing owner from a failure by the error it clears beforehand.
+        /// </summary>
+        [Fact]
+        public void GetWindow_ReportsAnOwnerAndTheLackOfOne()
+        {
+            // Arrange: two hidden windows of the test's own, the second owned by the first
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            IntPtr owner = CreateWindowExW(0, "STATIC", nameof(GetWindow_ReportsAnOwnerAndTheLackOfOne), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, owner);
+            try
+            {
+                IntPtr owned = CreateWindowExW(0, "STATIC", nameof(GetWindow_ReportsAnOwnerAndTheLackOfOne), WS_POPUP, 0, 0, 100, 100, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                Assert.NotEqual(IntPtr.Zero, owned);
+
+                // Act
+                HWND ownerOfOwned = NativeMethods.GetWindow((HWND)owned, GET_WINDOW_CMD.GW_OWNER);
+                PInvoke.SetLastError(WIN32_ERROR.ERROR_ACCESS_DENIED);
+                HWND ownerOfOwner = NativeMethods.GetWindow((HWND)owner, GET_WINDOW_CMD.GW_OWNER);
+
+                // Assert
+                Assert.Equal((HWND)owner, ownerOfOwned);
+                Assert.Equal(HWND.Null, ownerOfOwner);
+            }
+            finally
+            {
+                // Destroying the owner destroys the window it owns.
+                _ = DestroyWindow(owner);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a handle that names no window is raised as the matching Windows error, rather than read as a
+        /// window with no owner.
+        /// </summary>
+        [Fact]
+        public void GetWindow_RaisesAFailureForAHandleThatNamesNoWindow()
+        {
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(static () => NativeMethods.GetWindow((HWND)(nint)int.MaxValue, GET_WINDOW_CMD.GW_OWNER));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, exception.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a callback stopping the enumeration is not raised as a failure, even when it leaves an error
+        /// behind. The API answers a stop with the same result it fails with, so the wrapper has to know the callback asked.
+        /// </summary>
+        [Fact]
+        public void EnumWindows_StopsWhenTheCallbackAsksWithoutRaising()
+        {
+            // Arrange: a hidden window of the test's own, so there is at least one to enumerate
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            IntPtr window = CreateWindowExW(0, "STATIC", nameof(EnumWindows_StopsWhenTheCallbackAsksWithoutRaising), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                // Act: the callback leaves an error behind, as one that met a closed window would
+                int calls = 0;
+                BOOL res = NativeMethods.EnumWindows((_, _) =>
+                {
+                    calls++;
+                    PInvoke.SetLastError(WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE);
+                    return false;
+                });
+
+                // Assert
+                Assert.False(res);
+                Assert.Equal(1, calls);
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a desktop with no windows on it is reported as such rather than raised. The API answers it with
+        /// the same result it fails with, and sets no error.
+        /// </summary>
+        [Fact]
+        public void EnumWindows_ReportsAnEmptyDesktopWithoutRaising()
+        {
+            // Arrange: a desktop of the test's own, which nothing has made a window on
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateDesktopW(string lpszDesktop, IntPtr lpszDevice, IntPtr pDevmode, uint dwFlags, uint dwDesiredAccess, IntPtr lpsa);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int CloseDesktop(IntPtr hDesktop);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int SetThreadDesktop(IntPtr hDesktop);
+            const uint GENERIC_ALL = 0x10000000;
+            IntPtr desktop = CreateDesktopW($"PSADT.Interop.Tests.{Guid.NewGuid():N}", IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, desktop);
+            try
+            {
+                // Act: on a thread of its own, since a thread with windows cannot change desktops
+                bool attached = false;
+                int calls = 0;
+                BOOL res = true;
+                Exception? failure = null;
+                Thread thread = new(() =>
+                {
+                    attached = SetThreadDesktop(desktop) is not 0;
+                    failure = Record.Exception(() => res = NativeMethods.EnumWindows((_, _) =>
+                    {
+                        calls++;
+                        return true;
+                    }));
+                });
+                thread.Start();
+                thread.Join();
+
+                // Assert
+                Assert.True(attached);
+                Assert.Null(failure);
+                Assert.False(res);
+                Assert.Equal(0, calls);
+            }
+            finally
+            {
+                _ = CloseDesktop(desktop);
+            }
         }
 
         /// <summary>
