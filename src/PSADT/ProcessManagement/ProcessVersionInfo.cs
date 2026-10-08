@@ -126,7 +126,7 @@ namespace PSADT.ProcessManagement
             // Set the FileName property before trying to read memory.
             if (filePath is null)
             {
-                FileNameValue = process.GetFilePath(ntPathLookupTable ?? FileSystemUtilities.MakeNtPathLookupTable()).FullName;
+                FileNameValue = ProcessUtilities.GetProcessImageName((uint)process.Id, ntPathLookupTable ?? FileSystemUtilities.MakeNtPathLookupTable()).FullName;
             }
             else
             {
