@@ -202,7 +202,7 @@ namespace PSADT.Interop
         /// opened successfully; otherwise, <see langword="false"/>.</returns>
         internal static BOOL OpenProcessToken(SafeProcessHandle ProcessHandle, TOKEN_ACCESS_MASK DesiredAccess, out SafeAccessTokenHandle TokenHandle)
         {
-            ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
+            ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
             BOOL res = PInvoke.OpenProcessToken(ProcessHandle, DesiredAccess, out SafeFileHandle TokenHandleLocal);
             if (!res)
             {
@@ -1683,10 +1683,11 @@ namespace PSADT.Interop
         /// caller.</returns>
         private static SafeFileHandle CreateIoCompletionPort(SafeFileHandle FileHandle, SafeFileHandle? ExistingCompletionPort, nuint CompletionKey, uint NumberOfConcurrentThreads)
         {
+            // Not checked for validity, as an unassociated port is made by passing INVALID_HANDLE_VALUE here.
             ArgumentException.ThrowIfNullOrClosed(FileHandle);
             if (ExistingCompletionPort is not null)
             {
-                ArgumentException.ThrowIfNullOrClosed(ExistingCompletionPort);
+                ArgumentException.ThrowIfNullOrInvalid(ExistingCompletionPort);
             }
             SafeFileHandle res = PInvoke.CreateIoCompletionPort(FileHandle, ExistingCompletionPort, CompletionKey, NumberOfConcurrentThreads);
             return res.IsInvalid ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
@@ -1954,7 +1955,7 @@ namespace PSADT.Interop
         internal static BOOL AssignProcessToJobObject(SafeFileHandle hJob, SafeProcessHandle hProcess)
         {
             ArgumentException.ThrowIfNullOrInvalid(hJob);
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res = PInvoke.AssignProcessToJobObject(hJob, hProcess);
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
@@ -1988,7 +1989,7 @@ namespace PSADT.Interop
         /// <returns>true if a completion packet was successfully dequeued; otherwise, false.</returns>
         internal static BOOL GetQueuedCompletionStatus(SafeFileHandle CompletionPort, out uint lpCompletionCode, out nuint lpCompletionKey, out nuint lpOverlapped, uint dwMilliseconds)
         {
-            ArgumentException.ThrowIfNullOrClosed(CompletionPort);
+            ArgumentException.ThrowIfNullOrInvalid(CompletionPort);
             BOOL res;
             unsafe
             {
@@ -2011,7 +2012,7 @@ namespace PSADT.Interop
         /// successful; otherwise, <see langword="false"/>.</returns>
         internal static BOOL GetExitCodeProcess(SafeProcessHandle hProcess, out uint lpExitCode)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res = PInvoke.GetExitCodeProcess(hProcess, out lpExitCode);
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
@@ -2041,7 +2042,7 @@ namespace PSADT.Interop
         /// <returns>true if the process was terminated successfully; otherwise, false.</returns>
         internal static BOOL TerminateProcess(SafeProcessHandle hProcess, uint uExitCode)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res = PInvoke.TerminateProcess(hProcess, uExitCode);
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
@@ -2066,7 +2067,7 @@ namespace PSADT.Interop
         /// <returns>The process identifier (PID) associated with the specified process handle.</returns>
         internal static uint GetProcessId(SafeProcessHandle Process)
         {
-            ArgumentException.ThrowIfNullOrClosed(Process);
+            ArgumentException.ThrowIfNullOrInvalid(Process);
             uint res = PInvoke.GetProcessId(Process);
             return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
@@ -2081,9 +2082,14 @@ namespace PSADT.Interop
         /// <param name="lpKernelTime">When this method returns, contains the amount of time that the process has executed in kernel mode.</param>
         /// <param name="lpUserTime">When this method returns, contains the amount of time that the process has executed in user mode.</param>
         /// <returns><see langword="true"/> if the timing information was retrieved; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
         internal static BOOL GetProcessTimes(SafeProcessHandle hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME lpCreationTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpExitTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpKernelTime, out System.Runtime.InteropServices.ComTypes.FILETIME lpUserTime)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res = PInvoke.GetProcessTimes(hProcess, out lpCreationTime, out lpExitTime, out lpKernelTime, out lpUserTime);
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
@@ -2111,7 +2117,7 @@ namespace PSADT.Interop
         /// langword="false"/>.</returns>
         internal static BOOL DuplicateHandle(SafeProcessHandle hSourceProcessHandle, SafeHandle hSourceHandle, SafeProcessHandle hTargetProcessHandle, out SafeFileHandle lpTargetHandle, PROCESS_ACCESS_RIGHTS dwDesiredAccess, BOOL bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions)
         {
-            ArgumentException.ThrowIfNullOrClosed(hSourceProcessHandle); ArgumentException.ThrowIfNullOrInvalid(hSourceHandle); ArgumentException.ThrowIfNullOrClosed(hTargetProcessHandle);
+            ArgumentException.ThrowIfNullOrInvalid(hSourceProcessHandle); ArgumentException.ThrowIfNullOrInvalid(hSourceHandle); ArgumentException.ThrowIfNullOrInvalid(hTargetProcessHandle);
             BOOL res = PInvoke.DuplicateHandle(hSourceProcessHandle, hSourceHandle, hTargetProcessHandle, out lpTargetHandle, (uint)dwDesiredAccess, bInheritHandle, dwOptions);
             if (!res)
             {
@@ -2271,7 +2277,7 @@ namespace PSADT.Interop
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
         private static BOOL IsProcessInJob(SafeProcessHandle ProcessHandle, SafeFileHandle? JobHandle, out BOOL Result)
         {
-            ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
+            ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
             if (JobHandle is not null)
             {
                 ArgumentException.ThrowIfNullOrInvalid(JobHandle);
@@ -2304,7 +2310,7 @@ namespace PSADT.Interop
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
         internal static BOOL IsWow64Process2(SafeProcessHandle hProcess, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE pProcessMachine, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE pNativeMachine)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res = PInvoke.IsWow64Process2(hProcess, out pProcessMachine, out pNativeMachine);
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
@@ -2369,7 +2375,7 @@ namespace PSADT.Interop
         /// <exception cref="InvalidOperationException">Thrown if the call reports that nothing was read.</exception>
         internal static BOOL ReadProcessMemory(SafeProcessHandle hProcess, nint lpBaseAddress, Span<byte> lpBuffer, out nuint lpNumberOfBytesRead)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res;
             unsafe
             {
@@ -2573,7 +2579,7 @@ namespace PSADT.Interop
         /// <returns>A nonzero value if the function succeeds; otherwise, an exception is thrown.</returns>
         internal static BOOL QueryFullProcessImageName(SafeProcessHandle hProcess, PROCESS_NAME_FORMAT dwFlags, Span<char> lpExeName, out uint lpdwSize)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess); lpdwSize = (uint)lpExeName.Length;
+            ArgumentException.ThrowIfNullOrInvalid(hProcess); lpdwSize = (uint)lpExeName.Length;
             BOOL res = PInvoke.QueryFullProcessImageName(hProcess, dwFlags, lpExeName, ref lpdwSize);
             if (!res)
             {
@@ -2930,7 +2936,7 @@ namespace PSADT.Interop
             // ZeroBits and the two stack sizes are SIZE_T, so pointer-sized.
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern NTSTATUS NtCreateThreadEx(out nint ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, nint ProcessHandle, nint StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, nuint ZeroBits, nuint StackSize, nuint MaximumStackSize, nint AttributeList);
-            ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
+            ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
             ArgumentException.ThrowIfNullOrInvalid(StartRoutine);
             bool ProcessHandleAddRef = false;
             bool StartRoutineAddRef = false;
@@ -3005,7 +3011,7 @@ namespace PSADT.Interop
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern NTSTATUS NtResumeProcess(nint ProcessHandle);
-            ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
+            ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
             bool ProcessHandleAddRef = false;
             try
             {
@@ -3065,10 +3071,12 @@ namespace PSADT.Interop
         /// too small, the number of bytes required.</param>
         /// <returns>An NTSTATUS code that indicates the result of the operation. STATUS_SUCCESS indicates success;
         /// STATUS_INFO_LENGTH_MISMATCH indicates that the buffer was too small.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null, closed, or invalid, or if ProcessInformation is empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if ProcessHandle has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if ProcessHandle is invalid.</exception>
         internal static NTSTATUS NtQueryInformationProcess(SafeProcessHandle ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, Span<byte> ProcessInformation, out uint ReturnLength)
         {
-            ArgumentException.ThrowIfNullOrClosed(ProcessHandle);
+            ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
             bool ProcessHandleAddRef = false;
             NTSTATUS res;
             try
@@ -3111,7 +3119,7 @@ namespace PSADT.Interop
         /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
         internal static BOOL EnumProcessModules(SafeProcessHandle hProcess, Span<byte> lphModule, out uint lpcbNeeded)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             bool hProcessAddRef = false;
             BOOL res;
             try
@@ -3149,7 +3157,7 @@ namespace PSADT.Interop
             {
                 ArgumentNullException.ThrowIfNull(hModule.Value, nameof(hModule));
             }
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             bool hProcessAddRef = false;
             try
             {
@@ -3185,7 +3193,7 @@ namespace PSADT.Interop
         /// <returns>The number of characters written to <paramref name="lpImageFileName"/>, not including the null terminator.</returns>
         internal static uint GetProcessImageFileName(SafeProcessHandle hProcess, Span<char> lpImageFileName)
         {
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             uint res = PInvoke.GetProcessImageFileName(hProcess, lpImageFileName);
             return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }

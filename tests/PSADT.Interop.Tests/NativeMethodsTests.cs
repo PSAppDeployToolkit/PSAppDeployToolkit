@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -17,6 +18,7 @@ using Windows.Win32.Security;
 using Windows.Win32.Security.Authentication.Identity;
 using Windows.Win32.Security.Authorization;
 using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Memory;
 using Windows.Win32.System.Power;
 using Windows.Win32.System.Registry;
 using Windows.Win32.System.Services;
@@ -132,6 +134,77 @@ namespace PSADT.Interop.Tests
             // Assert
             Assert.True(length is > 0 and < 1024);
             Assert.Equal(current.MainModule.FileName, new string(buffer, 0, (int)length), StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its image name is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void QueryFullProcessImageName_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            char[] buffer = new char[260];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.QueryFullProcessImageName(invalid, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, buffer, out _));
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its image's device path is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetProcessImageFileName_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            char[] buffer = new char[260];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessImageFileName(invalid, buffer));
+        }
+
+        /// <summary>
+        /// Verifies that listing the modules of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void EnumProcessModules_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            byte[] modules = new byte[IntPtr.Size];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.EnumProcessModules(invalid, modules, out _));
+        }
+
+        /// <summary>
+        /// Verifies that reading a module's information through an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetModuleInformation_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            Assert.NotNull(current.MainModule);
+            HMODULE module = (HMODULE)current.MainModule.BaseAddress;
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetModuleInformation(invalid, in module, out _));
+        }
+
+        /// <summary>
+        /// Verifies that opening the token of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void OpenProcessToken_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.OpenProcessToken(invalid, TOKEN_ACCESS_MASK.TOKEN_QUERY, out _));
         }
 
         /// <summary>
@@ -276,6 +349,20 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that reading the memory of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void ReadProcessMemory_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            byte[] buffer = new byte[8];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.ReadProcessMemory(invalid, 0, buffer, out _));
+        }
+
+        /// <summary>
         /// Verifies that waiting on a live process reports a timeout rather than a failure. Every value the
         /// wait can return other than the failure sentinel is a legitimate result, so treating a non-zero
         /// return as an error would break every caller polling a process.
@@ -309,6 +396,32 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that asking an invalid handle for its exit code is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetExitCodeProcess_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetExitCodeProcess(invalid, out _));
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its process identifier is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetProcessId_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessId(invalid));
+        }
+
+        /// <summary>
         /// Verifies that the creation time reported for the running process lies within the last day.
         /// </summary>
         [Fact]
@@ -326,17 +439,17 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
-        /// Verifies that asking an invalid handle for its process times is raised as a failure rather than answered.
+        /// Verifies that asking an invalid handle for its process times is refused as a bad argument rather than
+        /// handed to the API to fail there.
         /// </summary>
         [Fact]
-        public void GetProcessTimes_RaisesAFailureForAnInvalidHandle()
+        public void GetProcessTimes_RefusesAnInvalidHandle()
         {
             // Arrange
             using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
 
             // Act & Assert
-            Win32Exception exception = Assert.Throws<Win32Exception>(() => NativeMethods.GetProcessTimes(invalid, out _, out _, out _, out _));
-            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_HANDLE, exception.NativeErrorCode);
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessTimes(invalid, out _, out _, out _, out _));
         }
 
         /// <summary>
@@ -386,6 +499,19 @@ namespace PSADT.Interop.Tests
             {
                 child.Kill();
             }
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its architecture is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void IsWow64Process2_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.IsWow64Process2(invalid, out _, out _));
         }
 
         /// <summary>
@@ -450,6 +576,22 @@ namespace PSADT.Interop.Tests
 
             // Assert
             Assert.Equal(FILE_TYPE.FILE_TYPE_DISK, NativeMethods.GetFileType(file));
+        }
+
+        /// <summary>
+        /// Verifies that duplicating through an invalid handle is refused as a bad argument, whichever of the three it is.
+        /// </summary>
+        [Fact]
+        public void DuplicateHandle_RefusesAnInvalidHandle()
+        {
+            // Arrange: each handle made invalid in turn, the other two being this process
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.DuplicateHandle(invalid, process, process, out _, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.DuplicateHandle(process, invalid, process, out _, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.DuplicateHandle(process, process, invalid, out _, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
         }
 
         /// <summary>
@@ -863,6 +1005,19 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that ending the process of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void TerminateProcess_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.TerminateProcess(invalid, 1));
+        }
+
+        /// <summary>
         /// Verifies that stopping the debugging of a process this thread is not debugging is raised as a failure,
         /// tried on this process, which nothing here debugs.
         /// </summary>
@@ -885,6 +1040,169 @@ namespace PSADT.Interop.Tests
 
             // Act & Assert
             _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.NtResumeProcess(limited));
+        }
+
+        /// <summary>
+        /// Verifies that resuming the process of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void NtResumeProcess_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.NtResumeProcess(invalid));
+        }
+
+        /// <summary>
+        /// Verifies that creating a thread in the process of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            using SafeVirtualAllocHandle startRoutine = SafeVirtualAllocHandle.Alloc(1, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_READWRITE);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.NtCreateThreadEx(out _, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, invalid, startRoutine));
+        }
+
+        /// <summary>
+        /// Verifies that a maximum stack size of 2 GiB or more reaches Windows whole. Declared 32 bits wide, it reached
+        /// Windows from .NET Framework sign-extended, which Windows refused.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_PassesALargeStackSizeWhole()
+        {
+            // Arrange: a start routine that only returns, which the thread can run on any stack
+            Assert.SkipUnless(RuntimeInformation.ProcessArchitecture is Architecture.X64, "Requires an x64 process, as the start routine is a single x64 instruction.");
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using SafeVirtualAllocHandle startRoutine = SafeVirtualAllocHandle.Alloc(1, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
+            _ = startRoutine.WriteByte(0xC3);
+
+            // Act: 2 GiB, which Windows only reserves
+            _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle thread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, process, startRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH, MaximumStackSize: 0x8000_0000);
+
+            // Assert: the thread ran and returned
+            using (thread)
+            {
+                Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(thread, 30_000));
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a maximum stack size beyond 4 GiB reaches Windows whole, as the stack Windows reserves shows.
+        /// Cut to its low 32 bits, the size asked for here would reserve 1 MiB.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_PassesAStackSizeBeyond4GiBWhole()
+        {
+            // Arrange: a start routine that only returns, and a size whose low 32 bits alone are 1 MiB
+            Assert.SkipUnless(RuntimeInformation.ProcessArchitecture is Architecture.X64, "Requires an x64 process, as the start routine is a single x64 instruction.");
+            [DllImport("ntdll.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern unsafe int NtQueryInformationThread(SafeWaitHandle ThreadHandle, int ThreadInformationClass, nint* ThreadInformation, uint ThreadInformationLength, uint* ReturnLength);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern unsafe nuint VirtualQuery(void* lpAddress, nint* lpBuffer, nuint dwLength);
+            const int ThreadBasicInformation = 0;
+            const ulong Size = 0x1_0010_0000;
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using SafeVirtualAllocHandle startRoutine = SafeVirtualAllocHandle.Alloc(1, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
+            _ = startRoutine.WriteByte(0xC3);
+
+            // Act: suspended, so its stack is still there to measure
+            _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle thread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, process, startRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_CREATE_SUSPENDED, MaximumStackSize: new UIntPtr(Size));
+            ulong reserved;
+            WAIT_EVENT exited;
+            using (thread)
+            {
+                try
+                {
+                    unsafe
+                    {
+                        // Both structures are six pointers wide on x64, with the TEB's address and the allocation base
+                        // second; the TEB starts with an NT_TIB, whose stack base is second too.
+                        nint* basic = stackalloc nint[6];
+                        nint* region = stackalloc nint[6];
+                        Assert.Equal(0, NtQueryInformationThread(thread, ThreadBasicInformation, basic, 6 * (uint)sizeof(nint), ReturnLength: null));
+                        nint stackBase = ((nint*)basic[1])[1];
+                        Assert.NotEqual(0u, VirtualQuery((void*)(stackBase - 1), region, 6 * (nuint)sizeof(nint)));
+                        reserved = (ulong)(stackBase - region[1]);
+                    }
+                }
+                finally
+                {
+                    _ = NativeMethods.ResumeThread(thread);
+                }
+                exited = NativeMethods.WaitForSingleObject(thread, 30_000);
+            }
+
+            // Assert: the reservation, from its allocation base up to the stack base, is the size asked for
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, exited);
+            Assert.Equal(Size, reserved);
+        }
+
+        /// <summary>
+        /// Verifies that assigning through an invalid handle is refused as a bad argument, whichever of the two it is.
+        /// </summary>
+        [Fact]
+        public void AssignProcessToJobObject_RefusesAnInvalidHandle()
+        {
+            // Arrange: each handle made invalid in turn, the other being a new job or this process
+            using SafeFileHandle job = NativeMethods.CreateJobObject();
+            using SafeFileHandle invalidJob = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle invalidProcess = new(IntPtr.Zero, ownsHandle: false);
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.AssignProcessToJobObject(invalidJob, process));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.AssignProcessToJobObject(job, invalidProcess));
+        }
+
+        /// <summary>
+        /// Verifies that asking whether the process of an invalid handle is in a job is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void IsProcessInJob_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.IsProcessInJob(invalid, out _));
+        }
+
+        /// <summary>
+        /// Verifies that joining an invalid completion port is refused as a bad argument, rather than taken as making a new one.
+        /// </summary>
+        /// <remarks>Reached through the full signature the wrapper keeps private, as its only caller always makes a new port.</remarks>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The full signature is deliberately private, so the test reaches it by reflection rather than widening it.")]
+        [Fact]
+        public void CreateIoCompletionPort_RefusesAnInvalidExistingPort()
+        {
+            // Arrange
+            MethodInfo? createIoCompletionPort = typeof(NativeMethods).GetMethod(nameof(NativeMethods.CreateIoCompletionPort), BindingFlags.Static | BindingFlags.NonPublic, binder: null, [typeof(SafeFileHandle), typeof(SafeFileHandle), typeof(nuint), typeof(uint)], modifiers: null);
+            Assert.NotNull(createIoCompletionPort);
+            using SafeFileHandle noFile = new(new IntPtr(-1), ownsHandle: false);
+            using SafeFileHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() => createIoCompletionPort.Invoke(null, [noFile, invalid, (nuint)0, 0u]));
+            _ = Assert.IsType<ArgumentOutOfRangeException>(thrown.InnerException);
+        }
+
+        /// <summary>
+        /// Verifies that dequeuing from an invalid completion port is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetQueuedCompletionStatus_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeFileHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetQueuedCompletionStatus(invalid, out _, out _, out _, 0));
         }
 
         /// <summary>
