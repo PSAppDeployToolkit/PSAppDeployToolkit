@@ -104,13 +104,6 @@ namespace PSADT.ProcessManagement
         /// will be empty.</returns>
         internal static IEnumerable<Process> GetParentProcesses(SafeProcessHandle hProcess)
         {
-            // Internal method to get when a process started.
-            static long GetCreationTime(SafeProcessHandle hProcess)
-            {
-                _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
-                return creationTime.ToLong();
-            }
-
             // Internal method to open a parent, with the right to wait on it too where the parent allows that.
             static SafeProcessHandle OpenParentProcess(uint processId, out bool canWait)
             {
@@ -223,6 +216,19 @@ namespace PSADT.ProcessManagement
             _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _);
             ref readonly PROCESS_BASIC_INFORMATION pbi = ref buffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>();
             return (uint)pbi.InheritedFromUniqueProcessId;
+        }
+
+        /// <summary>
+        /// Gets when the given process started.
+        /// </summary>
+        /// <remarks>This is the one thing about a process that tells it apart from a later one given its identifier,
+        /// since Windows hands an identifier back out once the process holding it has gone.</remarks>
+        /// <param name="hProcess">A handle to the process, opened for at least a limited query.</param>
+        /// <returns>The process's creation time, as a file time.</returns>
+        internal static long GetCreationTime(SafeProcessHandle hProcess)
+        {
+            _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
+            return creationTime.ToLong();
         }
 
         /// <summary>
