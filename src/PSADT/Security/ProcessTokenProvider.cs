@@ -42,7 +42,7 @@ namespace PSADT.Security
                 {
                     try
                     {
-                        if (process.ProcessId is not 0 && process.SessionId == sessionId && TryGetProcessToken(process.ProcessId, session, reference, selection, uiAccess, out selectedToken))
+                        if (process.ProcessId is not 0 && process.SessionId == sessionId && TryGetProcessToken((uint)process.ProcessId, session, reference, selection, uiAccess, out selectedToken))
                         {
                             return true;
                         }

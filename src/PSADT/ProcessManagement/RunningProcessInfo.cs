@@ -187,7 +187,7 @@ namespace PSADT.ProcessManagement
                     foreach (SystemProcessInformation systemProcess in systemProcesses.Where(entry => processDefinition.ProcessNameIsMatch(entry.ProcessName)))
                     {
                         // The first definition to match a process describes it; later ones pass it over.
-                        if (describedProcesses.Contains(systemProcess.ProcessId))
+                        if (describedProcesses.Contains((uint)systemProcess.ProcessId))
                         {
                             continue;
                         }
@@ -201,7 +201,7 @@ namespace PSADT.ProcessManagement
                             {
                                 if (runningProcess is not null)
                                 {
-                                    describedProcesses.Add(systemProcess.ProcessId);
+                                    describedProcesses.Add((uint)systemProcess.ProcessId);
                                     runningProcesses.Add(runningProcess);
                                     runningProcess = null;
                                 }

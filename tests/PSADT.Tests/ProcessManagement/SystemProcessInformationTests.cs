@@ -36,12 +36,12 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            SystemProcessInformation? host = SystemProcessInformation.Get().FirstOrDefault(entry => entry.ProcessId == (uint)current.Id);
+            SystemProcessInformation? host = SystemProcessInformation.Get().FirstOrDefault(entry => entry.ProcessId == current.Id);
 
             // Assert
             Assert.NotNull(host);
             Assert.Equal(current.ProcessName, host.ProcessName, ignoreCase: true);
-            Assert.Equal(current.StartTime, host.CreationTime);
+            Assert.Equal(current.StartTime, host.CreateTime);
         }
 
         /// <summary>
@@ -62,8 +62,8 @@ namespace PSADT.Tests.ProcessManagement
             Assert.All(entries, static entry =>
             {
                 Assert.True(entry.ProcessId > 0, "The idle process was reported, which has no image to describe.");
-                Assert.False(string.IsNullOrWhiteSpace(entry.ProcessName), $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no name.");
-                Assert.True(entry.CreationTime > DateTime.MinValue, $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no creation time.");
+                Assert.False(string.IsNullOrWhiteSpace(entry.ProcessName), $"Process {((uint)entry.ProcessId).ToString(CultureInfo.InvariantCulture)} was reported with no name.");
+                Assert.True(entry.CreateTime > DateTime.MinValue, $"Process {((uint)entry.ProcessId).ToString(CultureInfo.InvariantCulture)} was reported with no creation time.");
             });
         }
 
@@ -83,7 +83,7 @@ namespace PSADT.Tests.ProcessManagement
                 IReadOnlyList<SystemProcessInformation> entries = [.. SystemProcessInformation.Get()];
 
                 // Assert: processes come and go between the two, so only the overlap is asserted on
-                HashSet<uint> reported = [.. entries.Select(static entry => entry.ProcessId)];
+                HashSet<uint> reported = [.. entries.Select(static entry => (uint)entry.ProcessId)];
                 uint[] common = [.. framework.Select(static process => (uint)process.Id).Where(reported.Contains)];
                 Assert.True(common.Length > 10, $"Only {common.Length} processes were common to both.");
                 Assert.Contains((uint)current.Id, common);

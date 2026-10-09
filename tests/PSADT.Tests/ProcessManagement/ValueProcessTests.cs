@@ -188,6 +188,24 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process not opened from a snapshot entry reports the name and session the framework reports
+        /// for the same process, by asking the framework's own snapshot.
+        /// </summary>
+        [Fact]
+        public void GetProcessById_ReportsWhatTheFrameworkDoes()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Assert
+            Assert.Equal(current.ProcessName, opened.ProcessName);
+            Assert.Equal(current.SessionId, opened.SessionId);
+        }
+
+        /// <summary>
         /// Verifies that every process on the machine includes this one, as the process it is.
         /// </summary>
         [Fact]
@@ -376,14 +394,14 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using SuspendedProcess subject = SuspendedProcess.Start();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Assert
             Assert.Equal((int)subject.Id, opened.Id);
-            Assert.Equal(entry.CreationTime, opened.StartTime);
+            Assert.Equal(entry.CreateTime, opened.StartTime);
         }
 
         /// <summary>
@@ -400,11 +418,11 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a running process, as the snapshot describes it
             using SuspendedProcess subject = SuspendedProcess.Start();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
 
             // The process exits, and one started afterwards is given the identifier the entry names
             subject.Dispose();
-            using SuspendedProcess? reuser = SuspendedProcess.StartWithId(entry.ProcessId, TimeSpan.FromMinutes(2));
+            using SuspendedProcess? reuser = SuspendedProcess.StartWithId((uint)entry.ProcessId, TimeSpan.FromMinutes(2));
             Assert.SkipWhen(reuser is null, "Windows did not give the exited process's identifier to another process in time.");
 
             // Act & Assert
@@ -420,7 +438,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using SuspendedProcess subject = SuspendedProcess.Start();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
@@ -441,7 +459,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
             try
             {
-                SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)child.Id);
+                SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == child.Id);
                 using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
 
                 // Act
@@ -458,6 +476,49 @@ namespace PSADT.Tests.ProcessManagement
                     child.Kill();
                 }
             }
+        }
+
+        /// <summary>
+        /// Verifies that a process opened from a snapshot entry answers its name and session from that entry, so they
+        /// cost nothing to read and still answer once it is disposed of.
+        /// </summary>
+        /// <remarks>
+        /// Read after disposal on purpose: the members inherited from <see cref="Process"/> stop answering then, so only
+        /// the entry can be answering.
+        /// </remarks>
+        [Fact]
+        public void GetProcessBySystemProcessInformation_AnswersFromTheEntryItWasOpenedFrom()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == current.Id);
+            ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            Assert.Equal(entry.ProcessName, opened.ProcessName);
+            Assert.Equal((int)entry.SessionId, opened.SessionId);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened from a snapshot entry reports the name and session the framework reports for
+        /// the same process.
+        /// </summary>
+        [Fact]
+        public void GetProcessBySystemProcessInformation_ReportsWhatTheFrameworkDoes()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == current.Id);
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+
+            // Assert
+            Assert.Equal(current.ProcessName, opened.ProcessName);
+            Assert.Equal(current.SessionId, opened.SessionId);
         }
 
         /// <summary>
@@ -860,6 +921,46 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process opened by its identifier refuses to give its name once disposed of, since that is
+        /// then asked of the base class, which has stopped answering.
+        /// </summary>
+        /// <remarks>The base class refuses with an <see cref="InvalidOperationException"/>, where the members declared
+        /// here refuse with an <see cref="ObjectDisposedException"/>.</remarks>
+        [Fact]
+        public void ProcessName_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.ProcessName);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier refuses to give its session once disposed of, since that is
+        /// then asked of the base class, which has stopped answering.
+        /// </summary>
+        /// <remarks>The base class refuses with an <see cref="InvalidOperationException"/>, where the members declared
+        /// here refuse with an <see cref="ObjectDisposedException"/>.</remarks>
+        [Fact]
+        public void SessionId_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.SessionId);
+        }
+
+        /// <summary>
         /// Verifies that the start time kept is the one the framework reports for the same process, since that is
         /// what a caller holds an entry up against to tell that it opened the process it meant to.
         /// </summary>
@@ -920,12 +1021,12 @@ namespace PSADT.Tests.ProcessManagement
             using ValueProcess current = ValueProcess.GetCurrentProcess();
 
             // Act
-            uint fromProcess = current.ParentId;
+            int fromProcess = current.ParentId;
             using ValueProcess? fromWalk = ProcessUtilities.GetParentProcess();
 
             // Assert
             Assert.NotNull(fromWalk);
-            Assert.Equal((int)fromProcess, fromWalk.Id);
+            Assert.Equal(fromProcess, fromWalk.Id);
             Assert.True(fromProcess > 0, "Expected a parent process identifier.");
         }
 
@@ -947,12 +1048,31 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process opened from a snapshot entry still answers for its parent once disposed of, since the
+        /// entry recorded it.
+        /// </summary>
+        [Fact]
+        public void ParentId_AnswersFromTheSnapshotEntryOnceDisposedOf()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == current.Id);
+            ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            Assert.Equal((int)entry.InheritedFromProcessId, opened.ParentId);
+        }
+
+        /// <summary>
         /// Finds a csrss process, which every session has and no unprivileged caller can open.
         /// </summary>
         /// <returns>The identifier of the first one the snapshot describes.</returns>
         private static uint GetCsrssProcessId()
         {
-            return SystemProcessInformation.Get().First(static entry => entry.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase)).ProcessId;
+            return (uint)SystemProcessInformation.Get().First(static entry => entry.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase)).ProcessId;
         }
 
         /// <summary>

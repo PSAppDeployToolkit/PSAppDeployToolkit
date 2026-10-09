@@ -38,12 +38,15 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetParentProcess_ResolvesToALiveProcess()
         {
+            // Arrange
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
+
             // Act
             using ValueProcess? parent = ProcessUtilities.GetParentProcess();
 
             // Assert
             Assert.NotNull(parent);
-            Assert.Equal((int)ValueProcess.GetCurrentProcess().ParentId, parent.Id);
+            Assert.Equal(current.ParentId, parent.Id);
             Assert.False(string.IsNullOrWhiteSpace(parent.ProcessName));
         }
 
@@ -67,6 +70,9 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetParentProcesses_TerminatesWithoutRepeating()
         {
+            // Arrange
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
+
             // Act
             IReadOnlyList<int> ancestorIds = [.. ProcessUtilities.GetParentProcesses().Select(static p =>
             {
@@ -85,7 +91,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // The immediate parent heads the chain, so whatever else is on it, that much is known
             Assert.NotEmpty(ancestorIds);
-            Assert.Equal((int)ValueProcess.GetCurrentProcess().ParentId, ancestorIds[0]);
+            Assert.Equal(current.ParentId, ancestorIds[0]);
         }
 
         /// <summary>

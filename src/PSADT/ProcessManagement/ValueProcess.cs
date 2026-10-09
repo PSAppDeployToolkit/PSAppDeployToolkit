@@ -9,7 +9,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
@@ -129,26 +128,9 @@ namespace PSADT.ProcessManagement
         /// <exception cref="ArgumentException">Thrown if the provided process handle is invalid or closed.</exception>
         internal static ValueProcess GetProcessByIdAndHandle(uint processId, SafeProcessHandle hProcess)
         {
-            if (hProcess?.IsInvalid is not false || hProcess.IsClosed)
-            {
-                throw new ArgumentException("The provided process handle is invalid or closed.", nameof(hProcess));
-            }
-            ValueProcess process = new(processId, GetCreationTime(hProcess), GetProcessAccessRights(hProcess));
-            try
-            {
-                ReflectionCache.ProcessIdField.SetValue(process, (int)processId);
-                ReflectionCache.HaveProcessIdField.SetValue(process, value: true);
-                _ = ReflectionCache.SetProcessHandleMethod.Invoke(process, [hProcess]);
-                return process;
-            }
-            catch (Exception ex)
-            {
-                using (process)
-                {
-                    ExceptionDispatchInfo.Capture(ex).Throw();
-                    throw;
-                }
-            }
+            return hProcess?.IsInvalid is not false || hProcess.IsClosed
+                ? throw new ArgumentException("The provided process handle is invalid or closed.", nameof(hProcess))
+                : new(processId, hProcess);
         }
 
         /// <summary>
@@ -163,15 +145,18 @@ namespace PSADT.ProcessManagement
         /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process with those rights.</exception>
         internal static ValueProcess GetProcessBySystemProcessInformation(SystemProcessInformation processInfo, PROCESS_ACCESS_RIGHTS accessRights = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION)
         {
-            ValueProcess process = GetProcessById(processInfo.ProcessId, accessRights);
-            if (process.StartTime != processInfo.CreationTime)
+            // The constructor refuses a process that is not the one the entry describes; until it has the handle, closing it is this method's job.
+            SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, (uint)processInfo.ProcessId);
+            try
             {
-                using (process)
-                {
-                    throw new ArgumentException($"The process with ID [{processInfo.ProcessId.ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));
-                }
+                ValueProcess process = new(processInfo, hProcess);
+                hProcess = null;
+                return process;
             }
-            return process;
+            finally
+            {
+                hProcess?.Dispose();
+            }
         }
 
         /// <summary>
@@ -318,7 +303,7 @@ namespace PSADT.ProcessManagement
             ObjectDisposedException.ThrowIf(ProcessDisposed, this);
             HashSet<uint> processIds = [(uint)Id];
             DateTime childCreationTime = StartTime;
-            uint parentProcessId = ParentId;
+            uint parentProcessId = (uint)ParentId;
             while (processIds.Add(parentProcessId))
             {
                 if (!TryOpenParent(parentProcessId, childCreationTime, out ValueProcess? parentProcess, out DateTime creationTime, out uint grandParentProcessId))
@@ -493,7 +478,7 @@ namespace PSADT.ProcessManagement
                     grandParentProcessId = default;
                     return false;
                 }
-                grandParentProcessId = parentProcessLocal.ParentId;
+                grandParentProcessId = (uint)parentProcessLocal.ParentId;
                 parentProcess = parentProcessLocal;
                 parentProcessLocal = null;
                 return true;
@@ -512,30 +497,51 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="ValueProcess"/> class, which stands for nothing until it is
-        /// given a handle.
+        /// Initializes a new instance of the <see cref="ValueProcess"/> class around the given handle, for the process the
+        /// given snapshot entry describes.
+        /// </summary>
+        /// <param name="processInfo">The snapshot entry describing the process.</param>
+        /// <param name="hProcess">The handle to the process, which this takes ownership of.</param>
+        /// <exception cref="ArgumentException">Thrown if the process holding the identifier is not the one the entry describes.</exception>
+        private ValueProcess(SystemProcessInformation processInfo, SafeProcessHandle hProcess) : this((uint)processInfo.ProcessId, hProcess)
+        {
+            if (StartTime != processInfo.CreateTime)
+            {
+                throw new ArgumentException($"The process with ID [{((uint)processInfo.ProcessId).ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));
+            }
+            ProcessInformation = processInfo;
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ValueProcess"/> class around the given handle, reading when the
+        /// process started and the rights the handle carries from it.
         /// </summary>
         /// <param name="processId">The identifier of the process.</param>
-        /// <param name="creationTime">When the process started, as a file time.</param>
-        /// <param name="accessRights">The rights the process was opened with.</param>
-        private ValueProcess(uint processId, DateTime creationTime, PROCESS_ACCESS_RIGHTS accessRights)
+        /// <param name="hProcess">The handle to the process, which this takes ownership of.</param>
+        private ValueProcess(uint processId, SafeProcessHandle hProcess) : this((int)processId, hProcess)
         {
-            Id = (int)processId;
-            StartTime = creationTime;
-            AccessRights = accessRights;
+            StartTime = GetCreationTime(hProcess);
+            AccessRights = GetProcessAccessRights(hProcess);
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ValueProcess"/> class around the given handle.
+        /// </summary>
+        /// <remarks>This is the base constructor for all others. Don't directly call this.</remarks>
+        /// <param name="processId">The identifier of the process.</param>
+        /// <param name="hProcess">The handle to the process, which this takes ownership of.</param>
+        [SuppressMessage("Major Code Smell", "S3366:\"this\" should not be exposed from constructors", Justification = "Reflection is used only to initialize private Process state; the instance is not retained or exposed.")]
+        private ValueProcess(int processId, SafeProcessHandle hProcess)
+        {
+            ReflectionCache.ProcessIdField.SetValue(this, processId); ReflectionCache.HaveProcessIdField.SetValue(this, value: true);
+            _ = ReflectionCache.SetProcessHandleMethod.Invoke(this, [hProcess]);
+            Id = processId;
         }
 
         /// <summary>
         /// Gets the identifier of this process, so that this still knows it once disposed of.
         /// </summary>
         public new int Id { get; }
-
-        /// <summary>
-        /// Gets when this process started, as a file time, read while its identifier was pinned.
-        /// </summary>
-        /// <remarks>What a caller holds this up against to tell whether it opened the process it meant to, where it
-        /// learned of that process somewhere other than by opening it.</remarks>
-        public new DateTime StartTime { get; }
 
         /// <summary>
         /// Gets whether this process has exited, which can be asked of a process opened with the right to wait on it.
@@ -551,6 +557,23 @@ namespace PSADT.ProcessManagement
                     : NativeMethods.WaitForSingleObject(SafeHandle, 0) is WAIT_EVENT.WAIT_OBJECT_0;
             }
         }
+
+        /// <summary>
+        /// Gets the name of this process, being its image's file name without the .exe extension.
+        /// </summary>
+        public new string ProcessName => ProcessInformation?.ProcessName ?? base.ProcessName;
+
+        /// <summary>
+        /// Gets the Terminal Services session this process belongs to.
+        /// </summary>
+        public new int SessionId => (int?)ProcessInformation?.SessionId ?? base.SessionId;
+
+        /// <summary>
+        /// Gets when this process started, as a file time, read while its identifier was pinned.
+        /// </summary>
+        /// <remarks>What a caller holds this up against to tell whether it opened the process it meant to, where it
+        /// learned of that process somewhere other than by opening it.</remarks>
+        public new DateTime StartTime { get; }
 
         /// <summary>
         /// Gets the security identifier (SID) of the owner of this process, which can be asked of a process opened with the right to query its information.
@@ -573,15 +596,20 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Gets the identifier of the parent process of this process, which can be asked of a process opened with the right to query its information.
         /// </summary>
-        public uint ParentId
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of, unless it was opened from a snapshot entry, which holds the answer.</exception>
+        public int ParentId
         {
             get
             {
+                if (ProcessInformation is not null)
+                {
+                    return (int)ProcessInformation.InheritedFromProcessId;
+                }
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
                 Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
                 _ = NativeMethods.NtQueryInformationProcess(SafeHandle, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _);
                 ref readonly PROCESS_BASIC_INFORMATION pbi = ref buffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>();
-                return (uint)pbi.InheritedFromUniqueProcessId;
+                return (int)pbi.InheritedFromUniqueProcessId;
             }
         }
 
@@ -594,6 +622,13 @@ namespace PSADT.ProcessManagement
         /// Gets the access rights the process was opened with, so that this still knows them once disposed of.
         /// </summary>
         private readonly PROCESS_ACCESS_RIGHTS AccessRights;
+
+        /// <summary>
+        /// Gets the snapshot entry the process was opened from, if it was opened from one.
+        /// </summary>
+        /// <remarks>Only what never changes for the life of a process is answered from it, leaving <see cref="Process.Refresh()"/>
+        /// nothing to update.</remarks>
+        private readonly SystemProcessInformation? ProcessInformation;
 
         /// <summary>
         /// A cache of reflection information used to access private members of the <see cref="Process"/> class.

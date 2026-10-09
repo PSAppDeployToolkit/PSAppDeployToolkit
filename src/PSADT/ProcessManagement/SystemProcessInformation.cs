@@ -11,6 +11,7 @@ namespace PSADT.ProcessManagement
     /// <summary>
     /// Describes a process as the kernel described it in one answer to a SystemProcessInformation query.
     /// </summary>
+    /// <remarks>Only what stays fixed for the life of the process is kept, so that an entry never goes stale.</remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0182: Avoid unused internal types.", Justification = "This is used across InternalsVisibleTo boundaries.")]
     internal sealed record class SystemProcessInformation
     {
@@ -36,16 +37,9 @@ namespace PSADT.ProcessManagement
             {
                 ref readonly SYSTEM_PROCESS_INFORMATION entry = ref pinnedBuffer.AsReadOnlyStructure<SYSTEM_PROCESS_INFORMATION>(entryOffset);
                 nextEntryOffset = entry.NextEntryOffset;
-                if (entry.UniqueProcessId <= 0)
-                {
-                    return null;
-                }
-                string imageName = entry.ImageName.ToManagedString();
-                if (imageName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    imageName = Path.GetFileNameWithoutExtension(imageName);
-                }
-                return new(entry.UniqueProcessId, imageName, DateTime.FromFileTime(entry.CreateTime), entry.SessionId);
+                return entry.UniqueProcessId > 0
+                    ? new(in entry)
+                    : null;
             }
 
             // Rent an appropriately sized buffer, too large to allocate for every snapshot, and ask for the answer. The size
@@ -80,39 +74,46 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="SystemProcessInformation"/> class with the specified process ID, name, and creation time.
+        /// Creates a new instance of the <see cref="SystemProcessInformation"/> class from the given <see cref="SYSTEM_PROCESS_INFORMATION"/> structure.
         /// </summary>
-        /// <param name="processId">The process's identifier.</param>
-        /// <param name="processName">The process's name, without the extension its image carries.</param>
-        /// <param name="creationTime">When the process started, as a file time.</param>
-        /// <param name="sessionId">The session ID the process belongs to.</param>
-        private SystemProcessInformation(nint processId, string processName, DateTime creationTime, uint sessionId)
+        /// <param name="systemProcessInformation">The <see cref="SYSTEM_PROCESS_INFORMATION"/> structure to create the instance from.</param>
+        private SystemProcessInformation(in SYSTEM_PROCESS_INFORMATION systemProcessInformation)
         {
-            ProcessId = (uint)processId;
-            ProcessName = processName;
-            CreationTime = creationTime;
-            SessionId = sessionId;
+            CreateTime = DateTime.FromFileTime(systemProcessInformation.CreateTime);
+            ProcessName = systemProcessInformation.ImageName.ToManagedString();
+            if (ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                ProcessName = Path.GetFileNameWithoutExtension(ProcessName);
+            }
+            ProcessId = systemProcessInformation.UniqueProcessId;
+            InheritedFromProcessId = systemProcessInformation.InheritedFromUniqueProcessId;
+            SessionId = systemProcessInformation.SessionId;
         }
 
         /// <summary>
-        /// Gets the process's identifier.
+        /// When the process started, as a file time.
         /// </summary>
-        internal readonly uint ProcessId;
+        internal readonly DateTime CreateTime;
 
         /// <summary>
-        /// Gets the process's name, without the extension its image carries.
+        /// The file name of the process's image, without its path or a .exe extension.
         /// </summary>
         /// <remarks>Trimmed of its extension so that this reads as <see cref="System.Diagnostics.Process.ProcessName"/>
         /// does, which is what the process definitions were written against.</remarks>
         internal readonly string ProcessName;
 
         /// <summary>
-        /// Gets when the process started.
+        /// The process's identifier.
         /// </summary>
-        internal readonly DateTime CreationTime;
+        internal readonly nint ProcessId;
 
         /// <summary>
-        /// Gets the session ID the process belongs to.
+        /// The identifier of the process that created this one, which may since have been given to another.
+        /// </summary>
+        internal readonly nint InheritedFromProcessId;
+
+        /// <summary>
+        /// The terminal services session the process belongs to.
         /// </summary>
         internal readonly uint SessionId;
     }
