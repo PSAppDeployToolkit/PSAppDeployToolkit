@@ -1058,6 +1058,29 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the rights a handle was opened with are the rights reported back for it.
+        /// </summary>
+        /// <remarks>
+        /// Asked of the kernel rather than remembered from the open, which is the point: a caller handed
+        /// a handle by somebody else has no other way to find out what it may do with it, and attempting
+        /// an operation to find out is the thing this exists to avoid.
+        /// </remarks>
+        [Fact]
+        public void GetProcessAccessRights_ReportsWhatTheHandleWasOpenedWith()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using SafeProcessHandle handle = current.SafeHandle;
+
+            // Act
+            PROCESS_ACCESS_RIGHTS rights = ValueProcess.GetProcessAccessRights(handle);
+
+            // Assert: the framework opens its own process handle for everything, so querying is included
+            Assert.NotEqual(default, rights);
+            Assert.True(rights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION));
+        }
+
+        /// <summary>
         /// Verifies that a running process opened only to be queried is told to be running, though its exit code of 259
         /// could also mean it ended with that, since it is still in the process snapshot.
         /// </summary>
