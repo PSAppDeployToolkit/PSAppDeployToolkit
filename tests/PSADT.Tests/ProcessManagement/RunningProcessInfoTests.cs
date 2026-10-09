@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading.Tasks;
@@ -12,7 +13,12 @@ using PSADT.FileSystem;
 using PSADT.Interop;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Security;
+using Windows.Win32.Security.Authorization;
 using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Threading;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -330,6 +336,25 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that what is matched is opened to be waited on and ended, since the list exists so that what is in
+        /// it can be closed.
+        /// </summary>
+        [Fact]
+        public void Get_OpensWhatItMatchesToWaitOnAndToEnd()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName)]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo host = Assert.Single(running, info => info.Process.Id == current.Id);
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE, ValueProcess.GetProcessAccessRights(host.Process.SafeHandle));
+        }
+
+        /// <summary>
         /// Verifies that a process that has yet to load its image is described from its file rather than failing the whole
         /// call, as its memory holds no image to read yet.
         /// </summary>
@@ -355,6 +380,85 @@ namespace PSADT.Tests.ProcessManagement
             RunningProcessInfo info = Assert.Single(running);
             Assert.Equal(process.Id, (uint)info.Process.Id);
             Assert.Equal(expected, info.Description);
+        }
+
+        /// <summary>
+        /// Verifies that a process refusing this caller its token is described with no owner, rather than failing the whole call.
+        /// </summary>
+        /// <remarks>Some sandboxed processes let their user end them while refusing them their token. A suspended copy of PING
+        /// stands in, its token given an access list that refuses this caller the right to query it.</remarks>
+        [Fact]
+        public void Get_DescribesAProcessThatRefusesItsTokenWithNoOwner()
+        {
+            // Arrange: a copy of PING under a name no other process has, whose token refuses this caller
+            using TempDirectory directory = new();
+            string name = NewProcessName();
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+            RefuseTokenQuery(process.Handle);
+            using (ValueProcess opened = ValueProcess.GetProcessById(process.Id))
+            {
+                _ = Assert.Throws<UnauthorizedAccessException>(() => opened.OwnerSid);
+            }
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(name)]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running);
+            Assert.Equal(process.Id, (uint)info.Process.Id);
+            Assert.Null(info.SID);
+        }
+
+        /// <summary>
+        /// Verifies that a process a wildcard matches is passed over where it cannot be read, rather than failing the whole call.
+        /// </summary>
+        /// <remarks>A protected process that may be ended refuses an elevated caller its memory. A suspended copy of PING stands in,
+        /// granting only what the call opens it with to a token whose privileges are disabled, so SeDebugPrivilege cannot see past that.</remarks>
+        [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void Get_PassesOverAProcessItCannotReadWhenMatchedByAWildcard()
+        {
+            // Arrange: a copy of PING under a name no other process has, which this caller may end but not read
+            using TempDirectory directory = new();
+            string name = NewProcessName();
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+            GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
+            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
+
+            // Act: described by its definition, its memory is never read
+            (int? described, int? undescribed) = WindowsIdentity.RunImpersonated(token, () =>
+            {
+                using DisposableList<RunningProcessInfo>? withDescription = RunningProcessInfo.Get([new($"{name}*", "PSADT Test")]);
+                using DisposableList<RunningProcessInfo>? withoutDescription = RunningProcessInfo.Get([new($"{name}*")]);
+                return (withDescription?.Count, withoutDescription?.Count);
+            });
+
+            // Assert: opened and read up to its memory, so it is the failed read that is passed over
+            Assert.Equal(1, described);
+            Assert.Null(undescribed);
+        }
+
+        /// <summary>
+        /// Verifies that a process named without a wildcard fails the call where it cannot be read, as only a wildcard passes it over.
+        /// </summary>
+        [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void Get_FailsOnAProcessItCannotReadWhenNamedWithoutAWildcard()
+        {
+            // Arrange: a copy of PING under a name no other process has, which this caller may end but not read
+            using TempDirectory directory = new();
+            string name = NewProcessName();
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+            GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
+            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
+
+            // Act & Assert
+            _ = WindowsIdentity.RunImpersonated(token, () => Assert.Throws<UnauthorizedAccessException>(() => RunningProcessInfo.Get([new(name)])));
         }
 
         /// <summary>
@@ -464,5 +568,72 @@ namespace PSADT.Tests.ProcessManagement
         /// The reason the test describing from 32-bit Windows PowerShell is gated, spelled once.
         /// </summary>
         private const string Wow64SkipReason = "Requires the net472 test host on 64-bit Windows, and the privilege to read another process's memory.";
+
+        /// <summary>
+        /// Replaces the access list of a process's token with one refusing this caller the right to query it.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process, opened with the right to query it.</param>
+        private static void RefuseTokenQuery(SafeProcessHandle hProcess)
+        {
+            _ = NativeMethods.OpenProcessToken(hProcess, TOKEN_ACCESS_MASK.TOKEN_WRITE_DAC, out SafeAccessTokenHandle hToken);
+            using (hToken)
+            {
+                ReplaceAccessList(hToken, AceQualifier.AccessDenied, (int)TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            }
+        }
+
+        /// <summary>
+        /// Replaces the access list of a process with one granting this caller only the rights to query it, wait on it and end it.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process, opened with the right to change its access list.</param>
+        private static void GrantOnlyTheRightsToWaitOnAndEnd(SafeProcessHandle hProcess)
+        {
+            ReplaceAccessList(hProcess, AceQualifier.AccessAllowed, (int)(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE));
+        }
+
+        /// <summary>
+        /// Makes an impersonation token from this process's own with its privileges disabled, so that SeDebugPrivilege does not
+        /// open a process regardless of its access list.
+        /// </summary>
+        /// <returns>The token, which the caller must dispose of.</returns>
+        private static SafeAccessTokenHandle GetPrivilegeFreeImpersonationToken()
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
+            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle? token);
+            try
+            {
+                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
+                SafeAccessTokenHandle privilegeFree = token;
+                token = null;
+                return privilegeFree;
+            }
+            finally
+            {
+                token?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Replaces the access list of an object with a single entry allowing or refusing this caller the given rights.
+        /// </summary>
+        /// <param name="handle">A handle to the object, opened with the right to change its access list.</param>
+        /// <param name="qualifier">Whether the entry allows the rights or refuses them.</param>
+        /// <param name="accessMask">The rights the entry covers.</param>
+        private static void ReplaceAccessList(SafeHandle handle, AceQualifier qualifier, int accessMask)
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            Assert.NotNull(identity.User);
+            RawAcl acl = new(GenericAcl.AclRevision, 1);
+            acl.InsertAce(0, new CommonAce(AceFlags.None, qualifier, accessMask, identity.User, isCallback: false, opaque: null));
+            byte[] binaryForm = new byte[acl.BinaryLength];
+            acl.GetBinaryForm(binaryForm, 0);
+            unsafe
+            {
+                fixed (byte* pAcl = binaryForm)
+                {
+                    Assert.Equal(WIN32_ERROR.ERROR_SUCCESS, PInvoke.SetSecurityInfo((HANDLE)handle.DangerousGetHandle(), SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: default, psidGroup: default, pDacl: (ACL*)pAcl, pSacl: null));
+                }
+            }
+        }
     }
 }

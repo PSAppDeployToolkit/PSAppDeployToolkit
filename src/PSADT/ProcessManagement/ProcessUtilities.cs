@@ -69,7 +69,7 @@ namespace PSADT.ProcessManagement
         {
             // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
             using ValueProcess process = ValueProcess.GetCurrentProcess();
-            foreach (ValueProcess parentProcess in process.GetParentProcesses())
+            foreach (ValueProcess parentProcess in process.GetParents())
             {
                 yield return parentProcess;
             }
@@ -93,8 +93,8 @@ namespace PSADT.ProcessManagement
             static IEnumerable<ValueProcess> GetParentProcessesImpl(uint processId)
             {
                 // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
-                using ValueProcess process = ValueProcess.Open(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
-                foreach (ValueProcess parentProcess in process.GetParentProcesses())
+                using ValueProcess process = ValueProcess.GetProcessById(processId);
+                foreach (ValueProcess parentProcess in process.GetParents())
                 {
                     yield return parentProcess;
                 }

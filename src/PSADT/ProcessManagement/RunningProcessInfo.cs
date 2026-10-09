@@ -11,6 +11,7 @@ using System.Security.Principal;
 using PSADT.Collections;
 using PSADT.FileSystem;
 using Windows.Win32.Foundation;
+using Windows.Win32.System.Threading;
 
 namespace PSADT.ProcessManagement
 {
@@ -140,7 +141,7 @@ namespace PSADT.ProcessManagement
                 ValueProcess? valueProcess;
                 try
                 {
-                    valueProcess = ValueProcess.OpenToEnd(systemProcess);
+                    valueProcess = ValueProcess.GetProcessBySystemProcessInformation(systemProcess, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
                 }
                 catch (UnauthorizedAccessException)
                 {

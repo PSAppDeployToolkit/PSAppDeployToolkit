@@ -5,6 +5,14 @@
     <NoWarn>$(NoWarn);S4144;MA0109;xUnit1045</NoWarn>
   </PropertyGroup>
 
+  <!--
+    Access lists a test sets are handed to Windows from the pinned array they were built in, rather than copied into
+    native memory first, which takes a pointer.
+  -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\PSADT\PSADT.csproj" />
   </ItemGroup>
