@@ -1,18 +1,27 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Collections;
+using PSADT.FileSystem;
 using PSADT.Interop;
+using PSADT.Interop.Exceptions;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Security;
+using Windows.Win32.Security.Authorization;
 using Windows.Win32.System.Threading;
 using Xunit;
 
@@ -82,10 +91,11 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process opened without naming any rights is opened to be queried and for nothing else.
+        /// Verifies that a process opened without naming any rights is opened to be queried and waited on, where the
+        /// process allows both.
         /// </summary>
         [Fact]
-        public void GetProcessById_OpensOnlyToQueryUnlessAskedOtherwise()
+        public void GetProcessById_OpensToQueryAndWaitUnlessAskedOtherwise()
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
@@ -95,8 +105,27 @@ namespace PSADT.Tests.ProcessManagement
             using ValueProcess byUnsignedIdentifier = ValueProcess.GetProcessById((uint)current.Id);
 
             // Assert
-            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(bySignedIdentifier.SafeHandle));
-            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(byUnsignedIdentifier.SafeHandle));
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(bySignedIdentifier.SafeHandle));
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(byUnsignedIdentifier.SafeHandle));
+        }
+
+        /// <summary>
+        /// Verifies that a process refusing the right to wait on it is still opened, to be queried alone, where no rights
+        /// are named, and that naming them asks for exactly those.
+        /// </summary>
+        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessById_FallsBackToQueryWhereWaitingIsRefused()
+        {
+            // Arrange: a process that lets this caller query it and nothing more
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            GrantOnlyQuery(subject.Handle);
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+
+            // Assert
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
         }
 
         /// <summary>
@@ -223,17 +252,21 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that every process is opened to be queried and for nothing else.
+        /// Verifies that every process is opened to be queried, and to be waited on where it allows that.
         /// </summary>
         [Fact]
-        public void GetProcesses_OpensEachProcessOnlyToQuery()
+        public void GetProcesses_OpensEachProcessToQueryAndWaitWhereItMay()
         {
+            // Arrange
+            const PROCESS_ACCESS_RIGHTS queryAndWait = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE;
+            using Process current = Process.GetCurrentProcess();
+
             // Act
             using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(ValueProcess.GetProcesses());
 
-            // Assert
-            Assert.NotEmpty(processes);
-            Assert.All(processes, static process => Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(process.SafeHandle)));
+            // Assert: this process allows both, and none is opened for more
+            Assert.Equal(queryAndWait, ValueProcess.GetProcessAccessRights(Assert.Single(processes, process => process.Id == current.Id).SafeHandle));
+            Assert.All(processes, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle) is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION or queryAndWait, $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened for more than to query and wait on it."));
         }
 
         /// <summary>
@@ -294,20 +327,21 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that every process found by name is opened to be queried and for nothing else.
+        /// Verifies that every process found by name is opened to be queried, and to be waited on where it allows that.
         /// </summary>
         [Fact]
-        public void GetProcessesByName_OpensEachProcessOnlyToQuery()
+        public void GetProcessesByName_OpensEachProcessToQueryAndWaitWhereItMay()
         {
             // Arrange
+            const PROCESS_ACCESS_RIGHTS queryAndWait = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE;
             using Process current = Process.GetCurrentProcess();
 
             // Act
             using DisposableList<ValueProcess> found = DisposableList<ValueProcess>.TakeOwnershipOf(ValueProcess.GetProcessesByName(current.ProcessName));
 
-            // Assert
-            Assert.Contains(found, process => process.Id == current.Id);
-            Assert.All(found, static process => Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(process.SafeHandle)));
+            // Assert: this process allows both, and none is opened for more
+            Assert.Equal(queryAndWait, ValueProcess.GetProcessAccessRights(Assert.Single(found, process => process.Id == current.Id).SafeHandle));
+            Assert.All(found, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle) is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION or queryAndWait, $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened for more than to query and wait on it."));
         }
 
         /// <summary>
@@ -349,21 +383,25 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that a process built around a handle answers for the rights that handle was opened with, since
         /// nothing else says what it may do.
         /// </summary>
+        /// <remarks>Shown by a process that ended with 259, the exit code a running process reports too: the handle that
+        /// may be waited on is waited on, and the other, which would refuse a wait, finds it gone from the process snapshot.</remarks>
         [Fact]
         public void GetProcessByIdAndHandle_ReadsTheRightsFromTheHandle()
         {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-            using SafeProcessHandle toQuery = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)current.Id);
-            using SafeProcessHandle toWaitOn = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)current.Id);
+            // Arrange: a process that has ended with 259, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 259") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using SafeProcessHandle toQuery = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)child.Id);
+            using SafeProcessHandle toWaitOn = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)child.Id);
 
             // Act
-            using ValueProcess queried = ValueProcess.GetProcessByIdAndHandle((uint)current.Id, toQuery);
-            using ValueProcess waitable = ValueProcess.GetProcessByIdAndHandle((uint)current.Id, toWaitOn);
+            using ValueProcess queried = ValueProcess.GetProcessByIdAndHandle((uint)child.Id, toQuery);
+            using ValueProcess waitable = ValueProcess.GetProcessByIdAndHandle((uint)child.Id, toWaitOn);
 
-            // Assert
-            _ = Assert.Throws<InvalidOperationException>(() => _ = queried.HasExited);
-            Assert.False(waitable.HasExited);
+            // Assert: each says that it has ended, without trying a wait it may not make
+            Assert.True(queried.HasExited);
+            Assert.True(waitable.HasExited);
         }
 
         /// <summary>
@@ -431,10 +469,10 @@ namespace PSADT.Tests.ProcessManagement
 
         /// <summary>
         /// Verifies that opening the process a snapshot entry describes, without naming any rights, opens it to be
-        /// queried and for nothing else.
+        /// queried and waited on, where the process allows both.
         /// </summary>
         [Fact]
-        public void GetProcessBySystemProcessInformation_OpensOnlyToQueryUnlessAskedOtherwise()
+        public void GetProcessBySystemProcessInformation_OpensToQueryAndWaitUnlessAskedOtherwise()
         {
             // Arrange
             using SuspendedProcess subject = SuspendedProcess.Start();
@@ -444,7 +482,27 @@ namespace PSADT.Tests.ProcessManagement
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Assert
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
+        }
+
+        /// <summary>
+        /// Verifies that the process a snapshot entry describes, refusing the right to wait on it, is still opened, to be
+        /// queried alone, where no rights are named, and that naming them asks for exactly those.
+        /// </summary>
+        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessBySystemProcessInformation_FallsBackToQueryWhereWaitingIsRefused()
+        {
+            // Arrange: a process that lets this caller query it and nothing more
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            GrantOnlyQuery(subject.Handle);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+
+            // Assert
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
         }
 
         /// <summary>
@@ -545,6 +603,58 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the path of a process opened only to be queried is read all the same.
+        /// </summary>
+        [Fact]
+        public void GetFilePath_NamesTheImageOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            string expected = Path.Join(Environment.SystemDirectory, "PING.EXE");
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            try
+            {
+                using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+                // Act & Assert
+                Assert.Equal(expected, opened.GetFilePath().FullName, ignoreCase: true);
+            }
+            finally
+            {
+                child.Kill();
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the path is translated through the lookup table the caller gives rather than one made afresh,
+        /// which is what lets a caller asking of many processes build the table once.
+        /// </summary>
+        [Fact]
+        public void GetFilePath_TranslatesThroughTheLookupTableItIsGiven()
+        {
+            // Arrange: a table that gives the drive this process's image is on a letter no drive has
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
+            string path = current.GetFilePath().FullName;
+            string drive = path[..2];
+            ReadOnlyDictionary<string, string> table = FileSystemUtilities.MakeNtPathLookupTable();
+            Assert.Contains(drive, table.Values, StringComparer.OrdinalIgnoreCase);
+            string unused = "ZYXWVUTSRQPONMLKJIHGFED".Select(static letter => $"{letter}:").First(letter => !table.Values.Contains(letter, StringComparer.OrdinalIgnoreCase));
+            Dictionary<string, string> moved = new(table, StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, string> entry in table.Where(entry => entry.Value.Equals(drive, StringComparison.OrdinalIgnoreCase)))
+            {
+                moved[entry.Key] = unused;
+            }
+
+            // Act
+            FileInfo translated = current.GetFilePath(new(moved));
+
+            // Assert: the same path, under the letter the table gave its drive. A short name in it is only expanded back on
+            // the drive that has it, as the expansion reads the file.
+            Assert.Equal(unused, translated.FullName[..2], ignoreCase: true);
+            Assert.Equal(path, new FileInfo(drive + translated.FullName[2..]).FullName, ignoreCase: true);
+        }
+
+        /// <summary>
         /// Verifies that a process disposed of is not asked for its path, since every way of answering reads it
         /// through the handle.
         /// </summary>
@@ -580,6 +690,23 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process opened only to be queried is not asked for its path once its exit code says it has
+        /// gone.
+        /// </summary>
+        [Fact]
+        public void GetFilePath_RefusesAProcessOpenedOnlyToQueryThatHasGone()
+        {
+            // Arrange: a process that has ended with 0, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.GetFilePath());
+        }
+
+        /// <summary>
         /// Verifies that the command line reported is the one the process was started with.
         /// </summary>
         [Fact]
@@ -591,6 +718,28 @@ namespace PSADT.Tests.ProcessManagement
             try
             {
                 using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+                // Act & Assert
+                Assert.Contains("-n 120 127.0.0.1", opened.GetCommandLine(), StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                child.Kill();
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the command line of a process opened only to be queried is read all the same.
+        /// </summary>
+        [Fact]
+        public void GetCommandLine_ReportsTheCommandLineOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            try
+            {
+                using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
                 // Act & Assert
                 Assert.Contains("-n 120 127.0.0.1", opened.GetCommandLine(), StringComparison.OrdinalIgnoreCase);
@@ -633,6 +782,41 @@ namespace PSADT.Tests.ProcessManagement
 
             // Act & Assert
             _ = Assert.Throws<InvalidOperationException>(opened.GetCommandLine);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened only to be queried is not asked for its command line once its exit code says
+        /// it has gone.
+        /// </summary>
+        [Fact]
+        public void GetCommandLine_RefusesAProcessOpenedOnlyToQueryThatHasGone()
+        {
+            // Arrange: a process that has ended with 0, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(opened.GetCommandLine);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose command line cannot be read, as one that has pointed it at memory nothing can read
+        /// cannot, is refused with the status the kernel answered with.
+        /// </summary>
+        [Fact]
+        public async Task GetCommandLine_RefusesAProcessWhoseCommandLineCannotBeReadAsync()
+        {
+            // Arrange
+            using UnreadableCommandLineProcess process = await UnreadableCommandLineProcess.StartAsync().ConfigureAwait(true);
+            using ValueProcess opened = ValueProcess.GetProcessById(process.Process.Id);
+
+            // Act
+            Win32Exception refusal = Assert.Throws<Win32Exception>(opened.GetCommandLine);
+
+            // Assert
+            Assert.Equal(NTSTATUS.STATUS_PARTIAL_COPY, Assert.IsType<NtStatusException>(refusal.InnerException).NtStatus);
         }
 
         /// <summary>
@@ -860,18 +1044,56 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process opened only to be queried refuses to say whether it has exited, since answering
-        /// means waiting on it and it was not opened with the right to do that.
+        /// Verifies that a running process opened only to be queried is told to be running, though its exit code of 259
+        /// could also mean it ended with that, since it is still in the process snapshot.
         /// </summary>
         [Fact]
-        public void HasExited_RefusesAProcessNotOpenedToWaitOn()
+        public void HasExited_AnswersForARunningProcessOpenedOnlyToQuery()
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act & Assert
-            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.HasExited);
+            Assert.False(opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened only to be queried that ended with 259, the exit code a running process reports
+        /// too, is told to have exited, since it has left the process snapshot though a handle still holds it.
+        /// </summary>
+        [Fact]
+        public void HasExited_TellsAProcessOpenedOnlyToQueryThatEndedWith259HasEnded()
+        {
+            // Arrange: a process that has ended with 259, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 259") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Assert
+            Assert.True(opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened only to be queried is told to have exited by an exit code other than 259, which
+        /// no running process reports.
+        /// </summary>
+        [Fact]
+        public void HasExited_TellsAProcessOpenedOnlyToQueryHasEndedFromItsExitCode()
+        {
+            // Arrange: a process that has ended with 0, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Assert
+            Assert.True(opened.HasExited);
         }
 
         /// <summary>
@@ -1064,6 +1286,23 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal((int)entry.InheritedFromProcessId, opened.ParentId);
+        }
+
+        /// <summary>
+        /// Replaces a process's access list with one granting this caller nothing but the right to query it.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process, opened with the right to change its access list.</param>
+        private static void GrantOnlyQuery(SafeProcessHandle hProcess)
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            Assert.NotNull(identity.User);
+            RawAcl acl = new(GenericAcl.AclRevision, 1);
+            acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, (int)PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, identity.User, isCallback: false, opaque: null));
+            byte[] binaryForm = new byte[acl.BinaryLength];
+            acl.GetBinaryForm(binaryForm, 0);
+            using LocalFreeSafeHandle pAcl = new(Marshal.AllocHGlobal(binaryForm.Length));
+            Marshal.Copy(binaryForm, 0, pAcl.DangerousGetHandle(), binaryForm.Length);
+            _ = NativeMethods.SetSecurityInfo(hProcess, SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: null, psidGroup: null, pAcl, pSacl: null);
         }
 
         /// <summary>

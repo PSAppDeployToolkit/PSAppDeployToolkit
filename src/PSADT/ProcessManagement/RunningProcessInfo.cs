@@ -10,6 +10,7 @@ using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using PSADT.Collections;
 using PSADT.FileSystem;
+using PSADT.Interop.Exceptions;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
 
@@ -23,7 +24,7 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Retrieves a list of running processes that match the specified process definitions.
         /// </summary>
-        /// <remarks>This method identifies running processes by comparing their names and command-line arguments against the provided process definitions. If a process definition includes a filter, only processes that satisfy the filter are included in the result. Processes that cannot be accessed due to insufficient privileges are skipped.</remarks>
+        /// <remarks>This method identifies running processes by comparing their names and command-line arguments against the provided process definitions. If a process definition includes a filter, only processes that satisfy the filter are included in the result. Processes that cannot be accessed due to insufficient privileges are skipped, as are those that have begun exiting. A process whose command line cannot be read is described by its image alone, as one with none is.</remarks>
         /// <param name="processDefinitions">An array of <see cref="ProcessDefinition"/> objects that define the processes to search for. Each definition specifies the name, optional description, and an optional filter to match processes.</param>
         /// <returns>A read-only list of <see cref="RunningProcessInfo"/> objects representing the processes that match the given definitions, or <see langword="null"/> if none do. The list is ordered by the description of the running processes. Each one holds an open handle and is the caller's to dispose of.</returns>
         /// <exception cref="ArgumentException">Thrown when the <paramref name="processDefinitions"/> parameter is null or empty.</exception>
@@ -79,6 +80,21 @@ namespace PSADT.ProcessManagement
                 catch (InvalidOperationException) when (valueProcess.HasExited)
                 {
                     return null;
+                }
+                catch (UnauthorizedAccessException ex) when (ex.InnerException is Win32Exception { InnerException: NtStatusException ntStatusException } && ntStatusException.NtStatus == NTSTATUS.STATUS_PROCESS_IS_TERMINATING)
+                {
+                    // It reads as running until it has finished exiting, but has no command line left once it has begun.
+                    return null;
+                }
+                catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_PARTIAL_COPY)
+                {
+                    // Isolated, or pointed somewhere this caller cannot copy from, so it is described by its image alone.
+                    commandLine = null;
+                }
+                catch (BadImageFormatException ex) when (ex.InnerException is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_NOACCESS })
+                {
+                    // Pointed somewhere nothing can read from, so it is described by its image alone.
+                    commandLine = null;
                 }
 
                 // Convert the command line into an argument array, or use the image alone where there is none.
@@ -153,7 +169,7 @@ namespace PSADT.ProcessManagement
                 }
                 try
                 {
-                    // Nothing to add either where this is not our process, or where its path or command line cannot be read.
+                    // Nothing to add either where this is not our process, or where it has exited or begun exiting.
                     if (GetProcessFilePath(valueProcess, processFilePathMap, ntPathLookupTable) is not string filePath || (nameIsFullyQualifiedPath && !processDefinition.IsNameMatch(filePath)) || GetProcessArgv(valueProcess, systemProcess.ProcessName, filePath, processArgvMap) is not string[] argv)
                     {
                         return null;

@@ -47,7 +47,7 @@ namespace PSADT.ProcessManagement
     public sealed class ValueProcess : Process, IEquatable<ValueProcess>
     {
         /// <summary>
-        /// Gets a <see cref="ValueProcess"/> for the current process, which is opened with all rights.
+        /// Gets a <see cref="ValueProcess"/> for the current process, which is opened with the rights to query limited information and to wait on it.
         /// </summary>
         /// <returns>The current process.</returns>
         public static new ValueProcess GetCurrentProcess()
@@ -56,7 +56,8 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Opens the process with the given identifier with the given rights.
+        /// Opens the process with the given identifier with the right to query limited information, and with the right to
+        /// wait on it where the process allows that.
         /// </summary>
         /// <param name="processId">The identifier of the process to open.</param>
         /// <returns>The process, which the caller must dispose of.</returns>
@@ -70,7 +71,8 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Gets an array of all processes on the local computer, each opened with the right to query limited information.
+        /// Gets an array of all processes on the local computer, each opened with the right to query limited information, and
+        /// with the right to wait on it where the process allows that.
         /// </summary>
         /// <remarks>A process this caller may not open, or one that has gone by the time it is opened, is left out.</remarks>
         /// <returns>An array of <see cref="ValueProcess"/> objects representing the processes on the local computer.</returns>
@@ -80,7 +82,8 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Gets an array of all processes on the local computer with the specified name, each opened with the right to query limited information.
+        /// Gets an array of all processes on the local computer with the specified name, each opened with the right to query
+        /// limited information, and with the right to wait on it where the process allows that.
         /// </summary>
         /// <remarks>A process this caller may not open, or one that has gone by the time it is opened, is left out.</remarks>
         /// <param name="processName">The name of the processes to retrieve.</param>
@@ -91,17 +94,40 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Opens the process with the given identifier with the right to query limited information, and with the right to
+        /// wait on it where the process allows that.
+        /// </summary>
+        /// <remarks>Asked for together first, and the query alone only where that is refused, since a process may refuse
+        /// the wait while allowing the query.</remarks>
+        /// <param name="processId">The identifier of the process to open.</param>
+        /// <returns>The process, which the caller must dispose of.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is not a valid identifier.</exception>
+        /// <exception cref="ArgumentException">Thrown if no process has that identifier.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process.</exception>
+        internal static ValueProcess GetProcessById(uint processId)
+        {
+            try
+            {
+                return GetProcessById(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return GetProcessById(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            }
+        }
+
+        /// <summary>
         /// Opens the process with the given identifier with the given rights.
         /// </summary>
         /// <remarks>Ask for every right the process will be used for. A right left out cannot be added later, and
         /// one asked for needlessly narrows what opens at all, since a process may grant some and refuse others.</remarks>
         /// <param name="processId">The identifier of the process to open.</param>
-        /// <param name="accessRights">The rights to open it with, defaulting to <see cref="PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION"/>.</param>
+        /// <param name="accessRights">The rights to open it with.</param>
         /// <returns>The process, which the caller must dispose of.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is not a valid identifier.</exception>
         /// <exception cref="ArgumentException">Thrown if no process has that identifier.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process with those rights.</exception>
-        internal static ValueProcess GetProcessById(uint processId, PROCESS_ACCESS_RIGHTS accessRights = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION)
+        internal static ValueProcess GetProcessById(uint processId, PROCESS_ACCESS_RIGHTS accessRights)
         {
             // The handle is the process object's once it has been handed over, and disposing of that closes it. Until
             // then it is this method's to close, which is what the finally is for: nulling it out is the handover.
@@ -134,16 +160,38 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Opens the process the given snapshot entry describes with the right to query limited information, and with the
+        /// right to wait on it where the process allows that.
+        /// </summary>
+        /// <remarks>Asked for together first, and the query alone only where that is refused, since a process may refuse
+        /// the wait while allowing the query.</remarks>
+        /// <param name="processInfo">The snapshot entry describing the process to open.</param>
+        /// <returns>The process, which the caller must dispose of.</returns>
+        /// <exception cref="ArgumentException">Thrown if no process has that identifier, or the process holding it is not the one the entry describes.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process.</exception>
+        internal static ValueProcess GetProcessBySystemProcessInformation(SystemProcessInformation processInfo)
+        {
+            try
+            {
+                return GetProcessBySystemProcessInformation(processInfo, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return GetProcessBySystemProcessInformation(processInfo, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            }
+        }
+
+        /// <summary>
         /// Opens the process the given snapshot entry describes with the given rights.
         /// </summary>
         /// <remarks>The right to end the process has to be asked for here rather than when it is ended, because
         /// <see cref="Process.Kill()"/> uses the handle this holds without asking whether it may.</remarks>
         /// <param name="processInfo">The snapshot entry describing the process to open.</param>
-        /// <param name="accessRights">The rights to open it with, defaulting to <see cref="PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION"/>.</param>
+        /// <param name="accessRights">The rights to open it with.</param>
         /// <returns>The process, which the caller must dispose of.</returns>
         /// <exception cref="ArgumentException">Thrown if no process has that identifier, or the process holding it is not the one the entry describes.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process with those rights.</exception>
-        internal static ValueProcess GetProcessBySystemProcessInformation(SystemProcessInformation processInfo, PROCESS_ACCESS_RIGHTS accessRights = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION)
+        internal static ValueProcess GetProcessBySystemProcessInformation(SystemProcessInformation processInfo, PROCESS_ACCESS_RIGHTS accessRights)
         {
             // The constructor refuses a process that is not the one the entry describes; until it has the handle, closing it is this method's job.
             SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, (uint)processInfo.ProcessId);
@@ -429,7 +477,8 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Opens each process the given snapshot entries describe with the right to query limited information.
+        /// Opens each process the given snapshot entries describe with the right to query limited information, and with the
+        /// right to wait on it where the process allows that.
         /// </summary>
         /// <param name="processInfos">The snapshot entries describing the processes to open.</param>
         /// <returns>The processes that were opened, leaving out any this caller may not open or that have gone, which the caller must dispose of.</returns>
@@ -544,17 +593,39 @@ namespace PSADT.ProcessManagement
         public new int Id { get; }
 
         /// <summary>
-        /// Gets whether this process has exited, which can be asked of a process opened with the right to wait on it.
+        /// Gets whether this process has exited.
         /// </summary>
-        /// <exception cref="InvalidOperationException">Thrown if the process was not opened with the right to query whether it has exited.</exception>
+        /// <remarks>Waited on where it was opened with the right to be, so that it has exited once it has gone, where the
+        /// base says so as soon as it has an exit code; only then is the base asked too, which then agrees, so that it
+        /// records the exit code and raises <see cref="Process.Exited"/> as it would. Otherwise any exit code but 259
+        /// (STILL_ACTIVE) says it has, and for 259, which a running process reports too, so does its absence from the
+        /// process snapshot, which a process leaves when it exits even while handles still hold it.</remarks>
+        [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Allowed here as it's our safe wrapper, which asks the base only once the process has signalled.")]
         public new bool HasExited
         {
             get
             {
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
-                return !AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
-                    ? throw new InvalidOperationException("The process was not opened with the right to query whether it has exited.")
-                    : NativeMethods.WaitForSingleObject(SafeHandle, 0) is WAIT_EVENT.WAIT_OBJECT_0;
+                if (AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+                {
+                    // Held open while the base is asked, as on .NET it reads the raw value, which a handle closed meanwhile would free for reuse.
+                    SafeProcessHandle hProcess = SafeHandle;
+                    bool hProcessAddRef = false;
+                    try
+                    {
+                        hProcess.DangerousAddRef(ref hProcessAddRef);
+                        return NativeMethods.WaitForSingleObject(hProcess, 0) is WAIT_EVENT.WAIT_OBJECT_0 && base.HasExited;
+                    }
+                    finally
+                    {
+                        if (hProcessAddRef)
+                        {
+                            hProcess.DangerousRelease();
+                        }
+                    }
+                }
+                _ = NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode);
+                return exitCode != (uint)NTSTATUS.STATUS_PENDING.Value || !SystemProcessInformation.Get().Any(spi => spi.ProcessId == Id && spi.CreateTime == StartTime);
             }
         }
 

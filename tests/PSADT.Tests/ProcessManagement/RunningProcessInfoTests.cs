@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -6,11 +7,13 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Collections;
 using PSADT.FileSystem;
 using PSADT.Interop;
+using PSADT.Interop.Exceptions;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32;
@@ -462,6 +465,30 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process that has begun exiting is passed over rather than failing the whole call, though it reads
+        /// as running until it has finished.
+        /// </summary>
+        /// <remarks>
+        /// A process is not signalled until its address space has gone, which for a large one takes tens of milliseconds, and
+        /// in that time it has no command line left to give. Windows decides how long that takes, so each attempt ends a fresh
+        /// Windows PowerShell holding a large working set and looks for a call made wholly while it was exiting, and the test
+        /// is skipped where none was.
+        /// </remarks>
+        [Fact]
+        public async Task Get_PassesOverAProcessThatHasBegunExitingAsync()
+        {
+            // Act
+            bool observed = false;
+            for (int attempt = 0; attempt < 5 && !observed; attempt++)
+            {
+                observed = await CallUntilAProcessHasExitedAsync().ConfigureAwait(true);
+            }
+
+            // Assert
+            Assert.SkipUnless(observed, "Windows finished ending the process before a call landed while it was exiting.");
+        }
+
+        /// <summary>
         /// Verifies that two descriptions of the same running process are equal, which is what the type
         /// being a record promises anything comparing one reading against the next.
         /// </summary>
@@ -570,6 +597,88 @@ namespace PSADT.Tests.ProcessManagement
         private const string Wow64SkipReason = "Requires the net472 test host on 64-bit Windows, and the privilege to read another process's memory.";
 
         /// <summary>
+        /// Ends a Windows PowerShell holding a large working set, and describes every Windows PowerShell until it has gone.
+        /// </summary>
+        /// <returns><see langword="true"/> if a call was made wholly while the process was exiting; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if Windows PowerShell could not be started.</exception>
+        private static async Task<bool> CallUntilAProcessHasExitedAsync()
+        {
+            ProcessStartInfo startInfo = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), $"-NoLogo -NoProfile -NonInteractive -EncodedCommand {Convert.ToBase64String(Encoding.Unicode.GetBytes(WorkingSetScript))}")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+
+            // Module paths inherited from PowerShell 7 can break Windows PowerShell, and nothing here needs a module.
+            startInfo.EnvironmentVariables.Remove("PSModulePath");
+            using Process child = Process.Start(startInfo) ?? throw new InvalidOperationException($"Failed to start [{startInfo.FileName}].");
+            try
+            {
+                // Arrange: in the job that ends it with the host, and held open with the right to wait on it, which is what tells exiting from exited
+                HelperProcessJob.Add(child.SafeHandle);
+                Assert.Equal("ready", await child.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+                using ValueProcess exiting = ValueProcess.GetProcessById(child.Id);
+                bool observed = false;
+
+                // Act
+                child.Kill();
+                Stopwatch ending = Stopwatch.StartNew();
+                while (!exiting.HasExited)
+                {
+                    Assert.True(ending.Elapsed < TimeSpan.FromSeconds(30), "The process had not gone 30 seconds after it was ended.");
+                    bool begunExiting = HasBegunExiting(exiting);
+                    using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("powershell")]);
+
+                    // Assert: a call made wholly while it was exiting passed over it
+                    if (begunExiting && !exiting.HasExited)
+                    {
+                        if (running is not null)
+                        {
+                            Assert.DoesNotContain(running, info => info.Process.Id == child.Id);
+                        }
+                        observed = true;
+                    }
+                }
+                return observed;
+            }
+            finally
+            {
+                // Ended without raising, as one already on its way out refuses it, and that would replace a failed assertion.
+                _ = PInvoke.TerminateProcess(child.SafeHandle, 1);
+                _ = child.WaitForExit(30_000);
+            }
+        }
+
+        /// <summary>
+        /// Determines whether a process has begun exiting, which it shows by refusing its command line.
+        /// </summary>
+        /// <param name="process">The process to ask.</param>
+        /// <returns><see langword="true"/> if the process has begun exiting but not finished; otherwise, <see langword="false"/>.</returns>
+        private static bool HasBegunExiting(ValueProcess process)
+        {
+            try
+            {
+                _ = process.GetCommandLine();
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                // It has finished exiting.
+                return false;
+            }
+            catch (UnauthorizedAccessException ex) when (ex.InnerException is Win32Exception { InnerException: NtStatusException ntStatusException } && ntStatusException.NtStatus == NTSTATUS.STATUS_PROCESS_IS_TERMINATING)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Holds a large working set and then says so, so that ending the process takes long enough to be seen.
+        /// </summary>
+        private const string WorkingSetScript = "$b = New-Object byte[] (512MB); for ($i = 0; $i -lt $b.Length; $i += 4096) { $b[$i] = 1 }; [Console]::Out.WriteLine('ready'); Start-Sleep -Seconds 120";
+
+        /// <summary>
         /// Replaces the access list of a process's token with one refusing this caller the right to query it.
         /// </summary>
         /// <param name="hProcess">A handle to the process, opened with the right to query it.</param>
@@ -592,28 +701,6 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Makes an impersonation token from this process's own with its privileges disabled, so that SeDebugPrivilege does not
-        /// open a process regardless of its access list.
-        /// </summary>
-        /// <returns>The token, which the caller must dispose of.</returns>
-        private static SafeAccessTokenHandle GetPrivilegeFreeImpersonationToken()
-        {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
-            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle? token);
-            try
-            {
-                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
-                SafeAccessTokenHandle privilegeFree = token;
-                token = null;
-                return privilegeFree;
-            }
-            finally
-            {
-                token?.Dispose();
-            }
-        }
-
-        /// <summary>
         /// Replaces the access list of an object with a single entry allowing or refusing this caller the given rights.
         /// </summary>
         /// <param name="handle">A handle to the object, opened with the right to change its access list.</param>
@@ -633,6 +720,28 @@ namespace PSADT.Tests.ProcessManagement
                 {
                     Assert.Equal(WIN32_ERROR.ERROR_SUCCESS, PInvoke.SetSecurityInfo((HANDLE)handle.DangerousGetHandle(), SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: default, psidGroup: default, pDacl: (ACL*)pAcl, pSacl: null));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Makes an impersonation token from this process's own with its privileges disabled, so that SeDebugPrivilege does not
+        /// open a process regardless of its access list.
+        /// </summary>
+        /// <returns>The token, which the caller must dispose of.</returns>
+        private static SafeAccessTokenHandle GetPrivilegeFreeImpersonationToken()
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
+            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle? token);
+            try
+            {
+                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
+                SafeAccessTokenHandle privilegeFree = token;
+                token = null;
+                return privilegeFree;
+            }
+            finally
+            {
+                token?.Dispose();
             }
         }
     }

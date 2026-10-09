@@ -48,6 +48,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(parent);
             Assert.Equal(current.ParentId, parent.Id);
             Assert.False(string.IsNullOrWhiteSpace(parent.ProcessName));
+            Assert.False(parent.HasExited);
         }
 
         /// <summary>
