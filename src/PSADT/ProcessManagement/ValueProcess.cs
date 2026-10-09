@@ -151,11 +151,13 @@ namespace PSADT.ProcessManagement
         /// <param name="processId">The identifier of the process.</param>
         /// <param name="hProcess">The handle of the process.</param>
         /// <returns>The <see cref="ValueProcess"/> representing the process.</returns>
-        /// <exception cref="ArgumentException">Thrown if the provided process handle is invalid or closed.</exception>
+        /// <exception cref="ArgumentException">Thrown if the provided process handle is invalid or closed, or is for a different process.</exception>
         internal static ValueProcess GetProcessByIdAndHandle(uint processId, SafeProcessHandle hProcess)
         {
             return hProcess?.IsInvalid is not false || hProcess.IsClosed
                 ? throw new ArgumentException("The provided process handle is invalid or closed.", nameof(hProcess))
+                : NativeMethods.GetProcessId(hProcess) != processId
+                ? throw new ArgumentException($"The provided process handle is not for the process with ID [{processId.ToString(CultureInfo.InvariantCulture)}].", nameof(hProcess))
                 : new(processId, hProcess);
         }
 

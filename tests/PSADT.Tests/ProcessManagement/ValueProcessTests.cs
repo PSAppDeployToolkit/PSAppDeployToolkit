@@ -424,6 +424,20 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a handle to a process other than the one named is refused, rather than taken for it.
+        /// </summary>
+        [Fact]
+        public void GetProcessByIdAndHandle_RefusesAHandleToAnotherProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using SuspendedProcess other = SuspendedProcess.Start();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => ValueProcess.GetProcessByIdAndHandle((uint)current.Id, other.Handle));
+        }
+
+        /// <summary>
         /// Verifies that opening the process a snapshot entry describes yields that process, carrying the
         /// identifier and start time the entry recorded.
         /// </summary>

@@ -674,11 +674,6 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Holds a large working set and then says so, so that ending the process takes long enough to be seen.
-        /// </summary>
-        private const string WorkingSetScript = "$b = New-Object byte[] (512MB); for ($i = 0; $i -lt $b.Length; $i += 4096) { $b[$i] = 1 }; [Console]::Out.WriteLine('ready'); Start-Sleep -Seconds 120";
-
-        /// <summary>
         /// Replaces the access list of a process's token with one refusing this caller the right to query it.
         /// </summary>
         /// <param name="hProcess">A handle to the process, opened with the right to query it.</param>
@@ -744,5 +739,10 @@ namespace PSADT.Tests.ProcessManagement
                 token?.Dispose();
             }
         }
+
+        /// <summary>
+        /// Holds a large working set and then says so, so that ending the process takes long enough to be seen.
+        /// </summary>
+        private const string WorkingSetScript = "$b = New-Object byte[] (512MB); for ($i = 0; $i -lt $b.Length; $i += 4096) { $b[$i] = 1 }; [Console]::Out.WriteLine('ready'); Start-Sleep -Seconds 120";
     }
 }
