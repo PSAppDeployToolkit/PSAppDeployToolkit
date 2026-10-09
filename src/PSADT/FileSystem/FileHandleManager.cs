@@ -322,65 +322,9 @@ namespace PSADT.FileSystem
                     string objectName;
                     using (fileDupHandle)
                     {
-                        try
-                        {
-                            if (NativeMethods.GetFileType(fileDupHandle) is not FILE_TYPE.FILE_TYPE_DISK)
-                            {
-                                return;
-                            }
-                        }
-                        catch (Win32Exception ex) when (ex.NativeErrorCode is ((int)WIN32_ERROR.ERROR_INVALID_HANDLE) or ((int)WIN32_ERROR.ERROR_INVALID_FUNCTION))
+                        if ((objectName = GetHandleNtPath(fileDupHandle, currentProcessHandle, threadBuffers.Value) ?? string.Empty).Length is 0)
                         {
                             return;
-                        }
-                        (SafePinnedGCHandle objectBuffer, SafeVirtualAllocHandle startRoutineBuffer) = threadBuffers.Value;
-                        bool fileDupHandleAddRef = false; bool objectBufferAddRef = false;
-                        try
-                        {
-                            // Started without the DLL thread attach notifications, which keeps it off the
-                            // loader lock: one terminated below while holding that lock orphans it and hangs
-                            // every later load. Its routine reaches everything through baked-in addresses.
-                            fileDupHandle.DangerousAddRef(ref fileDupHandleAddRef); objectBuffer.DangerousAddRef(ref objectBufferAddRef);
-                            PatchStartRoutineBuffer(startRoutineBuffer, fileDupHandle.DangerousGetHandle(), objectBuffer.DangerousGetHandle(), objectBuffer.Length);
-                            _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, startRoutineBuffer, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
-                            NTSTATUS res;
-                            using (hThread)
-                            {
-                                // Terminate the thread if it's taking longer than our timeout (NtQueryObject() has hung); otherwise just get the exit code.
-                                if (NativeMethods.WaitForSingleObject(hThread, 500) is not WAIT_EVENT.WAIT_OBJECT_0)
-                                {
-                                    _ = NativeMethods.NtTerminateThread(hThread, NTSTATUS.STATUS_TIMEOUT);
-                                }
-                                _ = NativeMethods.GetExitCodeThread(hThread, out uint exitCode); res = unchecked((NTSTATUS)(int)exitCode);
-                            }
-
-                            // Handle the result of the NtQueryObject call; returning early on certain expected failure codes.
-                            if (res == NTSTATUS.STATUS_TIMEOUT || res == NTSTATUS.STATUS_PENDING || res == NTSTATUS.STATUS_NOT_SUPPORTED || res == NTSTATUS.STATUS_OBJECT_PATH_INVALID || res == NTSTATUS.STATUS_ACCESS_DENIED || res == NTSTATUS.STATUS_PIPE_DISCONNECTED)
-                            {
-                                return;
-                            }
-                            if (res != NTSTATUS.STATUS_SUCCESS)
-                            {
-                                throw ExceptionUtilities.GetException(res);
-                            }
-                            ref readonly OBJECT_NAME_INFORMATION objectBufferData = ref objectBuffer.AsReadOnlyStructure<OBJECT_NAME_INFORMATION>();
-                            if (objectBufferData.Name.Length is 0)
-                            {
-                                return;
-                            }
-                            objectName = objectBufferData.Name.ToManagedString();
-                        }
-                        finally
-                        {
-                            if (fileDupHandleAddRef)
-                            {
-                                fileDupHandle.DangerousRelease();
-                            }
-                            if (objectBufferAddRef)
-                            {
-                                objectBuffer.DangerousRelease();
-                            }
-                            objectBuffer.Clear();
                         }
                     }
 
