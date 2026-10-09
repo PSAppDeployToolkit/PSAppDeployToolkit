@@ -1063,6 +1063,64 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that two handles are compared by the object they refer to. Handles to two different objects come
+        /// back from the call the way a failure does, so the wrapper has to report them as different rather than raise them.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
+        [Fact]
+        public void CompareObjectHandles_TellsTheSameObjectFromAnother()
+        {
+            // Arrange: a copy of a handle to the file, and a second handle opened to it, which is another object
+            static SafeFileHandle Duplicate(SafeFileHandle handle)
+            {
+                using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+                _ = NativeMethods.DuplicateHandle(currentProcess, handle, currentProcess, out SafeFileHandle duplicate, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+                return duplicate;
+            }
+            string path = typeof(NativeMethodsTests).Assembly.Location;
+            using SafeFileHandle file = NativeMethods.CreateFile(path, FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
+            using SafeFileHandle copy = Duplicate(file);
+            using SafeFileHandle reopened = NativeMethods.CreateFile(path, FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
+
+            // Act & Assert
+            Assert.True(NativeMethods.CompareObjectHandles(file, copy));
+            Assert.False(NativeMethods.CompareObjectHandles(file, reopened));
+        }
+
+        /// <summary>
+        /// Verifies that a handle naming nothing is raised as a failure rather than reported as another object, since the
+        /// call answers both the same way and only its error tells them apart.
+        /// </summary>
+        [Fact]
+        public void CompareObjectHandles_RaisesAHandleThatNamesNothing()
+        {
+            // Arrange: a value past the end of any handle table a process can have, which still passes the validity guard
+            using SafeFileHandle file = NativeMethods.CreateFile(typeof(NativeMethodsTests).Assembly.Location, FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
+            using SafeFileHandle nothing = new(new IntPtr(0x7FFFFFFC), ownsHandle: false);
+
+            // Act
+            Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.CompareObjectHandles(file, nothing));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_HANDLE, thrown.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that an invalid handle on either side is refused before the call is made.
+        /// </summary>
+        [Fact]
+        public void CompareObjectHandles_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeFileHandle file = NativeMethods.CreateFile(typeof(NativeMethodsTests).Assembly.Location, FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
+            using SafeFileHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.CompareObjectHandles(invalid, file));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.CompareObjectHandles(file, invalid));
+        }
+
+        /// <summary>
         /// Verifies that a missing file is refused before the call is made. The wrapper only opens existing
         /// files, so the guard is what turns a creation disposition mistake into a clear failure.
         /// </summary>

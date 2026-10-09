@@ -271,8 +271,7 @@ namespace PSADT.FileSystem
                     }
 
                     // Duplicate the remote handle into our process.
-                    string processName;
-                    SafeFileHandle fileDupHandle;
+                    SafeFileHandle fileDupHandle; string processName;
                     using (SafeFileHandle fileOpenHandle = new((HANDLE)sysHandle.HandleValue, ownsHandle: false))
                     using (fileProcessHandle)
                     {
@@ -414,29 +413,192 @@ namespace PSADT.FileSystem
         }
 
         /// <summary>
-        /// Closes the specified process handles by duplicating them and then closing the duplicates.
+        /// Closes the specified open file handles in the processes holding them.
         /// </summary>
-        /// <remarks>This method ensures that all specified handles are properly closed, preventing
-        /// resource leaks. It operates by duplicating each handle and closing the duplicate, which safely releases the
-        /// original handle.</remarks>
-        /// <param name="handleEntries">An array of SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX structures representing the handles to be closed. Each entry
-        /// must be valid and correspond to an open handle.</param>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="handleEntries"/> is null.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Bug", "S1751:Loops with at most one iteration should be refactored", Justification = "This is a documented false positive.")]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
-        public static void CloseHandles(ReadOnlySpan<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX> handleEntries)
+        /// <remarks>Each handle is closed by duplicating it with the flag that closes the source, which releases the
+        /// original. A handle is named only by the process holding it and its value within that process, and Windows
+        /// gives both of those out again as soon as they are freed, so a handle recorded a moment ago can by then be
+        /// anything at all. Each one is confirmed to still name the file it was recorded against before it is closed,
+        /// which is why these have to be the records <see cref="GetOpenHandles(string?)"/> returned rather than the
+        /// handle values out of them. One that cannot be confirmed is left alone: it has either gone already, which is
+        /// what closing it was for, or it is not the handle that was recorded. That includes one a synchronous operation
+        /// is pending on, which is not named until the operation ends, and could not be closed before then either.</remarks>
+        /// <param name="handles">The open file handles to close, as returned by <see cref="GetOpenHandles(string?)"/>.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="handles"/> is null.</exception>
+        public static void CloseHandles(IReadOnlyList<FileHandleInfo> handles)
         {
-            // Open each process handle, duplicate it with close source flag, then close the duplicated handle to close the original handle.
+            // The name buffer holds the longest a UNICODE_STRING can be, so no name is refused for its length.
+            ArgumentNullException.ThrowIfNull(handles);
             using SafeProcessHandle currentProcessHandle = NativeMethods.GetCurrentProcess();
-            foreach (SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX handleEntry in handleEntries)
+            using SafePinnedGCHandle objectBuffer = SafePinnedGCHandle.Alloc(new byte[Unsafe.SizeOf<OBJECT_NAME_INFORMATION>() + ushort.MaxValue]);
+            using SafeVirtualAllocHandle startRoutineBuffer = SafeVirtualAllocHandle.Alloc(NtQueryObjectStartRoutineTemplate.Bytes.Length, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
+            _ = startRoutineBuffer.Write(NtQueryObjectStartRoutineTemplate.Bytes);
+            foreach (FileHandleInfo handle in handles)
             {
-                using SafeProcessHandle fileProcessHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, (uint)handleEntry.UniqueProcessId);
-                using SafeFileHandle fileOpenHandle = new((HANDLE)handleEntry.HandleValue, ownsHandle: false);
-                _ = NativeMethods.DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, out SafeFileHandle localHandle, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE);
-                using (localHandle)
+                CloseHandle(handle, currentProcessHandle, (objectBuffer, startRoutineBuffer));
+            }
+        }
+
+        /// <summary>
+        /// Closes one open file handle in the process holding it, where it still names the file it was recorded against.
+        /// </summary>
+        /// <param name="handle">The open file handle to close.</param>
+        /// <param name="currentProcessHandle">A handle to this process, which each duplicate is made into.</param>
+        /// <param name="buffers">The buffers the handle's name is written to and the executable copy of the routine that asks the handle its name.</param>
+        private static void CloseHandle(FileHandleInfo handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle, SafeVirtualAllocHandle) buffers)
+        {
+            // The process holding the handle may have exited since it was recorded, taking the handle with it.
+            using SafeProcessHandle? fileProcessHandle = OpenProcessForDuplication((uint)handle.HandleInfo.UniqueProcessId);
+            if (fileProcessHandle is null)
+            {
+                return;
+            }
+
+            // Take a copy that leaves the original in place and ask it what it names now.
+            using SafeFileHandle fileOpenHandle = new((HANDLE)handle.HandleInfo.HandleValue, ownsHandle: false);
+            using SafeFileHandle? fileDupHandle = DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+            if (fileDupHandle is null || !handle.NtPath.Equals(GetHandleNtPath(fileDupHandle, currentProcessHandle, buffers), StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Naming it can take half a second, in which the value can be given out again, so check it still names that object.
+            using SafeFileHandle? fileRecheckHandle = DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+            if (fileRecheckHandle is null || !NativeMethods.CompareObjectHandles(fileDupHandle, fileRecheckHandle))
+            {
+                return;
+            }
+
+            // The handle is the one that was recorded, so take the copy that closes the original.
+            DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE)?.Dispose();
+        }
+
+        /// <summary>
+        /// Opens the process holding a handle, for duplicating that handle out of it.
+        /// </summary>
+        /// <remarks>A process that has exited, or that will not be opened by this caller, is reported rather than
+        /// raised: its handle is not closed either way, and a sweep of the whole machine returns plenty of both. The
+        /// answer is returned rather than handed back through an out parameter because only a using declaration
+        /// satisfies CA2000 here, and that needs the handle to be the value of an expression.</remarks>
+        /// <param name="processId">The process to open.</param>
+        /// <returns>A handle to the process, which the caller owns, or null where it has exited or will not be opened.</returns>
+        private static SafeProcessHandle? OpenProcessForDuplication(uint processId)
+        {
+            // The private function is here mostly to suppress CA2000 reports from the analyser.
+            try
+            {
+                return NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, processId);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Duplicates a handle held by another process into this one.
+        /// </summary>
+        /// <remarks>Opening the process says nothing about the handle: the process is free to have closed it since it
+        /// was recorded, and Windows gives the freed value straight back out. A value naming nothing is reported as
+        /// such, since the file it was recorded against is no longer held by it either way, and so is one naming
+        /// something that refuses to be duplicated, since that file did not refuse when it was recorded. Every other
+        /// failure is raised.</remarks>
+        /// <param name="sourceProcessHandle">The process holding the handle.</param>
+        /// <param name="sourceHandle">The handle to duplicate, as held by that process.</param>
+        /// <param name="targetProcessHandle">A handle to this process, which the duplicate is made into.</param>
+        /// <param name="options">What to do with the source handle, which is left alone unless told otherwise.</param>
+        /// <returns>The duplicate, which the caller owns, or null where that process has no handle by that value, or
+        /// one that refuses to be duplicated.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
+        private static SafeFileHandle? DuplicateHandle(SafeProcessHandle sourceProcessHandle, SafeFileHandle sourceHandle, SafeProcessHandle targetProcessHandle, DUPLICATE_HANDLE_OPTIONS options)
+        {
+            try
+            {
+                _ = NativeMethods.DuplicateHandle(sourceProcessHandle, sourceHandle, targetProcessHandle, out SafeFileHandle duplicateHandle, 0, bInheritHandle: false, options);
+                return duplicateHandle;
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is ((int)WIN32_ERROR.ERROR_NOT_SUPPORTED) or ((int)WIN32_ERROR.ERROR_INVALID_HANDLE))
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Gets the NT path named by a handle held by this process, where it names a file on disk.
+        /// </summary>
+        /// <remarks>Asking a synchronous file object its name waits until any synchronous operation pending on it has
+        /// ended, which can be never, so the name is asked for on a thread of its own that is terminated if it has not
+        /// answered within half a second. That thread is started without the DLL thread attach notifications, which
+        /// keeps it off the loader lock: one terminated while holding that lock orphans it and hangs every later load.
+        /// Its routine reaches everything through addresses baked into it.</remarks>
+        /// <param name="handle">The handle to name. Must be held by this process.</param>
+        /// <param name="currentProcessHandle">A handle to this process, which the thread is created in.</param>
+        /// <param name="buffers">The buffers the name is written to and the executable copy of the routine the thread runs.</param>
+        /// <returns>The NT path the handle names, or null where it names none, does not name a file on disk, or was not named in time.</returns>
+        private static string? GetHandleNtPath(SafeFileHandle handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle Object, SafeVirtualAllocHandle StartRoutine) buffers)
+        {
+            // Only a file on disk is named, as nothing else is looked for.
+            try
+            {
+                if (NativeMethods.GetFileType(handle) is not FILE_TYPE.FILE_TYPE_DISK)
                 {
-                    continue;
+                    return null;
                 }
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is ((int)WIN32_ERROR.ERROR_INVALID_HANDLE) or ((int)WIN32_ERROR.ERROR_INVALID_FUNCTION))
+            {
+                return null;
+            }
+
+            // Ask on a thread of its own, keeping the handle and buffer alive until it has gone.
+            bool handleAddRef = false; bool objectBufferAddRef = false;
+            try
+            {
+                handle.DangerousAddRef(ref handleAddRef); buffers.Object.DangerousAddRef(ref objectBufferAddRef);
+                PatchStartRoutineBuffer(buffers.StartRoutine, handle.DangerousGetHandle(), buffers.Object.DangerousGetHandle(), buffers.Object.Length);
+                _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, buffers.StartRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
+                NTSTATUS res;
+                using (hThread)
+                {
+                    // Terminate the thread if it's taking longer than our timeout (NtQueryObject() has hung); otherwise just get the exit code.
+                    if (NativeMethods.WaitForSingleObject(hThread, 500) is not WAIT_EVENT.WAIT_OBJECT_0)
+                    {
+                        _ = NativeMethods.NtTerminateThread(hThread, NTSTATUS.STATUS_TIMEOUT);
+                    }
+                    _ = NativeMethods.GetExitCodeThread(hThread, out uint exitCode); res = unchecked((NTSTATUS)(int)exitCode);
+                }
+
+                // Handle the result of the NtQueryObject call; returning early on certain expected failure codes.
+                if (res == NTSTATUS.STATUS_TIMEOUT || res == NTSTATUS.STATUS_PENDING || res == NTSTATUS.STATUS_NOT_SUPPORTED || res == NTSTATUS.STATUS_OBJECT_PATH_INVALID || res == NTSTATUS.STATUS_ACCESS_DENIED || res == NTSTATUS.STATUS_PIPE_DISCONNECTED)
+                {
+                    return null;
+                }
+                if (res != NTSTATUS.STATUS_SUCCESS)
+                {
+                    throw ExceptionUtilities.GetException(res);
+                }
+                ref readonly OBJECT_NAME_INFORMATION objectBufferData = ref buffers.Object.AsReadOnlyStructure<OBJECT_NAME_INFORMATION>();
+                return objectBufferData.Name.Length is not 0 ? objectBufferData.Name.ToManagedString() : null;
+            }
+            finally
+            {
+                if (handleAddRef)
+                {
+                    handle.DangerousRelease();
+                }
+                if (objectBufferAddRef)
+                {
+                    buffers.Object.DangerousRelease();
+                }
+                buffers.Object.Clear();
             }
         }
 

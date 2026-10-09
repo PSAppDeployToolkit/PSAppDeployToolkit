@@ -2283,6 +2283,37 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Determines whether two handles refer to the same underlying kernel object.
+        /// </summary>
+        /// <remarks>Handles to two different objects are not a failure; an exception is thrown only when the call itself fails,
+        /// as it does for a handle that names nothing.</remarks>
+        /// <param name="hFirstObjectHandle">The first handle to compare.</param>
+        /// <param name="hSecondObjectHandle">The second handle to compare.</param>
+        /// <returns>A nonzero value if both handles refer to the same object; otherwise, zero.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if either handle is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if either handle has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if either handle is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails, as it does for a handle that names nothing.</exception>
+        internal static BOOL CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle)
+        {
+            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a failed call from two different objects.
+            [DllImport("api-ms-win-core-handle-l1-1-0.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern BOOL CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle);
+            ArgumentException.ThrowIfNullOrInvalid(hFirstObjectHandle); ArgumentException.ThrowIfNullOrInvalid(hSecondObjectHandle);
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); BOOL res = CompareObjectHandles(hFirstObjectHandle, hSecondObjectHandle);
+            if (!res)
+            {
+                // Windows documents FALSE alone for different objects; it sets ERROR_NOT_SAME_OBJECT too, and any other error is a failure.
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.NO_ERROR and not WIN32_ERROR.ERROR_NOT_SAME_OBJECT)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
+            }
+            return res;
+        }
+
+        /// <summary>
         /// Opens an existing local process object and returns a handle with the specified access rights.
         /// </summary>
         /// <remarks>If the process cannot be opened, an exception is thrown. The returned handle grants
