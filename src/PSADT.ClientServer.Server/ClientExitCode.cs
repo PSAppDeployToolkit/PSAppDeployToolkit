@@ -82,7 +82,7 @@
         NoCloseAppsDialogState = 15,
 
         /// <summary>
-        /// The CloseMainWindow() call to close a process failed.
+        /// A process's window could not be asked to close.
         /// </summary>
         PromptToSaveFailure = 16,
 

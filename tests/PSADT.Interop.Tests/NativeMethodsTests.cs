@@ -1581,6 +1581,104 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a disabled window is reported as such rather than raised, even when an earlier call left an error
+        /// behind. The API answers a disabled window and a handle that names none alike, so the wrapper has to tell them
+        /// apart by the error it clears beforehand.
+        /// </summary>
+        [Fact]
+        public void IsWindowEnabled_ReportsADisabledWindowWithoutRaising()
+        {
+            // Arrange: two hidden windows of the test's own, the second disabled and owned by the first
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            const uint WS_DISABLED = 0x08000000;
+            IntPtr enabled = CreateWindowExW(0, "STATIC", nameof(IsWindowEnabled_ReportsADisabledWindowWithoutRaising), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, enabled);
+            try
+            {
+                IntPtr disabled = CreateWindowExW(0, "STATIC", nameof(IsWindowEnabled_ReportsADisabledWindowWithoutRaising), WS_POPUP | WS_DISABLED, 0, 0, 100, 100, enabled, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                Assert.NotEqual(IntPtr.Zero, disabled);
+
+                // Act
+                BOOL enabledResult = NativeMethods.IsWindowEnabled((HWND)enabled);
+                PInvoke.SetLastError(WIN32_ERROR.ERROR_ACCESS_DENIED);
+                BOOL disabledResult = NativeMethods.IsWindowEnabled((HWND)disabled);
+
+                // Assert
+                Assert.True(enabledResult);
+                Assert.False(disabledResult);
+            }
+            finally
+            {
+                // Destroying the owner destroys the window it owns.
+                _ = DestroyWindow(enabled);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a handle that names no window is raised as the matching Windows error, rather than read as a
+        /// disabled window.
+        /// </summary>
+        [Fact]
+        public void IsWindowEnabled_RaisesAFailureForAHandleThatNamesNoWindow()
+        {
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(static () => NativeMethods.IsWindowEnabled((HWND)(nint)int.MaxValue));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, exception.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a posted message is queued for the window it was posted to.
+        /// </summary>
+        [Fact]
+        public void PostMessage_QueuesTheMessageForItsWindow()
+        {
+            // Arrange: a hidden window of the test's own, so the message is queued on this thread
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int PeekMessageW(byte[] lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+            const uint WS_POPUP = 0x80000000;
+            const uint PM_REMOVE = 0x0001;
+            IntPtr window = CreateWindowExW(0, "STATIC", nameof(PostMessage_QueuesTheMessageForItsWindow), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                // Act
+                BOOL res = NativeMethods.PostMessage((HWND)window, WINDOW_MESSAGE.WM_APP, default);
+
+                // Assert: taking it off the queue again means it is never dispatched
+                Assert.True(res);
+                Assert.True(PeekMessageW(new byte[64], window, (uint)WINDOW_MESSAGE.WM_APP, (uint)WINDOW_MESSAGE.WM_APP, PM_REMOVE) is not 0);
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a message posted to a handle that names no window is raised as the matching Windows error,
+        /// rather than reported as posted.
+        /// </summary>
+        [Fact]
+        public void PostMessage_RaisesAFailureForAHandleThatNamesNoWindow()
+        {
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(static () => NativeMethods.PostMessage((HWND)(nint)int.MaxValue, WINDOW_MESSAGE.WM_NULL, default));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, exception.NativeErrorCode);
+        }
+
+        /// <summary>
         /// Determines whether the caller is running with administrative rights.
         /// </summary>
         /// <returns><see langword="true"/> if the caller is elevated; otherwise, <see langword="false"/>.</returns>

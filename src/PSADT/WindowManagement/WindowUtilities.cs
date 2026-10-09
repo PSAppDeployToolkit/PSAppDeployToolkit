@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using PSADT.Interop;
+using PSADT.ProcessManagement;
 using Windows.Win32.Foundation;
 
 namespace PSADT.WindowManagement
@@ -39,7 +40,6 @@ namespace PSADT.WindowManagement
         /// between being enumerated and being asked about is passed over rather than reported as a failure. That
         /// happens routinely - the machine's windows come and go while this runs - and it is not a fault: the window is
         /// simply no longer anything to report. Any other failure is still raised. </para></remarks>
-        /// <param name="parentProcesses">An optional array of <see cref="Process"/> objects to limit the search to specific parent processes.</param>
         /// <param name="parentProcessFilter">An optional array of process names to filter the results. Only windows associated with processes whose
         /// names match one or more of the specified names will be included.</param>
         /// <param name="parentProcessIdFilter">A collection of process IDs to filter parent processes. Only windows belonging to processes with IDs in this
@@ -54,22 +54,23 @@ namespace PSADT.WindowManagement
         /// <returns>A read-only list of <see cref="WindowInfo"/> objects containing details about the visible windows that match
         /// the specified filters. If no filters are provided, all visible windows are included.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
-        internal static IEnumerable<WindowInfo> GetProcessWindowInfo(IReadOnlyList<Process>? parentProcesses = null, IReadOnlyList<string>? parentProcessFilter = null, IReadOnlyList<uint>? parentProcessIdFilter = null, IReadOnlyList<nint>? parentProcessMainWindowHandleFilter = null, string? windowTitleRegex = null, IReadOnlyList<nint>? windowHandleFilter = null)
+        internal static IEnumerable<WindowInfo> GetProcessWindowInfo(IReadOnlyList<string>? parentProcessFilter = null, IReadOnlyList<uint>? parentProcessIdFilter = null, IReadOnlyList<nint>? parentProcessMainWindowHandleFilter = null, string? windowTitleRegex = null, IReadOnlyList<nint>? windowHandleFilter = null)
         {
             // Internal worker method to properly validate inputs and retrieve window information.
             IEnumerable<WindowInfo> GetProcessWindowInfoImpl()
             {
-                // Get the list of processes based on the provided filters and start finding applicable windows.
-                Regex? windowTitleRegexObject = windowTitleRegex is not null ? new(windowTitleRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled) : null;
-                IReadOnlyList<Process> processes = parentProcesses ?? [.. Process.GetProcesses().Where(p => p.MainWindowHandle != default && parentProcessFilter?.Any(f => f.Equals(p.ProcessName, StringComparison.OrdinalIgnoreCase)) is not false && parentProcessIdFilter?.Contains((uint)p.Id) is not false && parentProcessMainWindowHandleFilter?.Contains(p.MainWindowHandle) is not false)];
-                foreach (HWND windowHandle in windowHandleFilter is not null ? WindowTools.EnumWindows().Where(w => windowHandleFilter.Contains(w) && NativeMethods.IsWindowVisible(w)) : WindowTools.EnumWindows().Where(static w => NativeMethods.IsWindowVisible(w)))
+                // Take one snapshot of the windows, find each process's main window in it, and keep the processes with one that match the filters.
+                Regex? windowTitleRegexObject = windowTitleRegex is not null ? new(windowTitleRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) : null;
+                ReadOnlyCollection<HWND> windows = WindowTools.EnumWindows(); ReadOnlyDictionary<uint, HWND> mainWindows = WindowTools.GetMainWindowHandles(windows);
+                Dictionary<uint, SystemProcessInformation> processes = SystemProcessInformation.Get().Where(p => mainWindows.TryGetValue(p.ProcessId, out HWND mainWindow) && parentProcessFilter?.Any(f => f.Equals(p.ProcessName, StringComparison.OrdinalIgnoreCase)) is not false && parentProcessIdFilter?.Contains(p.ProcessId) is not false && parentProcessMainWindowHandleFilter?.Contains(mainWindow) is not false).ToDictionary(static p => p.ProcessId);
+                foreach (HWND windowHandle in windowHandleFilter is not null ? windows.Where(w => windowHandleFilter.Contains(w) && NativeMethods.IsWindowVisible(w)) : windows.Where(static w => NativeMethods.IsWindowVisible(w)))
                 {
                     // Return early if we can't find a process for this window.
                     if (GetWindowThreadProcessIdIfOpen(windowHandle) is not uint parentProcessId)
                     {
                         continue;
                     }
-                    if (processes.FirstOrDefault(p => p.Id == parentProcessId) is not Process parentProcess)
+                    if (!processes.TryGetValue(parentProcessId, out SystemProcessInformation? parentProcess))
                     {
                         continue;
                     }
@@ -85,15 +86,11 @@ namespace PSADT.WindowManagement
                     {
                         continue;
                     }
-                    yield return new(windowTitle, windowHandle, parentProcess.ProcessName, parentProcessId, parentProcess.MainWindowHandle);
+                    yield return new(windowTitle, windowHandle, parentProcess.ProcessName, parentProcessId, mainWindows[parentProcessId]);
                 }
             }
 
             // Ensure list inputs are not empty if they're not null.
-            if (parentProcesses is not null)
-            {
-                ArgumentOutOfRangeException.ThrowIfZero(parentProcesses.Count, nameof(parentProcesses));
-            }
             if (parentProcessFilter is not null)
             {
                 ArgumentOutOfRangeException.ThrowIfZero(parentProcessFilter.Count, nameof(parentProcessFilter));

@@ -366,7 +366,7 @@ namespace PSADT.ClientServer
                                                     {
                                                         break;
                                                     }
-                                                    if (WindowUtilities.GetProcessWindowInfo([.. runningProcesses.Select(static rp => rp.Process)]).Where(w => w.WindowHandle == w.ParentProcessMainWindowHandle && !failures.Contains(w.WindowHandle)).ToArray() is not { Length: > 0 } windows)
+                                                    if (WindowUtilities.GetProcessWindowInfo(parentProcessIdFilter: [.. runningProcesses.Select(static rp => (uint)rp.Process.Id)]).Where(w => w.WindowHandle == w.ParentProcessMainWindowHandle && !failures.Contains(w.WindowHandle)).ToArray() is not { Length: > 0 } windows)
                                                     {
                                                         // If we didn't have any failures and we've still got running processes, they're processes without windows, so just kill them before returning.
                                                         if (failures.Count is 0)
@@ -423,17 +423,17 @@ namespace PSADT.ClientServer
                                                         }
                                                         try
                                                         {
-                                                            if (!process.CloseMainWindow())
+                                                            if (!WindowTools.PostCloseMessage((HWND)window.WindowHandle))
                                                             {
-                                                                throw new ClientException("The call to CloseMainWindow() returned false, indicating the main window may be disabled due to a modal dialog being shown.", ClientExitCode.PromptToSaveFailure);
+                                                                throw new ClientException("The window is disabled, as it usually is while it shows a modal dialog.", ClientExitCode.PromptToSaveFailure);
                                                             }
                                                         }
                                                         catch (Exception ex)
                                                         {
-                                                            // A window the user closed out from under the call took the main window with it.
+                                                            // Only a window that is still there failed us.
                                                             if (WindowTools.IsWindow((HWND)window.WindowHandle))
                                                             {
-                                                                await closeAppsDialogState.LogAction($"The call to CloseMainWindow() method on process [{process.ProcessName}] with window title [{window.WindowTitle}] failed: {ex}", LogSeverity.Error).ConfigureAwait(false);
+                                                                await closeAppsDialogState.LogAction($"Failed to ask window [{window.WindowTitle}] for process [{process.ProcessName}] to close: {ex}", LogSeverity.Error).ConfigureAwait(false);
                                                                 failures.Add(window.WindowHandle);
                                                             }
                                                             else

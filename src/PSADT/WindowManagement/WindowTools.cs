@@ -106,6 +106,17 @@ namespace PSADT.WindowManagement
         }
 
         /// <summary>
+        /// Asks the specified window to close by posting it a close message, as <c language="csharp">Process.CloseMainWindow()</c> does for a process's main window.
+        /// </summary>
+        /// <remarks>A disabled window, as one showing a modal dialog usually is, is left alone. A window that has closed, or that refuses the message, is raised as a failure.</remarks>
+        /// <param name="hWnd">A handle to the window.</param>
+        /// <returns><see langword="true"/> if the close message was posted; <see langword="false"/> if the window is disabled.</returns>
+        internal static bool PostCloseMessage(HWND hWnd)
+        {
+            return NativeMethods.IsWindowEnabled(hWnd) && NativeMethods.PostMessage(hWnd, WINDOW_MESSAGE.WM_CLOSE, default);
+        }
+
+        /// <summary>
         /// Gets the process ID of the specified window.
         /// </summary>
         /// <param name="hWnd">A handle to the window.</param>
@@ -117,41 +128,33 @@ namespace PSADT.WindowManagement
         }
 
         /// <summary>
-        /// Gets the main window of the specified process: its first visible top-level window that has no owner.
+        /// Gets the main window of each process with one among the specified windows: its first visible top-level window that has no owner.
         /// </summary>
-        /// <remarks>This is the window <c language="csharp">Process.MainWindowHandle</c> reports. A window that closes during the search is passed over.</remarks>
-        /// <param name="processId">The identifier of the process.</param>
-        /// <returns>A handle to the main window, or <see cref="HWND.Null"/> if the process has none.</returns>
-        internal static HWND GetMainWindowHandle(uint processId)
+        /// <remarks>This is the window <c language="csharp">Process.MainWindowHandle</c> reports, found for every process in one pass. A window that has closed since being listed is passed over.</remarks>
+        /// <param name="windows">The top-level windows to search, in Z order, as <see cref="EnumWindows"/> lists them.</param>
+        /// <returns>The main window of each process that has one, keyed by process identifier.</returns>
+        internal static ReadOnlyDictionary<uint, HWND> GetMainWindowHandles(IReadOnlyList<HWND> windows)
         {
-            ArgumentOutOfRangeException.ThrowIfZero(processId);
-            HWND mainWindow = HWND.Null; _ = NativeMethods.EnumWindows((hWnd, _) =>
+            Dictionary<uint, HWND> mainWindows = []; foreach (HWND hWnd in windows)
             {
-                if (IsMainWindowIfOpen(hWnd, processId))
+                if (GetMainWindowProcessIdIfOpen(hWnd) is uint processId)
                 {
-                    mainWindow = hWnd;
-                    return false;
+                    _ = mainWindows.TryAdd(processId, hWnd);
                 }
-                return true;
-            });
-            return mainWindow;
+            }
+            return new(mainWindows);
         }
 
         /// <summary>
-        /// Determines whether the specified window is a main window of the specified process, or false if it has since been closed.
+        /// Gets the process that owns the specified window if the window is visible and has no owner, or null if it is not or has since been closed.
         /// </summary>
         /// <param name="hWnd">A handle to the window, obtained from an enumeration that may since have gone stale.</param>
-        /// <param name="processId">The identifier of the process.</param>
-        /// <returns><see langword="true"/> if the window belongs to the process, is visible and has no owner; otherwise, <see langword="false"/>.</returns>
-        private static bool IsMainWindowIfOpen(HWND hWnd, uint processId)
+        /// <returns>The identifier of the process that owns the window, or <see langword="null"/> if the window cannot be a main window.</returns>
+        private static uint? GetMainWindowProcessIdIfOpen(HWND hWnd)
         {
-            if (!IsWindow(hWnd))
-            {
-                return false;
-            }
             try
             {
-                return GetWindowThreadProcessId(hWnd) == processId && NativeMethods.GetWindow(hWnd, Windows.Win32.UI.WindowsAndMessaging.GET_WINDOW_CMD.GW_OWNER) == HWND.Null && NativeMethods.IsWindowVisible(hWnd);
+                return NativeMethods.IsWindowVisible(hWnd) && NativeMethods.GetWindow(hWnd, Windows.Win32.UI.WindowsAndMessaging.GET_WINDOW_CMD.GW_OWNER) == HWND.Null ? GetWindowThreadProcessId(hWnd) : null;
             }
             catch (Exception ex)
             {
@@ -159,7 +162,7 @@ namespace PSADT.WindowManagement
                 {
                     ExceptionDispatchInfo.Capture(ex).Throw();
                 }
-                return false;
+                return null;
                 throw;
             }
         }

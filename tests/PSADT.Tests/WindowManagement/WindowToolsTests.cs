@@ -1,12 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Linq;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
-using System.Threading;
 using PSADT.Tests.TestHelpers;
 using PSADT.WindowManagement;
 using Windows.Win32;
@@ -19,9 +15,10 @@ namespace PSADT.Tests.WindowManagement
     /// Tests the thin wrappers around the window enumeration the rest of this namespace is built on.
     /// </summary>
     /// <remarks>
-    /// Only the reading members are covered. Bringing a window to the front takes the focus away from
-    /// whatever the person at the machine was doing and attaches thread input to do it, which is a change
-    /// to the machine's state rather than a query about it.
+    /// The reading members are covered, and asking a window to close, which the tests only ever ask of windows
+    /// of their own. Bringing a window to the front takes the focus away from whatever the person at the machine
+    /// was doing and attaches thread input to do it, which is a change to the machine's state rather than a query
+    /// about it.
     /// <para>
     /// Nothing asserts that a particular window exists on the machine's desktop, since the set of windows there
     /// depends entirely on what happens to be running; the main-window tests make their own on a private desktop
@@ -162,160 +159,164 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
-        /// Verifies that a process identifier of zero is refused, since it names the idle process, which has no
-        /// windows, and a caller passing one has lost track of the process it meant.
-        /// </summary>
-        [Fact]
-        public void GetMainWindowHandle_RefusesAProcessIdOfZero()
-        {
-            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => WindowTools.GetMainWindowHandle(0));
-        }
-
-        /// <summary>
         /// Verifies that owned and hidden windows are passed over for the visible, unowned window beneath them.
         /// </summary>
         [Fact]
-        public void GetMainWindowHandle_PassesOverOwnedAndHiddenWindows()
+        public void GetMainWindowHandles_PassesOverOwnedAndHiddenWindows()
         {
             PrivateDesktop.Run(static () =>
             {
                 // Arrange: an owned window sits above its owner, and a new window above those already there
-                HWND main = CreateTestWindow(HWND.Null, visible: true);
-                HWND owned = CreateTestWindow(main, visible: true);
-                HWND hidden = CreateTestWindow(HWND.Null, visible: false);
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
+                HWND owned = PrivateDesktop.CreateWindow(main, visible: true);
+                HWND hidden = PrivateDesktop.CreateWindow(HWND.Null, visible: false);
                 ReadOnlyCollection<HWND> windows = WindowTools.EnumWindows();
                 Assert.InRange(windows.IndexOf(owned), 0, windows.IndexOf(main) - 1);
                 Assert.InRange(windows.IndexOf(hidden), 0, windows.IndexOf(main) - 1);
 
                 // Act & Assert
-                Assert.Equal(main, WindowTools.GetMainWindowHandle(PInvoke.GetCurrentProcessId()));
+                Assert.Equal(main, Assert.Contains(PInvoke.GetCurrentProcessId(), WindowTools.GetMainWindowHandles(windows)));
             });
         }
 
         /// <summary>
-        /// Verifies that a desktop with no windows on it is reported as holding no main window rather than raised.
+        /// Verifies that a process whose windows are all owned or hidden is left out, as one with no main window.
         /// </summary>
         [Fact]
-        public void GetMainWindowHandle_ReportsNothingOnAnEmptyDesktop()
-        {
-            PrivateDesktop.Run(static () => Assert.Equal(HWND.Null, WindowTools.GetMainWindowHandle(PInvoke.GetCurrentProcessId())));
-        }
-
-        /// <summary>
-        /// Verifies that a process whose windows are all owned or hidden is reported as having no main window.
-        /// </summary>
-        [Fact]
-        public void GetMainWindowHandle_ReportsNothingWithoutAVisibleUnownedWindow()
+        public void GetMainWindowHandles_LeavesOutAProcessWithoutAVisibleUnownedWindow()
         {
             PrivateDesktop.Run(static () =>
             {
                 // Arrange
-                HWND hidden = CreateTestWindow(HWND.Null, visible: false);
-                _ = CreateTestWindow(hidden, visible: true);
+                HWND hidden = PrivateDesktop.CreateWindow(HWND.Null, visible: false);
+                _ = PrivateDesktop.CreateWindow(hidden, visible: true);
 
                 // Act & Assert
-                Assert.Equal(HWND.Null, WindowTools.GetMainWindowHandle(PInvoke.GetCurrentProcessId()));
+                Assert.DoesNotContain(PInvoke.GetCurrentProcessId(), WindowTools.GetMainWindowHandles(WindowTools.EnumWindows()));
             });
         }
 
         /// <summary>
-        /// Verifies that a window is only reported as the main window of the process that created it.
+        /// Verifies that a main window is listed under the process that created it, and under no other.
         /// </summary>
         [Fact]
-        public void GetMainWindowHandle_ReportsNothingForAnotherProcess()
+        public void GetMainWindowHandles_ListsAMainWindowUnderItsOwnProcess()
         {
             PrivateDesktop.Run(static () =>
             {
                 // Arrange
-                HWND main = CreateTestWindow(HWND.Null, visible: true);
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
 
-                // Act & Assert
-                Assert.Equal(main, WindowTools.GetMainWindowHandle(PInvoke.GetCurrentProcessId()));
-                Assert.Equal(HWND.Null, WindowTools.GetMainWindowHandle(SystemProcessId));
+                // Act
+                KeyValuePair<uint, HWND> entry = Assert.Single(WindowTools.GetMainWindowHandles(WindowTools.EnumWindows()));
+
+                // Assert
+                Assert.Equal(PInvoke.GetCurrentProcessId(), entry.Key);
+                Assert.Equal(main, entry.Value);
             });
         }
 
         /// <summary>
-        /// Verifies that the candidate highest in the Z order is reported when a process has more than one, as the
-        /// framework's own search does.
+        /// Verifies that the candidate highest in the Z order is a process's main window when it has more than one, as
+        /// the framework's own search finds it.
         /// </summary>
         [Fact]
-        public void GetMainWindowHandle_ReportsTheHighestCandidate()
+        public void GetMainWindowHandles_ChoosesTheHighestCandidate()
         {
             PrivateDesktop.Run(static () =>
             {
                 // Arrange: a new window sits above those already there
-                HWND lower = CreateTestWindow(HWND.Null, visible: true);
-                HWND upper = CreateTestWindow(HWND.Null, visible: true);
+                HWND lower = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
+                HWND upper = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
                 ReadOnlyCollection<HWND> windows = WindowTools.EnumWindows();
                 Assert.InRange(windows.IndexOf(upper), 0, windows.IndexOf(lower) - 1);
 
                 // Act & Assert
-                Assert.Equal(upper, WindowTools.GetMainWindowHandle(PInvoke.GetCurrentProcessId()));
+                Assert.Equal(upper, Assert.Contains(PInvoke.GetCurrentProcessId(), WindowTools.GetMainWindowHandles(windows)));
             });
         }
 
         /// <summary>
-        /// Verifies that windows closing while the search runs are passed over rather than failing it.
+        /// Verifies that a window that closed after being listed is passed over, so the main window beneath it is still
+        /// found.
         /// </summary>
-        /// <remarks>
-        /// A second thread creates and destroys windows above the main window until a search meets one that closed
-        /// after being checked for, which shows up as an exception the search swallowed.
-        /// </remarks>
         [Fact]
-        public void GetMainWindowHandle_PassesOverWindowsThatCloseDuringTheSearch()
+        public void GetMainWindowHandles_PassesOverAWindowThatHasClosed()
         {
-            // Arrange
-            using ManualResetEventSlim searched = new();
-            List<Exception> swallowed = [];
+            PrivateDesktop.Run(static () =>
+            {
+                // Arrange: a candidate above the main window, closed once the windows have been listed
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
+                HWND closed = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
+                ReadOnlyCollection<HWND> windows = WindowTools.EnumWindows();
+                Assert.InRange(windows.IndexOf(closed), 0, windows.IndexOf(main) - 1);
+                PrivateDesktop.DestroyWindow(closed);
 
-            // Act
-            PrivateDesktop.Run(
-                () =>
-                {
-                    int threadId = Environment.CurrentManagedThreadId;
-                    void RecordException(object? sender, FirstChanceExceptionEventArgs e)
-                    {
-                        if (Environment.CurrentManagedThreadId == threadId)
-                        {
-                            swallowed.Add(e.Exception);
-                        }
-                    }
-
-                    AppDomain.CurrentDomain.FirstChanceException += RecordException;
-                    try
-                    {
-                        uint processId = PInvoke.GetCurrentProcessId();
-                        HWND main = CreateTestWindow(HWND.Null, visible: true);
-                        Stopwatch elapsed = Stopwatch.StartNew();
-                        while (swallowed.Count is 0 && elapsed.Elapsed < TimeSpan.FromSeconds(30))
-                        {
-                            Assert.Equal(main, WindowTools.GetMainWindowHandle(processId));
-                        }
-                    }
-                    finally
-                    {
-                        AppDomain.CurrentDomain.FirstChanceException -= RecordException;
-                        searched.Set();
-                    }
-                },
-                () =>
-                {
-                    while (!searched.IsSet)
-                    {
-                        DestroyTestWindow(CreateTestWindow(HWND.Null, visible: false));
-                    }
-                });
-
-            // Assert
-            Assert.SkipWhen(swallowed.Count is 0, "No window closed between being checked for and being asked about.");
-            Assert.All(swallowed, static exception => Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, Assert.IsType<Win32Exception>(exception).NativeErrorCode));
+                // Act & Assert
+                Assert.Equal(main, Assert.Contains(PInvoke.GetCurrentProcessId(), WindowTools.GetMainWindowHandles(windows)));
+            });
         }
 
         /// <summary>
-        /// The identifier of the System process, which has no windows.
+        /// Verifies that a handle of nothing at all is refused rather than being asked to close.
         /// </summary>
-        private const uint SystemProcessId = 4;
+        [Fact]
+        public void PostCloseMessage_RefusesAHandleOfNothing()
+        {
+            _ = Assert.Throws<ArgumentNullException>(static () => WindowTools.PostCloseMessage(HWND.Null));
+        }
+
+        /// <summary>
+        /// Verifies that a handle that names no window fails loudly rather than being reported as a disabled window,
+        /// which a caller would put down to a modal dialog.
+        /// </summary>
+        [Fact]
+        public void PostCloseMessage_FailsForAHandleThatNamesNoWindow()
+        {
+            Assert.NotNull(Record.Exception(static () => WindowTools.PostCloseMessage(InvalidWindowHandle)));
+        }
+
+        /// <summary>
+        /// Verifies that an enabled window is posted a close message.
+        /// </summary>
+        [Fact]
+        public void PostCloseMessage_PostsACloseMessageToAnEnabledWindow()
+        {
+            PrivateDesktop.Run(static () =>
+            {
+                // Arrange
+                HWND window = PrivateDesktop.CreateWindow(HWND.Null, visible: false);
+
+                // Act
+                bool posted = WindowTools.PostCloseMessage(window);
+
+                // Assert: taking it off the queue again means the window never acts on it
+                Assert.True(posted);
+                Assert.True(TakePostedMessage(window, PInvoke.WM_CLOSE));
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a disabled window, as one showing a modal dialog usually is, is left alone rather than posted a
+        /// close message it would act on with the dialog still open.
+        /// </summary>
+        [Fact]
+        public void PostCloseMessage_LeavesADisabledWindowAlone()
+        {
+            PrivateDesktop.Run(static () =>
+            {
+                // Arrange
+                HWND window = PrivateDesktop.CreateWindow(HWND.Null, visible: false);
+                DisableWindow(window);
+
+                // Act
+                bool posted = WindowTools.PostCloseMessage(window);
+
+                // Assert
+                Assert.False(posted);
+                Assert.False(TakePostedMessage(window, PInvoke.WM_CLOSE));
+            });
+        }
 
         /// <summary>
         /// A handle that is not nothing, but names no window either.
@@ -342,43 +343,28 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
-        /// Creates a window on the calling thread, shown without being activated if it is to be visible.
+        /// Disables a window, as showing a modal dialog over it would.
         /// </summary>
-        /// <param name="owner">The window that owns the new one, or <see cref="HWND.Null"/> for none.</param>
-        /// <param name="visible">Whether the window is shown.</param>
-        /// <returns>A handle to the new window.</returns>
-        /// <exception cref="Win32Exception">Thrown if the window could not be created.</exception>
-        private static HWND CreateTestWindow(HWND owner, bool visible)
+        /// <param name="window">The window to disable.</param>
+        private static void DisableWindow(HWND window)
         {
-            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string? lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
-            const uint WS_POPUP = 0x80000000;
-            HWND window = (HWND)CreateWindowExW(0, "STATIC", lpWindowName: null, WS_POPUP, 0, 0, 1, 1, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            if (window == HWND.Null)
-            {
-                throw new Win32Exception();
-            }
-            if (visible)
-            {
-                // Activating it would have the text services add visible windows of their own.
-                _ = PInvoke.ShowWindow(window, Windows.Win32.UI.WindowsAndMessaging.SHOW_WINDOW_CMD.SW_SHOWNA);
-            }
-            return window;
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int EnableWindow(IntPtr hWnd, int bEnable);
+            _ = EnableWindow(window, 0);
         }
 
         /// <summary>
-        /// Destroys a window the calling thread created.
+        /// Takes a message posted to a window off the calling thread's queue, if one is waiting there.
         /// </summary>
-        /// <param name="window">The window to destroy.</param>
-        /// <exception cref="Win32Exception">Thrown if the window could not be destroyed.</exception>
-        private static void DestroyTestWindow(HWND window)
+        /// <param name="window">A window the calling thread created.</param>
+        /// <param name="message">The message to take.</param>
+        /// <returns><see langword="true"/> if the message was waiting; otherwise, <see langword="false"/>.</returns>
+        private static bool TakePostedMessage(HWND window, uint message)
         {
-            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern int DestroyWindow(IntPtr hWnd);
-            if (DestroyWindow(window) is 0)
-            {
-                throw new Win32Exception();
-            }
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int PeekMessageW(byte[] lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+            const uint PM_REMOVE = 0x0001;
+            return PeekMessageW(new byte[64], window, message, message, PM_REMOVE) is not 0;
         }
     }
 }

@@ -3423,16 +3423,30 @@ namespace PSADT.Interop
         /// <summary>
         /// Determines whether the specified window is enabled to receive input.
         /// </summary>
+        /// <remarks>A disabled window is not a failure; an exception is thrown only when the call itself fails, as it does for a handle that names no window.</remarks>
         /// <param name="hWnd">A handle to the window to be tested.</param>
         /// <returns>A nonzero value if the window is enabled; otherwise, zero.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static BOOL IsWindowEnabled(HWND hWnd)
         {
+            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a closed window from a disabled one.
+            [DllImport("USER32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern BOOL IsWindowEnabled(HWND hWnd);
             unsafe
             {
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
             }
-            return PInvoke.IsWindowEnabled(hWnd);
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR);
+            BOOL res = IsWindowEnabled(hWnd);
+            if (!res)
+            {
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.NO_ERROR)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
+            }
+            return res;
         }
 
         /// <summary>
@@ -3832,6 +3846,31 @@ namespace PSADT.Interop
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Places the specified message in the message queue of the thread that created the specified window, and
+        /// returns without waiting for it to be processed.
+        /// </summary>
+        /// <remarks>User Interface Privilege Isolation has a window of higher integrity refuse most messages, which is
+        /// raised like any other failure.</remarks>
+        /// <param name="hWnd">A handle to the window whose window procedure is to receive the message.</param>
+        /// <param name="Msg">The message to be posted.</param>
+        /// <param name="wParam">Additional message-specific information. The exact meaning depends on the value of the Msg parameter.</param>
+        /// <param name="lParam">Additional message-specific information. The exact meaning depends on the value of the Msg parameter.</param>
+        /// <returns>A nonzero value, since a message that could not be posted is raised instead.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hWnd is null.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if User Interface Privilege Isolation refuses the message.</exception>
+        /// <exception cref="Win32Exception">Thrown if the message could not be posted for any other reason.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
+        internal static BOOL PostMessage(HWND hWnd, WINDOW_MESSAGE Msg, WPARAM wParam, LPARAM lParam = default)
+        {
+            unsafe
+            {
+                ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
+            }
+            BOOL res = PInvoke.PostMessage(hWnd, (uint)Msg, wParam, lParam);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
 
         /// <summary>

@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 
 namespace PSADT.Tests.TestHelpers
 {
@@ -88,6 +90,47 @@ namespace PSADT.Tests.TestHelpers
             finally
             {
                 _ = CloseDesktop(desktop);
+            }
+        }
+
+        /// <summary>
+        /// Creates a window on the calling thread, shown without being activated if it is to be visible.
+        /// </summary>
+        /// <param name="owner">The window that owns the new one, or <see cref="HWND.Null"/> for none.</param>
+        /// <param name="visible">Whether the window is shown.</param>
+        /// <param name="title">The window's text, if it is to have any.</param>
+        /// <returns>A handle to the new window.</returns>
+        /// <exception cref="Win32Exception">Thrown if the window could not be created.</exception>
+        internal static HWND CreateWindow(HWND owner, bool visible, string? title = null)
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string? lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            const uint WS_POPUP = 0x80000000;
+            HWND window = (HWND)CreateWindowExW(0, "STATIC", title, WS_POPUP, 0, 0, 1, 1, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            if (window == HWND.Null)
+            {
+                throw new Win32Exception();
+            }
+            if (visible)
+            {
+                // Activating it would have the text services add visible windows of their own.
+                _ = PInvoke.ShowWindow(window, Windows.Win32.UI.WindowsAndMessaging.SHOW_WINDOW_CMD.SW_SHOWNA);
+            }
+            return window;
+        }
+
+        /// <summary>
+        /// Destroys a window the calling thread created.
+        /// </summary>
+        /// <param name="window">The window to destroy.</param>
+        /// <exception cref="Win32Exception">Thrown if the window could not be destroyed.</exception>
+        internal static void DestroyWindow(HWND window)
+        {
+            [DllImport("user32.dll", SetLastError = true, EntryPoint = "DestroyWindow", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindowImpl(IntPtr hWnd);
+            if (DestroyWindowImpl(window) is 0)
+            {
+                throw new Win32Exception();
             }
         }
     }
