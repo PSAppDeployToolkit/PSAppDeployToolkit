@@ -8,7 +8,7 @@ using Xunit;
 namespace PSADT.Tests.WindowManagement
 {
     /// <summary>
-    /// Tests the window enumeration filters and the window records they select.
+    /// Tests the window enumeration filters.
     /// </summary>
     /// <remarks>
     /// Window handles are pointer sized, which makes them awkward to serialize: the same filter has to
@@ -202,56 +202,6 @@ namespace PSADT.Tests.WindowManagement
             Assert.Equal(original.ParentProcessFilter, restored.ParentProcessFilter);
             Assert.Equal(original.ParentProcessIdFilter, restored.ParentProcessIdFilter);
             Assert.Equal(original.ParentProcessMainWindowHandleFilter, restored.ParentProcessMainWindowHandleFilter);
-        }
-
-        /// <summary>
-        /// Verifies that a window record rejects a blank title, since a window with no text is skipped by
-        /// the enumerator and should never reach the record.
-        /// </summary>
-        /// <param name="windowTitle">The blank title to reject.</param>
-        [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        public void WindowInfo_RejectsABlankTitle(string windowTitle)
-        {
-            _ = Assert.Throws<ArgumentException>(() => new WindowInfo(windowTitle, 1, "notepad", 100, 2));
-        }
-
-        /// <summary>
-        /// Verifies that a window record rejects a blank owning process name.
-        /// </summary>
-        /// <param name="parentProcess">The blank process name to reject.</param>
-        [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        public void WindowInfo_RejectsABlankParentProcess(string parentProcess)
-        {
-            _ = Assert.Throws<ArgumentException>(() => new WindowInfo("Untitled - Notepad", 1, parentProcess, 100, 2));
-        }
-
-        /// <summary>
-        /// Verifies that a window record survives serialisation with its pointer-sized handles intact,
-        /// which is how a window found in the user's session is reported back.
-        /// </summary>
-        [Fact]
-        public void WindowInfo_DataContractRoundTripsTheHandles()
-        {
-            // Arrange
-            WindowInfo original = new("Untitled - Notepad", int.MaxValue, "notepad", 1234, -1);
-            DataContractSerializer serializer = new(typeof(WindowInfo));
-
-            // Act
-            using MemoryStream stream = new();
-            serializer.WriteObject(stream, original);
-            stream.Position = 0;
-            object? deserialized = serializer.ReadObject(stream);
-            Assert.NotNull(deserialized);
-            WindowInfo restored = (WindowInfo)deserialized;
-
-            // Assert
-            Assert.Equal(original, restored);
-            Assert.Equal(original.WindowHandle, restored.WindowHandle);
-            Assert.Equal(original.ParentProcessMainWindowHandle, restored.ParentProcessMainWindowHandle);
         }
 
         /// <summary>

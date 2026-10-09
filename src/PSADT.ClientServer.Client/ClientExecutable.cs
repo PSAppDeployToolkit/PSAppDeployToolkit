@@ -366,7 +366,7 @@ namespace PSADT.ClientServer
                                                     {
                                                         break;
                                                     }
-                                                    if (WindowUtilities.GetProcessWindowInfo(parentProcessIdFilter: [.. runningProcesses.Select(static rp => (uint)rp.Process.Id)]).Where(w => w.WindowHandle == w.ParentProcessMainWindowHandle && !failures.Contains(w.WindowHandle)).ToArray() is not { Length: > 0 } windows)
+                                                    if (WindowInfo.Get(parentProcessIdFilter: [.. runningProcesses.Select(static rp => (uint)rp.Process.Id)]).Where(w => w.WindowHandle == w.ParentProcessMainWindowHandle && !failures.Contains(w.WindowHandle)).ToArray() is not { Length: > 0 } windows)
                                                     {
                                                         // If we didn't have any failures and we've still got running processes, they're processes without windows, so just kill them before returning.
                                                         if (failures.Count is 0)
@@ -448,7 +448,7 @@ namespace PSADT.ClientServer
                                                         Stopwatch promptToCloseStopwatch = Stopwatch.StartNew();
                                                         while (true)
                                                         {
-                                                            if (!WindowUtilities.GetProcessWindowInfo(parentProcessIdFilter: [(uint)process.Id], windowHandleFilter: [window.WindowHandle]).Any())
+                                                            if (!WindowInfo.Get(parentProcessIdFilter: [(uint)process.Id], windowHandleFilter: [window.WindowHandle]).Any())
                                                             {
                                                                 await closeAppsDialogState.LogAction($"Window [{window.WindowTitle}] for process [{process.ProcessName}] was successfully closed.", LogSeverity.Info).ConfigureAwait(false);
                                                                 break;
@@ -570,7 +570,7 @@ namespace PSADT.ClientServer
 
                                         case PipeCommand.GetProcessWindowInfo:
                                             {
-                                                await WriteSuccessAsync(new ReadOnlyCollection<WindowInfo>([.. WindowUtilities.GetProcessWindowInfo(DeserializeBytes<GetProcessWindowInfoPayload>(requestBytes, payloadOffset).Options)])).ConfigureAwait(false);
+                                                await WriteSuccessAsync(new ReadOnlyCollection<WindowInfo>([.. WindowInfo.Get(DeserializeBytes<GetProcessWindowInfoPayload>(requestBytes, payloadOffset).Options)])).ConfigureAwait(false);
                                                 break;
                                             }
 
@@ -733,7 +733,7 @@ namespace PSADT.ClientServer
                 }
                 if (arg.Equals("/GetProcessWindowInfo", StringComparison.Ordinal) || arg.Equals("/gpwi", StringComparison.Ordinal))
                 {
-                    Console.WriteLine(SerializeToString(new ReadOnlyCollection<WindowInfo>([.. WindowUtilities.GetProcessWindowInfo(DeserializeString<WindowInfoOptions>(GetOptionsFromArguments(ArgvToDictionary(argv))))])));
+                    Console.WriteLine(SerializeToString(new ReadOnlyCollection<WindowInfo>([.. WindowInfo.Get(DeserializeString<WindowInfoOptions>(GetOptionsFromArguments(ArgvToDictionary(argv))))])));
                     return (int)ClientExitCode.Success;
                 }
                 if (arg.Equals("/GetUserNotificationState", StringComparison.Ordinal) || arg.Equals("/guns", StringComparison.Ordinal))
