@@ -20,10 +20,9 @@
   </ItemGroup>
 
   <!--
-    ClientServerUtilities' static constructor calls IsAuthenticodeTrusted() on each client/server
-    executable, which throws when the file is missing. Anything that reads it - which for this project
-    means ServerInstance itself - then fails with a TypeInitializationException instead. The four
-    executables therefore have to sit beside the test assembly, exactly as they do for PSADT.Tests.
+    ServerInstance launches a client, and choosing which calls IsAuthenticodeTrusted() on the default
+    build, which throws when the file is missing. The four executables therefore have to sit beside the
+    test assembly, exactly as they do for PSADT.Tests.
 
     The lookup resolves to the net472 directory beside PSADT.dll, so both of this project's target
     frameworks land on the same folder: net472 is its own output directory, and net10.0 walks up one

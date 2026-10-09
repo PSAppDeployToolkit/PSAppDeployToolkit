@@ -35,8 +35,8 @@
   </ItemGroup>
 
   <!--
-    The client/server executables, which the fixture reaches by building an EnvironmentTable. Needed only
-    for an elevated run, which is the one that gets as far as asking for them; see the file itself.
+    The client/server deployment, which ClientDeployment_ContainsBrokerRuntimeDependencies asserts the
+    contents of. The executables themselves are no longer reached, but their copy-local graph is checked.
   -->
   <Import Project="..\ClientServerExecutables.targets" />
 

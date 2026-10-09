@@ -3,17 +3,11 @@
   <!--
     Puts the client/server executables beside a test assembly that never references them.
 
-    ClientServerUtilities' static constructor calls IsAuthenticodeTrusted() on each of them, which throws
-    when the file is missing, and that is deliberate: the type is a setup component of the PowerShell
-    module and a missing client is meant to fail loudly. It does mean the type cannot initialize unless
-    those executables sit where it looks for them, and anything reading it fails with a
-    TypeInitializationException instead.
-
-    For a project hosting the PowerShell fixture the reader is TokenManager, reached while an
-    EnvironmentTable enumerates logged-on sessions. Its decision short-circuits before asking about the
-    client/server directory unless the caller is an administrator, so an unelevated run never initializes
-    the type and never notices the executables are absent. An elevated one does, and every test that
-    builds an EnvironmentTable then fails. Importing this is what makes both runs the same.
+    ClientServerUtilities initializes without them, but choosing which client to launch calls
+    IsAuthenticodeTrusted() on the default build, which throws when the file is missing. That is
+    deliberate: the type is a setup component of the PowerShell module and a missing client is meant to
+    fail loudly when one is asked for. An importing project either launches a client or checks the
+    deployment's contents, as the fixture's tests check its copy-local graph.
 
     The lookup resolves to the net472 directory beside PSADT.dll, so both target frameworks of an
     importing project land on the same folder: net472 is its own output directory, and net10.0 walks up

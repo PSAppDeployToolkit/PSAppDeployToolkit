@@ -15,9 +15,9 @@ namespace PSADT.Tests.Foundation
     /// paths are derived, which of the signed and compatible pairs is selected, and whether the caller is
     /// recognised as one of the clients itself.
     /// <para>
-    /// Every test here is gated on the client executables being present. The type's static constructor
-    /// asks whether each one is Authenticode trusted, and that question throws rather than answering false
-    /// for a file that is not there, so without them the type cannot be touched at all.
+    /// The type initialises without the client executables, but choosing between the pairs asks whether the
+    /// default build is Authenticode trusted, and that question throws rather than answering false for a file
+    /// that is not there. The tests reading the chosen paths, or the files themselves, are gated on them being present.
     /// </para>
     /// </remarks>
     public sealed class ClientServerUtilitiesTests
@@ -208,7 +208,6 @@ namespace PSADT.Tests.Foundation
         [Fact]
         public void ClientServerOnNetworkPath_AgreesWithTheDirectoryItWasDerivedFrom()
         {
-            Assert.SkipUnless(TestEnvironment.ClientServerExecutablesPresent, SkipReason);
             Assert.Equal(ClientServerUtilities.GetPathIsNetworked(ClientServerUtilities.ClientServerDirectory.FullName), ClientServerUtilities.ClientServerOnNetworkPath);
         }
 
@@ -250,7 +249,7 @@ namespace PSADT.Tests.Foundation
         /// Verifies that the timeout a client operation is given is a usable one, since it bounds every
         /// call made into a user's session.
         /// </summary>
-        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void ClientOperationTimeout_IsAUsableDuration()
         {
             Assert.True(ClientServerUtilities.ClientOperationTimeout > TimeSpan.Zero, "The client operation timeout is not a positive duration.");
@@ -259,10 +258,6 @@ namespace PSADT.Tests.Foundation
         /// <summary>
         /// Every client executable, as a set.
         /// </summary>
-        /// <remarks>
-        /// A method rather than a field, so that reading these does not happen while the class is being
-        /// loaded - which would touch the type under test even on a machine where every test here skips.
-        /// </remarks>
         /// <returns>The four client executables.</returns>
         private static FileInfo[] AllClientPaths()
         {

@@ -41,13 +41,9 @@ namespace PSADT.Foundation
             ClientLauncherCompatiblePath = new(Path.Join(clientServerDirectory, "PSADT.ClientServer.Client.Launcher.Compatible.exe"));
             ClientServerDirectory = new(clientServerDirectory);
 
-            // Set up calculated fields based on whether the client/server code is signed.
-            ClientAutoPath = !ClientDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess
-                ? ClientCompatiblePath
-                : ClientDefaultPath;
-            ClientLauncherAutoPath = !ClientLauncherDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess
-                ? ClientLauncherCompatiblePath
-                : ClientLauncherDefaultPath;
+            // Built here rather than inline, as the paths they read are only assigned above.
+            ClientAutoPathValue = new(static () => !ClientDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess ? ClientCompatiblePath : ClientDefaultPath);
+            ClientLauncherAutoPathValue = new(static () => !ClientLauncherDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess ? ClientLauncherCompatiblePath : ClientLauncherDefaultPath);
 
             // Determine whether the caller is a client/server executable.
             string callingProcessPath = AssemblyManager.CallingProcessPath.FullName;
@@ -232,7 +228,14 @@ namespace PSADT.Foundation
         /// </summary>
         /// <remarks>The path is determined based on the trust status of the primary executable. If the
         /// primary executable is not trusted, the compatible version is used instead.</remarks>
-        public static readonly FileInfo ClientAutoPath;
+        public static FileInfo ClientAutoPath => ClientAutoPathValue.Value;
+
+        /// <summary>
+        /// The value behind <see cref="ClientAutoPath"/>.
+        /// </summary>
+        /// <remarks>Deferred, as asking a file whether it is trusted requires it to be on disk, and nothing else this
+        /// type answers does. A caller wanting a client to launch is told loudly; one merely asking where it would be is not.</remarks>
+        private static readonly Lazy<FileInfo> ClientAutoPathValue;
 
         /// <summary>
         /// Gets the default file system path for the Client Server Client Launcher executable.
@@ -255,7 +258,13 @@ namespace PSADT.Foundation
         /// </summary>
         /// <remarks>This path is determined based on the trust status of the primary launcher executable.
         /// If the primary executable is not trusted, the compatible version will be used instead.</remarks>
-        public static readonly FileInfo ClientLauncherAutoPath;
+        public static FileInfo ClientLauncherAutoPath => ClientLauncherAutoPathValue.Value;
+
+        /// <summary>
+        /// The value behind <see cref="ClientLauncherAutoPath"/>.
+        /// </summary>
+        /// <remarks>Deferred for the same reason as <see cref="ClientAutoPathValue"/>.</remarks>
+        private static readonly Lazy<FileInfo> ClientLauncherAutoPathValue;
 
         /// <summary>
         /// Specifies the default timeout duration for client operations.

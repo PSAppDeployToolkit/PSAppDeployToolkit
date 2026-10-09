@@ -18,7 +18,6 @@
   </ItemGroup>
 
   <!--
-    ClientServerUtilities cannot initialize unless all four client executables sit beside this assembly.
     The ProjectReference above copies only the variant the client project builds as itself, so the rest
     are fetched from the same build.
   -->

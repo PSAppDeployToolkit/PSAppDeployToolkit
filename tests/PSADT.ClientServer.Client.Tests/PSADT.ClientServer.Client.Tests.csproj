@@ -15,8 +15,8 @@
   </ItemGroup>
 
   <!--
-    ClientServerUtilities resolves four executables beside this assembly and its static constructor
-    throws when one is missing, so the reference above - which brings only the variant the client
+    ClientServerUtilities resolves four executables beside this assembly, and choosing between them
+    throws when the default is missing, so the reference above - which brings only the variant the client
     project builds as itself - is not enough. The subprocess tests need the same four for a different
     reason: they run one.
   -->

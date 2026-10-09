@@ -58,10 +58,8 @@ namespace PSADT.Tests.Foundation
         /// </summary>
         /// <remarks>
         /// Asked of the caller's own token rather than their identifier, for the same reason the identifier
-        /// path is not covered at all. Short-circuits on the presence check because reading
-        /// <see cref="ClientServerUtilities"/> at all throws when the executables are absent: its
-        /// initialiser asks whether each one is Authenticode trusted, and that check throws rather than
-        /// returning false for a file that does not exist.
+        /// path is not covered at all. Short-circuits on the presence check because the access check throws
+        /// rather than returning false for a file that does not exist.
         /// </remarks>
         private static readonly bool CallerReachesTheClient = TestEnvironment.ClientServerExecutablesPresent && CallerReachesTheClientImpl();
 

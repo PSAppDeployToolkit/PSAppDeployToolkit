@@ -581,7 +581,13 @@ namespace PSADT.Security
         /// <remarks>An administrator brokers via a scheduled task running as the Local System account, which reaches a network
         /// path as the computer account rather than as itself. On a network path, brokering is allowed only when the Local System
         /// account has the required file system access to the client/server assemblies. This does not verify the share's permissions.</remarks>
-        private static readonly bool CanGetTokenViaBroker = AccountUtilities.CallerIsAdmin && (!ClientServerUtilities.ClientServerOnNetworkPath || ClientServerPermissions.SystemAccountHasAccess());
+        private static bool CanGetTokenViaBroker => CanGetTokenViaBrokerValue.Value;
+
+        /// <summary>
+        /// The value behind <see cref="CanGetTokenViaBroker"/>.
+        /// </summary>
+        /// <remarks>Deferred, as it is the only thing here that needs the client/server assemblies to be on disk.</remarks>
+        private static readonly Lazy<bool> CanGetTokenViaBrokerValue = new(static () => AccountUtilities.CallerIsAdmin && (!ClientServerUtilities.ClientServerOnNetworkPath || ClientServerPermissions.SystemAccountHasAccess()));
 
         /// <summary>
         /// Indicates whether the current execution context can utilize WTS to retrieve user tokens from other sessions.
@@ -594,6 +600,6 @@ namespace PSADT.Security
         /// <remarks>Reduces to the administrator test, as every route requires one and the narrower flags only decide which
         /// route is taken rather than whether any is open. Named as the union regardless, so that it keeps describing every
         /// route should one of them come to require something else.</remarks>
-        private static readonly bool CallerCanRetrieveTokens = CanGetTokenFromProcess || CanGetTokenViaBroker || CanGetTokenViaWts;
+        private static bool CallerCanRetrieveTokens => CanGetTokenFromProcess || CanGetTokenViaBroker || CanGetTokenViaWts;
     }
 }

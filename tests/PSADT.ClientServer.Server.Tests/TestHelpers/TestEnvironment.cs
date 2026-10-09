@@ -50,15 +50,13 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
 
         /// <summary>
         /// Whether the client/server executables are present where <c language="csharp">ClientServerUtilities</c> looks
-        /// for them, which decides whether that type can be touched at all.
+        /// for them, which launching a client needs.
         /// </summary>
         /// <remarks>
-        /// Its static constructor asks whether each executable is Authenticode trusted, and that check
-        /// throws rather than returning false for a file that does not exist. So <c language="csharp">ServerInstance</c>,
-        /// which reads it to launch a client, fails with a <see cref="TypeInitializationException"/>
-        /// unless they were copied alongside. The project builds and copies them, but a build that
-        /// addresses an inner target framework directly skips that step, so the tests confirm it rather
-        /// than assume it.
+        /// The type initialises without them, but <c language="csharp">ServerInstance</c> launches a client through it, and
+        /// choosing which asks whether the default build is Authenticode trusted, a check that throws rather than returning
+        /// false for a file that does not exist. The project builds and copies them, but a build that addresses an inner
+        /// target framework directly skips that step, so the tests confirm it rather than assume it.
         /// </remarks>
         public static bool ClientServerExecutablesPresent { get; } = GetClientServerExecutablesPresent();
 
@@ -101,29 +99,19 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         /// </summary>
         /// <remarks>
         /// Asked of the library rather than worked out here, because it is the same answer the launch
-        /// path itself consults when deciding whether it can run a client as the caller. Guarded because
-        /// reading it initialises <c language="csharp">ClientServerUtilities</c>, which throws when the executables are
-        /// missing.
+        /// path itself consults when deciding whether it can run a client as the caller.
         /// </remarks>
         /// <returns><see langword="true"/> if it is; otherwise, <see langword="false"/>.</returns>
         private static bool GetCallerIsLoggedOnUser()
         {
-            try
-            {
-                return AccountManagement.AccountUtilities.CallerIsLoggedOnUser;
-            }
-            catch (TypeInitializationException)
-            {
-                return false;
-            }
+            return AccountManagement.AccountUtilities.CallerIsLoggedOnUser;
         }
 
         /// <summary>
         /// Determines whether every client/server executable is present beside the loaded assembly.
         /// </summary>
         /// <remarks>
-        /// The paths are derived the same way <c language="csharp">ClientServerUtilities</c> derives them, rather than by
-        /// reading that type, because reading it is the thing this method exists to make safe.
+        /// The paths are derived the same way <c language="csharp">ClientServerUtilities</c> derives them.
         /// </remarks>
         /// <returns><see langword="true"/> if all four are present; otherwise, <see langword="false"/>.</returns>
         private static bool GetClientServerExecutablesPresent()

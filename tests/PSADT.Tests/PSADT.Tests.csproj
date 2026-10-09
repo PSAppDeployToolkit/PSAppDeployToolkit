@@ -46,12 +46,10 @@
   </ItemGroup>
 
   <!--
-    ClientServerUtilities' static constructor calls IsAuthenticodeTrusted() on each client/server
-    executable, which throws when the file is missing. That is deliberate: the type is a setup
-    component of the PowerShell module and a missing client is meant to fail loudly. It does mean the
-    type cannot initialize unless those executables sit where it looks for them, and anything that
-    reads it (ProcessHandle, TokenManager, ClientServerPermissions) fails with a
-    TypeInitializationException instead.
+    Tests here read the client/server executables or choose between them, and choosing calls
+    IsAuthenticodeTrusted() on the default build, which throws when the file is missing. That is
+    deliberate: the type is a setup component of the PowerShell module and a missing client is meant to
+    fail loudly when one is asked for. ClientServerUtilities itself initializes without them.
 
     The lookup resolves to the net472 directory beside PSADT.dll, so both of this project's target
     frameworks land on the same folder: net472 is its own output directory, and net10.0 walks up one

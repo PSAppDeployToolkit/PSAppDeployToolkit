@@ -187,16 +187,13 @@ namespace PSADT.Tests.TestHelpers
 
         /// <summary>
         /// Whether the client/server executables are present where <c language="csharp">ClientServerUtilities</c> looks
-        /// for them, which decides whether that type can be touched at all.
+        /// for them, which the tests choosing, launching or reading one need.
         /// </summary>
         /// <remarks>
-        /// Its static constructor asks whether each executable is Authenticode trusted, and that check
-        /// throws rather than returning false for a file that does not exist. So every type reading
-        /// <c language="csharp">ClientServerUtilities</c> - <c language="csharp">ProcessManager</c> through <c language="csharp">ProcessHandle</c>,
-        /// <c language="csharp">TokenManager</c>, <c language="csharp">ClientServerPermissions</c> - fails with a
-        /// <see cref="TypeInitializationException"/> unless they were copied alongside. The project
-        /// builds and copies them, but a build that addresses an inner target framework directly skips
-        /// that step, so the tests confirm it rather than assume it.
+        /// The type initialises without them, but choosing which client to launch asks whether the default build is
+        /// Authenticode trusted, and that check throws rather than returning false for a file that does not exist. The
+        /// project builds and copies them, but a build that addresses an inner target framework directly skips that step,
+        /// so the tests confirm it rather than assume it.
         /// </remarks>
         public static bool ClientServerExecutablesPresent { get; } = GetClientServerExecutablesPresent();
 
@@ -373,8 +370,7 @@ namespace PSADT.Tests.TestHelpers
         /// Determines whether every client/server executable is present beside the loaded assembly.
         /// </summary>
         /// <remarks>
-        /// The paths are derived the same way <c language="csharp">ClientServerUtilities</c> derives them, rather than by
-        /// reading that type, because reading it is the thing this method exists to make safe.
+        /// The paths are derived the same way <c language="csharp">ClientServerUtilities</c> derives them.
         /// </remarks>
         /// <returns><see langword="true"/> if all four are present; otherwise, <see langword="false"/>.</returns>
         private static bool GetClientServerExecutablesPresent()

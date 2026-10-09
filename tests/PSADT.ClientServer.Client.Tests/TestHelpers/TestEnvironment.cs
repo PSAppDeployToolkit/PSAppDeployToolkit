@@ -56,11 +56,11 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         public static bool IsNotLocalSystem { get; } = !IsLocalSystem;
 
         /// <summary>
-        /// Whether every client/server executable is present beside this assembly, which decides
-        /// whether <c language="csharp">ClientServerUtilities</c> can be touched at all.
+        /// Whether every client/server executable is present beside this assembly, which choosing the client
+        /// to run needs.
         /// </summary>
         /// <remarks>
-        /// Its static constructor asks whether each executable is Authenticode trusted, and that check
+        /// Choosing between the builds asks whether the default one is Authenticode trusted, and that check
         /// throws rather than returning false for a file that does not exist.
         /// </remarks>
         public static bool ClientServerExecutablesPresent { get; } = GetClientServerExecutablesPresent();
@@ -106,10 +106,6 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <summary>
         /// Determines whether every client/server executable is present beside the loaded assembly.
         /// </summary>
-        /// <remarks>
-        /// The paths are derived the same way <c language="csharp">ClientServerUtilities</c> derives them, rather than by
-        /// reading that type, because reading it is the thing this method exists to make safe.
-        /// </remarks>
         /// <returns><see langword="true"/> if all four are present; otherwise, <see langword="false"/>.</returns>
         private static bool GetClientServerExecutablesPresent()
         {
