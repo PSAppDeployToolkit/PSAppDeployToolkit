@@ -33,7 +33,7 @@ namespace PSADT.Tests.FileSystem
     /// <remarks>
     /// This is what answers "which process is holding this file open", so what matters is that a handle
     /// the test itself is holding is found, described correctly, and filtered on properly. The enumeration
-    /// walks every handle on the machine and resolves each name by injecting a thread into the owning
+    /// walks every handle on the machine and resolves each name by duplicating the handle into this
     /// process, so it also has to cope with the processes an ordinary caller cannot open at all; that it
     /// returns rather than throwing is asserted here too, since an unelevated run is the normal case.
     /// <para>
