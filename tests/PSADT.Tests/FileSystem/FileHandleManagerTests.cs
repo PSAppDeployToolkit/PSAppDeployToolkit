@@ -14,6 +14,7 @@ using PSADT.FileSystem;
 using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
 using PSADT.Interop.Utilities;
+using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Wdk.Foundation;
 using Windows.Win32;
@@ -361,6 +362,37 @@ namespace PSADT.Tests.FileSystem
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
             }
+        }
+
+        /// <summary>
+        /// Verifies that the process a snapshot entry describes is opened only while it is still that process, so
+        /// handles are never taken from a later process given its identifier.
+        /// </summary>
+        /// <remarks>
+        /// Windows gives an exited process's identifier out again only after thousands of others, so this takes
+        /// seconds, and is skipped where it does not happen in time.
+        /// </remarks>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The process open is deliberately private, so the tests reach it by reflection rather than widening it.")]
+        [Fact]
+        public void OpenProcessForDuplication_RefusesALaterProcessGivenTheSameIdentifier()
+        {
+            // Arrange: a snapshot entry for a process that then exits, and a later process given its identifier
+            MethodInfo? openProcessForDuplication = typeof(FileHandleManager).GetMethod("OpenProcessForDuplication", BindingFlags.Static | BindingFlags.NonPublic, binder: null, [typeof(SystemProcessInformation)], modifiers: null);
+            Assert.NotNull(openProcessForDuplication);
+            using SuspendedProcess exited = SuspendedProcess.Start();
+            SystemProcessInformation described = Assert.Single(SystemProcessInformation.Get(), p => p.ProcessId == exited.Id);
+            exited.Dispose();
+            using SuspendedProcess? reuser = SuspendedProcess.StartWithId(exited.Id, TimeSpan.FromMinutes(2));
+            Assert.SkipWhen(reuser is null, "Windows did not give the exited process's identifier to another process in time.");
+            SystemProcessInformation current = Assert.Single(SystemProcessInformation.Get(), p => p.ProcessId == exited.Id);
+
+            // Act
+            using SafeProcessHandle? refused = (SafeProcessHandle?)openProcessForDuplication.Invoke(null, [described]);
+            using SafeProcessHandle? opened = (SafeProcessHandle?)openProcessForDuplication.Invoke(null, [current]);
+
+            // Assert
+            Assert.Null(refused);
+            Assert.NotNull(opened);
         }
 
         /// <summary>
@@ -816,6 +848,41 @@ namespace PSADT.Tests.FileSystem
         public void CloseHandles_RejectsAnAbsentList()
         {
             _ = Assert.Throws<ArgumentNullException>(static () => FileHandleManager.CloseHandles(null!));
+        }
+
+        /// <summary>
+        /// Tests that a process is still recognised by when it started once the machine's zone has changed.
+        /// </summary>
+        /// <remarks>
+        /// The entry is taken with the zone half a day behind UTC, and the process opened with it fourteen hours ahead, as
+        /// clearing the cache once the machine's zone has changed does. This is nested to keep the class's tests in its file,
+        /// and in a collection of its own because every other test would see the zone move.
+        /// </remarks>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class AcrossAZoneChange
+        {
+            /// <summary>
+            /// Verifies that the process a snapshot entry taken before the change describes is still opened for duplicating
+            /// handles out of, rather than being taken for a later process given its identifier.
+            /// </summary>
+            [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The process open is deliberately private, so the tests reach it by reflection rather than widening it.")]
+            [Fact]
+            public void OpenProcessForDuplication_OpensFromAnEntryTakenBefore()
+            {
+                // Arrange
+                MethodInfo? openProcessForDuplication = typeof(FileHandleManager).GetMethod("OpenProcessForDuplication", BindingFlags.Static | BindingFlags.NonPublic, binder: null, [typeof(SystemProcessInformation)], modifiers: null);
+                Assert.NotNull(openProcessForDuplication);
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                SystemProcessInformation entry = Assert.Single(SystemProcessInformation.Get(), candidate => candidate.ProcessId == subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+
+                // Act
+                using SafeProcessHandle? opened = (SafeProcessHandle?)openProcessForDuplication.Invoke(null, [entry]);
+
+                // Assert
+                Assert.NotNull(opened);
+            }
         }
     }
 }

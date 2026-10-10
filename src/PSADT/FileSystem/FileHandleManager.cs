@@ -4,7 +4,6 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -241,9 +240,10 @@ namespace PSADT.FileSystem
             try
             {
                 ref readonly SYSTEM_HANDLE_INFORMATION_EX handleInfo = ref handleBuffer.AsReadOnlyStructure<SYSTEM_HANDLE_INFORMATION_EX>();
-                ConcurrentBag<FileHandleInfo> openHandles = []; ConcurrentDictionary<uint, string> processNames = [];
+                Dictionary<uint, SystemProcessInformation> runningProcesses = SystemProcessInformation.Enumerate().ToDictionary(static p => p.ProcessId);
                 ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
                 using SafeProcessHandle currentProcessHandle = NativeMethods.GetCurrentProcess();
+                ConcurrentBag<FileHandleInfo> openFileHandleInfoList = [];
                 _ = Parallel.For(0, (int)handleInfo.NumberOfHandles, i =>
                 {
                     // Read the handle information into a structure, skipping over if the handle's value is not valid or it's not a file or directory handle.
@@ -253,46 +253,22 @@ namespace PSADT.FileSystem
                         return;
                     }
 
-                    // Open the owning process with rights to duplicate handles and to read its image name.
-                    SafeProcessHandle fileProcessHandle;
-                    try
-                    {
-                        fileProcessHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, (uint)sysHandle.UniqueProcessId);
-                    }
-                    catch (UnauthorizedAccessException)
-                    {
-                        return;
-                    }
-                    catch (ArgumentException)
+                    // Retrieve the owning process as the snapshot describes it, skipping to the next iteration if it has exited since the handles were read.
+                    uint processId = (uint)sysHandle.UniqueProcessId;
+                    if (!runningProcesses.TryGetValue(processId, out SystemProcessInformation? processInfo) || processInfo.ProcessName.Length is 0)
                     {
                         return;
                     }
 
                     // Get the handle's name to check if it's a disk handle and a hard drive path.
-                    string processName; string objectName;
-                    using (fileProcessHandle)
+                    string objectName;
+                    using (SafeProcessHandle? fileProcessHandle = OpenProcessForDuplication(processInfo))
                     {
-                        // Resolve the owning process's name while its handle is open, which keeps the process object
-                        // alive: this snapshot is of the whole machine, and a process holding handles in it can exit
-                        // before its own handles are reached. Cached because a process owns many handles, not one.
-                        uint processId = (uint)sysHandle.UniqueProcessId;
-                        if (!processNames.TryGetValue(processId, out string? knownName))
+                        // Skip to the next iteration if the process cannot be opened, or is no longer the one the snapshot describes.
+                        if (fileProcessHandle is null)
                         {
-                            try
-                            {
-                                knownName = Path.GetFileNameWithoutExtension(ProcessUtilities.GetProcessImageName(fileProcessHandle, ntPathLookupTable).Name);
-                            }
-                            catch (AggregateException)
-                            {
-                                return;
-                            }
-                            if (string.IsNullOrWhiteSpace(knownName))
-                            {
-                                return;
-                            }
-                            processNames[processId] = knownName;
+                            return;
                         }
-                        processName = knownName;
 
                         // Duplicate the handle into our process.
                         using SafeFileHandle fileOpenHandle = new((HANDLE)sysHandle.HandleValue, ownsHandle: false);
@@ -313,10 +289,10 @@ namespace PSADT.FileSystem
                     string objectNameKey = $@"\{string.Join('\\', objectName.Split(['\\'], StringSplitOptions.RemoveEmptyEntries).Take(2))}";
                     if (ntPathLookupTable.TryGetValue(objectNameKey, out string? driveLetter) && objectName.Replace(objectNameKey, driveLetter, StringComparison.OrdinalIgnoreCase) is string dosPath && (path is null || dosPath.StartsWith(path, StringComparison.OrdinalIgnoreCase)))
                     {
-                        openHandles.Add(new(in sysHandle, processName, dosPath, objectName, objectType));
+                        openFileHandleInfoList.Add(new(in sysHandle, processInfo.ProcessName, dosPath, objectName, objectType));
                     }
                 });
-                return new ReadOnlyCollection<FileHandleInfo>([.. openHandles]);
+                return new ReadOnlyCollection<FileHandleInfo>([.. openFileHandleInfoList]);
             }
             finally
             {
@@ -415,6 +391,43 @@ namespace PSADT.FileSystem
             catch (ArgumentException)
             {
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Opens the process a snapshot entry describes, for duplicating handles out of it.
+        /// </summary>
+        /// <remarks>The process is opened by its identifier, which Windows gives out again once the process holding it has
+        /// gone, so it is only kept where it started when the entry says it did.</remarks>
+        /// <param name="processInfo">The snapshot entry describing the process.</param>
+        /// <returns>A handle to the process, which the caller owns, or null where it has exited, will not be opened by this
+        /// caller, or is a later process given the same identifier.</returns>
+        private static SafeProcessHandle? OpenProcessForDuplication(SystemProcessInformation processInfo)
+        {
+            SafeProcessHandle? hProcess = null;
+            try
+            {
+                hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, processInfo.ProcessId);
+                _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
+                if (creationTime.ToDateTimeUtc() != processInfo.CreateTimeUtc)
+                {
+                    return null;
+                }
+                SafeProcessHandle openedProcess = hProcess;
+                hProcess = null;
+                return openedProcess;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+            finally
+            {
+                hProcess?.Dispose();
             }
         }
 
