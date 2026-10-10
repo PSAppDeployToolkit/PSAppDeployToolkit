@@ -18,17 +18,23 @@ Describe 'Test-ADTEspActive' {
         It 'Reports no enrolment status page when wwahost is not running' {
             # wwahost is what draws the page, and the function short-circuits on its absence, so this is the
             # first thing it decides.
-            if (!([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'wwahost') { return $_ } } }))
+            if ([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'wwahost') { return $_ } } })
             {
-                Test-ADTEspActive | Should -BeFalse
+                Set-ItResult -Skipped -Because 'wwahost is running on this machine'
             }
+            Test-ADTEspActive | Should -BeFalse
         }
 
         It 'Cannot be active once the out-of-box experience has finished and no wwahost is running' {
-            if ((Test-ADTOobeCompleted) -and !([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'wwahost') { return $_ } } }))
+            if (!(Test-ADTOobeCompleted))
             {
-                Test-ADTEspActive | Should -BeFalse
+                Set-ItResult -Skipped -Because 'the out-of-box experience has not finished on this machine'
             }
+            if ([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'wwahost') { return $_ } } })
+            {
+                Set-ItResult -Skipped -Because 'wwahost is running on this machine'
+            }
+            Test-ADTEspActive | Should -BeFalse
         }
     }
 
