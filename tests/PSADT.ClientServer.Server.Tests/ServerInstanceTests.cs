@@ -730,12 +730,11 @@ namespace PSADT.ClientServer.Server.Tests
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the field this plants a failure in has been renamed.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Disposing the instance is the call under test, and the analyser cannot see it through the assertion it is made from.")]
         [Fact]
         public async Task DisposeAsync_FinishesDisposingWhenTheLogReaderFailed()
         {
             // Arrange
-            ServerInstance instance = new(SomeUser());
+            await using ServerInstance instance = new(SomeUser());
             FieldInfo logWriterTask = typeof(ServerInstance).GetField("_logWriterTask", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new InvalidOperationException("ServerInstance no longer has a _logWriterTask field for this test to plant a failure in.");
             logWriterTask.SetValue(instance, Task.FromException(new ServerException("the log stream failed", (Exception?)null)));
@@ -996,7 +995,6 @@ namespace PSADT.ClientServer.Server.Tests
         /// <param name="instance">The instance whose client should be ended.</param>
         /// <exception cref="InvalidOperationException">Thrown when the instance has no client to end, or no longer
         /// holds it where this expects to find it.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The process belongs to the instance under test, which disposes it.")]
         private static void KillClientOf(ServerInstance instance)
         {
             Process client = ClientOfAsync(instance).Process;
