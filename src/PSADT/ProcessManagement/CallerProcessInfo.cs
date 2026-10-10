@@ -40,7 +40,7 @@ namespace PSADT.ProcessManagement
                     }
                     try
                     {
-                        return ProcessVersionInfo.GetVersionInfo(process.Id).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
+                        return ProcessVersionInfo.GetVersionInfo((uint)process.Id).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
                     }
                     catch (NotSupportedException)
                     {

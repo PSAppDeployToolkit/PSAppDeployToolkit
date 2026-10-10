@@ -42,9 +42,19 @@ namespace PSADT.Tests.TestHelpers
         /// <returns>The created process.</returns>
         public static SuspendedProcess Start()
         {
+            return Start(ImagePath);
+        }
+
+        /// <summary>
+        /// Creates a suspended process from the given image as a child of this one.
+        /// </summary>
+        /// <param name="imagePath">The image to create the process from, which may be a copy under another name.</param>
+        /// <returns>The created process.</returns>
+        public static SuspendedProcess Start(string imagePath)
+        {
             STARTUPINFOW startupInfo = new() { cb = (uint)Unsafe.SizeOf<STARTUPINFOW>() };
-            Span<char> commandLine = CommandLine.ToCharArray();
-            _ = NativeMethods.CreateProcess(ImagePath, ref commandLine, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_SUSPENDED, lpEnvironment: null, lpCurrentDirectory: null, in startupInfo, out PROCESS_INFORMATION processInformation);
+            Span<char> commandLine = $"\"{imagePath}\"\0".ToCharArray();
+            _ = NativeMethods.CreateProcess(imagePath, ref commandLine, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_SUSPENDED, lpEnvironment: null, lpCurrentDirectory: null, in startupInfo, out PROCESS_INFORMATION processInformation);
             return Adopt(in processInformation);
         }
 

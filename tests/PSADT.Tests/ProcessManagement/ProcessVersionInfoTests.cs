@@ -41,8 +41,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act & Assert
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ProcessVersionInfo.GetVersionInfo(current));
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ProcessVersionInfo.GetVersionInfo(current.Id));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ProcessVersionInfo.GetVersionInfo((uint)current.Id));
         }
 
         /// <summary>
@@ -59,7 +58,7 @@ namespace PSADT.Tests.ProcessManagement
             FileVersionInfo expected = FileVersionInfo.GetVersionInfo(imagePath);
 
             // Act
-            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(current);
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
 
             // Assert: the strings. Blank is normalised on both sides because the two readers disagree
             // about how to report a field the resource does not carry: this type reports null, while
@@ -118,7 +117,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo(current);
+            ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
 
             // Assert
             Assert.Equal(new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart), info.FileVersionRaw);
@@ -138,25 +137,11 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(imagePath);
 
             // Act
-            ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo(current);
+            ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
 
             // Assert
             Assert.Equal(imagePath, info.FileName.FullName, StringComparer.OrdinalIgnoreCase);
             Assert.True(info.FileName.Exists, $"The reported image {info.FileName.FullName} does not exist.");
-        }
-
-        /// <summary>
-        /// Verifies that asking by identifier and asking by process describe the same process, since the
-        /// two are interchangeable to a caller.
-        /// </summary>
-        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetVersionInfo_ByIdentifierMatchesByProcess()
-        {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-
-            // Act & Assert
-            Assert.Equal(ProcessVersionInfo.GetVersionInfo(current), ProcessVersionInfo.GetVersionInfo(current.Id));
         }
 
         /// <summary>
@@ -172,7 +157,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(imagePath);
 
             // Act & Assert
-            Assert.Equal(ProcessVersionInfo.GetVersionInfo(current), ProcessVersionInfo.GetVersionInfo(current, imagePath));
+            Assert.Equal(ProcessVersionInfo.GetVersionInfo((uint)current.Id), ProcessVersionInfo.GetVersionInfo((uint)current.Id, imagePath));
         }
 
         /// <summary>
@@ -189,7 +174,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentException>(() => ProcessVersionInfo.GetVersionInfo(current, filePath));
+            _ = Assert.Throws<ArgumentException>(() => ProcessVersionInfo.GetVersionInfo((uint)current.Id, filePath));
         }
 
         /// <summary>
@@ -204,7 +189,7 @@ namespace PSADT.Tests.ProcessManagement
             using RunningPing ping = await RunningPing.StartAsync(expected.FileName).ConfigureAwait(true);
 
             // Act
-            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(ping.Process);
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)ping.Process.Id);
 
             // Assert
             Assert.Equal(expected.FileDescription, actual.FileDescription);
@@ -265,7 +250,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            string described = ProcessVersionInfo.GetVersionInfo(current).ToString();
+            string described = ProcessVersionInfo.GetVersionInfo((uint)current.Id).ToString();
 
             // Assert
             Assert.False(string.IsNullOrWhiteSpace(described));
@@ -273,34 +258,14 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a null process is refused.
+        /// Verifies that an identifier no process is using is reported rather than described, with every way of
+        /// asking for its image name having refused it.
         /// </summary>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
-        [Fact]
-        public void GetVersionInfo_RefusesANullProcess()
-        {
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessVersionInfo.GetVersionInfo(null!));
-        }
-
-        /// <summary>
-        /// Verifies that a null process is refused when an image path is given with it, before the path or the
-        /// caller's privileges are looked at.
-        /// </summary>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
-        [Fact]
-        public void GetVersionInfo_RefusesANullProcessGivenAnImagePath()
-        {
-            ArgumentNullException thrown = Assert.Throws<ArgumentNullException>(static () => ProcessVersionInfo.GetVersionInfo(null!, "ping.exe"));
-            Assert.Equal("process", thrown.ParamName, StringComparer.Ordinal);
-        }
-
-        /// <summary>
-        /// Verifies that an identifier no process is using is reported rather than described.
-        /// </summary>
-        [Fact]
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
         public void GetVersionInfo_RefusesAnIdentifierThatIsNotAProcess()
         {
-            _ = Assert.Throws<ArgumentException>(static () => ProcessVersionInfo.GetVersionInfo(int.MaxValue));
+            AggregateException ex = Assert.Throws<AggregateException>(static () => ProcessVersionInfo.GetVersionInfo(int.MaxValue));
+            Assert.All(ex.InnerExceptions, static inner => Assert.IsType<ArgumentException>(inner));
         }
 
         /// <summary>

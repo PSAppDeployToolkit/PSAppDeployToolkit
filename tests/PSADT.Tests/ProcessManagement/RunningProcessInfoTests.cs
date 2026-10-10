@@ -330,6 +330,34 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process that has yet to load its image is described from its file rather than failing the whole
+        /// call, as its memory holds no image to read yet.
+        /// </summary>
+        /// <remarks>Created suspended, the process never loads anything. Only a caller able to read another process's memory
+        /// tries its memory first, which is what makes this worth running.</remarks>
+        [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void Get_DescribesAProcessThatHasNotStartedFromItsFile()
+        {
+            // Arrange: a copy of PING under a name no other process has
+            using TempDirectory directory = new();
+            string name = NewProcessName();
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            string? expected = FileVersionInfo.GetVersionInfo(image).FileDescription;
+            Assert.False(string.IsNullOrWhiteSpace(expected), "PING carries no description to read back.");
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(name)]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running);
+            Assert.Equal(process.Id, (uint)info.Process.Id);
+            Assert.Equal(expected, info.Description);
+        }
+
+        /// <summary>
         /// Verifies that two descriptions of the same running process are equal, which is what the type
         /// being a record promises anything comparing one reading against the next.
         /// </summary>

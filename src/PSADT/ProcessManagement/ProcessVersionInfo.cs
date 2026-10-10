@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -39,32 +38,17 @@ namespace PSADT.ProcessManagement
         public static bool CanGet => PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeDebugPrivilege);
 
         /// <summary>
-        /// Retrieves version information for the specified process.
-        /// </summary>
-        /// <param name="process">The process for which to obtain version information. Cannot be null.</param>
-        /// <returns>A <see cref="ProcessVersionInfo"/> object containing the version details of the specified process.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is <see langword="null"/>.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
-        /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        public static ProcessVersionInfo GetVersionInfo(Process process)
-        {
-            ArgumentNullException.ThrowIfNull(process);
-            return new(process, filePath: null, ntPathLookupTable: null);
-        }
-
-        /// <summary>
         /// Retrieves version information for the process with the specified process identifier.
         /// </summary>
         /// <param name="processId">The unique identifier of the process for which to retrieve version information. Must correspond to a running
         /// process.</param>
         /// <returns>A <see cref="ProcessVersionInfo"/> object containing version information for the specified process.</returns>
-        /// <exception cref="ArgumentException">Thrown if <paramref name="processId"/> does not correspond to a running process.</exception>
+        /// <exception cref="AggregateException">Thrown if <paramref name="processId"/> does not correspond to a running process, every way of asking for its image name having refused it.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        public static ProcessVersionInfo GetVersionInfo(int processId)
+        public static ProcessVersionInfo GetVersionInfo(uint processId)
         {
-            using Process process = Process.GetProcessById(processId);
-            return new(process, filePath: null, ntPathLookupTable: null);
+            return new(processId, filePath: null, ntPathLookupTable: null);
         }
 
         /// <summary>
@@ -72,33 +56,30 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This method provides a convenient way to access version information for a process,
         /// utilizing a lookup table to resolve NT paths.</remarks>
-        /// <param name="process">The process for which to obtain version information. This parameter cannot be null.</param>
+        /// <param name="processId">The unique identifier of the process for which to obtain version information. Must correspond to a running process.</param>
         /// <param name="ntPathLookupTable">A read-only dictionary that maps NT paths to their corresponding user-friendly paths. This is used to
         /// resolve paths within the process's version information.</param>
         /// <returns>A <see cref="ProcessVersionInfo"/> object containing the version details of the specified process.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is <see langword="null"/>.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        internal static ProcessVersionInfo GetVersionInfo(Process process, ReadOnlyDictionary<string, string> ntPathLookupTable)
+        internal static ProcessVersionInfo GetVersionInfo(uint processId, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
-            return new(process, filePath: null, ntPathLookupTable);
+            return new(processId, filePath: null, ntPathLookupTable);
         }
 
         /// <summary>
         /// Retrieves version information for a specified process and file path.
         /// </summary>
-        /// <param name="process">The process for which to obtain version information.</param>
+        /// <param name="processId">The unique identifier of the process for which to obtain version information. Must correspond to a running process.</param>
         /// <param name="filePath">The file path associated with the process, used to locate version details.</param>
         /// <returns>A <see cref="ProcessVersionInfo"/> object containing the version information of the specified process and
         /// file path.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="filePath"/> is empty or consists only of white-space characters.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        internal static ProcessVersionInfo GetVersionInfo(Process process, string filePath)
+        internal static ProcessVersionInfo GetVersionInfo(uint processId, string filePath)
         {
-            ArgumentNullException.ThrowIfNull(process);
-            return new(process, filePath, ntPathLookupTable: null);
+            return new(processId, filePath, ntPathLookupTable: null);
         }
 
         /// <summary>
@@ -107,14 +88,13 @@ namespace PSADT.ProcessManagement
         /// <remarks>This constructor retrieves and parses version information from the specified
         /// process's main module. It requires the SeDebugPrivilege to read the process memory. If the privilege is not
         /// enabled, it will attempt to enable it.</remarks>
-        /// <param name="process">The process from which to retrieve version information. Cannot be <see langword="null"/>.</param>
+        /// <param name="processId">The ID of the process from which to retrieve version information.</param>
         /// <param name="filePath">The file path associated with the process. If <see langword="null"/> or whitespace, the image name of the process will be used.</param>
         /// <param name="ntPathLookupTable">A read-only dictionary for resolving NT paths to user-friendly paths. If <see langword="null"/>, a default lookup table will be used.</param>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is <see langword="null"/>.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
-        private ProcessVersionInfo(Process process, string? filePath, ReadOnlyDictionary<string, string>? ntPathLookupTable)
+        private ProcessVersionInfo(uint processId, string? filePath, ReadOnlyDictionary<string, string>? ntPathLookupTable)
         {
             // Confirm we've got the privilege to read the process memory.
             if (!PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeDebugPrivilege))
@@ -126,7 +106,7 @@ namespace PSADT.ProcessManagement
             // Set the FileName property before trying to read memory.
             if (filePath is null)
             {
-                FileNameValue = ProcessUtilities.GetProcessImageName((uint)process.Id, ntPathLookupTable ?? FileSystemUtilities.MakeNtPathLookupTable()).FullName;
+                FileNameValue = ProcessUtilities.GetProcessImageName(processId, ntPathLookupTable ?? FileSystemUtilities.MakeNtPathLookupTable()).FullName;
             }
             else
             {
@@ -135,12 +115,22 @@ namespace PSADT.ProcessManagement
             }
 
             // Get the main module base address and read the version resource from memory.
-            byte[] versionResource; using (SafeProcessHandle processHandle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)process.Id))
+            byte[] versionResource; using (SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, processId))
             {
+                // A 32-bit caller can only enumerate the modules of a process with the same architecture.
+                if (!ProcessUtilities.CanEnumerateProcessModules(hProcess))
+                {
+                    throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
+                }
                 try
                 {
-                    MODULEINFO moduleInfo = GetMainModuleInfo(processHandle);
-                    versionResource = ReadVersionResource(processHandle, in moduleInfo);
+                    // Get all process modules, then return the first one (main module).
+                    _ = NativeMethods.EnumProcessModules(hProcess, lphModule: null, out uint bytesNeeded);
+                    Span<byte> moduleBuffer = stackalloc byte[(int)bytesNeeded];
+                    _ = NativeMethods.EnumProcessModules(hProcess, moduleBuffer, out bytesNeeded);
+                    ref readonly HMODULE hModule = ref moduleBuffer.AsReadOnlyStructure<HMODULE>();
+                    _ = NativeMethods.GetModuleInformation(hProcess, in hModule, out MODULEINFO moduleInfo);
+                    versionResource = ReadVersionResource(hProcess, in moduleInfo);
                 }
                 catch (Exception ex) when (ex is BadImageFormatException or FileFormatException)
                 {
@@ -196,42 +186,19 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Gets information about the main module of the specified process.
-        /// </summary>
-        /// <param name="processHandle">A handle to the process.</param>
-        /// <returns>A <see cref="MODULEINFO"/> structure containing information about the main module.</returns>
-        /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the specified process has a different architecture.</exception>
-        private static MODULEINFO GetMainModuleInfo(SafeProcessHandle processHandle)
-        {
-            // A 32-bit caller can only enumerate the modules of a process with the same architecture.
-            if (!ProcessUtilities.CanEnumerateProcessModules(processHandle))
-            {
-                throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
-            }
-
-            // Get all process modules, then return the first one (main module).
-            _ = NativeMethods.EnumProcessModules(processHandle, lphModule: null, out uint bytesNeeded);
-            Span<byte> moduleBuffer = stackalloc byte[(int)bytesNeeded];
-            _ = NativeMethods.EnumProcessModules(processHandle, moduleBuffer, out bytesNeeded);
-            ref readonly HMODULE hModule = ref moduleBuffer.AsReadOnlyStructure<HMODULE>();
-            _ = NativeMethods.GetModuleInformation(processHandle, in hModule, out MODULEINFO moduleInfo);
-            return moduleInfo;
-        }
-
-        /// <summary>
         /// Reads the version resource from the process memory.
         /// </summary>
-        /// <param name="processHandle">A handle to the process.</param>
+        /// <param name="hProcess">A handle to the process.</param>
         /// <param name="moduleInfo">Information about the module from which to read the version resource.</param>
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="BadImageFormatException">Thrown if the process does not have a valid PE header or resource directory.</exception>
         /// <exception cref="FileFormatException">Thrown if the process does not contain a valid RT_VERSION resource.</exception>
-        private static byte[] ReadVersionResource(SafeProcessHandle processHandle, in MODULEINFO moduleInfo)
+        private static byte[] ReadVersionResource(SafeProcessHandle hProcess, in MODULEINFO moduleInfo)
         {
             // Read the DOS header to make sure we have a valid PE header.
             nint baseAddress; unsafe { baseAddress = (nint)moduleInfo.lpBaseOfDll; }
             Span<byte> dosHeaderBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_DOS_HEADER>()];
-            _ = NativeMethods.ReadProcessMemory(processHandle, baseAddress, dosHeaderBuf, out _);
+            _ = NativeMethods.ReadProcessMemory(hProcess, baseAddress, dosHeaderBuf, out _);
             ref readonly IMAGE_DOS_HEADER dosHeader = ref dosHeaderBuf.AsReadOnlyStructure<IMAGE_DOS_HEADER>();
             if (dosHeader.e_magic != PInvoke.IMAGE_DOS_SIGNATURE)
             {
@@ -241,7 +208,7 @@ namespace PSADT.ProcessManagement
             // Read the signature to confirm we've got a valid NT image.
             nint ntHeadersAddress = baseAddress + dosHeader.e_lfanew;
             const int peSignatureSize = sizeof(uint); Span<byte> peSignatureBuf = stackalloc byte[peSignatureSize];
-            _ = NativeMethods.ReadProcessMemory(processHandle, ntHeadersAddress, peSignatureBuf, out _);
+            _ = NativeMethods.ReadProcessMemory(hProcess, ntHeadersAddress, peSignatureBuf, out _);
             ref readonly uint peSignature = ref peSignatureBuf.AsReadOnlyStructure<uint>();
             if (peSignature != PInvoke.IMAGE_NT_SIGNATURE)
             {
@@ -250,7 +217,7 @@ namespace PSADT.ProcessManagement
 
             // Read the magic from the IMAGE_OPTIONAL_HEADER to know if it's 32/64-bit.
             nint ntOptionalHeadersAddress = ntHeadersAddress + peSignatureSize + Unsafe.SizeOf<IMAGE_FILE_HEADER>();
-            Span<byte> magicBuf = stackalloc byte[sizeof(ushort)]; _ = NativeMethods.ReadProcessMemory(processHandle, ntOptionalHeadersAddress, magicBuf, out _);
+            Span<byte> magicBuf = stackalloc byte[sizeof(ushort)]; _ = NativeMethods.ReadProcessMemory(hProcess, ntOptionalHeadersAddress, magicBuf, out _);
             ref readonly IMAGE_OPTIONAL_HEADER_MAGIC magic = ref magicBuf.AsReadOnlyStructure<IMAGE_OPTIONAL_HEADER_MAGIC>();
 
             // Determine the resource directory RVA and size based on the optional header magic number.
@@ -258,7 +225,7 @@ namespace PSADT.ProcessManagement
             if (magic is IMAGE_OPTIONAL_HEADER_MAGIC.IMAGE_NT_OPTIONAL_HDR32_MAGIC) // PE32
             {
                 Span<byte> optionalHeader32Buf = stackalloc byte[Unsafe.SizeOf<IMAGE_OPTIONAL_HEADER32>()];
-                _ = NativeMethods.ReadProcessMemory(processHandle, ntOptionalHeadersAddress, optionalHeader32Buf, out _);
+                _ = NativeMethods.ReadProcessMemory(hProcess, ntOptionalHeadersAddress, optionalHeader32Buf, out _);
                 ref readonly IMAGE_OPTIONAL_HEADER32 optionalHeader32 = ref optionalHeader32Buf.AsReadOnlyStructure<IMAGE_OPTIONAL_HEADER32>();
                 if (optionalHeader32.NumberOfRvaAndSizes <= 2)
                 {
@@ -270,7 +237,7 @@ namespace PSADT.ProcessManagement
             else if (magic is IMAGE_OPTIONAL_HEADER_MAGIC.IMAGE_NT_OPTIONAL_HDR64_MAGIC) // PE32+
             {
                 Span<byte> optionalHeader64Buf = stackalloc byte[Unsafe.SizeOf<IMAGE_OPTIONAL_HEADER64>()];
-                _ = NativeMethods.ReadProcessMemory(processHandle, ntOptionalHeadersAddress, optionalHeader64Buf, out _);
+                _ = NativeMethods.ReadProcessMemory(hProcess, ntOptionalHeadersAddress, optionalHeader64Buf, out _);
                 ref readonly IMAGE_OPTIONAL_HEADER64 optionalHeader64 = ref optionalHeader64Buf.AsReadOnlyStructure<IMAGE_OPTIONAL_HEADER64>();
                 if (optionalHeader64.NumberOfRvaAndSizes <= 2)
                 {
@@ -287,23 +254,23 @@ namespace PSADT.ProcessManagement
             // Validate the resource directory size.
             return resourceSize == 0
                 ? throw new BadImageFormatException("The specified process does not have a valid resource directory size.")
-                : FindVersionResource(processHandle, unchecked(baseAddress + (int)resourceRva), baseAddress);
+                : FindVersionResource(hProcess, unchecked(baseAddress + (int)resourceRva), baseAddress);
         }
 
         /// <summary>
         /// Navigates the resource directory structure to find the version resource.
         /// </summary>
-        /// <param name="processHandle">A handle to the process.</param>
+        /// <param name="hProcess">A handle to the process.</param>
         /// <param name="resourceDirectoryAddress">The memory address of the resource directory.</param>
         /// <param name="baseAddress">The base address of the module in the process's memory.</param>
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="FileFormatException">Thrown if the process does not contain an RT_VERSION resource in its Level 1 data.</exception>
-        private static byte[] FindVersionResource(SafeProcessHandle processHandle, nint resourceDirectoryAddress, nint baseAddress)
+        private static byte[] FindVersionResource(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress)
         {
             // Read the resource directory
             int resourceDirSize = Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
             Span<byte> resourceDirBuf = stackalloc byte[resourceDirSize];
-            _ = NativeMethods.ReadProcessMemory(processHandle, resourceDirectoryAddress, resourceDirBuf, out _);
+            _ = NativeMethods.ReadProcessMemory(hProcess, resourceDirectoryAddress, resourceDirBuf, out _);
             ref readonly IMAGE_RESOURCE_DIRECTORY resourceDir = ref resourceDirBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY>();
             int totalEntries = resourceDir.NumberOfNamedEntries + resourceDir.NumberOfIdEntries;
             nint entriesAddress = resourceDirectoryAddress + resourceDirSize;
@@ -314,11 +281,11 @@ namespace PSADT.ProcessManagement
             for (int i = 0; i < totalEntries; i++)
             {
                 nint entryAddress = unchecked(entriesAddress + (i * entrySize));
-                _ = NativeMethods.ReadProcessMemory(processHandle, entryAddress, entryBuf, out _);
+                _ = NativeMethods.ReadProcessMemory(hProcess, entryAddress, entryBuf, out _);
                 ref readonly IMAGE_RESOURCE_DIRECTORY_ENTRY entry = ref entryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY_ENTRY>();
                 if (entry.Anonymous1.Id == (uint)RESOURCE_TYPE.RT_VERSION)
                 {
-                    return ReadVersionResourceData(processHandle, resourceDirectoryAddress, baseAddress, entry.Anonymous2.OffsetToData);
+                    return ReadVersionResourceData(hProcess, resourceDirectoryAddress, baseAddress, entry.Anonymous2.OffsetToData);
                 }
             }
             throw new FileFormatException("The specified process does not contain an RT_VERSION resource in its Level 1 data.");
@@ -327,13 +294,13 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Reads the actual version resource data.
         /// </summary>
-        /// <param name="processHandle">A handle to the process.</param>
+        /// <param name="hProcess">A handle to the process.</param>
         /// <param name="resourceDirectoryAddress">The memory address of the resource directory.</param>
         /// <param name="baseAddress">The base address of the module in the process's memory.</param>
         /// <param name="offsetToData">The offset to the version resource data.</param>
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="BadImageFormatException">Thrown if the process does not have a valid PE header or resource directory.</exception>
-        private static byte[] ReadVersionResourceData(SafeProcessHandle processHandle, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
+        private static byte[] ReadVersionResourceData(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
         {
             // Navigate through the directory levels using a do/while loop.
             Span<byte> currentEntryBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY_ENTRY>()];
@@ -342,7 +309,7 @@ namespace PSADT.ProcessManagement
             {
                 nint currentAddress = unchecked(resourceDirectoryAddress + (int)(currentOffsetToData & IMAGE_RESOURCE_RVA_MASK));
                 nint currentEntryAddress = currentAddress + Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
-                _ = NativeMethods.ReadProcessMemory(processHandle, currentEntryAddress, currentEntryBuf, out _);
+                _ = NativeMethods.ReadProcessMemory(hProcess, currentEntryAddress, currentEntryBuf, out _);
                 ref readonly IMAGE_RESOURCE_DIRECTORY_ENTRY currentEntry = ref currentEntryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY_ENTRY>();
                 currentOffsetToData = currentEntry.Anonymous2.OffsetToData;
             }
@@ -351,12 +318,12 @@ namespace PSADT.ProcessManagement
             // At this point, currentEntry points to a data entry, not a directory.
             nint dataEntryAddress = unchecked(resourceDirectoryAddress + (int)currentOffsetToData);
             Span<byte> dataEntryBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_RESOURCE_DATA_ENTRY>()];
-            _ = NativeMethods.ReadProcessMemory(processHandle, dataEntryAddress, dataEntryBuf, out _);
+            _ = NativeMethods.ReadProcessMemory(hProcess, dataEntryAddress, dataEntryBuf, out _);
             ref readonly IMAGE_RESOURCE_DATA_ENTRY dataEntry = ref dataEntryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DATA_ENTRY>();
             if (dataEntry.Size > 0)
             {
                 byte[] buffer = new byte[(int)dataEntry.Size];
-                _ = NativeMethods.ReadProcessMemory(processHandle, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer, out _);
+                _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer, out _);
                 return buffer;
             }
             throw new BadImageFormatException($"Invalid data entry size: {dataEntry.Size} at address 0x{(long)dataEntryAddress:X}");

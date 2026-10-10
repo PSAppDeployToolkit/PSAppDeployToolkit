@@ -626,6 +626,23 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process disposed of is not asked for its owner, which is read from its token through the
+        /// handle.
+        /// </summary>
+        [Fact]
+        public void OwnerSid_RefusesADisposedProcess()
+        {
+            // Arrange
+            ValueProcess opened = ValueProcess.GetCurrentProcess();
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.OwnerSid);
+        }
+
+        /// <summary>
         /// Verifies that the parent identifier a process reports agrees with the walk that finds it.
         /// </summary>
         [Fact]
@@ -659,23 +676,6 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.ParentId);
-        }
-
-        /// <summary>
-        /// Verifies that a process disposed of is not asked for its owner, which is read from its token through the
-        /// handle.
-        /// </summary>
-        [Fact]
-        public void OwnerSid_RefusesADisposedProcess()
-        {
-            // Arrange
-            ValueProcess opened = ValueProcess.GetCurrentProcess();
-
-            // Act
-            opened.Dispose();
-
-            // Assert
-            _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.OwnerSid);
         }
     }
 }

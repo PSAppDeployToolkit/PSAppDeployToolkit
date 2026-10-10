@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -9,6 +10,7 @@ using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using PSADT.Collections;
 using PSADT.FileSystem;
+using Windows.Win32.Foundation;
 
 namespace PSADT.ProcessManagement
 {
@@ -100,6 +102,20 @@ namespace PSADT.ProcessManagement
                 return argv;
             }
 
+            // Inline lambda to get the description from the given process's memory.
+            static string? GetProcessVersionDescription(ValueProcess valueProcess, string filePath)
+            {
+                // A process that has yet to load its image, or has begun exiting, has none to read, so its file is read instead.
+                try
+                {
+                    return ProcessVersionInfo.GetVersionInfo((uint)valueProcess.Id, filePath).FileDescription;
+                }
+                catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_PARTIAL_COPY)
+                {
+                    return null;
+                }
+            }
+
             // Inline lambda to get the description from the given process's version resource.
             static string GetProcessDescription(ProcessDefinition processDefinition, ValueProcess valueProcess, string processName, string filePath, bool canUseProcessVersionInfo)
             {
@@ -108,7 +124,7 @@ namespace PSADT.ProcessManagement
                     ? string.IsNullOrWhiteSpace(definitionDescription)
                         ? throw new ArgumentException("The description in the ProcessDefinition cannot be null or whitespace.", nameof(processDefinition))
                         : definitionDescription
-                    : canUseProcessVersionInfo && !valueProcess.HasExited && ProcessUtilities.CanEnumerateProcessModules(valueProcess.SafeHandle) && ProcessVersionInfo.GetVersionInfo(valueProcess, filePath).FileDescription is string processVersionDescription
+                    : canUseProcessVersionInfo && !valueProcess.HasExited && ProcessUtilities.CanEnumerateProcessModules(valueProcess.SafeHandle) && GetProcessVersionDescription(valueProcess, filePath) is string processVersionDescription
                     ? string.IsNullOrWhiteSpace(processVersionDescription)
                         ? throw new InvalidProgramException("The process description retrieved from the version resource cannot be null or whitespace.")
                         : processVersionDescription
