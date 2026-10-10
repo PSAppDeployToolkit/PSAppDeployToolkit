@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using PSADT.ClientServer.Client.Tests.TestHelpers;
+using PSADT.ProcessManagement;
 using PSAppDeployToolkit.Foundation;
 using Xunit;
 
@@ -23,7 +24,8 @@ namespace PSADT.ClientServer.Client.Tests
     /// <para>
     /// Nothing here changes machine state. Where a switch would, only the guards that reject bad
     /// arguments before it acts are exercised, which for <c language="text">/SilentRestart</c> means the options are
-    /// never given content that reads.
+    /// never given content that reads. Closing applications is the exception: it is reached through a client spoken
+    /// to as the server would, on a desktop of its own, and only ever pointed at processes started for it.
     /// </para>
     /// </remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "RCS1046:Add suffix 'Async' to asynchronous method name", Justification = "Test names describe the scenario under test; the async suffix would obscure them.")]
@@ -689,6 +691,125 @@ namespace PSADT.ClientServer.Client.Tests
 
         #endregion Main and the standalone dispatch, reached by running the executable
 
+        #region Closing applications, reached through a client on a desktop of its own
+
+        /// <summary>
+        /// Confirms a process asked to be closed that has no window is ended.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_EndsAProcessWithNoWindow()
+        {
+            // Arrange: a process that never runs, so never has a window
+            using TempDirectory directory = new();
+            string windowless = NewProcessName();
+            using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(TargetProcess.Build(directory), directory, windowless));
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(windowless)).ConfigureAwait(true));
+
+            // Act
+            bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+
+            // Assert: ended by the client's Process.Kill(), whose exit code is -1
+            Assert.True(result);
+            Assert.Equal(uint.MaxValue, windowlessProcess.WaitForExitCode());
+        }
+
+        /// <summary>
+        /// Confirms a window the user closes before the client reaches it is passed over rather than counted as a failure,
+        /// so a process left without a window is still ended.
+        /// </summary>
+        /// <remarks>The first window closes the second before closing itself, as a user might while the client works down
+        /// its list, and waits for it to go, so the second has always gone by the time the client reaches it.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_PassesOverAWindowTheUserClosed()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = TargetProcess.Build(directory);
+            string first = NewProcessName();
+            string second = NewProcessName();
+            string windowless = NewProcessName();
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            using TargetProcess secondProcess = TargetProcess.StartWindowed(CopyAs(image, directory, second), client.Desktop, second);
+            using TargetProcess firstProcess = TargetProcess.StartWindowed(CopyAs(image, directory, first), client.Desktop, first, closeFirst: second);
+            using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(image, directory, windowless));
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(first), new ProcessDefinition(second), new ProcessDefinition(windowless)).ConfigureAwait(true));
+
+            // Act
+            bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+
+            // Assert: the first window closed, the second passed over as the user's doing, and every process then left without a window ended
+            Assert.True(result);
+            Assert.Equal(uint.MaxValue, firstProcess.WaitForExitCode());
+            Assert.Equal(uint.MaxValue, secondProcess.WaitForExitCode());
+            Assert.Equal(uint.MaxValue, windowlessProcess.WaitForExitCode());
+            Assert.Contains($"Window [{first}] for process [{first}] was successfully closed.", client.Messages, StringComparer.Ordinal);
+            Assert.Contains($"Window [{second}] for process [{second}] was closed by the user.", client.Messages, StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Confirms a window that cannot be brought to the front is reported, and keeps a process left without a window
+        /// from being ended.
+        /// </summary>
+        /// <remarks>Disabled from the start, as a window showing a modal dialog is, the window cannot be activated.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_EndsNothingWhenAWindowCannotBeBroughtToTheFront()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = TargetProcess.Build(directory);
+            string refusing = NewProcessName();
+            string windowless = NewProcessName();
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            using TargetProcess refusingProcess = TargetProcess.StartWindowed(CopyAs(image, directory, refusing), client.Desktop, refusing, disabled: TargetProcess.DisabledWhen.Started);
+            using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(image, directory, windowless));
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(refusing), new ProcessDefinition(windowless)).ConfigureAwait(true));
+
+            // Act
+            bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+
+            // Assert: the failure reported, and nothing ended
+            Assert.True(result);
+            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to bring window [{refusing}] for process [{refusing}] to the foreground for closing: ", StringComparison.Ordinal));
+            Assert.True(refusingProcess.IsStillRunning());
+            Assert.True(windowlessProcess.IsStillRunning());
+        }
+
+        /// <summary>
+        /// Confirms a window that refuses to be asked to close is reported, and keeps a process left without a window from
+        /// being ended.
+        /// </summary>
+        /// <remarks>The window disables itself on being given the focus, as one opening a modal dialog on being brought to
+        /// the front does, so it is disabled by the time it is asked to close.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_EndsNothingWhenAWindowRefusesToBeAskedToClose()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = TargetProcess.Build(directory);
+            string refusing = NewProcessName();
+            string windowless = NewProcessName();
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            using TargetProcess refusingProcess = TargetProcess.StartWindowed(CopyAs(image, directory, refusing), client.Desktop, refusing, disabled: TargetProcess.DisabledWhen.Focused);
+            using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(image, directory, windowless));
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(refusing), new ProcessDefinition(windowless)).ConfigureAwait(true));
+
+            // Act
+            bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+
+            // Assert: the refusal reported, and nothing ended
+            Assert.True(result);
+            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to ask window [{refusing}] for process [{refusing}] to close: ", StringComparison.Ordinal));
+            Assert.True(refusingProcess.IsStillRunning());
+            Assert.True(windowlessProcess.IsStillRunning());
+        }
+
+        #endregion Closing applications, reached through a client on a desktop of its own
+
         #region Helpers
 
         /// <summary>
@@ -795,6 +916,34 @@ namespace PSADT.ClientServer.Client.Tests
             Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase) { ["Variable"] = "PATH" };
             return DataSerialization.SerializeToString(new ReadOnlyDictionary<string, string>(values));
         }
+
+        /// <summary>
+        /// Makes a process name no other process on the machine has.
+        /// </summary>
+        /// <returns>The name.</returns>
+        private static string NewProcessName()
+        {
+            return $"PSADT{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+        }
+
+        /// <summary>
+        /// Copies a program into a directory under the given process name.
+        /// </summary>
+        /// <param name="image">The program to copy.</param>
+        /// <param name="directory">The directory to copy it into.</param>
+        /// <param name="name">The name to give the copy, which becomes its process's.</param>
+        /// <returns>The path of the copy.</returns>
+        private static string CopyAs(string image, TempDirectory directory, string name)
+        {
+            string copy = Path.Join(directory.Directory.FullName, $"{name}.exe");
+            File.Copy(image, copy);
+            return copy;
+        }
+
+        /// <summary>
+        /// How long the client waits for each window it asks to close.
+        /// </summary>
+        private static readonly TimeSpan PromptToCloseTimeout = TimeSpan.FromSeconds(30);
 
         #endregion Helpers
     }
