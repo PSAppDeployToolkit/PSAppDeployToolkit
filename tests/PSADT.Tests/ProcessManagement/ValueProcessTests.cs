@@ -33,8 +33,8 @@ namespace PSADT.Tests.ProcessManagement
     /// </summary>
     /// <remarks>
     /// The test host is the subject wherever opening is all that happens, since it is certain to be running and
-    /// certain to let this caller open it. Ending one is tried on a PING started for the purpose, because the only
-    /// process a test may end is one it started itself.
+    /// certain to let this caller open it. Ending one is tried only on a process started for the purpose, because the
+    /// only process a test may end is one it started itself.
     /// </remarks>
     public sealed class ValueProcessTests
     {
@@ -612,6 +612,70 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Equal(current.ProcessName, opened.ProcessName);
             Assert.Equal(current.SessionId, opened.SessionId);
+        }
+
+        /// <summary>
+        /// Verifies that ending a process that has exited while held leaves it as it is, rather than refusing as .NET
+        /// Framework's own <see cref="Process.Kill()"/> does once the handle has signalled.
+        /// </summary>
+        [Fact]
+        public void Kill_PassesOverAProcessThatHasExited()
+        {
+            // Arrange: a process held here, ended with an exit code of its own and gone
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 1);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            Exception? failure = Record.Exception(opened.Kill);
+
+            // Assert: nothing raised, and the exit code is still the one given here
+            Assert.Null(failure);
+            _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint exitCode);
+            Assert.Equal(1u, exitCode);
+        }
+
+        /// <summary>
+        /// Verifies that ending a process on its way out, which has its exit code but has not yet signalled, leaves it to
+        /// finish rather than refusing, as Windows refuses to end it again.
+        /// </summary>
+        /// <remarks>This is the window a process exiting on its own falls into between being found and being ended, held
+        /// open here by debugging the process.</remarks>
+        [Fact]
+        public void Kill_PassesOverAProcessOnItsWayOut()
+        {
+            // Arrange: a process ended with an exit code of its own, which Windows refuses to end again
+            using ExitingProcess subject = ExitingProcess.Start(7);
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(subject.Handle, 0));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.TerminateProcess(subject.Handle, 9));
+
+            // Act
+            Exception? failure = Record.Exception(opened.Kill);
+
+            // Assert: nothing raised, and the exit code is still the one it was ended with
+            Assert.Null(failure);
+            _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint exitCode);
+            Assert.Equal(7u, exitCode);
+        }
+
+        /// <summary>
+        /// Verifies that ending one that has been disposed of is refused, since the handle that would end it has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void Kill_RefusesADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(opened.Kill);
         }
 
         /// <summary>

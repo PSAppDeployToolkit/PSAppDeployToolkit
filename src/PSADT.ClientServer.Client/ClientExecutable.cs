@@ -375,10 +375,7 @@ namespace PSADT.ClientServer
                                                             foreach (RunningProcessInfo runningProcess in runningProcesses)
                                                             {
                                                                 await closeAppsDialogState.LogAction($"Stopping process {runningProcess.Process.ProcessName}...", LogSeverity.Info).ConfigureAwait(false);
-                                                                if (!runningProcess.Process.HasExited)
-                                                                {
-                                                                    runningProcess.Process.Kill(); await runningProcess.Process.WaitForExitAsync(default).ConfigureAwait(false);
-                                                                }
+                                                                runningProcess.Process.Kill(); await runningProcess.Process.WaitForExitAsync(default).ConfigureAwait(false);
                                                             }
                                                         }
                                                         break;

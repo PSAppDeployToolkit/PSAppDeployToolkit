@@ -1,5 +1,4 @@
 ﻿using System;
-using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using PSADT.AccountManagement;
@@ -26,47 +25,27 @@ namespace PSADT.Utilities
         /// which may cause open Explorer windows and desktop icons to refresh.</remarks>
         internal static void RefreshDesktop()
         {
-            // Internal helper to end the process a snapshot entry describes. Opened against the entry, so an identifier another
-            // process has taken since is refused rather than ended. A method of its own, as `continue;` triggers CA2000 false positives.
-            static void EndProcess(SystemProcessInformation entry)
-            {
-                ValueProcess process;
-                try
-                {
-                    process = ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    return;
-                }
-                catch (ArgumentException)
-                {
-                    return;
-                }
-                using (process)
-                {
-                    try
-                    {
-                        process.Kill();
-                    }
-                    catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-                    {
-                        return;
-                        throw;
-                    }
-                }
-            }
-
             // Update desktop icons using SHChangeNotify. This covers the bulk of things.
             NativeMethods.SHChangeNotify(SHCNE_ID.SHCNE_ASSOCCHANGED, SHCNF_FLAGS.SHCNF_FLUSH);
 
             // Refresh the taskbar. See https://stackoverflow.com/questions/70260518/how-can-i-refresh-the-taskbar-programatically-in-windows-10-and-higher for details.
             _ = NativeMethods.SendNotifyMessage(HWND.HWND_BROADCAST, WINDOW_MESSAGE.WM_SETTINGCHANGE, lParam: "TraySettings");
 
-            // Terminate the StartMenuExperienceHost to refresh the start menu. Windows restarts this process instantly.
+            // Terminate the StartMenuExperienceHost to refresh the start menu. Windows restarts this process instantly. Each is
+            // opened against its entry, so an identifier another process has taken since is refused rather than ended.
             foreach (SystemProcessInformation entry in SystemProcessInformation.Enumerate().Where(static entry => entry.ProcessName.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) && entry.SessionId == AccountUtilities.CallerSessionId))
             {
-                EndProcess(entry);
+                try
+                {
+                    using ValueProcess process = ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+                    process.Kill();
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or ArgumentException)
+                {
+                    // Gone, replaced, or not this caller's to end.
+                    continue;
+                    throw;
+                }
             }
         }
 

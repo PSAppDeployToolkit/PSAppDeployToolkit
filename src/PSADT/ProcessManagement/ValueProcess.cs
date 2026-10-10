@@ -267,6 +267,31 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Ends the process, leaving one that has exited, or is on its way out, to finish as it is.
+        /// </summary>
+        /// <remarks>This is what <see cref="Process.Kill()"/> does on .NET. On .NET Framework it throws for a process
+        /// whose handle has signalled, and Windows refuses to end a process already ending, which has its exit code before
+        /// it signals. Asking whether the process has exited first only narrows the window for either, so this looks for an
+        /// exit code once the attempt fails, as .NET does.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process could not be ended and has no exit code, as one opened
+        /// without the right to end it cannot be.</exception>
+        public new void Kill()
+        {
+            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+            try
+            {
+                base.Kill();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_ACCESS_DENIED } && PInvoke.GetExitCodeProcess(SafeHandle, out uint exitCode) && exitCode != (uint)NTSTATUS.STATUS_PENDING.Value)
+            {
+                // Gone, or on its way out, which is what was asked for.
+                return;
+                throw;
+            }
+        }
+
+        /// <summary>
         /// Determines whether the given process is this process.
         /// </summary>
         /// <remarks>A process says which one it is by its identifier and when it started, and both are read from the

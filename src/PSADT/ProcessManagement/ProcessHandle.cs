@@ -138,22 +138,10 @@ namespace PSADT.ProcessManagement
                     {
                         if (!launchInfo.NoTerminateOnTimeout)
                         {
-                            try
-                            {
-                                Process.Kill();
-                            }
-                            catch (InvalidOperationException)
-                            {
-                                // Already exited.
-                                exitCode = Process.ExitCode;
-                                processFinished = true;
-                            }
-                            if (!processFinished)
-                            {
-                                await Process.WaitForExitAsync(default).ConfigureAwait(false);
-                                exitCode = ProcessManager.TimeoutExitCode;
-                                processFinished = true;
-                            }
+                            Process.Kill();
+                            await Process.WaitForExitAsync(default).ConfigureAwait(false);
+                            exitCode = ProcessManager.TimeoutExitCode;
+                            processFinished = true;
                         }
                         else
                         {
