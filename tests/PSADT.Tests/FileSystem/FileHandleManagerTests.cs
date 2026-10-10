@@ -181,9 +181,7 @@ namespace PSADT.Tests.FileSystem
                 Assert.False(string.IsNullOrWhiteSpace(h.FilePath));
                 Assert.False(string.IsNullOrWhiteSpace(h.NtPath));
                 Assert.False(string.IsNullOrWhiteSpace(h.ProcessName));
-                Assert.True(
-                    "File".Equals(h.HandleType, StringComparison.Ordinal) || "Directory".Equals(h.HandleType, StringComparison.Ordinal),
-                    $"Unexpected handle type '{h.HandleType}'.");
+                Assert.Equal("File", h.HandleType);
             });
         }
 

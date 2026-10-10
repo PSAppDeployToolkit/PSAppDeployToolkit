@@ -246,9 +246,9 @@ namespace PSADT.FileSystem
                 ConcurrentBag<FileHandleInfo> openFileHandleInfoList = [];
                 _ = Parallel.For(0, (int)handleInfo.NumberOfHandles, i =>
                 {
-                    // Read the handle information into a structure, skipping over if the handle's value is not valid or it's not a file or directory handle.
+                    // Read the handle information into a structure, skipping over if the handle's value is not valid or it's not a file handle.
                     ref readonly SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX sysHandle = ref handleBuffer.AsSpan(handleInfoExSize + (handleEntryExSize * i)).AsReadOnlyStructure<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>();
-                    if (sysHandle.HandleValue is 0 || !ObjectTypeLookupTable.TryGetValue(sysHandle.ObjectTypeIndex, out string? objectType) || (!"File".Equals(objectType, StringComparison.Ordinal) && !"Directory".Equals(objectType, StringComparison.Ordinal)))
+                    if (sysHandle.HandleValue is 0 || !ObjectTypeLookupTable.TryGetValue(sysHandle.ObjectTypeIndex, out string? objectType) || !"File".Equals(objectType, StringComparison.Ordinal))
                     {
                         return;
                     }

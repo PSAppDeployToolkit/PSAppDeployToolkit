@@ -49,7 +49,7 @@ namespace PSADT.FileSystem
         public string NtPath { get; }
 
         /// <summary>
-        /// The type of the handle (e.g., "File", "Directory", etc.).
+        /// The kernel's name for the type of object the handle refers to, which is "File".
         /// </summary>
         public string HandleType { get; }
 
