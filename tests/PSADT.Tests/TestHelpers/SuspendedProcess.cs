@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
-using PSADT.SafeHandles;
 using Windows.Win32.System.Threading;
 
 namespace PSADT.Tests.TestHelpers

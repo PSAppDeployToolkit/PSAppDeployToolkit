@@ -1,8 +1,8 @@
 ﻿using System;
-using PSADT.SafeHandles;
+using PSADT.Interop.SafeHandles;
 using Xunit;
 
-namespace PSADT.Tests.SafeHandles
+namespace PSADT.Interop.Tests.SafeHandles
 {
     /// <summary>
     /// Tests the handle that pins a managed array so unmanaged code can be given its address.

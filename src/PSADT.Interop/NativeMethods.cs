@@ -2787,6 +2787,59 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Retrieves system information for the specified information class by calling the native
+        /// NtQuerySystemInformation function.
+        /// </summary>
+        /// <remarks>A caller sizing a buffer passes <paramref name="retrievingLength"/> as <see langword="true"/>, which makes
+        /// STATUS_INFO_LENGTH_MISMATCH a result rather than a failure: ReturnLength, or the structure the class fills in, then
+        /// gives the size to allocate before querying again. Every other status besides STATUS_SUCCESS is thrown, including a
+        /// length mismatch from a call that was not sizing a buffer.</remarks>
+        /// <param name="SystemInformationClass">The type of system information to be queried. This value determines the structure and content of the data
+        /// returned in the SystemInformation buffer.</param>
+        /// <param name="SystemInformation">A buffer that receives the requested system information. The buffer must be large enough to hold the data
+        /// for the specified information class and cannot be empty.</param>
+        /// <param name="ReturnLength">When this method returns, contains the number of bytes written to the SystemInformation buffer or the number
+        /// of bytes required if the buffer is too small.</param>
+        /// <param name="retrievingLength">When true, indicates the caller is performing an initial query to determine required buffer size.
+        /// STATUS_INFO_LENGTH_MISMATCH will be allowed without throwing. Default is false.</param>
+        /// <returns>An NTSTATUS code indicating the result of the operation. Returns STATUS_SUCCESS if successful, or
+        /// STATUS_INFO_LENGTH_MISMATCH if <paramref name="retrievingLength"/> is <see langword="true"/> and the buffer is too small.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if SystemInformation is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if SystemInformation has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if SystemInformation is invalid or empty.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the call reports a return length of zero.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
+        internal static NTSTATUS NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS SystemInformationClass, SafePinnedGCHandle SystemInformation, out uint ReturnLength, bool retrievingLength = false)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(SystemInformation);
+            ArgumentOutOfRangeException.ThrowIfZero(SystemInformation.Length, nameof(SystemInformation));
+            bool SystemInformationAddRef = false;
+            ReturnLength = 0;
+            NTSTATUS res;
+            try
+            {
+                SystemInformation.DangerousAddRef(ref SystemInformationAddRef);
+                unsafe
+                {
+                    res = Windows.Wdk.PInvoke.NtQuerySystemInformation((Windows.Wdk.System.SystemInformation.SYSTEM_INFORMATION_CLASS)SystemInformationClass, (void*)SystemInformation.DangerousGetHandle(), (uint)SystemInformation.Length, ref ReturnLength);
+                }
+                if (res != NTSTATUS.STATUS_SUCCESS && (res != NTSTATUS.STATUS_INFO_LENGTH_MISMATCH || !retrievingLength))
+                {
+                    throw ExceptionUtilities.GetException(res);
+                }
+            }
+            finally
+            {
+                if (SystemInformationAddRef)
+                {
+                    SystemInformation.DangerousRelease();
+                }
+            }
+            InvalidOperationException.ThrowIfZero(ReturnLength, "The return length from 'NtQuerySystemInformation()' is zero.");
+            return res;
+        }
+
+        /// <summary>
         /// Queries information about the specified object handle by invoking the native NtQueryObject function.
         /// </summary>
         /// <remarks>This method is a managed wrapper for the native NtQueryObject function in ntdll.dll. A caller sizing a

@@ -15,7 +15,6 @@ using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
 using PSADT.Interop.Utilities;
 using PSADT.ProcessManagement;
-using PSADT.SafeHandles;
 using PSADT.Utilities;
 using Windows.Wdk.Foundation;
 using Windows.Win32;

@@ -928,6 +928,23 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a pinned buffer that is missing or has been disposed of is refused as a bad argument before the
+        /// call, as the other overloads refuse theirs.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void NtQuerySystemInformation_RefusesAPinnedBufferThatIsMissingOrDisposed()
+        {
+            // Arrange
+            SafePinnedGCHandle disposed = SafePinnedGCHandle.Alloc(new byte[64]);
+            disposed.Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(static () => NativeMethods.NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS.SystemProcessInformation, (SafePinnedGCHandle)null!, out _));
+            _ = Assert.Throws<ObjectDisposedException>(() => NativeMethods.NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS.SystemProcessInformation, disposed, out _));
+        }
+
+        /// <summary>
         /// Verifies that the object types are sized and then read with the two-call pattern, the sizing call's length
         /// mismatch coming back as a result because it says it is sizing.
         /// </summary>

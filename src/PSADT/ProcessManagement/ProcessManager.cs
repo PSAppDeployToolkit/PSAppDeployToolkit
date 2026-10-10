@@ -17,7 +17,6 @@ using PSADT.AccountManagement;
 using PSADT.Foundation;
 using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
-using PSADT.SafeHandles;
 using PSADT.Security;
 using PSADT.ShortcutManagement;
 using Windows.Win32.Foundation;

@@ -14,7 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
-using PSADT.SafeHandles;
+using PSADT.Interop.SafeHandles;
 using PSADT.Security;
 using Windows.Win32;
 using Windows.Win32.Foundation;
