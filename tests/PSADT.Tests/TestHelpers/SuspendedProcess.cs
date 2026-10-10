@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
+using Windows.Win32;
 using Windows.Win32.System.Threading;
 
 namespace PSADT.Tests.TestHelpers
@@ -121,7 +122,8 @@ namespace PSADT.Tests.TestHelpers
             }
             try
             {
-                _ = NativeMethods.TerminateProcess(Handle, 1);
+                // Not checked, as one the code under test has ended, or is still ending, refuses to be ended again.
+                _ = PInvoke.TerminateProcess(Handle, 1);
                 _ = NativeMethods.WaitForSingleObject(Handle, 30_000);
             }
             finally
