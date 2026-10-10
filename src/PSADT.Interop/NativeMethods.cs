@@ -2179,12 +2179,21 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>The returned handle is safe to use with Windows API functions that require a process
         /// handle. It is the caller's responsibility to ensure proper disposal of the handle to release system
-        /// resources.</remarks>
+        /// resources. It is duplicated from the pseudo-handle rather than opened by identifier, so it carries every
+        /// right even where this process's own security descriptor refuses them to its user, as the client's does.</remarks>
         /// <returns>A <see cref="SafeHandle"/> that encapsulates a handle to the current process.</returns>
         internal static SafeProcessHandle GetCurrentProcess()
         {
-            HANDLE res = PInvoke.GetCurrentProcess();
-            return res != (nint)(-1) ? throw ExceptionUtilities.GetException(WIN32_ERROR.ERROR_INVALID_HANDLE) : new(res, ownsHandle: true);
+            // Duplicating the pseudo-handle copies its access without the check that opening by identifier makes.
+            HANDLE hCurrentProcess = PInvoke.GetCurrentProcess(); HANDLE res;
+            unsafe
+            {
+                if (!PInvoke.DuplicateHandle(hCurrentProcess, hCurrentProcess, hCurrentProcess, &res, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS))
+                {
+                    throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                }
+            }
+            return new(res, ownsHandle: true);
         }
 
         /// <summary>

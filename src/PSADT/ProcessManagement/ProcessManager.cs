@@ -424,9 +424,9 @@ namespace PSADT.ProcessManagement
                             {
                                 using StreamWriter writer = new(stream, encoding.GetPreamble().Length is 0 ? encoding : encoding switch
                                 {
-                                    UTF8Encoding => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                                     UnicodeEncoding => new UnicodeEncoding(bigEndian: encoding.CodePage is 1201, byteOrderMark: false),
                                     UTF32Encoding => new UTF32Encoding(bigEndian: encoding.CodePage is 12001, byteOrderMark: false),
+                                    UTF8Encoding => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                                     _ => encoding,
                                 });
                                 foreach (string line in input)

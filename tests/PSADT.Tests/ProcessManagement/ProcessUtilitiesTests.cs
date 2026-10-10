@@ -2,18 +2,14 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Security.Principal;
 using System.ServiceProcess;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
-using PSADT.Interop.SafeHandles;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32;
-using Windows.Win32.Security;
-using Windows.Win32.Security.Authorization;
 using Windows.Win32.System.Threading;
 using Xunit;
 
@@ -43,12 +39,21 @@ namespace PSADT.Tests.ProcessManagement
         public void GetParentProcess_ResolvesToALiveProcess()
         {
             // Act
-            using Process? parent = ProcessUtilities.GetParentProcess();
+            using ValueProcess? parent = ProcessUtilities.GetParentProcess();
 
             // Assert
             Assert.NotNull(parent);
-            Assert.Equal(ProcessUtilities.GetParentProcessId(), parent.Id);
+            Assert.Equal((int)ValueProcess.GetCurrentProcess().ParentId, parent.Id);
             Assert.False(string.IsNullOrWhiteSpace(parent.ProcessName));
+        }
+
+        /// <summary>
+        /// Verifies that zero, which no process this can open has, is refused as out of range before anything is opened.
+        /// </summary>
+        [Fact]
+        public void GetParentProcess_RefusesZero()
+        {
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ProcessUtilities.GetParentProcess(0));
         }
 
         /// <summary>
@@ -80,7 +85,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // The immediate parent heads the chain, so whatever else is on it, that much is known
             Assert.NotEmpty(ancestorIds);
-            Assert.Equal(ProcessUtilities.GetParentProcessId(), ancestorIds[0]);
+            Assert.Equal((int)ValueProcess.GetCurrentProcess().ParentId, ancestorIds[0]);
         }
 
         /// <summary>
@@ -101,7 +106,8 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             for (int i = 1; i < ancestorIds.Count; i++)
             {
-                Assert.Equal(ProcessUtilities.GetParentProcessId(ancestorIds[i - 1]), ancestorIds[i]);
+                using ValueProcess? parent = ProcessUtilities.GetParentProcess((uint)ancestorIds[i - 1]);
+                Assert.Equal(parent?.Id, ancestorIds[i]);
             }
         }
 
@@ -116,7 +122,7 @@ namespace PSADT.Tests.ProcessManagement
             using SuspendedProcess parent = SuspendedProcess.Start();
             using SuspendedProcess child = SuspendedProcess.Start(parent);
             int[] expectedIds = [(int)parent.Id, (int)PInvoke.GetCurrentProcessId()];
-            Assert.Equal(expectedIds, GetAncestorIds(child.Handle).Take(2));
+            Assert.Equal(expectedIds, GetAncestorIds(child.Id).Take(2));
 
             // The parent exits, and a process started after the child is given its identifier
             parent.Dispose();
@@ -124,7 +130,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.SkipWhen(reuser is null, "Windows did not give the exited parent's identifier to another process in time.");
 
             // Act & Assert
-            Assert.Empty(GetAncestorIds(child.Handle));
+            Assert.Empty(GetAncestorIds(child.Id));
         }
 
         /// <summary>
@@ -137,7 +143,7 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange: a child of a process started for it, walked up to that process
             using SuspendedProcess parent = SuspendedProcess.Start();
             using SuspendedProcess child = SuspendedProcess.Start(parent);
-            using Process? walked = ProcessUtilities.GetParentProcesses(child.Handle).FirstOrDefault();
+            using ValueProcess? walked = ProcessUtilities.GetParentProcesses(child.Id).FirstOrDefault();
             Assert.NotNull(walked);
             Assert.Equal((int)parent.Id, walked.Id);
 
@@ -156,140 +162,41 @@ namespace PSADT.Tests.ProcessManagement
         [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
         public async Task GetParentProcesses_WalksPastTheImmediateParentAsync()
         {
+            // Arrange
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
+
             // Act
             Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync("([PSADT.ProcessManagement.ProcessUtilities]::GetParentProcesses() | Select-Object -First 2 | ForEach-Object -MemberName Id) -join ','").ConfigureAwait(true);
 
             // Assert
             Assert.True(result.Value is not null, result.Describe());
-            Assert.Equal(PInvoke.GetCurrentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + ProcessUtilities.GetParentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture), result.Value);
+            Assert.Equal(PInvoke.GetCurrentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + current.ParentId.ToString(System.Globalization.CultureInfo.InvariantCulture), result.Value);
         }
 
         /// <summary>
-        /// Verifies that the three ways of asking for a parent identifier agree for this process.
+        /// Verifies that walking up from an identifier no process can have is refused as a bad argument, as opening
+        /// that identifier is.
         /// </summary>
         [Fact]
-        public void GetParentProcessId_AgreesAcrossItsOverloads()
+        public void GetParentProcesses_RefusesAnIdentifierNoProcessCanHave()
         {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-
-            // Act
-            int fromNothing = ProcessUtilities.GetParentProcessId();
-            int fromId = ProcessUtilities.GetParentProcessId(current.Id);
-            int fromProcess = ProcessUtilities.GetParentProcessId(current);
-
-            // Assert
-            Assert.Equal(fromNothing, fromId);
-            Assert.Equal(fromNothing, fromProcess);
-            Assert.True(fromNothing > 0, "Expected a parent process identifier.");
-        }
-
-        /// <summary>
-        /// Verifies that this process is not reported as exited, which is the base case everything else
-        /// about the check rests on.
-        /// </summary>
-        [Fact]
-        public void HasProcessExited_ReportsThisProcessAsRunning()
-        {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-
-            // Act & Assert
-            Assert.False(ProcessUtilities.HasProcessExited(current));
-            Assert.False(ProcessUtilities.HasProcessExited(current.Id));
-        }
-
-        /// <summary>
-        /// Verifies that a running process is still reported as running when it grants only one of the two
-        /// rights the check can use, since some processes allow a limited query but refuse a wait, or the
-        /// other way round.
-        /// </summary>
-        /// <param name="grantedAccess">The one right the process grants this account.</param>
-        /// <param name="refusedAccess">The right it then refuses, which the check has to do without.</param>
-        [Theory]
-        [InlineData((uint)PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, (uint)PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)]
-        [InlineData((uint)PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, (uint)PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION)]
-        public void HasProcessExited_ReportsARunningProcessGrantingOneRightAsRunning(uint grantedAccess, uint refusedAccess)
-        {
-            // Arrange: a ping that outlives the test, whose DACL gives this account the granted right alone
-            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
-            Assert.NotNull(child);
-            try
-            {
-                GrantOnly(child, (PROCESS_ACCESS_RIGHTS)grantedAccess);
-                Assert.SkipWhen(CanOpen(child.Id, (PROCESS_ACCESS_RIGHTS)refusedAccess), "This account opens processes regardless of their DACL, such as with SeDebugPrivilege enabled.");
-
-                // Act & Assert
-                Assert.False(ProcessUtilities.HasProcessExited(child.Id));
-            }
-            finally
-            {
-                child.Kill();
-            }
-        }
-
-        /// <summary>
-        /// Verifies that a process that has run and finished is reported as exited, including one that
-        /// finished with 259, which is also the exit code Windows reports for a process still running.
-        /// </summary>
-        /// <param name="exitCode">The code the process exits with.</param>
-        [Theory]
-        [InlineData(0)]
-        [InlineData(259)]
-        public void HasProcessExited_ReportsAFinishedProcessAsExited(int exitCode)
-        {
-            // Arrange: a command interpreter that does nothing and returns, which changes nothing
-            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", $"/c exit {exitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}") { UseShellExecute = false, CreateNoWindow = true });
-            Assert.NotNull(child);
-            int childId = child.Id;
-            Assert.True(child.WaitForExit(30_000), "The child process did not finish in time.");
-            Assert.Equal(exitCode, child.ExitCode);
-
-            // Act & Assert: the undisposed object keeps the exited process openable, so its state is read
-            Assert.True(ProcessUtilities.HasProcessExited(childId));
-            Assert.True(ProcessUtilities.HasProcessExited(child));
-        }
-
-        /// <summary>
-        /// Verifies that a disposed process object is refused rather than answered, since once nothing
-        /// holds a handle its identifier can be given to another process, so no answer could be trusted.
-        /// </summary>
-        [Fact]
-        public void HasProcessExited_RejectsADisposedProcess()
-        {
-            // Arrange: disposing the object leaves this process itself running
-            Process current = Process.GetCurrentProcess();
-            current.Dispose();
-
-            // Act & Assert
-            _ = Assert.Throws<InvalidOperationException>(() => ProcessUtilities.HasProcessExited(current));
-        }
-
-        /// <summary>
-        /// Verifies that an identifier no process holds is reported as exited rather than throwing, since
-        /// a caller polling a process it launched has no other way to ask.
-        /// </summary>
-        [Fact]
-        public void HasProcessExited_ReportsAnUnknownIdentifierAsExited()
-        {
-            Assert.True(ProcessUtilities.HasProcessExited(0x7FFF_FFFF));
+            _ = Assert.Throws<ArgumentException>(static () => ProcessUtilities.GetParentProcess(uint.MaxValue));
+            _ = Assert.Throws<ArgumentException>(static () => ProcessUtilities.GetParentProcesses(uint.MaxValue).FirstOrDefault());
         }
 
         /// <summary>
         /// Verifies that an identifier that cannot name a process is rejected as a bad argument rather
         /// than answered, so a caller passing a default value is told about it.
         /// </summary>
-        /// <param name="processId">The unusable identifier.</param>
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        [InlineData(int.MinValue)]
-        public void HasProcessExited_RejectsAnUnusableIdentifier(int processId)
+        /// <remarks>The walk is refused as it is asked for rather than as it is enumerated, which an iterator
+        /// would otherwise defer until the first result was wanted.</remarks>
+        [Fact]
+        public void TheIdentifierOverloads_RejectAnUnusableIdentifier()
         {
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ProcessUtilities.HasProcessExited(processId));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ProcessUtilities.GetParentProcessId(processId));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ProcessUtilities.GetProcessSid(processId));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ProcessUtilities.GetProcessCommandLine(processId));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ProcessUtilities.GetParentProcess(0));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ProcessUtilities.GetParentProcesses(0));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ProcessUtilities.GetProcessCommandLine(0));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ProcessUtilities.GetProcessImageName(0));
         }
 
         /// <summary>
@@ -343,24 +250,6 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that the owner reported for this process is the identity it is running as.
-        /// </summary>
-        [Fact]
-        public void GetProcessSid_ReportsTheCurrentIdentity()
-        {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-
-            // Act
-            SecurityIdentifier fromProcess = ProcessUtilities.GetProcessSid(current);
-
-            // Assert
-            Assert.Equal(identity.User, fromProcess);
-            Assert.Equal(fromProcess, ProcessUtilities.GetProcessSid(current.Id));
-        }
-
-        /// <summary>
         /// Verifies that the command line read out of this process names the host that is running.
         /// </summary>
         /// <remarks>
@@ -377,12 +266,11 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(moduleName);
 
             // Act
-            string commandLine = ProcessUtilities.GetProcessCommandLine(current);
+            string? commandLine = ProcessUtilities.GetProcessCommandLine((uint)current.Id);
 
             // Assert
             Assert.False(string.IsNullOrWhiteSpace(commandLine));
             Assert.Contains(moduleName, commandLine, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(commandLine, ProcessUtilities.GetProcessCommandLine(current.Id));
         }
 
         /// <summary>
@@ -421,11 +309,10 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(moduleFileName);
 
             // Act
-            System.IO.FileInfo fromProcess = ProcessUtilities.GetProcessImageName(current);
+            System.IO.FileInfo fromProcess = ProcessUtilities.GetProcessImageName((uint)current.Id);
 
             // Assert
             Assert.Equal(moduleFileName, fromProcess.FullName, ignoreCase: true);
-            Assert.Equal(fromProcess.FullName, ProcessUtilities.GetProcessImageName(current.Id).FullName, ignoreCase: true);
         }
 
         /// <summary>
@@ -440,7 +327,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This account can open csrss, so the routes after the kernel query could answer instead.");
 
             // Act
-            System.IO.FileInfo imageName = ProcessUtilities.GetProcessImageName(processId);
+            System.IO.FileInfo imageName = ProcessUtilities.GetProcessImageName((uint)processId);
 
             // Assert
             Assert.Equal(CsrssImage, imageName.FullName, ignoreCase: true);
@@ -532,22 +419,6 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a null process is rejected rather than dereferenced.
-        /// </summary>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
-        [Fact]
-        public void ProcessOverloads_RejectANullProcess()
-        {
-            // The two that are cast also take a handle internally, so an untyped null matches more than
-            // one overload; the rest have only the process form a null can bind to.
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetParentProcessId((Process)null!));
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessCommandLine((Process)null!));
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.HasProcessExited(null!));
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessSid((Process)null!));
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessImageName(null!));
-        }
-
-        /// <summary>
         /// Verifies that the rights a handle was opened with are the rights reported back for it.
         /// </summary>
         /// <remarks>
@@ -563,7 +434,7 @@ namespace PSADT.Tests.ProcessManagement
             using SafeProcessHandle handle = current.SafeHandle;
 
             // Act
-            PROCESS_ACCESS_RIGHTS rights = ProcessUtilities.GetProcessAccessRights(handle);
+            PROCESS_ACCESS_RIGHTS rights = ValueProcess.GetProcessAccessRights(handle);
 
             // Assert: the framework opens its own process handle for everything, so querying is included
             Assert.NotEqual(default, rights);
@@ -578,8 +449,7 @@ namespace PSADT.Tests.ProcessManagement
         /// stopped in normal operation, so the test needs nothing set up and starts nothing itself.
         /// <para>
         /// Whether the host has exited is deliberately not asked. A service runs as the local system
-        /// account, and <see cref="ProcessUtilities.HasProcessExited(int)"/> reports a process it cannot
-        /// open as gone - which for an unelevated caller is every one of them. Resolving the identifier
+        /// account, which an unelevated caller cannot open at all. Resolving the identifier
         /// through the framework is the stronger check regardless: it throws for an identifier no live
         /// process holds, so it succeeding is the proof the lookup found a real one.
         /// </para>
@@ -600,42 +470,13 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Replaces a process's DACL with one that grants this account the given right and nothing else.
-        /// </summary>
-        /// <param name="process">The process to restrict, whose own handle keeps the access it was opened with.</param>
-        /// <param name="access">The only right to grant.</param>
-        private static void GrantOnly(Process process, PROCESS_ACCESS_RIGHTS access)
-        {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            Assert.NotNull(identity.User);
-            using SafePinnedGCHandle pinnedSid = SafePinnedGCHandle.Alloc(identity.User.GetBinaryForm());
-            TRUSTEE_W trustee = new()
-            {
-                TrusteeForm = TRUSTEE_FORM.TRUSTEE_IS_SID,
-                ptstrName = new(pinnedSid.DangerousGetHandle()),
-            };
-            EXPLICIT_ACCESS_W grant = new()
-            {
-                grfAccessPermissions = (uint)access,
-                grfAccessMode = ACCESS_MODE.GRANT_ACCESS,
-                grfInheritance = ACE_FLAGS.NO_INHERITANCE,
-                Trustee = trustee,
-            };
-            _ = NativeMethods.SetEntriesInAcl([grant], out LocalFreeSafeHandle pAcl);
-            using (pAcl)
-            {
-                _ = NativeMethods.SetSecurityInfo(process.SafeHandle, SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: null, psidGroup: null, pAcl, pSacl: null);
-            }
-        }
-
-        /// <summary>
         /// Walks up from a process, disposing of each parent found.
         /// </summary>
-        /// <param name="hProcess">A handle to the process to walk up from.</param>
+        /// <param name="processId">The identifier of the process to walk up from.</param>
         /// <returns>The identifier of each parent, nearest first.</returns>
-        private static List<int> GetAncestorIds(SafeProcessHandle hProcess)
+        private static List<int> GetAncestorIds(uint processId)
         {
-            return [.. ProcessUtilities.GetParentProcesses(hProcess).Select(static p =>
+            return [.. ProcessUtilities.GetParentProcesses(processId).Select(static p =>
             {
                 using (p)
                 {
@@ -664,7 +505,7 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Calls the kernel query directly, since the routes after it in <see cref="ProcessUtilities.GetProcessImageName(int)"/>
+        /// Calls the kernel query directly, since the routes after it in <see cref="ProcessUtilities.GetProcessImageName(uint)"/>
         /// would hide it failing.
         /// </summary>
         /// <param name="processId">The identifier of the process to name.</param>

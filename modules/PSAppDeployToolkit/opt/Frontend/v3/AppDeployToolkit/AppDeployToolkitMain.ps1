@@ -2634,7 +2634,7 @@ function Execute-MSI
 
         [Parameter(Mandatory = $false)]
         [ValidateSet('Idle', 'Normal', 'High', 'AboveNormal', 'BelowNormal', 'RealTime')]
-        [Diagnostics.ProcessPriorityClass]$PriorityClass,
+        [System.Diagnostics.ProcessPriorityClass]$PriorityClass,
 
         [Parameter(Mandatory = $false)]
         [ValidateNotNullOrEmpty()]

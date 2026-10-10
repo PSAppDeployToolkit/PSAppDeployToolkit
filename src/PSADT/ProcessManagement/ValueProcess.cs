@@ -7,13 +7,19 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
+using PSADT.Security;
+using Windows.Wdk.System.Threading;
+using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.Security;
 using Windows.Win32.System.Threading;
+using Windows.Win32.System.WindowsProgramming;
 
 namespace PSADT.ProcessManagement
 {
@@ -41,6 +47,41 @@ namespace PSADT.ProcessManagement
     public sealed class ValueProcess : Process, IEquatable<ValueProcess>
     {
         /// <summary>
+        /// Gets a <see cref="ValueProcess"/> for the current process, which is opened with all rights.
+        /// </summary>
+        /// <returns>The current process.</returns>
+        public static new ValueProcess GetCurrentProcess()
+        {
+            uint processId = PInvoke.GetCurrentProcessId();
+            const PROCESS_ACCESS_RIGHTS accessRights = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION;
+            SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, processId);
+            try
+            {
+                ValueProcess process = FromHandle(hProcess, processId, accessRights, GetCreationTime(hProcess));
+                hProcess = null;
+                return process;
+            }
+            finally
+            {
+                hProcess?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Gets a <see cref="ValueProcess"/> for the process with the given identifier and handle, which is opened with the rights the handle was opened with.
+        /// </summary>
+        /// <param name="processId">The identifier of the process.</param>
+        /// <param name="hProcess">The handle of the process.</param>
+        /// <returns>The <see cref="ValueProcess"/> representing the process.</returns>
+        /// <exception cref="ArgumentException">Thrown if the provided process handle is invalid or closed.</exception>
+        public static ValueProcess GetProcessByIdAndHandle(uint processId, SafeProcessHandle hProcess)
+        {
+            return hProcess?.IsInvalid is not false || hProcess.IsClosed
+                ? throw new ArgumentException("The provided process handle is invalid or closed.", nameof(hProcess))
+                : FromHandle(hProcess, processId, GetProcessAccessRights(hProcess), GetCreationTime(hProcess));
+        }
+
+        /// <summary>
         /// Opens the process with the given identifier with the given rights.
         /// </summary>
         /// <remarks>Ask for every right the process will be used for. A right left out cannot be added later, and
@@ -59,7 +100,7 @@ namespace PSADT.ProcessManagement
             SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, processId);
             try
             {
-                ValueProcess process = FromHandle(hProcess, processId, accessRights, ProcessUtilities.GetCreationTime(hProcess));
+                ValueProcess process = FromHandle(hProcess, processId, accessRights, GetCreationTime(hProcess));
                 hProcess = null;
                 return process;
             }
@@ -148,50 +189,19 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Gets the command line used to start the process, which is what the process was asked to do.
         /// </summary>
-        /// <returns>The command line string used to start the process.</returns>
+        /// <returns>The command line string used to start the process, or <see langword="null"/> if it has none, or nothing but white space.</returns>
         /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the process refuses this caller its command line, as one that has begun exiting does.</exception>
         /// <exception cref="BadImageFormatException">Thrown if the process has pointed its command line at an address that cannot be read from at all, such as one out of alignment.</exception>
         /// <exception cref="Win32Exception">Thrown if the command line could not be read for any other reason.</exception>
-        public string GetCommandLine()
+        public string? GetCommandLine()
         {
             // We can't get the command line for a disposed or exited process.
             ObjectDisposedException.ThrowIf(ProcessDisposed, this);
             return HasExited
                 ? throw new InvalidOperationException("The process has exited, so its command line cannot be retrieved.")
                 : ProcessUtilities.GetProcessCommandLine(SafeHandle);
-        }
-
-        /// <summary>
-        /// Determines whether this is the same process as another.
-        /// </summary>
-        /// <param name="other">The process to compare against, which may be <see langword="null"/>.</param>
-        /// <returns><see langword="true"/> if the two are the same process; otherwise, <see langword="false"/>.</returns>
-        public bool Equals([NotNullWhen(true)] ValueProcess? other)
-        {
-            return ReferenceEquals(this, other) || (other is not null && Id == other.Id && StartTime == other.StartTime);
-        }
-
-        /// <inheritdoc/>
-        /// <remarks>Any <see cref="Process"/> is compared, not only one of these, so that the comparison reads the
-        /// same from PowerShell - where <c language="text">-eq</c> reaches equality and never an operator - as it does
-        /// from here. That makes this one-sided, since a plain <see cref="Process"/> compares by reference and cannot
-        /// be taught otherwise: this finds one of those equal where it would not find this equal to it. For the same
-        /// reason the two cannot share a hash, as <see cref="Process"/> hashes by reference, so a hashed container
-        /// holding both will not match one against the other however they compare.</remarks>
-        public override bool Equals([NotNullWhen(true)] object? obj)
-        {
-            return IsSameProcess(obj as Process);
-        }
-
-        /// <inheritdoc/>
-        /// <remarks>Over the identifier and the start time, which is all of what this compares by. A plain
-        /// <see cref="Process"/> that <see cref="IsSameProcess(Process)"/> calls this one cannot hash to the same
-        /// value, since it hashes by reference.</remarks>
-        public override int GetHashCode()
-        {
-            return HashCode.Combine(Id, StartTime);
         }
 
         /// <summary>
@@ -230,6 +240,80 @@ namespace PSADT.ProcessManagement
                 // A process that will not say which one it is, is not this one as far as anything here can tell.
                 return false;
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Determines whether this is the same process as another.
+        /// </summary>
+        /// <param name="other">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> if the two are the same process; otherwise, <see langword="false"/>.</returns>
+        public bool Equals([NotNullWhen(true)] ValueProcess? other)
+        {
+            return ReferenceEquals(this, other) || (other is not null && Id == other.Id && StartTime == other.StartTime);
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>Any <see cref="Process"/> is compared, not only one of these, so that the comparison reads the
+        /// same from PowerShell - where <c language="text">-eq</c> reaches equality and never an operator - as it does
+        /// from here. That makes this one-sided, since a plain <see cref="Process"/> compares by reference and cannot
+        /// be taught otherwise: this finds one of those equal where it would not find this equal to it. For the same
+        /// reason the two cannot share a hash, as <see cref="Process"/> hashes by reference, so a hashed container
+        /// holding both will not match one against the other however they compare.</remarks>
+        public override bool Equals([NotNullWhen(true)] object? obj)
+        {
+            return IsSameProcess(obj as Process);
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>Over the identifier and the start time, which is all of what this compares by. A plain
+        /// <see cref="Process"/> that <see cref="IsSameProcess(Process)"/> calls this one cannot hash to the same
+        /// value, since it hashes by reference.</remarks>
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Id, StartTime);
+        }
+
+        /// <summary>
+        /// Retrieves an enumerable of parent processes for the current process, starting from the immediate parent and
+        /// continuing up the hierarchy until no further parent processes are found.
+        /// </summary>
+        /// <remarks>The walk ends at the first parent that cannot be opened, was already seen, or started after its child, as a
+        /// process given the identifier of a parent that has since exited does. Where a parent lets the caller wait on it, its
+        /// <see cref="ValueProcess"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
+        /// exit code, so dispose of each one when done.</remarks>
+        /// <returns>An enumerable of <see cref="ValueProcess"/> objects representing the parent processes of the current process. The enumerable
+        /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
+        /// will be empty.</returns>
+        internal IEnumerable<ValueProcess> GetParentProcesses()
+        {
+            // Walk up from this process, stopping at a parent that can't be opened, was seen already, or started after its child.
+            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+            HashSet<uint> processIds = [(uint)Id];
+            DateTime childCreationTime = StartTime;
+            uint parentProcessId = ParentId;
+            while (processIds.Add(parentProcessId))
+            {
+                if (!TryOpenParent(parentProcessId, childCreationTime, out ValueProcess? parentProcess, out DateTime creationTime, out uint grandParentProcessId))
+                {
+                    break;
+                }
+                parentProcessId = grandParentProcessId;
+                childCreationTime = creationTime;
+                yield return parentProcess;
+            }
+        }
+
+        /// <inheritdoc/>
+        protected override void Dispose(bool disposing)
+        {
+            try
+            {
+                base.Dispose(disposing);
+            }
+            finally
+            {
+                ProcessDisposed = true;
             }
         }
 
@@ -337,6 +421,75 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Gets when the given process started.
+        /// </summary>
+        /// <remarks>This is the one thing about a process that tells it apart from a later one given its identifier,
+        /// since Windows hands an identifier back out once the process holding it has gone.</remarks>
+        /// <param name="hProcess">A handle to the process, opened for at least a limited query.</param>
+        /// <returns>The process's creation time, as a file time.</returns>
+        private static DateTime GetCreationTime(SafeProcessHandle hProcess)
+        {
+            _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
+            return creationTime.ToDateTime();
+        }
+
+        /// <summary>
+        /// Retrieves the access rights granted to a specified process handle.
+        /// </summary>
+        /// <param name="hProcess">A safe handle to the process whose access rights are to be retrieved. The handle must be valid and have
+        /// appropriate query permissions.</param>
+        /// <returns>A value of type PROCESS_ACCESS_RIGHTS that specifies the access rights granted to the process handle.</returns>
+        internal static PROCESS_ACCESS_RIGHTS GetProcessAccessRights(SafeProcessHandle hProcess)
+        {
+            Span<byte> buf = stackalloc byte[NativeMethods.ObjectInfoClassSizes[OBJECT_INFORMATION_CLASS.ObjectBasicInformation]];
+            _ = NativeMethods.NtQueryObject(hProcess, OBJECT_INFORMATION_CLASS.ObjectBasicInformation, buf, out _);
+            ref readonly PUBLIC_OBJECT_BASIC_INFORMATION pobi = ref buf.AsReadOnlyStructure<PUBLIC_OBJECT_BASIC_INFORMATION>();
+            return (PROCESS_ACCESS_RIGHTS)pobi.GrantedAccess;
+        }
+
+        /// <summary>
+        /// Opens the parent a walk has reached, or answers <see langword="null"/> where the walk should end there.
+        /// </summary>
+        /// <remarks>A parent that cannot be opened ends the walk rather than failing it, as does one that started after
+        /// its child, which is a process given the identifier of a parent that has since exited.</remarks>
+        /// <param name="parentProcessId">The identifier of the parent to open.</param>
+        /// <param name="childCreationTime">When the child this parent was named by started.</param>
+        /// <param name="parentProcess">When this returns <see langword="true"/>, the parent, which the caller must dispose of.</param>
+        /// <param name="creationTime">When this returns <see langword="true"/>, when that parent started.</param>
+        /// <param name="grandParentProcessId">When this returns <see langword="true"/>, the identifier the walk carries on from.</param>
+        /// <returns><see langword="true"/> if the parent was opened and belongs to the walk; otherwise, <see langword="false"/>.</returns>
+        private static bool TryOpenParent(uint parentProcessId, DateTime childCreationTime, [NotNullWhen(true)] out ValueProcess? parentProcess, out DateTime creationTime, out uint grandParentProcessId)
+        {
+            ValueProcess? parentProcessLocal = null;
+            try
+            {
+                parentProcessLocal = Open(parentProcessId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+                creationTime = parentProcessLocal.StartTime;
+                if (creationTime > childCreationTime)
+                {
+                    parentProcess = null;
+                    grandParentProcessId = default;
+                    return false;
+                }
+                grandParentProcessId = parentProcessLocal.ParentId;
+                parentProcess = parentProcessLocal;
+                parentProcessLocal = null;
+                return true;
+            }
+            catch (Exception ex) when (ex is ArgumentException or UnauthorizedAccessException)
+            {
+                parentProcess = null;
+                creationTime = default;
+                grandParentProcessId = default;
+                return false;
+            }
+            finally
+            {
+                parentProcessLocal?.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="ValueProcess"/> class, which stands for nothing until it is
         /// given a handle.
         /// </summary>
@@ -348,19 +501,6 @@ namespace PSADT.ProcessManagement
             Id = (int)processId;
             StartTime = creationTime;
             AccessRights = accessRights;
-        }
-
-        /// <inheritdoc/>
-        protected override void Dispose(bool disposing)
-        {
-            try
-            {
-                base.Dispose(disposing);
-            }
-            finally
-            {
-                ProcessDisposed = true;
-            }
         }
 
         /// <summary>
@@ -393,7 +533,35 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Gets the security identifier (SID) of the owner of this process, which can be asked of a process opened with the right to query its information.
         /// </summary>
-        public SecurityIdentifier OwnerSid => ProcessUtilities.GetProcessSid(SafeHandle);
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process refuses this caller its token, as some sandboxed processes do.</exception>
+        public SecurityIdentifier OwnerSid
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+                _ = NativeMethods.OpenProcessToken(SafeHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle hToken);
+                using (hToken)
+                {
+                    return TokenUtilities.GetTokenSid(hToken);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets the identifier of the parent process of this process, which can be asked of a process opened with the right to query its information.
+        /// </summary>
+        public uint ParentId
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+                Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
+                _ = NativeMethods.NtQueryInformationProcess(SafeHandle, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _);
+                ref readonly PROCESS_BASIC_INFORMATION pbi = ref buffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>();
+                return (uint)pbi.InheritedFromUniqueProcessId;
+            }
+        }
 
         /// <summary>
         /// Gets whether this process has been disposed of, so that this still knows it once disposed of.

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -43,8 +42,8 @@ namespace PSADT.ProcessManagement
         {
             // Confirm all inputs are valid and set up fields.
             ArgumentException.ThrowIfNullOrWhiteSpace(commandLine);
-            ArgumentException.ThrowIfNullOrClosed(hProcess);
-            Process = ProcessUtilities.GetProcessByIdAndHandle(dwProcessId, hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            Process = ValueProcess.GetProcessByIdAndHandle(dwProcessId, hProcess);
             LaunchInfo = launchInfo; CommandLine = commandLine;
 
             // Post-process the handle to ensure it is in the correct state for the requested launch configuration.
@@ -188,7 +187,7 @@ namespace PSADT.ProcessManagement
         /// <remarks>This field provides access to the underlying <see cref="System.Diagnostics.Process"/>
         /// instance. It is read-only and should be used to retrieve information about the process or to perform
         /// operations on it.</remarks>
-        public Process Process { get; }
+        public ValueProcess Process { get; }
 
         /// <summary>
         /// Gets the information required to launch a process.

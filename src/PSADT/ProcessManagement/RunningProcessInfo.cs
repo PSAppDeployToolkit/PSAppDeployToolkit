@@ -68,7 +68,7 @@ namespace PSADT.ProcessManagement
                 }
 
                 // Get the command line for the process.
-                string commandLine;
+                string? commandLine;
                 try
                 {
                     commandLine = valueProcess.GetCommandLine();
@@ -78,8 +78,8 @@ namespace PSADT.ProcessManagement
                     return null;
                 }
 
-                // Convert the command line into an argument array.
-                if ((argv = [.. CommandLineUtilities.CommandLineToArgumentList(commandLine)]).Length > 0)
+                // Convert the command line into an argument array, or use the image alone where there is none.
+                if (commandLine is not null && (argv = [.. CommandLineUtilities.CommandLineToArgumentList(commandLine)]).Length > 0)
                 {
                     if (!argv[0].Contains(processName, StringComparison.OrdinalIgnoreCase) && !argv[0].EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {

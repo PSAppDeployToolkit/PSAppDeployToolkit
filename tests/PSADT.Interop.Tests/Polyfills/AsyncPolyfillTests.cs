@@ -4,7 +4,6 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using PSADT.ProcessManagement;
 using Xunit;
 
 namespace PSADT.Interop.Tests.Polyfills
@@ -248,7 +247,7 @@ namespace PSADT.Interop.Tests.Polyfills
 
             // Act & Assert
             Assert.Null(await Record.ExceptionAsync(() => process.WaitForExitAsync(CancellationToken.None)).ConfigureAwait(true));
-            Assert.True(ProcessUtilities.HasProcessExited(process));
+            Assert.True(process.WaitForExit(0));
         }
 
         /// <summary>

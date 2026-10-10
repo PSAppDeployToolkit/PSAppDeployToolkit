@@ -3,7 +3,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
+using PSADT.Interop;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32.System.Threading;
@@ -61,7 +63,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                if (!ProcessUtilities.HasProcessExited(child.Id))
+                if (!child.WaitForExit(0))
                 {
                     child.Kill();
                 }
@@ -149,6 +151,88 @@ namespace PSADT.Tests.ProcessManagement
 
             // Act & Assert
             _ = Assert.Throws<ArgumentException>(() => ValueProcess.OpenToEnd(entry));
+        }
+
+        /// <summary>
+        /// Verifies that the current process is held through a handle of its own, which disposing of it closes, and that
+        /// it goes on saying which process it is once that has happened.
+        /// </summary>
+        [Fact]
+        public void GetCurrentProcess_ClosesItsHandleWhenDisposedOf()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetCurrentProcess();
+            SafeProcessHandle handle = opened.SafeHandle;
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            Assert.True(handle.IsClosed);
+            Assert.Equal(current.Id, opened.Id);
+            Assert.Equal(current.StartTime, opened.StartTime);
+        }
+
+        /// <summary>
+        /// Verifies that a process built around a handle holds that very handle, and closes it when disposed of.
+        /// </summary>
+        [Fact]
+        public void GetProcessByIdAndHandle_TakesOwnershipOfTheHandleItIsGiven()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using SafeProcessHandle handle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)current.Id);
+            ValueProcess opened = ValueProcess.GetProcessByIdAndHandle((uint)current.Id, handle);
+
+            // Act & Assert: the process the handle is for, held through that handle
+            Assert.Same(handle, opened.SafeHandle);
+            Assert.Equal(current.Id, opened.Id);
+            Assert.Equal(current.StartTime, opened.StartTime);
+
+            // ... which disposing of it closes
+            opened.Dispose();
+            Assert.True(handle.IsClosed);
+        }
+
+        /// <summary>
+        /// Verifies that a process built around a handle answers for the rights that handle was opened with, since
+        /// nothing else says what it may do.
+        /// </summary>
+        [Fact]
+        public void GetProcessByIdAndHandle_ReadsTheRightsFromTheHandle()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using SafeProcessHandle toQuery = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)current.Id);
+            using SafeProcessHandle toWaitOn = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)current.Id);
+
+            // Act
+            using ValueProcess queried = ValueProcess.GetProcessByIdAndHandle((uint)current.Id, toQuery);
+            using ValueProcess waitable = ValueProcess.GetProcessByIdAndHandle((uint)current.Id, toWaitOn);
+
+            // Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = queried.HasExited);
+            Assert.False(waitable.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a handle that cannot stand for a process is refused rather than built around.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void GetProcessByIdAndHandle_RefusesAHandleThatCannotBeUsed()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            SafeProcessHandle closed = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)current.Id);
+            closed.Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => ValueProcess.GetProcessByIdAndHandle((uint)current.Id, invalid));
+            _ = Assert.Throws<ArgumentException>(() => ValueProcess.GetProcessByIdAndHandle((uint)current.Id, closed));
+            _ = Assert.Throws<ArgumentException>(() => ValueProcess.GetProcessByIdAndHandle((uint)current.Id, null!));
         }
 
         /// <summary>
@@ -522,6 +606,76 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(current.StartTime, opened.StartTime);
+        }
+
+        /// <summary>
+        /// Verifies that the owner reported for this process is the identity it is running as.
+        /// </summary>
+        [Fact]
+        public void OwnerSid_ReportsTheCurrentIdentity()
+        {
+            // Arrange
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+
+            // Act
+            SecurityIdentifier fromProcess = current.OwnerSid;
+
+            // Assert
+            Assert.Equal(identity.User, fromProcess);
+        }
+
+        /// <summary>
+        /// Verifies that the parent identifier a process reports agrees with the walk that finds it.
+        /// </summary>
+        [Fact]
+        public void ParentId_AgreesWithTheWalk()
+        {
+            // Arrange
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
+
+            // Act
+            uint fromProcess = current.ParentId;
+            using ValueProcess? fromWalk = ProcessUtilities.GetParentProcess();
+
+            // Assert
+            Assert.NotNull(fromWalk);
+            Assert.Equal((int)fromProcess, fromWalk.Id);
+            Assert.True(fromProcess > 0, "Expected a parent process identifier.");
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier is not asked for its parent once disposed of, since that is
+        /// read through the handle.
+        /// </summary>
+        [Fact]
+        public void ParentId_RefusesADisposedProcess()
+        {
+            // Arrange
+            ValueProcess opened = ValueProcess.GetCurrentProcess();
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.ParentId);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not asked for its owner, which is read from its token through the
+        /// handle.
+        /// </summary>
+        [Fact]
+        public void OwnerSid_RefusesADisposedProcess()
+        {
+            // Arrange
+            ValueProcess opened = ValueProcess.GetCurrentProcess();
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.OwnerSid);
         }
     }
 }

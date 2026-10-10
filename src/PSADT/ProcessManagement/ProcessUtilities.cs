@@ -2,26 +2,21 @@
 using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
-using System.Security.Principal;
 using System.ServiceProcess;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
-using PSADT.Security;
+using PSADT.Interop.Exceptions;
 using Windows.Wdk.System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.Security;
 using Windows.Win32.System.Services;
 using Windows.Win32.System.Threading;
-using Windows.Win32.System.WindowsProgramming;
 
 namespace PSADT.ProcessManagement
 {
@@ -32,41 +27,31 @@ namespace PSADT.ProcessManagement
     public static class ProcessUtilities
     {
         /// <summary>
-        /// Retrieves the parent process of the specified process.
+        /// Retrieves the parent process of the current process.
         /// </summary>
-        /// <remarks>This method uses system-level information to identify the parent process. The caller
-        /// must ensure that the provided process is valid and accessible.</remarks>
-        /// <param name="process">The process for which to retrieve the parent process. Must not be null.</param>
-        /// <returns>A <see cref="Process"/> object representing the parent process of the specified process.</returns>
-        public static Process? GetParentProcess(Process process)
+        /// <remarks>The parent is validated the same way GetParentProcesses validates the chain, so a
+        /// process given the identifier of a parent that has since exited is not mistaken for it. The returned
+        /// <see cref="ValueProcess"/> object should be disposed of by the caller when it is no longer needed.</remarks>
+        /// <returns>A <see cref="ValueProcess"/> object representing the parent process of the current process, or
+        /// <see langword="null"/> if no parent can be determined.</returns>
+        public static ValueProcess? GetParentProcess()
         {
-            ArgumentNullException.ThrowIfNull(process);
-            return GetParentProcesses(process.SafeHandle).FirstOrDefault();
+            return GetParentProcesses().FirstOrDefault();
         }
 
         /// <summary>
         /// Retrieves the parent process of the specified process by its process identifier.
         /// </summary>
         /// <param name="processId">The identifier of the process whose parent process is to be retrieved. Must correspond to a running process.</param>
-        /// <returns>A <see cref="Process"/> object representing the parent process of the specified process. Returns <see langword="null"/>
+        /// <returns>A <see cref="ValueProcess"/> object representing the parent process of the specified process. Returns <see langword="null"/>
         /// if the parent process cannot be determined.</returns>
-        public static Process? GetParentProcess(int processId)
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is zero.</exception>
+        /// <exception cref="ArgumentException">Thrown if no process has that identifier.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not query that process.</exception>
+        public static ValueProcess? GetParentProcess(uint processId)
         {
-            using Process process = Process.GetProcessById(processId);
-            return GetParentProcesses(process.SafeHandle).FirstOrDefault();
-        }
-
-        /// <summary>
-        /// Retrieves the parent process of the current process.
-        /// </summary>
-        /// <remarks>The parent is validated the same way GetParentProcesses validates the chain, so a
-        /// process given the identifier of a parent that has since exited is not mistaken for it. The returned
-        /// <see cref="Process"/> object should be disposed of by the caller when it is no longer needed.</remarks>
-        /// <returns>A <see cref="Process"/> object representing the parent process of the current process, or
-        /// <see langword="null"/> if no parent can be determined.</returns>
-        public static Process? GetParentProcess()
-        {
-            return GetParentProcesses().FirstOrDefault();
+            ArgumentOutOfRangeException.ThrowIfZero(processId);
+            return GetParentProcesses(processId).FirstOrDefault();
         }
 
         /// <summary>
@@ -75,16 +60,16 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>The walk ends at the first parent that cannot be opened, was already seen, or started after its child, as a
         /// process given the identifier of a parent that has since exited does. Where a parent lets the caller wait on it, its
-        /// <see cref="Process"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
+        /// <see cref="ValueProcess"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
         /// exit code, so dispose of each one when done.</remarks>
-        /// <returns>An enumerable of <see cref="Process"/> objects representing the parent processes of the current process. The enumerable
+        /// <returns>An enumerable of <see cref="ValueProcess"/> objects representing the parent processes of the current process. The enumerable
         /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
         /// will be empty.</returns>
-        public static IEnumerable<Process> GetParentProcesses()
+        public static IEnumerable<ValueProcess> GetParentProcesses()
         {
             // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
-            using SafeProcessHandle hProcess = NativeMethods.GetCurrentProcess();
-            foreach (Process parentProcess in GetParentProcesses(hProcess))
+            using ValueProcess process = ValueProcess.GetCurrentProcess();
+            foreach (ValueProcess parentProcess in process.GetParentProcesses())
             {
                 yield return parentProcess;
             }
@@ -94,224 +79,28 @@ namespace PSADT.ProcessManagement
         /// Retrieves an enumerable of parent processes for the current process, starting from the immediate parent and
         /// continuing up the hierarchy until no further parent processes are found.
         /// </summary>
-        /// <param name="hProcess">A SafeProcessHandle for the process to walk up from. The handle must have the necessary access rights to query process information.</param>
+        /// <param name="processId">The identifier of the process whose parent processes are to be retrieved. Must correspond to a running process.</param>
         /// <remarks>The walk ends at the first parent that cannot be opened, was already seen, or started after its child, as a
         /// process given the identifier of a parent that has since exited does. Where a parent lets the caller wait on it, its
-        /// <see cref="Process"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
+        /// <see cref="ValueProcess"/> holds a handle to it, which keeps its identifier from being reused and lets it report its
         /// exit code, so dispose of each one when done.</remarks>
-        /// <returns>An enumerable of <see cref="Process"/> objects representing the parent processes of the current process. The enumerable
+        /// <returns>An enumerable of <see cref="ValueProcess"/> objects representing the parent processes of the current process. The enumerable
         /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
         /// will be empty.</returns>
-        internal static IEnumerable<Process> GetParentProcesses(SafeProcessHandle hProcess)
+        public static IEnumerable<ValueProcess> GetParentProcesses(uint processId)
         {
-            // Internal method to open a parent, with the right to wait on it too where the parent allows that.
-            static SafeProcessHandle OpenParentProcess(uint processId, out bool canWait)
+            // Checked out here, so that a bad identifier is refused when asked for and not when enumerated.
+            static IEnumerable<ValueProcess> GetParentProcessesImpl(uint processId)
             {
-                SafeProcessHandle hParent;
-                try
+                // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
+                using ValueProcess process = ValueProcess.Open(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+                foreach (ValueProcess parentProcess in process.GetParentProcesses())
                 {
-                    hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, processId);
-                    canWait = true;
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    hParent = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
-                    canWait = false;
-                }
-                return hParent;
-            }
-
-            // Walk up from this process, stopping at a parent that can't be opened, was seen already, or started after its child.
-            uint parentProcessId = GetParentProcessId(hProcess); DateTime childCreationTime = GetCreationTime(hProcess);
-            HashSet<uint> processIds = [NativeMethods.GetProcessId(hProcess)];
-            while (processIds.Add(parentProcessId))
-            {
-                Process parentProcess; DateTime creationTime;
-                SafeProcessHandle? hParent = null;
-                uint nextParentProcessId;
-                try
-                {
-                    hParent = OpenParentProcess(parentProcessId, out bool canWait);
-                    creationTime = GetCreationTime(hParent);
-                    if (creationTime > childCreationTime)
-                    {
-                        break;
-                    }
-                    nextParentProcessId = GetParentProcessId(hParent);
-                    if (canWait)
-                    {
-                        // The Process keeps the handle, so the parent's identifier can't be reused while the caller holds it.
-                        parentProcess = GetProcessByIdAndHandle(parentProcessId, hParent); hParent = null;
-                    }
-                    else
-                    {
-                        // A Process waits on the handle it holds, so a parent that refuses a wait is looked up by identifier
-                        // instead, while hParent still holds it open so its identifier can't be reused in between.
-                        parentProcess = Process.GetProcessById((int)parentProcessId);
-                    }
-                }
-                catch
-                {
-                    break;
-                    throw;
-                }
-                finally
-                {
-                    hParent?.Dispose();
-                }
-                yield return parentProcess;
-                parentProcessId = nextParentProcessId;
-                childCreationTime = creationTime;
-            }
-        }
-
-        /// <summary>
-        /// Retrieves the process ID of the parent process for the specified process.
-        /// </summary>
-        /// <param name="process">The process for which to obtain the parent process ID. Cannot be null.</param>
-        /// <returns>The process ID of the parent process, or 0 if the parent process cannot be determined.</returns>
-        public static int GetParentProcessId(Process process)
-        {
-            ArgumentNullException.ThrowIfNull(process);
-            return GetParentProcessId(process.Id);
-        }
-
-        /// <summary>
-        /// Retrieves the process ID of the parent process for the specified process.
-        /// </summary>
-        /// <param name="processId">The process ID of the target process. Must be a positive integer.</param>
-        /// <returns>The process ID of the parent process, or 0 if the parent process cannot be determined.</returns>
-        public static int GetParentProcessId(int processId)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
-            return (int)GetParentProcessId(hProcess);
-        }
-
-        /// <summary>
-        /// Retrieves the process identifier (PID) of the parent process for the current process.
-        /// </summary>
-        /// <remarks>This method obtains the parent process ID of the currently executing process. Use
-        /// this to determine which process launched the current process, which can be useful for diagnostics or process
-        /// management scenarios.</remarks>
-        /// <returns>The process identifier of the parent process as an integer.</returns>
-        public static int GetParentProcessId()
-        {
-            using SafeProcessHandle hProcess = NativeMethods.GetCurrentProcess();
-            return (int)GetParentProcessId(hProcess);
-        }
-
-        /// <summary>
-        /// Retrieves the parent process of the specified process handle.
-        /// </summary>
-        /// <remarks>This method uses the NtQueryInformationProcess function to retrieve information about
-        /// the specified process. Ensure that the provided process handle is valid and has the required
-        /// permissions.</remarks>
-        /// <param name="hProcess">A SafeProcessHandle representing the handle to the process whose parent process is to be retrieved.
-        /// The handle must have the necessary access rights to query process information.</param>
-        /// <returns>The process Id representing the parent process of the specified process.</returns>
-        internal static uint GetParentProcessId(SafeProcessHandle hProcess)
-        {
-            Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
-            _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _);
-            ref readonly PROCESS_BASIC_INFORMATION pbi = ref buffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>();
-            return (uint)pbi.InheritedFromUniqueProcessId;
-        }
-
-        /// <summary>
-        /// Gets when the given process started.
-        /// </summary>
-        /// <remarks>This is the one thing about a process that tells it apart from a later one given its identifier,
-        /// since Windows hands an identifier back out once the process holding it has gone.</remarks>
-        /// <param name="hProcess">A handle to the process, opened for at least a limited query.</param>
-        /// <returns>The process's creation time, as a file time.</returns>
-        internal static DateTime GetCreationTime(SafeProcessHandle hProcess)
-        {
-            _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
-            return creationTime.ToDateTime();
-        }
-
-        /// <summary>
-        /// Creates a Process object from an existing process ID and handle.
-        /// </summary>
-        /// <param name="dwProcessId">The ID of the existing process.</param>
-        /// <param name="hProcess">The handle of the existing process.</param>
-        /// <returns>A Process object representing the existing process.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the Process object cannot be created or the handle cannot be set.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "This is unfortunately deliberate as the CLR does not provide a way to instantiate a Process object using an existing handle.")]
-        internal static Process GetProcessByIdAndHandle(uint dwProcessId, SafeProcessHandle hProcess)
-        {
-            // Use reflection to create a Process instance using its private constructor, then set the handle via its private `SetProcessHandle` method.
-            Process process = (Process?)Activator.CreateInstance(typeof(Process), BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [".", false, (int)dwProcessId, null], culture: null, activationAttributes: null) ?? throw new InvalidOperationException($"Failed to create process with ID {dwProcessId}.");
-            try
-            {
-                _ = (typeof(Process).GetMethod("SetProcessHandle", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new InvalidOperationException("Failed to get SetProcessHandle method.")).Invoke(process, [hProcess]);
-                return process;
-            }
-            catch (Exception ex)
-            {
-                using (process)
-                {
-                    ExceptionDispatchInfo.Capture(ex).Throw();
-                    throw;
+                    yield return parentProcess;
                 }
             }
-        }
-
-        /// <summary>
-        /// Determines whether the specified process has exited using minimal privileges.
-        /// </summary>
-        /// <remarks>This method opens the process with <c language="csharp">SYNCHRONIZE</c> access and checks whether
-        /// it has been signaled, falling back to its exit code when that access is refused. This is more reliable than
-        /// using <see cref="Process.HasExited"/> which relies on a cached handle that may have been opened
-        /// with broader access rights that could fail on protected processes.</remarks>
-        /// <param name="process">The process to check. Must not be null.</param>
-        /// <returns><see langword="true"/> if the process has exited; otherwise, <see langword="false"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is <see langword="null"/>.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "We need this to be able to refer to it in the document comments.")]
-        public static bool HasProcessExited(Process process)
-        {
-            ArgumentNullException.ThrowIfNull(process);
-            return HasProcessExited(process.Id);
-        }
-
-        /// <summary>
-        /// Determines whether the process with the specified identifier has exited.
-        /// </summary>
-        /// <remarks>This method checks the exit status of the process identified by the given process ID.
-        /// It is important to ensure that the process ID is valid before calling this method to avoid unexpected
-        /// results. A process that refuses <c language="csharp">SYNCHRONIZE</c> access can only be judged by its exit
-        /// code, so one of those that exited with 259 (<c language="csharp">STILL_ACTIVE</c>) is reported as running.</remarks>
-        /// <param name="processId">The identifier of the process to check. Must be a valid process ID.</param>
-        /// <returns>true if the process has exited; otherwise, false.</returns>
-        public static bool HasProcessExited(int processId)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            try
-            {
-                // Only a wait can tell an exit code of 259 from STILL_ACTIVE.
-                using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, (uint)processId);
-                return NativeMethods.WaitForSingleObject(hProcess, 0) is WAIT_EVENT.WAIT_OBJECT_0;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Some processes refuse SYNCHRONIZE but still allow a limited query.
-            }
-            catch
-            {
-                return true;
-                throw;
-            }
-            try
-            {
-                using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
-                return NativeMethods.GetExitCodeProcess(hProcess, out uint exitCode) && exitCode != NTSTATUS.STATUS_PENDING;
-            }
-            catch
-            {
-                return true;
-                throw;
-            }
+            ArgumentOutOfRangeException.ThrowIfZero(processId);
+            return GetParentProcessesImpl(processId);
         }
 
         /// <summary>
@@ -332,112 +121,54 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Retrieves the security identifier (SID) of the user associated with the specified process.
-        /// </summary>
-        /// <remarks>This method opens the process with <c language="csharp">PROCESS_QUERY_LIMITED_INFORMATION</c> access
-        /// and queries the process token to retrieve the user SID. This is more reliable than using
-        /// <see cref="Process.SafeHandle"/> which may have been opened with broader access rights that
-        /// could fail on protected processes.</remarks>
-        /// <param name="process">The process for which to retrieve the SID. Must not be null.</param>
-        /// <returns>A <see cref="SecurityIdentifier"/> representing the user SID of the process owner.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is <see langword="null"/>.</exception>
-        public static SecurityIdentifier GetProcessSid(Process process)
-        {
-            ArgumentNullException.ThrowIfNull(process);
-            return GetProcessSid(process.Id);
-        }
-
-        /// <summary>
-        /// Retrieves the security identifier (SID) of the user associated with the specified process.
-        /// </summary>
-        /// <remarks>This method opens the process with <c language="csharp">PROCESS_QUERY_LIMITED_INFORMATION</c> access
-        /// and queries the process token to retrieve the user SID.</remarks>
-        /// <param name="processId">The identifier of the process for which to retrieve the SID. Must be a valid process ID.</param>
-        /// <returns>A <see cref="SecurityIdentifier"/> representing the user SID of the process owner.</returns>
-        public static SecurityIdentifier GetProcessSid(int processId)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
-            return GetProcessSid(hProcess);
-        }
-
-        /// <summary>
-        /// Retrieves the security identifier (SID) of the user associated with the specified process handle.
-        /// </summary>
-        /// <param name="hProcess">The handle to the process for which to retrieve the SID. Must not be null.</param>
-        /// <returns>A <see cref="SecurityIdentifier"/> representing the user SID of the process owner.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="hProcess"/> is <see langword="null"/>.</exception>
-        internal static SecurityIdentifier GetProcessSid(SafeProcessHandle hProcess)
-        {
-            _ = NativeMethods.OpenProcessToken(hProcess, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle hToken);
-            using (hToken)
-            {
-                return TokenUtilities.GetTokenSid(hToken);
-            }
-        }
-
-        /// <summary>
         /// Retrieves the command-line string used to start the process with the specified process ID.
         /// </summary>
-        /// <remarks>This method may require elevated permissions to access information about certain
-        /// processes. If the process has already exited or access is denied, the result may be null.</remarks>
-        /// <param name="process">The process whose command-line arguments are to be retrieved. Must not be null.</param>
-        /// <returns>A string containing the full command-line used to start the specified process, or null if the command-line
-        /// cannot be determined.</returns>
-        public static string GetProcessCommandLine(Process process)
-        {
-            ArgumentNullException.ThrowIfNull(process);
-            return GetProcessCommandLine(process.Id);
-        }
-
-        /// <summary>
-        /// Retrieves the command-line string used to start the process with the specified process ID.
-        /// </summary>
-        /// <remarks>This method may require elevated permissions to access information about certain
-        /// processes. If the process has already exited or access is denied, the result may be null.</remarks>
         /// <param name="processId">The unique identifier of the process whose command-line arguments are to be retrieved. Must refer to a
         /// currently running process.</param>
-        /// <returns>A string containing the full command-line used to start the specified process, or null if the command-line
-        /// cannot be determined.</returns>
-        public static string GetProcessCommandLine(int processId)
+        /// <returns>A string containing the full command-line used to start the specified process, or <see langword="null"/> if it has
+        /// none, or nothing but white space.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is zero.</exception>
+        /// <exception cref="ArgumentException">Thrown if no process has that identifier.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not query the process, or it has begun exiting.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the process has pointed its command line at an address that cannot be read from at all, such as one out of alignment.</exception>
+        /// <exception cref="Win32Exception">Thrown if the command line cannot be read for any other reason, as an isolated process's cannot.</exception>
+        public static string? GetProcessCommandLine(uint processId)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
+            ArgumentOutOfRangeException.ThrowIfZero(processId);
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId);
             return GetProcessCommandLine(hProcess);
         }
 
         /// <summary>
         /// Retrieves the full command-line string used to start the specified process.
         /// </summary>
-        /// <remarks>This method requires that the caller has sufficient permissions to query information
-        /// about the target process. If the process has already exited or access is denied, the returned string may be
-        /// empty.</remarks>
+        /// <remarks>The kernel's own processes have no command line, and a process can empty or blank its own.</remarks>
         /// <param name="hProcess">A SafeProcessHandle representing the handle to the process whose command-line arguments are to be retrieved.</param>
-        /// <returns>A string containing the complete command-line used to launch the specified process. Returns an empty string
-        /// if the command-line cannot be retrieved.</returns>
-        internal static string GetProcessCommandLine(SafeProcessHandle hProcess)
+        /// <returns>A string containing the complete command-line used to launch the specified process, or <see langword="null"/> if it
+        /// has none, or nothing but white space.</returns>
+        internal static string? GetProcessCommandLine(SafeProcessHandle hProcess)
         {
-            // Get the required length we need for the buffer.
-            _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessCommandLineInformation, ProcessInformation: null, out uint requiredLength);
+            try
+            {
+                // Get the required buffer size and allocate it.
+                _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessCommandLineInformation, ProcessInformation: null, out uint requiredLength);
+                Span<byte> buffer = stackalloc byte[(int)requiredLength];
 
-            // Allocate the buffer, then retrieve the actual command line string.
-            Span<byte> buffer = stackalloc byte[(int)requiredLength];
-            _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessCommandLineInformation, buffer, out _);
-            ref readonly UNICODE_STRING unicodeString = ref buffer.AsReadOnlyStructure<UNICODE_STRING>();
-            return unicodeString.ToManagedString();
-        }
-
-        /// <summary>
-        /// Retrieves the full file system path of the executable image for the specified process.
-        /// </summary>
-        /// <param name="process">The process for which to obtain the image file path. Must not be null.</param>
-        /// <returns>A string containing the full path to the process's executable image. Returns an empty string if the image
-        /// name cannot be determined.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="process"/> is null.</exception>
-        public static FileInfo GetProcessImageName(Process process)
-        {
-            ArgumentNullException.ThrowIfNull(process);
-            return GetProcessImageName((uint)process.Id);
+                // Return a managed string from the filled buffer.
+                _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessCommandLineInformation, buffer, out _);
+                ref readonly UNICODE_STRING unicodeString = ref buffer.AsReadOnlyStructure<UNICODE_STRING>();
+                return unicodeString.ToManagedString();
+            }
+            catch (Win32Exception ex) when (ex.InnerException is NtStatusException ntStatusException && ntStatusException.NtStatus == NTSTATUS.STATUS_NOT_FOUND)
+            {
+                // The kernel answers that there is none, whatever the buffer.
+                return null;
+            }
+            catch (FormatException)
+            {
+                // What ToManagedString() throws for nothing but white space.
+                return null;
+            }
         }
 
         /// <summary>
@@ -449,10 +180,10 @@ namespace PSADT.ProcessManagement
         /// <param name="processId">The unique identifier of the process whose image file name is to be retrieved. Must refer to a running
         /// process.</param>
         /// <returns>A string containing the full path to the executable file of the specified process.</returns>
-        public static FileInfo GetProcessImageName(int processId)
+        public static FileInfo GetProcessImageName(uint processId)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            return GetProcessImageName((uint)processId);
+            ArgumentOutOfRangeException.ThrowIfZero(processId);
+            return GetProcessImageName(processId, ntPathLookupTable: null);
         }
 
         /// <summary>
@@ -470,28 +201,7 @@ namespace PSADT.ProcessManagement
         /// the method used and system configuration.</returns>
         /// <exception cref="AggregateException">Thrown if all available methods for retrieving the process image name fail. The exception contains details
         /// of each failure encountered during the retrieval attempts.</exception>
-        internal static FileInfo GetProcessImageName(int processId, ReadOnlyDictionary<string, string>? ntPathLookupTable)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
-            return GetProcessImageName((uint)processId, ntPathLookupTable);
-        }
-
-        /// <summary>
-        /// Retrieves the full image file name of a process specified by its process identifier (PID), using multiple
-        /// fallback methods to maximize compatibility across Windows versions and process types.
-        /// </summary>
-        /// <remarks>This method attempts several approaches to obtain the process image name, including
-        /// kernel and user-mode APIs, to ensure compatibility with different Windows versions and process
-        /// architectures. The returned path may be in NT device format or DOS drive letter format, depending on which
-        /// method succeeds. Callers should be prepared to handle either format.</remarks>
-        /// <param name="processId">The identifier of the process whose image file name is to be retrieved.</param>
-        /// <param name="ntPathLookupTable">A read-only dictionary used to translate NT device paths to DOS drive letter paths, if applicable. Can be
-        /// empty if no translation is required.</param>
-        /// <returns>A string containing the full path to the process's executable image. The path format may vary depending on
-        /// the method used and system configuration.</returns>
-        /// <exception cref="AggregateException">Thrown if all available methods for retrieving the process image name fail. The exception contains details
-        /// of each failure encountered during the retrieval attempts.</exception>
-        internal static FileInfo GetProcessImageName(uint processId, ReadOnlyDictionary<string, string>? ntPathLookupTable = null)
+        internal static FileInfo GetProcessImageName(uint processId, ReadOnlyDictionary<string, string>? ntPathLookupTable)
         {
             // Get the process image name via a waterfall approach.
             ntPathLookupTable ??= FileSystemUtilities.MakeNtPathLookupTable();
@@ -545,7 +255,6 @@ namespace PSADT.ProcessManagement
         {
             // Get the process image name via the same waterfall the identifier overloads use once they have a handle.
             ArgumentException.ThrowIfNullOrInvalid(hProcess);
-            ntPathLookupTable ??= FileSystemUtilities.MakeNtPathLookupTable();
             try
             {
                 // QueryFullProcessImageName is the standard API for this purpose.
@@ -553,6 +262,8 @@ namespace PSADT.ProcessManagement
             }
             catch (Exception ex1)
             {
+                // Built here rather than up front, as the call above answers for everything bar the kernel's own processes.
+                ntPathLookupTable ??= FileSystemUtilities.MakeNtPathLookupTable();
                 try
                 {
                     // Unlike the above, this provides the path in NT device format.
@@ -734,20 +445,6 @@ namespace PSADT.ProcessManagement
             return !ntPathLookupTable.TryGetValue(ntDeviceName, out string? driveLetter)
                 ? throw new FormatException($"Unable to find drive letter for NT device [{ntDeviceName}], derived from NT path [{ntPath}].")
                 : ntPath.Replace(ntDeviceName, driveLetter, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>
-        /// Retrieves the access rights granted to a specified process handle.
-        /// </summary>
-        /// <param name="hProcess">A safe handle to the process whose access rights are to be retrieved. The handle must be valid and have
-        /// appropriate query permissions.</param>
-        /// <returns>A value of type PROCESS_ACCESS_RIGHTS that specifies the access rights granted to the process handle.</returns>
-        internal static PROCESS_ACCESS_RIGHTS GetProcessAccessRights(SafeProcessHandle hProcess)
-        {
-            Span<byte> buf = stackalloc byte[NativeMethods.ObjectInfoClassSizes[OBJECT_INFORMATION_CLASS.ObjectBasicInformation]];
-            _ = NativeMethods.NtQueryObject(hProcess, OBJECT_INFORMATION_CLASS.ObjectBasicInformation, buf, out _);
-            ref readonly PUBLIC_OBJECT_BASIC_INFORMATION pobi = ref buf.AsReadOnlyStructure<PUBLIC_OBJECT_BASIC_INFORMATION>();
-            return (PROCESS_ACCESS_RIGHTS)pobi.GrantedAccess;
         }
 
         /// <summary>

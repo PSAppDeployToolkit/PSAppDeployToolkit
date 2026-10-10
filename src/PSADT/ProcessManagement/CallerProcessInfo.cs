@@ -34,13 +34,13 @@ namespace PSADT.ProcessManagement
                 // Each parent can hold a handle to its process, so dispose of it once it's checked.
                 using (process)
                 {
-                    if (ProcessUtilities.HasProcessExited(process))
+                    if (process.HasExited)
                     {
                         return false;
                     }
                     try
                     {
-                        return ProcessVersionInfo.GetVersionInfo(process).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
+                        return ProcessVersionInfo.GetVersionInfo(process.Id).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
                     }
                     catch (NotSupportedException)
                     {

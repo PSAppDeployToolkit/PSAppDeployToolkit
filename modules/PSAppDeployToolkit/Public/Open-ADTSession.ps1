@@ -475,7 +475,7 @@ function Open-ADTSession
             $parentProcess = $null
             try
             {
-                if (($parentProcess = [PSADT.ProcessManagement.ProcessUtilities]::GetParentProcess()) -and [PSADT.ProcessManagement.CommandLineUtilities]::CommandLineToArgumentList([PSADT.ProcessManagement.ProcessUtilities]::GetProcessCommandLine($parentProcess)).Contains("/32"))
+                if (($parentProcess = [PSADT.ProcessManagement.ProcessUtilities]::GetParentProcess()) -and ($parentCommandLine = [PSADT.ProcessManagement.ProcessUtilities]::GetProcessCommandLine($parentProcess.Id)) -and [PSADT.ProcessManagement.CommandLineUtilities]::CommandLineToArgumentList($parentCommandLine).Contains("/32"))
                 {
                     $PSBoundParameters.Add('AllowWowProcess', ($AllowWowProcess = $true))
                 }

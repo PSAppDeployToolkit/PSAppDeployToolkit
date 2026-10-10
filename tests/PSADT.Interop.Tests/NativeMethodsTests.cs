@@ -22,6 +22,7 @@ using Windows.Win32.System.Registry;
 using Windows.Win32.System.Services;
 using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
+using Windows.Win32.System.WindowsProgramming;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 using Xunit;
@@ -48,22 +49,47 @@ namespace PSADT.Interop.Tests
         public static bool IsElevated { get; } = GetIsElevated();
 
         /// <summary>
-        /// Verifies that the current-process handle is the documented pseudo-handle, and that it reports
-        /// itself invalid because negative one is the invalid sentinel for the handle type it is wrapped
-        /// in. This is why the wrappers that accept it check for a closed handle rather than an invalid
-        /// one, and tightening one of those guards would break every caller passing this handle.
+        /// Verifies that the current process is given as a real handle rather than the pseudo-handle, which reports
+        /// itself invalid because negative one is the invalid sentinel for the handle type it is wrapped in. A real
+        /// handle is what lets every wrapper guard for validity rather than merely for a closed handle.
         /// </summary>
         [Fact]
-        public void GetCurrentProcess_IsThePseudoHandleAndReportsItselfInvalid()
+        public void GetCurrentProcess_IsARealHandleToThisProcess()
         {
             // Act
             using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
 
             // Assert
-            Assert.Equal(-1L, process.DangerousGetHandle().ToInt64());
-            Assert.True(process.IsInvalid);
+            Assert.NotEqual(-1L, process.DangerousGetHandle().ToInt64());
+            Assert.False(process.IsInvalid);
             Assert.False(process.IsClosed);
-            Assert.True(NativeMethods.GetProcessId(process) is not 0);
+            Assert.Equal(PInvoke.GetCurrentProcessId(), NativeMethods.GetProcessId(process));
+        }
+
+        /// <summary>
+        /// Verifies that the current process is given with every right even to a caller its own security descriptor refuses
+        /// them, as the client's lockdown refuses its user. Opening it by identifier is checked against that descriptor, and
+        /// duplicating the pseudo-handle is not.
+        /// </summary>
+        /// <remarks>The refusal is had without touching this process's descriptor, which every other test shares: the calls
+        /// are made while impersonating a low integrity copy of this process's token, which integrity alone stops opening
+        /// this process for much more than a limited query.</remarks>
+        [Fact]
+        public void GetCurrentProcess_GivesEveryRightToACallerItsOwnProcessRefuses()
+        {
+            // Arrange
+            using SafeAccessTokenHandle token = GetLowIntegrityImpersonationToken();
+
+            // Act: the refusal is confirmed first, so that the duplicate has something to get past
+            PROCESS_ACCESS_RIGHTS grantedAccess = WindowsIdentity.RunImpersonated(token, static () =>
+            {
+                _ = Assert.Throws<UnauthorizedAccessException>(static () => { using SafeProcessHandle refused = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, bInheritHandle: false, PInvoke.GetCurrentProcessId()); });
+                using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+                return GetGrantedAccess(process);
+            });
+
+            // Assert
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, grantedAccess);
         }
 
         /// <summary>
@@ -1118,6 +1144,55 @@ namespace PSADT.Interop.Tests
         private static string CreateScratchDirectory()
         {
             return Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid():N}")).FullName;
+        }
+
+        /// <summary>
+        /// Makes an impersonation token from this process's own, with its privileges disabled and a low integrity level.
+        /// </summary>
+        /// <remarks>Its holder is refused most rights to this process by integrity alone, with nothing about this process
+        /// changed. The privileges are disabled because SeDebugPrivilege would otherwise open the process regardless.</remarks>
+        /// <returns>The token, which the caller must dispose of.</returns>
+        private static SafeAccessTokenHandle GetLowIntegrityImpersonationToken()
+        {
+            const uint SE_GROUP_INTEGRITY = 0x00000020;
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
+            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle token);
+            try
+            {
+                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
+                SecurityIdentifier lowIntegrity = new("S-1-16-4096");
+                byte[] label = new byte[Unsafe.SizeOf<TOKEN_MANDATORY_LABEL>() + lowIntegrity.BinaryLength];
+                lowIntegrity.GetBinaryForm(label, Unsafe.SizeOf<TOKEN_MANDATORY_LABEL>());
+                unsafe
+                {
+                    // The label points at its identifier, which is laid out straight after it.
+                    fixed (byte* labelPtr = label)
+                    {
+                        ref TOKEN_MANDATORY_LABEL mandatoryLabel = ref Unsafe.As<byte, TOKEN_MANDATORY_LABEL>(ref label[0]);
+                        mandatoryLabel.Label.Sid = (PSID)(labelPtr + Unsafe.SizeOf<TOKEN_MANDATORY_LABEL>());
+                        mandatoryLabel.Label.Attributes = SE_GROUP_INTEGRITY;
+                        _ = NativeMethods.SetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenIntegrityLevel, label);
+                    }
+                }
+                return token;
+            }
+            catch
+            {
+                token.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Reads the rights a process handle was granted.
+        /// </summary>
+        /// <param name="process">The handle to read.</param>
+        /// <returns>The rights the handle carries.</returns>
+        private static PROCESS_ACCESS_RIGHTS GetGrantedAccess(SafeProcessHandle process)
+        {
+            Span<byte> buffer = stackalloc byte[NativeMethods.ObjectInfoClassSizes[OBJECT_INFORMATION_CLASS.ObjectBasicInformation]];
+            _ = NativeMethods.NtQueryObject(process, OBJECT_INFORMATION_CLASS.ObjectBasicInformation, buffer, out _);
+            return (PROCESS_ACCESS_RIGHTS)Unsafe.As<byte, PUBLIC_OBJECT_BASIC_INFORMATION>(ref buffer[0]).GrantedAccess;
         }
     }
 }

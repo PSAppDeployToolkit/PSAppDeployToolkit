@@ -244,7 +244,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
-            Assert.True(ProcessUtilities.HasProcessExited(handle.Process), $"Process {processId.ToString(CultureInfo.InvariantCulture)} was left running after being cancelled.");
+            Assert.True(handle.Process.WaitForExit(0), $"Process {processId.ToString(CultureInfo.InvariantCulture)} was left running after being cancelled.");
             Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end after being cancelled, so something it started outlived the cancellation.");
         }
 
@@ -388,7 +388,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                if (!ProcessUtilities.HasProcessExited(ping))
+                if (!ping.WaitForExit(0))
                 {
                     ping.Kill();
                 }
@@ -677,11 +677,17 @@ namespace PSADT.Tests.ProcessManagement
         /// <returns>The child, which the caller disposes.</returns>
         private static async Task<Process> FindChildAsync(int parentId, string name)
         {
+            static bool IsChildOf(Process candidate, int parentId)
+            {
+                using ValueProcess? parent = ProcessUtilities.GetParentProcess((uint)candidate.Id);
+                return parent?.Id == parentId;
+            }
+
             Stopwatch stopwatch = Stopwatch.StartNew();
             while (true)
             {
                 Process[] candidates = Process.GetProcessesByName(name);
-                Process? child = Array.Find(candidates, candidate => ProcessUtilities.GetParentProcessId(candidate.Id) == parentId);
+                Process? child = Array.Find(candidates, candidate => IsChildOf(candidate, parentId));
                 foreach (Process candidate in candidates.Where(candidate => candidate != child))
                 {
                     using (candidate)

@@ -943,7 +943,7 @@ namespace PSADT.ClientServer
         /// Gets a value indicating whether the process is currently running.
         /// </summary>
         /// <remarks>The task is checked first, as the process may be disposed along with the client's result once it completes.</remarks>
-        public bool IsRunning => _clientProcess is { Task.IsCompleted: false } clientProcess && !ProcessUtilities.HasProcessExited(clientProcess.Process);
+        public bool IsRunning => _clientProcess is { Task.IsCompleted: false } clientProcess && !clientProcess.Process.HasExited;
 
         /// <summary>
         /// Represents the sentinel character used to indicate a successful operation or status.

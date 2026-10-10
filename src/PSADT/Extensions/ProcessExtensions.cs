@@ -17,7 +17,7 @@ internal static class ProcessExtensions
     /// <summary>
     /// Retrieves the full file system path of the executable associated with the specified process.
     /// </summary>
-    /// <remarks>This method asks <see cref="ProcessUtilities.GetProcessImageName(int, ReadOnlyDictionary{string, string})"/>
+    /// <remarks>This method asks <see cref="ProcessUtilities.GetProcessImageName(uint, ReadOnlyDictionary{string, string})"/>
     /// first, which translates the native image path through the provided NT path lookup table, and falls back to the
     /// process's main module only if every method that tries fails.</remarks>
     /// <param name="process">The process for which to obtain the executable file path. Must not be null.</param>
@@ -33,7 +33,7 @@ internal static class ProcessExtensions
         int processId = process.Id;
         try
         {
-            return ProcessUtilities.GetProcessImageName(processId, ntPathLookupTable);
+            return ProcessUtilities.GetProcessImageName((uint)processId, ntPathLookupTable);
         }
         catch (AggregateException ex1)
         {

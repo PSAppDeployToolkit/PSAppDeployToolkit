@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
-using PSADT.ProcessManagement;
 using Xunit;
 
 namespace PSADT.Tests.TestHelpers
@@ -101,7 +100,7 @@ namespace PSADT.Tests.TestHelpers
         {
             try
             {
-                if (!ProcessUtilities.HasProcessExited(process))
+                if (!process.WaitForExit(0))
                 {
                     process.Kill();
                 }
