@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using PSADT.Collections;
 
 namespace PSADT.ProcessManagement
 {
@@ -132,9 +133,11 @@ namespace PSADT.ProcessManagement
         /// </summary>
         private ProcessSnapshot GetLiveProcessSnapshot()
         {
-            IReadOnlyList<RunningProcessInfo> runningProcesses = RunningProcessInfo.Get(_processDefinitions);
-            IReadOnlyList<ProcessToClose> processesToClose = GetProcessesToClose(runningProcesses);
-            return new(runningProcesses, processesToClose, [.. processesToClose.Select(static p => p.Description)]);
+            // Only the values taken from them are kept. The processes themselves are let go here, so that a
+            // snapshot sitting between polls holds no handle, and no process identifier stays pinned by one.
+            using DisposableList<RunningProcessInfo>? runningProcesses = RunningProcessInfo.Get(_processDefinitions);
+            IReadOnlyList<ProcessToClose> processesToClose = runningProcesses is not null ? GetProcessesToClose(runningProcesses) : [];
+            return new(processesToClose, [.. processesToClose.Select(static p => p.Description)]);
         }
 
         /// <summary>
@@ -152,15 +155,23 @@ namespace PSADT.ProcessManagement
         internal bool IsRunning => _pollingTask is not null;
 
         /// <summary>
-        /// Event that is raised when the list of running processes changes.
+        /// Takes a fresh look at what is running and hands it to the caller to own.
         /// </summary>
-        internal IReadOnlyList<RunningProcessInfo> RunningProcesses
+        /// <remarks>
+        /// Each result holds an open handle to the process it describes, so one is read rather than borrowed from the
+        /// polled snapshot: that snapshot is replaced on every poll, and a caller still working through the previous
+        /// one would be acting on processes this service no longer answers for.
+        /// <para>
+        /// Anything that only needs to know what is running, rather than to act on it, should read
+        /// <see cref="ProcessesToClose"/> instead. Those are values holding no handle, so they cost nothing to keep
+        /// and go stale harmlessly.
+        /// </para>
+        /// </remarks>
+        /// <returns>The running processes, which the caller must dispose of, or <see langword="null"/> if none are running.</returns>
+        internal DisposableList<RunningProcessInfo>? GetRunningProcesses()
         {
-            get
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                return IsRunning && Volatile.Read(ref _processSnapshot) is ProcessSnapshot snapshot ? snapshot.RunningProcesses : RunningProcessInfo.Get(_processDefinitions);
-            }
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return RunningProcessInfo.Get(_processDefinitions);
         }
 
         /// <summary>
@@ -171,7 +182,12 @@ namespace PSADT.ProcessManagement
             get
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                return IsRunning && Volatile.Read(ref _processSnapshot) is ProcessSnapshot snapshot ? snapshot.ProcessesToClose : GetProcessesToClose(RunningProcessInfo.Get(_processDefinitions));
+                if (IsRunning && Volatile.Read(ref _processSnapshot) is ProcessSnapshot snapshot)
+                {
+                    return snapshot.ProcessesToClose;
+                }
+                using DisposableList<RunningProcessInfo>? runningProcesses = RunningProcessInfo.Get(_processDefinitions);
+                return runningProcesses is not null ? GetProcessesToClose(runningProcesses) : [];
             }
         }
 
@@ -211,18 +227,14 @@ namespace PSADT.ProcessManagement
         private readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(1);
 
         /// <summary>
-        /// Represents a coherent snapshot of the running processes and processes to close.
+        /// Represents a coherent snapshot of the processes to close.
         /// </summary>
-        /// <param name="runningProcesses">The running processes in the snapshot.</param>
+        /// <remarks>Holds only what was read from the processes, never the processes themselves, so that a snapshot
+        /// kept between polls holds no handle open and pins no process identifier.</remarks>
         /// <param name="processesToClose">The processes to close in the snapshot.</param>
         /// <param name="processDescriptions">The process descriptions used to detect changes.</param>
-        private sealed class ProcessSnapshot(IReadOnlyList<RunningProcessInfo> runningProcesses, IReadOnlyList<ProcessToClose> processesToClose, IReadOnlyList<string> processDescriptions)
+        private sealed class ProcessSnapshot(IReadOnlyList<ProcessToClose> processesToClose, IReadOnlyList<string> processDescriptions)
         {
-            /// <summary>
-            /// Gets the running processes in the snapshot.
-            /// </summary>
-            internal IReadOnlyList<RunningProcessInfo> RunningProcesses { get; } = runningProcesses;
-
             /// <summary>
             /// Gets the processes to close in the snapshot.
             /// </summary>

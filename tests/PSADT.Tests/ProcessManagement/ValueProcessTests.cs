@@ -1,7 +1,11 @@
 ﻿using System;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
+using Microsoft.Win32.SafeHandles;
 using PSADT.ProcessManagement;
+using PSADT.Tests.TestHelpers;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -26,7 +30,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
 
             // Assert
             Assert.Equal(current.Id, opened.Id);
@@ -46,7 +50,7 @@ namespace PSADT.Tests.ProcessManagement
             try
             {
                 // Act
-                using (ValueProcess opened = ValueProcess.OpenToEnd(child.Id))
+                using (ValueProcess opened = ValueProcess.OpenToEnd((uint)child.Id))
                 {
                     opened.Kill();
                 }
@@ -74,22 +78,174 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
 
             // Act & Assert
-            using ValueProcess opened = ValueProcess.OpenToWait(child.Id);
+            using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
             Assert.True(opened.WaitForExit(30000), "The wait did not complete.");
         }
 
         /// <summary>
-        /// Verifies that an identifier no process can have is refused rather than opened.
+        /// Verifies that an identifier of zero is refused before anything is opened, since no process has it.
         /// </summary>
-        /// <param name="processId">The identifier to refuse.</param>
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        public void Open_RefusesAnIdentifierNoProcessCanHave(int processId)
+        [Fact]
+        public void Open_RefusesAnIdentifierOfZero()
         {
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ValueProcess.Open(processId));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ValueProcess.OpenToWait(processId));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ValueProcess.OpenToEnd(processId));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.Open(0));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.OpenToWait(0));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ValueProcess.OpenToEnd(0));
+        }
+
+        /// <summary>
+        /// Verifies that an identifier no process holds is refused rather than opened.
+        /// </summary>
+        /// <remarks>Nothing but zero is checked before the call. Windows refuses the rest, and the refusal
+        /// reaches the caller as an <see cref="ArgumentException"/> from all three openings alike.</remarks>
+        [Fact]
+        public void Open_RefusesAnIdentifierNoProcessCanHave()
+        {
+            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.Open(uint.MaxValue));
+            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.OpenToWait(uint.MaxValue));
+            _ = Assert.Throws<ArgumentException>(static () => ValueProcess.OpenToEnd(uint.MaxValue));
+        }
+
+        /// <summary>
+        /// Verifies that opening the process a snapshot entry describes yields that process, carrying the
+        /// identifier and start time the entry recorded.
+        /// </summary>
+        [Fact]
+        public void OpenToEnd_YieldsTheProcessTheSnapshotDescribes()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+
+            // Act
+            using ValueProcess opened = ValueProcess.OpenToEnd(entry);
+
+            // Assert
+            Assert.Equal((int)subject.Id, opened.Id);
+            Assert.Equal(entry.CreationTime, opened.StartTime);
+        }
+
+        /// <summary>
+        /// Verifies that a snapshot entry whose identifier Windows has since given to another process is refused,
+        /// rather than opening whichever process holds that identifier by the time the open happens.
+        /// </summary>
+        /// <remarks>
+        /// This is what the creation time recorded beside the identifier is for, and the whole reason the snapshot
+        /// carries one. An identifier alone cannot tell a process from its successor, and the window between the
+        /// snapshot being taken and being acted on is exactly where that matters.
+        /// </remarks>
+        [Fact]
+        public void OpenToEnd_RefusesASnapshotEntryWhoseIdentifierWasReused()
+        {
+            // Arrange: a running process, as the snapshot describes it
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+
+            // The process exits, and one started afterwards is given the identifier the entry names
+            subject.Dispose();
+            using SuspendedProcess? reuser = SuspendedProcess.StartWithId(entry.ProcessId, TimeSpan.FromMinutes(2));
+            Assert.SkipWhen(reuser is null, "Windows did not give the exited process's identifier to another process in time.");
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => ValueProcess.OpenToEnd(entry));
+        }
+
+        /// <summary>
+        /// Verifies that the path reported is the image the process is running.
+        /// </summary>
+        [Fact]
+        public void GetFilePath_NamesTheProcessImage()
+        {
+            // Arrange
+            string expected = Path.Join(Environment.SystemDirectory, "PING.EXE");
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            try
+            {
+                using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+
+                // Act & Assert
+                Assert.Equal(expected, opened.GetFilePath().FullName, ignoreCase: true);
+            }
+            finally
+            {
+                child.Kill();
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not asked for its path, since every way of answering reads it
+        /// through the handle.
+        /// </summary>
+        [Fact]
+        public void GetFilePath_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.OpenToWait((uint)current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => opened.GetFilePath());
+        }
+
+        /// <summary>
+        /// Verifies that a process that has gone is not asked for its path, rather than reporting one for a
+        /// process that is no longer there.
+        /// </summary>
+        [Fact]
+        public void GetFilePath_RefusesAProcessThatHasGone()
+        {
+            // Arrange
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+            Assert.True(opened.WaitForExit(30000), "The process did not end.");
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.GetFilePath());
+        }
+
+        /// <summary>
+        /// Verifies that the command line reported is the one the process was started with.
+        /// </summary>
+        [Fact]
+        public void GetCommandLine_ReportsTheCommandLineTheProcessWasStartedWith()
+        {
+            // Arrange
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            try
+            {
+                using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+
+                // Act & Assert
+                Assert.Contains("-n 120 127.0.0.1", opened.GetCommandLine(), StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                child.Kill();
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not asked for its command line, which is read out of its memory
+        /// through the handle.
+        /// </summary>
+        [Fact]
+        public void GetCommandLine_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.OpenToWait((uint)current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(opened.GetCommandLine);
         }
 
         /// <summary>
@@ -101,7 +257,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
             using Process unassociated = new();
 
             // Act & Assert
@@ -121,7 +277,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
             try
             {
-                using ValueProcess opened = ValueProcess.Open(current.Id);
+                using ValueProcess opened = ValueProcess.Open((uint)current.Id);
 
                 // Act & Assert
                 Assert.False(opened.IsSameProcess(child));
@@ -144,8 +300,8 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act: two separate openings of the same process
-            using ValueProcess first = ValueProcess.Open(current.Id);
-            using ValueProcess second = ValueProcess.Open(current.Id);
+            using ValueProcess first = ValueProcess.Open((uint)current.Id);
+            using ValueProcess second = ValueProcess.Open((uint)current.Id);
 
             // Assert: separate objects, separate handles, same process
             Assert.NotSame(first, second);
@@ -162,21 +318,21 @@ namespace PSADT.Tests.ProcessManagement
         /// This is why what the process is gets read and kept when it is opened rather than asked of the base class
         /// on demand. Everything the base class answers comes from the handle, and it stops answering once that has
         /// been closed, so an equality built on it would throw for anything a hashed container happened to still be
-        /// holding. The assertion on the identifier below is there to show that is not hypothetical.
+        /// holding. The assertion on the name below is there to show that is not hypothetical.
         /// </remarks>
         [Fact]
         public void Equality_SurvivesDisposal()
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess first = ValueProcess.Open(current.Id);
-            ValueProcess second = ValueProcess.Open(current.Id);
+            using ValueProcess first = ValueProcess.Open((uint)current.Id);
+            ValueProcess second = ValueProcess.Open((uint)current.Id);
 
             // Act
             second.Dispose();
 
             // Assert: the base class has stopped answering, and the comparison has not
-            _ = Assert.Throws<InvalidOperationException>(() => _ = second.Id);
+            _ = Assert.Throws<InvalidOperationException>(() => _ = second.ProcessName);
             Assert.Equal(first, second);
             Assert.Equal(first.GetHashCode(), second.GetHashCode());
         }
@@ -194,8 +350,8 @@ namespace PSADT.Tests.ProcessManagement
             try
             {
                 // Act
-                using ValueProcess host = ValueProcess.Open(current.Id);
-                using ValueProcess other = ValueProcess.Open(child.Id);
+                using ValueProcess host = ValueProcess.Open((uint)current.Id);
+                using ValueProcess other = ValueProcess.Open((uint)child.Id);
 
                 // Assert
                 Assert.NotEqual(host, other);
@@ -217,7 +373,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
 
             // Act & Assert
             Assert.False(opened.Equals(other: null));
@@ -235,7 +391,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
 
             // Act & Assert
             Assert.True(opened.IsSameProcess(current));
@@ -252,7 +408,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
 
             // Act & Assert: this way round yes, that way round no
             Assert.True(opened.Equals(current));
@@ -271,14 +427,15 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            ValueProcess opened = ValueProcess.Open(current.Id);
-            Assert.False(opened.SafeHandle.IsClosed);
+            ValueProcess opened = ValueProcess.Open((uint)current.Id);
+            SafeProcessHandle handle = opened.SafeHandle;
+            Assert.False(handle.IsClosed);
 
             // Act
             opened.Dispose();
 
             // Assert
-            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.Id);
+            Assert.True(handle.IsClosed);
         }
 
         /// <summary>
@@ -289,13 +446,81 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.Open(current.Id);
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
 
             // Act & Assert
             Assert.True(opened == current);
             Assert.True(current == opened);
             Assert.False(opened != current);
             Assert.False(current != opened);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened only to be queried refuses to say whether it has exited, since answering
+        /// means waiting on it and it was not opened with the right to do that.
+        /// </summary>
+        [Fact]
+        public void HasExited_RefusesAProcessNotOpenedToWaitOn()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened to be waited on answers for its state both while it runs and once it has gone.
+        /// </summary>
+        [Fact]
+        public void HasExited_FollowsTheProcessFromRunningToGone()
+        {
+            // Arrange
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.OpenToWait((uint)child.Id);
+
+            // Act & Assert
+            Assert.False(opened.HasExited);
+            child.Kill();
+            Assert.True(opened.WaitForExit(30000), "The process did not end.");
+            Assert.True(opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not asked whether it has exited, since the handle that would
+        /// answer has been closed.
+        /// </summary>
+        [Fact]
+        public void HasExited_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.OpenToWait((uint)current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that the start time kept is the one the framework reports for the same process, since that is
+        /// what a caller holds an entry up against to tell that it opened the process it meant to.
+        /// </summary>
+        [Fact]
+        public void StartTime_MatchesWhatTheFrameworkReports()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            using ValueProcess opened = ValueProcess.Open((uint)current.Id);
+
+            // Assert
+            Assert.Equal(current.StartTime, opened.StartTime);
         }
     }
 }

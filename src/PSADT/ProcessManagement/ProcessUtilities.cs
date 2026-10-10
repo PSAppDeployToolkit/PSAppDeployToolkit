@@ -122,11 +122,11 @@ namespace PSADT.ProcessManagement
             }
 
             // Walk up from this process, stopping at a parent that can't be opened, was seen already, or started after its child.
-            uint parentProcessId = GetParentProcessId(hProcess); long childCreationTime = GetCreationTime(hProcess);
+            uint parentProcessId = GetParentProcessId(hProcess); DateTime childCreationTime = GetCreationTime(hProcess);
             HashSet<uint> processIds = [NativeMethods.GetProcessId(hProcess)];
             while (processIds.Add(parentProcessId))
             {
-                Process parentProcess; long creationTime;
+                Process parentProcess; DateTime creationTime;
                 SafeProcessHandle? hParent = null;
                 uint nextParentProcessId;
                 try
@@ -225,10 +225,10 @@ namespace PSADT.ProcessManagement
         /// since Windows hands an identifier back out once the process holding it has gone.</remarks>
         /// <param name="hProcess">A handle to the process, opened for at least a limited query.</param>
         /// <returns>The process's creation time, as a file time.</returns>
-        internal static long GetCreationTime(SafeProcessHandle hProcess)
+        internal static DateTime GetCreationTime(SafeProcessHandle hProcess)
         {
             _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
-            return creationTime.ToLong();
+            return creationTime.ToDateTime();
         }
 
         /// <summary>
@@ -315,6 +315,23 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Determines whether this caller can enumerate the modules of the process behind the specified handle.
+        /// </summary>
+        /// <remarks>A 32-bit caller can only enumerate the modules of a process sharing its architecture. Asking
+        /// first lets a caller skip the attempt rather than having to field the refusal as an exception.</remarks>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
+        /// <returns><see langword="true"/> if this caller can enumerate the process's modules; otherwise, <see langword="false"/>.</returns>
+        internal static bool CanEnumerateProcessModules(SafeProcessHandle hProcess)
+        {
+            if (Environment.Is64BitProcess)
+            {
+                return true;
+            }
+            _ = NativeMethods.IsWow64Process2(hProcess, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE processMachine, out _);
+            return processMachine == CallerProcessInfo.Wow64Machine;
+        }
+
+        /// <summary>
         /// Retrieves the security identifier (SID) of the user associated with the specified process.
         /// </summary>
         /// <remarks>This method opens the process with <c language="csharp">PROCESS_QUERY_LIMITED_INFORMATION</c> access
@@ -341,6 +358,17 @@ namespace PSADT.ProcessManagement
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
             using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)processId);
+            return GetProcessSid(hProcess);
+        }
+
+        /// <summary>
+        /// Retrieves the security identifier (SID) of the user associated with the specified process handle.
+        /// </summary>
+        /// <param name="hProcess">The handle to the process for which to retrieve the SID. Must not be null.</param>
+        /// <returns>A <see cref="SecurityIdentifier"/> representing the user SID of the process owner.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="hProcess"/> is <see langword="null"/>.</exception>
+        internal static SecurityIdentifier GetProcessSid(SafeProcessHandle hProcess)
+        {
             _ = NativeMethods.OpenProcessToken(hProcess, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle hToken);
             using (hToken)
             {
@@ -494,7 +522,7 @@ namespace PSADT.ProcessManagement
                     }
                     catch (AggregateException ex3)
                     {
-                        throw new AggregateException($"Failed to retrieve the process image name for process ID [{processId}] via all available methods.", (IEnumerable<Exception>)[ex1, .. ex3.InnerExceptions]);
+                        throw new AggregateException($"Failed to retrieve the process image name for process ID [{processId}] via all available methods.", (IList<Exception>)[ex1, .. ex3.InnerExceptions]);
                     }
                 }
                 throw;
@@ -516,7 +544,7 @@ namespace PSADT.ProcessManagement
         internal static FileInfo GetProcessImageName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string>? ntPathLookupTable = null)
         {
             // Get the process image name via the same waterfall the identifier overloads use once they have a handle.
-            ArgumentNullException.ThrowIfNull(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
             ntPathLookupTable ??= FileSystemUtilities.MakeNtPathLookupTable();
             try
             {
@@ -569,7 +597,7 @@ namespace PSADT.ProcessManagement
         /// <param name="ntPathLookupTable">A read-only dictionary used to translate NT device paths to Win32 file system paths.</param>
         /// <returns>The Win32-formatted image file path of the specified process.</returns>
         /// <exception cref="FormatException">Thrown if the retrieved image name does not start with "\Device\", indicating an invalid NT path.</exception>
-        private static FileInfo QuerySystemProcessIdInformationImageName(uint processId, ReadOnlyDictionary<string, string> ntPathLookupTable)
+        internal static FileInfo QuerySystemProcessIdInformationImageName(uint processId, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
             // Query into the most a UNICODE_STRING can hold, so any name fits without the sizing call WOW64 can't answer.
             const int imageNameLength = ushort.MaxValue / sizeof(char);

@@ -9,103 +9,79 @@ using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using PSADT.Collections;
 using PSADT.FileSystem;
-using PSADT.Interop;
-using PSADT.Security;
 
 namespace PSADT.ProcessManagement
 {
     /// <summary>
     /// Represents a running process.
     /// </summary>
-    public sealed record class RunningProcessInfo
+    public sealed record class RunningProcessInfo : IDisposable
     {
         /// <summary>
         /// Retrieves a list of running processes that match the specified process definitions.
         /// </summary>
         /// <remarks>This method identifies running processes by comparing their names and command-line arguments against the provided process definitions. If a process definition includes a filter, only processes that satisfy the filter are included in the result. Processes that cannot be accessed due to insufficient privileges are skipped.</remarks>
         /// <param name="processDefinitions">An array of <see cref="ProcessDefinition"/> objects that define the processes to search for. Each definition specifies the name, optional description, and an optional filter to match processes.</param>
-        /// <returns>A read-only list of <see cref="RunningProcessInfo"/> objects representing the processes that match the given definitions. The list is ordered by the description of the running processes.</returns>
+        /// <returns>A read-only list of <see cref="RunningProcessInfo"/> objects representing the processes that match the given definitions, or <see langword="null"/> if none do. The list is ordered by the description of the running processes. Each one holds an open handle and is the caller's to dispose of.</returns>
+        /// <exception cref="ArgumentException">Thrown when the <paramref name="processDefinitions"/> parameter is null or empty.</exception>
+        /// <exception cref="InvalidProgramException">Thrown when an invalid program state is encountered.</exception>
         [SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
-        public static IReadOnlyList<RunningProcessInfo> Get(IReadOnlyList<ProcessDefinition> processDefinitions)
+        public static DisposableList<RunningProcessInfo>? Get(IReadOnlyList<ProcessDefinition> processDefinitions)
         {
-            // Set up some caches for performance.
-            ArgumentNullException.ThrowIfNull(processDefinitions);
-            ArgumentOutOfRangeException.ThrowIfZero(processDefinitions.Count, nameof(processDefinitions));
-            ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
-            Dictionary<Process, string> processFilePathMap = []; Dictionary<Process, string[]> processArgvMap = [];
+            // Make sure the caller passed in at least one process definition.
+            if (!(processDefinitions?.Count > 0))
+            {
+                throw new ArgumentException("The processDefinitions parameter must contain at least one ProcessDefinition.", nameof(processDefinitions));
+            }
 
             // Inline lambda to get the file path from the given process.
-            static string? GetProcessFilePath(Process process, Dictionary<Process, string> processFilePathMap, ReadOnlyDictionary<string, string> ntPathLookupTable)
+            static string? GetProcessFilePath(ValueProcess valueProcess, Dictionary<ValueProcess, string> processFilePathMap, ReadOnlyDictionary<string, string> ntPathLookupTable)
             {
                 // Get the file path from the cache if we have it.
-                if (processFilePathMap.TryGetValue(process, out string? filePath))
+                if (processFilePathMap.TryGetValue(valueProcess, out string? filePath))
                 {
                     return filePath;
                 }
 
                 // Get the file path for the process.
-                if (ProcessUtilities.HasProcessExited(process))
-                {
-                    return null;
-                }
                 try
                 {
-                    filePath = process.GetFilePath(ntPathLookupTable).FullName;
+                    filePath = valueProcess.GetFilePath(ntPathLookupTable).FullName;
                 }
-                catch (Exception ex)
+                catch (InvalidOperationException) when (valueProcess.HasExited)
                 {
-                    if (!ProcessUtilities.HasProcessExited(process))
-                    {
-                        ExceptionDispatchInfo.Capture(ex).Throw();
-                    }
                     return null;
-                    throw;
                 }
 
                 // Cache and return the file path.
-                processFilePathMap.Add(process, filePath);
+                processFilePathMap.Add(valueProcess, filePath);
                 return filePath;
             }
 
             // Inline lambda to get the command line from the given process.
-            static string[] GetProcessArgv(Process process, Dictionary<Process, string> processFilePathMap, Dictionary<Process, string[]> processArgvMap, ReadOnlyDictionary<string, string> ntPathLookupTable)
+            static string[]? GetProcessArgv(ValueProcess valueProcess, string processName, string filePath, Dictionary<ValueProcess, string[]> processArgvMap)
             {
                 // Get the command line from the cache if we have it.
-                if (processArgvMap.TryGetValue(process, out string[]? argv))
+                if (processArgvMap.TryGetValue(valueProcess, out string[]? argv))
                 {
                     return argv;
                 }
 
-                // Get the command line for the process. Failing that, just get the image path.
-                string? commandLine;
-                if (ProcessUtilities.HasProcessExited(process))
-                {
-                    return [];
-                }
+                // Get the command line for the process.
+                string commandLine;
                 try
                 {
-                    commandLine = ProcessUtilities.GetProcessCommandLine(process);
+                    commandLine = valueProcess.GetCommandLine();
                 }
-                catch (Exception ex) when (ex.Message is not null)
+                catch (InvalidOperationException) when (valueProcess.HasExited)
                 {
-                    commandLine = null;
+                    return null;
                 }
 
                 // Convert the command line into an argument array.
-                if (commandLine is not null)
+                if ((argv = [.. CommandLineUtilities.CommandLineToArgumentList(commandLine)]).Length > 0)
                 {
-                    argv = [.. CommandLineUtilities.CommandLineToArgumentList(commandLine)];
-                }
-
-                // If we couldn't get the command line or the file path is malformed, try and get the process's image name.
-                string? filePath = GetProcessFilePath(process, processFilePathMap, ntPathLookupTable);
-                if (filePath is null)
-                {
-                    return [];
-                }
-                if (argv?.Length > 0)
-                {
-                    if (!argv[0].Contains(process.ProcessName, StringComparison.OrdinalIgnoreCase) && !argv[0].EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    if (!argv[0].Contains(processName, StringComparison.OrdinalIgnoreCase) && !argv[0].EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
                         argv = [filePath, .. argv];
                     }
@@ -120,113 +96,133 @@ namespace PSADT.ProcessManagement
                 }
 
                 // Cache and return the command line.
-                processArgvMap.Add(process, argv);
+                processArgvMap.Add(valueProcess, argv);
                 return argv;
             }
 
             // Inline lambda to get the description from the given process's version resource.
-            static string? GetProcessDescription(Process process, string filePath)
+            static string GetProcessDescription(ProcessDefinition processDefinition, ValueProcess valueProcess, string processName, string filePath, bool canUseProcessVersionInfo)
             {
-                // A 32-bit caller cannot read the version resource of a process with a different architecture.
+                // The caller's data overrides all. Failing that, try to read the data from the process, then file, falling back to the process name if need be to match 3.x semantics.
+                return processDefinition.Description is string definitionDescription
+                    ? string.IsNullOrWhiteSpace(definitionDescription)
+                        ? throw new ArgumentException("The description in the ProcessDefinition cannot be null or whitespace.", nameof(processDefinition))
+                        : definitionDescription
+                    : canUseProcessVersionInfo && !valueProcess.HasExited && ProcessUtilities.CanEnumerateProcessModules(valueProcess.SafeHandle) && ProcessVersionInfo.GetVersionInfo(valueProcess, filePath).FileDescription is string processVersionDescription
+                    ? string.IsNullOrWhiteSpace(processVersionDescription)
+                        ? throw new InvalidProgramException("The process description retrieved from the version resource cannot be null or whitespace.")
+                        : processVersionDescription
+                    : File.Exists(filePath) && FileVersionInfo.GetVersionInfo(filePath).FileDescription is string fileVersionDescription && !string.IsNullOrWhiteSpace(fileVersionDescription)
+                    ? fileVersionDescription
+                    : processName;
+            }
+
+            // Inline lambda to return a RunningProcessInfo for a given process if it matches the definition, or null if it doesn't.
+            static RunningProcessInfo? GetMatchingProcess(SystemProcessInformation systemProcess, ProcessDefinition processDefinition, bool nameIsFullyQualifiedPath, bool canUseProcessVersionInfo, ReadOnlyDictionary<string, string> ntPathLookupTable, Dictionary<ValueProcess, string> processFilePathMap, Dictionary<ValueProcess, string[]> processArgvMap)
+            {
+                // Nothing to add where the process refuses this caller, or where it has gone since the snapshot.
+                ValueProcess? valueProcess;
                 try
                 {
-                    return ProcessVersionInfo.GetVersionInfo(process, filePath).FileDescription;
+                    valueProcess = ValueProcess.OpenToEnd(systemProcess);
                 }
-                catch (NotSupportedException)
+                catch (UnauthorizedAccessException)
                 {
                     return null;
                 }
-            }
-
-            // Pre-cache running processes and start looping through to find matches.
-            Process[] allProcesses = [.. Process.GetProcesses().Where(p => p.Id > 0 && processDefinitions.Any(pd => pd.ProcessNameIsMatch(p.ProcessName)))]; List<RunningProcessInfo> runningProcesses = [];
-            foreach (ProcessDefinition processDefinition in processDefinitions)
-            {
-                // Loop through each process and check if it matches the definition.
-                bool nameIsFullyQualifiedPath = processDefinition.NameIsFullyQualifiedPath();
-                foreach (Process process in allProcesses)
+                catch (ArgumentException)
                 {
-                    // Skip this process if it doesn't match the name.
-                    if (!processDefinition.ProcessNameIsMatch(process.ProcessName))
+                    return null;
+                }
+                try
+                {
+                    // Nothing to add either where this is not our process, or where its path or command line cannot be read.
+                    if (GetProcessFilePath(valueProcess, processFilePathMap, ntPathLookupTable) is not string filePath || (nameIsFullyQualifiedPath && !processDefinition.IsNameMatch(filePath)) || GetProcessArgv(valueProcess, systemProcess.ProcessName, filePath, processArgvMap) is not string[] argv)
                     {
-                        continue;
+                        return null;
                     }
 
-                    // Skip this process if it's not running anymore.
-                    if (ProcessUtilities.HasProcessExited(process))
-                    {
-                        continue;
-                    }
-
-                    // Only throw if the ProcessDefinition's name doesn't contain a wildcard character.
-                    try
-                    {
-                        // Continue if this isn't our process or it's ended since we cached it.
-                        if (nameIsFullyQualifiedPath && (GetProcessFilePath(process, processFilePathMap, ntPathLookupTable) is not string filePath || !processDefinition.IsNameMatch(filePath)))
-                        {
-                            continue;
-                        }
-
-                        // Try to get the command line. If we can't, skip this process.
-                        string[] argv;
-                        try
-                        {
-                            if (ProcessUtilities.HasProcessExited(process))
-                            {
-                                continue;
-                            }
-                            argv = GetProcessArgv(process, processFilePathMap, processArgvMap, ntPathLookupTable);
-                        }
-                        catch (ArgumentException)
-                        {
-                            continue;
-                        }
-
-                        // If we couldn't get the command line, skip this process.
-                        if (argv.Length is 0)
-                        {
-                            continue;
-                        }
-
-                        // Calculate a description for the running application.
-                        string description = processDefinition.Description is string defDescription && !string.IsNullOrWhiteSpace(defDescription)
-                            ? defDescription
-                            : File.Exists(argv[0]) && FileVersionInfo.GetVersionInfo(argv[0]).FileDescription is string fileDescription && !string.IsNullOrWhiteSpace(fileDescription)
-                            ? fileDescription
-                            : PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeDebugPrivilege) && !ProcessUtilities.HasProcessExited(process) && GetProcessDescription(process, argv[0]) is string procDescription && !string.IsNullOrWhiteSpace(procDescription)
-                            ? procDescription
-                            : process.ProcessName;
-
-                        // Grab the process owner if we can.
-                        SecurityIdentifier? sid = null;
-                        if (!ProcessUtilities.HasProcessExited(process))
-                        {
-                            try
-                            {
-                                sid = ProcessUtilities.GetProcessSid(process);
-                            }
-                            catch (Exception ex) when (ex.Message is not null)
-                            {
-                                sid = null;
-                            }
-                        }
-
-                        // Store the process information.
-                        if (!ProcessUtilities.HasProcessExited(process))
-                        {
-                            runningProcesses.Add(new(process, description, argv[0], argv.Skip(1), sid));
-                        }
-                    }
-                    catch when (processDefinition.Name.Contains('*', StringComparison.Ordinal))
-                    {
-                        continue;
-                        throw;
-                    }
+                    // The process is this method's to close until the record is built around it: nulling it out is the handover.
+                    RunningProcessInfo rpi = new(valueProcess, GetProcessDescription(processDefinition, valueProcess, systemProcess.ProcessName, argv[0], canUseProcessVersionInfo), argv[0], argv.Skip(1));
+                    valueProcess = null;
+                    return rpi;
+                }
+                finally
+                {
+                    valueProcess?.Dispose();
                 }
             }
 
-            // Return an ordered list of running processes to the caller.
-            return new ReadOnlyCollection<RunningProcessInfo>([.. runningProcesses.OrderBy(static runningProcess => runningProcess.Description, StringComparer.OrdinalIgnoreCase).ThenBy(static runningProcess => runningProcess.Description, StringComparer.Ordinal)]);
+            // Get a snapshot of all running processes, set up some caches, then find all relevant matches.
+            ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
+            Dictionary<ValueProcess, string> processFilePathMap = new(EqualityComparer<ValueProcess>.Default);
+            Dictionary<ValueProcess, string[]> processArgvMap = new(EqualityComparer<ValueProcess>.Default);
+            ReadOnlyCollection<SystemProcessInformation> systemProcesses = SystemProcessInformation.Get();
+            bool canUseProcessVersionInfo = ProcessVersionInfo.CanGet;
+            List<RunningProcessInfo> runningProcesses = [];
+            try
+            {
+                // Loop through each process definition as it can match multiple processes.
+                foreach (ProcessDefinition processDefinition in processDefinitions)
+                {
+                    // Pre-filter the system processes by name ahead of the main filtration.
+                    bool nameIsFullyQualifiedPath = processDefinition.NameIsFullyQualifiedPath();
+                    foreach (SystemProcessInformation systemProcess in systemProcesses.Where(entry => processDefinition.ProcessNameIsMatch(entry.ProcessName)))
+                    {
+                        // Only throw if the ProcessDefinition's name doesn't contain a wildcard character.
+                        try
+                        {
+                            // This is farmed out to a static method because the use of `continue;` triggers CA2000 false positives.
+                            RunningProcessInfo? runningProcess = GetMatchingProcess(systemProcess, processDefinition, nameIsFullyQualifiedPath, canUseProcessVersionInfo, ntPathLookupTable, processFilePathMap, processArgvMap);
+                            try
+                            {
+                                if (runningProcess is not null)
+                                {
+                                    runningProcesses.Add(runningProcess);
+                                    runningProcess = null;
+                                }
+                            }
+                            finally
+                            {
+                                runningProcess?.Dispose();
+                            }
+                        }
+                        catch (Exception) when (processDefinition.Name.Contains('*', StringComparison.Ordinal))
+                        {
+                            continue;
+                            throw;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                foreach (RunningProcessInfo runningProcess in runningProcesses)
+                {
+                    runningProcess.Dispose();
+                }
+                ExceptionDispatchInfo.Capture(ex).Throw();
+                throw;
+            }
+
+            // Return null if we've got nothing. The caller shouldn't have to manage disposal of an empty list.
+            if (runningProcesses.Count is 0)
+            {
+                return null;
+            }
+
+            // Sorted in place, the identifier settling ties so the order never rests on the sort being stable.
+            runningProcesses.Sort(static (x, y) =>
+            {
+                int result = StringComparer.OrdinalIgnoreCase.Compare(x.Description, y.Description);
+                if (result is not 0)
+                {
+                    return result;
+                }
+                result = StringComparer.Ordinal.Compare(x.Description, y.Description);
+                return result is 0 ? x.Process.Id.CompareTo(y.Process.Id) : result;
+            });
+            return DisposableList<RunningProcessInfo>.TakeOwnershipOf(runningProcesses);
         }
 
         /// <summary>
@@ -237,27 +233,45 @@ namespace PSADT.ProcessManagement
         /// <param name="description">A descriptive string for the process. Cannot be null or empty.</param>
         /// <param name="fileName">The file name of the executable associated with the process. Cannot be null or empty.</param>
         /// <param name="argumentList">A collection of arguments passed to the process. Any null or whitespace-only arguments are ignored.</param>
-        /// <param name="sid">The security identifier (SID) associated with the user account, or null if not specified.</param>
         /// <exception cref="ArgumentNullException">Thrown if process is null, or if description or fileName is null or empty.</exception>
-        private RunningProcessInfo(Process process, string description, string fileName, IEnumerable<string> argumentList, SecurityIdentifier? sid)
+        private RunningProcessInfo(ValueProcess process, string description, string fileName, IEnumerable<string> argumentList)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(description);
             ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-            ProcessValue = new ProcessIdentity(process);
+            ProcessValue = process;
             Description = description;
-            FileNameValue = new FileInfo(fileName).FullName;
+            FileNameValue = fileName;
             ArgumentListValue = new(argumentList.Where(static a => !string.IsNullOrWhiteSpace(a)));
-            SID = sid;
+            try
+            {
+                SID = process.OwnerSid;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A process can let this caller end it yet refuse it its token, as some sandboxed Electron processes do.
+                SID = null;
+            }
+        }
+
+        /// <summary>
+        /// Closes the handle held to the process described.
+        /// </summary>
+        /// <remarks>What this describes is read when the process is opened and kept, so equality and every property
+        /// but <see cref="Process"/> go on answering afterwards. Two descriptions of one process therefore still
+        /// match once either has been disposed of, which is what lets one be held in a hashed container.</remarks>
+        public void Dispose()
+        {
+            ProcessValue.Dispose();
         }
 
         /// <summary>
         /// Gets the process associated with the running process.
         /// </summary>
-        /// <remarks>Held through <see cref="ProcessIdentity"/>, which compares by the process's identifier. A
-        /// <see cref="Process"/> is a live handle rather than a value: two of them for the same running process hold
-        /// different handles and compare unequal, so holding one directly would mean no two descriptions of one
-        /// process ever matched.</remarks>
-        public Process Process => ProcessValue.Process;
+        /// <remarks>A <see cref="ValueProcess"/>, which holds its own handle and compares by which process it is, so
+        /// that two descriptions of one process match and so that whatever is done to the process is done to the one
+        /// described. A plain <see cref="Process"/> would give neither: it compares by reference, and holding no
+        /// handle it names whichever process holds its identifier by the time anything acts on it.</remarks>
+        public Process Process => ProcessValue;
 
         /// <summary>
         /// Gets the description of the running process.
@@ -281,11 +295,18 @@ namespace PSADT.ProcessManagement
         public IReadOnlyList<string> ArgumentList => ArgumentListValue;
 
         /// <summary>
-        /// Gets the security identifier (SID) associated with the object.
+        /// Gets the security identifier (SID) of the owner of the process, read from its token when the process was described.
         /// </summary>
-        /// <remarks>The SID uniquely identifies a security principal, such as a user or group, for
-        /// security-related operations. This property returns null if no SID is associated with the object.</remarks>
+        /// <remarks>This is <see langword="null"/> where the process refused this caller its token.</remarks>
         public SecurityIdentifier? SID { get; }
+
+        /// <summary>
+        /// The process recorded for <see cref="Process"/>.
+        /// </summary>
+        /// <remarks>Compares by which process it is, which is what lets this record do the same. The pairing
+        /// of an identifier with a creation time that does it is read when the process is opened, while that
+        /// identifier is pinned, so it says which process this is rather than which one holds its identifier.</remarks>
+        private readonly ValueProcess ProcessValue;
 
         /// <summary>
         /// The path recorded for <see cref="FileName"/>.
@@ -296,52 +317,5 @@ namespace PSADT.ProcessManagement
         /// The list recorded for <see cref="ArgumentList"/>.
         /// </summary>
         private readonly EquatableList<string> ArgumentListValue;
-
-        /// <summary>
-        /// The process recorded for <see cref="Process"/>.
-        /// </summary>
-        private readonly ProcessIdentity ProcessValue;
-
-        /// <summary>
-        /// Holds a process and compares it by its identifier.
-        /// </summary>
-        /// <remarks>Windows reuses process identifiers once a process has ended, so an identifier is not an identity
-        /// on its own. It is enough here: two of these are only ever compared as part of the record holding them, and
-        /// that comparison already requires the image, the arguments, the description and the owning account to match
-        /// as well. A reused identifier could only be mistaken for the original by a process indistinguishable from it
-        /// in every one of those respects. <para> The alternative - pairing the identifier with the process's start
-        /// time, which is the textbook identity - was not taken. Reading a start time costs a call into the kernel per
-        /// process and fails outright for one this caller cannot open, and the enumeration this record is built by is
-        /// deliberately written to pass over processes it cannot read rather than fail on them. </para></remarks>
-        /// <param name="process">The process to hold.</param>
-        private sealed class ProcessIdentity(Process process) : IEquatable<ProcessIdentity>
-        {
-            /// <summary>
-            /// Gets the process held.
-            /// </summary>
-            internal Process Process { get; } = process;
-
-            /// <summary>
-            /// Determines whether this holds the same process as another.
-            /// </summary>
-            /// <param name="other">The process to compare against.</param>
-            /// <returns><see langword="true"/> if the two name the same process; otherwise, <see langword="false"/>.</returns>
-            public bool Equals([NotNullWhen(true)] ProcessIdentity? other)
-            {
-                return ReferenceEquals(this, other) || (other is not null && Process.Id == other.Process.Id);
-            }
-
-            /// <inheritdoc/>
-            public override bool Equals([NotNullWhen(true)] object? obj)
-            {
-                return Equals(obj as ProcessIdentity);
-            }
-
-            /// <inheritdoc/>
-            public override int GetHashCode()
-            {
-                return Process.Id;
-            }
-        }
     }
 }

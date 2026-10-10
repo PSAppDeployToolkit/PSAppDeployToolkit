@@ -14,6 +14,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
 using PSADT.ClientServer.Payloads;
+using PSADT.Collections;
 using PSADT.DeviceManagement;
 using PSADT.Foundation;
 using PSADT.Interop;
@@ -355,27 +356,44 @@ namespace PSADT.ClientServer
                                                 }
 
                                                 // Get all the windows that haven't failed on us and start closing them.
-                                                TimeSpan promptToSaveTimeout = DeserializeBytes<PromptToCloseAppsPayload>(requestBytes, payloadOffset).Timeout; List<nint> failures = []; Process[] runningProcesses;
-                                                while ((runningProcesses = [.. runningProcessService.RunningProcesses.Select(static rp => rp.Process)]).Length > 0 && WindowUtilities.GetProcessWindowInfo(runningProcesses).Where(w => w.WindowHandle == w.ParentProcessMainWindowHandle && !failures.Contains(w.WindowHandle)).ToArray() is { Length: > 0 } windows)
+                                                TimeSpan promptToSaveTimeout = DeserializeBytes<PromptToCloseAppsPayload>(requestBytes, payloadOffset).Timeout;
+                                                List<nint> failures = [];
+                                                while (true)
                                                 {
+                                                    // Get the current list of running processes from the service, breaking if we're down to zero.
+                                                    using DisposableList<RunningProcessInfo>? runningProcesses = runningProcessService.GetRunningProcesses();
+                                                    if (runningProcesses is null)
+                                                    {
+                                                        break;
+                                                    }
+                                                    if (WindowUtilities.GetProcessWindowInfo([.. runningProcesses.Select(static rp => rp.Process)]).Where(w => w.WindowHandle == w.ParentProcessMainWindowHandle && !failures.Contains(w.WindowHandle)).ToArray() is not { Length: > 0 } windows)
+                                                    {
+                                                        // If we didn't have any failures and we've still got running processes, they're processes without windows, so just kill them before returning.
+                                                        if (failures.Count is 0)
+                                                        {
+                                                            await closeAppsDialogState.LogAction("Stopping remaining processes without open windows...", LogSeverity.Info).ConfigureAwait(false);
+                                                            foreach (RunningProcessInfo runningProcess in runningProcesses)
+                                                            {
+                                                                await closeAppsDialogState.LogAction($"Stopping process {runningProcess.Process.ProcessName}...", LogSeverity.Info).ConfigureAwait(false);
+                                                                if (!ProcessUtilities.HasProcessExited(runningProcess.Process))
+                                                                {
+                                                                    runningProcess.Process.Kill(); await runningProcess.Process.WaitForExitAsync(default).ConfigureAwait(false);
+                                                                }
+                                                            }
+                                                        }
+                                                        break;
+                                                    }
+
                                                     // Start gracefully closing each open window.
                                                     foreach (WindowInfo window in windows)
                                                     {
-                                                        // If we can't get the process, the window has closed.
-                                                        Process process;
-                                                        try
-                                                        {
-                                                            process = Process.GetProcessById((int)window.ParentProcessId);
-                                                        }
-                                                        catch (Exception)
+                                                        // Take the process from the list just read, which holds a real handle to it.
+                                                        if (runningProcesses.FirstOrDefault(rp => rp.Process.Id == window.ParentProcessId)?.Process is not Process process)
                                                         {
                                                             continue;
-                                                            throw;
                                                         }
 
-                                                        // This list was taken before the first window was closed, so a window later in it
-                                                        // can have been closed by the user in the meantime. That is the outcome we asked
-                                                        // for, not a failure: recording one would skip the kill of the windowless leftovers.
+                                                        // Just continue if the window has already been closed by the user.
                                                         if (!WindowTools.IsWindow((HWND)window.WindowHandle))
                                                         {
                                                             await closeAppsDialogState.LogAction($"Window [{window.WindowTitle}] for process [{process.ProcessName}] was closed by the user.", LogSeverity.Info).ConfigureAwait(false);
@@ -441,20 +459,6 @@ namespace PSADT.ClientServer
                                                                 break;
                                                             }
                                                             await Task.Delay(2000, default).ConfigureAwait(false);
-                                                        }
-                                                    }
-                                                }
-
-                                                // If we didn't have any failures and we've still got running processes, they're processes without windows, so just kill them before returning.
-                                                if (failures.Count is 0 && runningProcesses.Length > 0)
-                                                {
-                                                    await closeAppsDialogState.LogAction("Stopping remaining processes without open windows...", LogSeverity.Info).ConfigureAwait(false);
-                                                    foreach (Process process in runningProcesses)
-                                                    {
-                                                        await closeAppsDialogState.LogAction($"Stopping process {process.ProcessName}...", LogSeverity.Info).ConfigureAwait(false);
-                                                        if (!ProcessUtilities.HasProcessExited(process))
-                                                        {
-                                                            process.Kill(); await process.WaitForExitAsync(default).ConfigureAwait(false);
                                                         }
                                                     }
                                                 }

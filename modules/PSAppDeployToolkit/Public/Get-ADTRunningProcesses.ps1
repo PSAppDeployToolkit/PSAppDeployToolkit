@@ -15,6 +15,7 @@ function Get-ADTRunningProcesses
 
     .PARAMETER ProcessDefinition
         One or more process objects to search for. Provide either the bare process name (do not include the `.exe`), or the full path to a specific executable if you need to distinguish between two processes that share the same name (for example, two different vendors' `javaw.exe`). Wildcards (`*`) are supported in either form.
+
         Specify custom descriptions like this: `@{ Name = 'winword'; Description = 'Microsoft Office Word' }, @{ Name = 'excel'; Description = 'Microsoft Office Excel' }`. The `Description` property is purely cosmetic - it does not filter or restrict which running processes are matched.
 
     .INPUTS
@@ -25,7 +26,9 @@ function Get-ADTRunningProcesses
     .OUTPUTS
         PSADT.ProcessManagement.RunningProcessInfo
 
-        Returns one or more RunningProcess objects representing each running process.
+        Returns one RunningProcessInfo object for each running process.
+
+        Each object holds an open handle to its process, so call `Dispose()` on each one once you are finished with it. Any that the pipeline stops before receiving, such as all but the first for `Select-Object -First 1`, are disposed of by this function.
 
     .EXAMPLE
         Get-ADTRunningProcesses -ProcessDefinition $processObjects
@@ -60,11 +63,32 @@ function Get-ADTRunningProcesses
 
     # Process provided process objects and return any output.
     Write-ADTLogEntry -Message "Checking for running processes: ['$([System.String]::Join("', '", $ProcessDefinition.Name))']"
-    if (!($runningProcesses = [PSADT.ProcessManagement.RunningProcessInfo]::Get($ProcessDefinition)))
+    $runningProcesses = $null
+    $handedDown = 0
+    try
     {
-        Write-ADTLogEntry -Message 'Specified processes are not running.'
-        return
+        if (!($runningProcesses = [PSADT.ProcessManagement.RunningProcessInfo]::Get($ProcessDefinition)))
+        {
+            Write-ADTLogEntry -Message 'Specified processes are not running.'
+            return
+        }
+        Write-ADTLogEntry -Message "The following processes are running: ['$([System.String]::Join("', '", ($runningProcesses.Process.ProcessName | Select-ADTUniqueObject)))']."
+        while ($handedDown -lt $runningProcesses.Count)
+        {
+            # Counted before it is written, so that one a downstream command took before stopping the pipeline is left with it.
+            # Written as plain output, as WriteObject would wrap a downstream command's failure in a MethodInvocationException.
+            $runningProcesses[$handedDown++]
+        }
     }
-    Write-ADTLogEntry -Message "The following processes are running: ['$([System.String]::Join("', '", ($runningProcesses.Process.ProcessName | Select-ADTUniqueObject)))']."
-    return $runningProcesses
+    finally
+    {
+        # Dispose of any that the pipeline stopped before they could be handed down.
+        if ($runningProcesses)
+        {
+            while ($handedDown -lt $runningProcesses.Count)
+            {
+                $runningProcesses[$handedDown++].Dispose()
+            }
+        }
+    }
 }

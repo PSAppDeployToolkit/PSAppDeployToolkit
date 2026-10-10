@@ -1,4 +1,10 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+
+    # Only a caller running as SYSTEM sorts the processes it finds by whose they are.
+    $script:RunningAsSystem = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+}
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -7,15 +13,45 @@
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+
+    # Nothing here may end a real process. This notes any stand-in whose process is stopped after it was disposed.
+    $script:Found = $null
+    Mock -ModuleName PSAppDeployToolkit Stop-Process {
+        foreach ($runningApp in $script:Found)
+        {
+            if ($runningApp.Disposed -and ($InputObject -contains $runningApp.Process))
+            {
+                $runningApp.DisposedBeforeStop = $true
+            }
+        }
+    }
+
+    # A stand-in for what Get-ADTRunningProcesses returns, noting when it is disposed. Its process is never
+    # started, so a stop that missed the mock above would still end nothing.
+    function New-RunningApp
+    {
+        param
+        (
+            [Parameter(Mandatory = $true)]
+            [System.String]$Description,
+
+            [Parameter(Mandatory = $false)]
+            [System.Security.Principal.SecurityIdentifier]$SID
+        )
+
+        $runningApp = [pscustomobject]@{ Description = $Description; Process = [System.Diagnostics.Process]::new(); SID = $SID; Disposed = $false; DisposedBeforeStop = $false }
+        $runningApp | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed = $true }
+        return $runningApp
+    }
 }
 
 AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Show-ADTInstallationWelcome' {
-    # Only the silent path against processes that cannot be running is exercised. Everything else either
-    # puts a dialog on screen or closes whatever the machine happens to have open, both of which are left
-    # to the user interface effort.
+    # Nothing here may put a dialog on screen or close what the machine has open. Past the silent path
+    # against processes that cannot be running, the processes found and the user's answer are stood in
+    # for; the dialog itself is left to the user interface effort.
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WelcomeSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
@@ -42,6 +78,72 @@ Describe 'Show-ADTInstallationWelcome' {
 
         It 'Accepts several processes to look for' {
             { Show-ADTInstallationWelcome -CloseProcesses $script:Absent, @{ Name = 'adtnosuchprocesseither'; Description = 'Not Running' } -Silent } | Should -Not -Throw
+        }
+
+        It 'Closes each process it stops, once it has stopped it' {
+            $script:Found = (New-RunningApp -Description 'Pester 1'), (New-RunningApp -Description 'Pester 2')
+            Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses { $script:Found }
+
+            Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Silent -ErrorAction Stop
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Stop-Process -Times 1 -Exactly
+            $script:Found | Where-Object { !$_.Disposed -or $_.DisposedBeforeStop } | ForEach-Object -MemberName Description | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'In an interactive deployment' {
+        BeforeAll {
+            # Whoever the prompt would be shown to. The dialog is stood in for, so it never reaches them, and
+            # they are an administrator so that every process found is theirs to close, whoever runs this.
+            $script:User = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $true)
+        }
+
+        BeforeEach {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { $script:User }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { $true }
+            Mock -ModuleName PSAppDeployToolkit Test-ADTClientServerActive { $false }
+
+            # Each check for running processes is answered by the next of these in turn.
+            $script:Checks = [System.Collections.Generic.Queue[System.Object]]::new()
+            Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses { if ($script:Checks.Count) { $script:Checks.Dequeue() } }
+        }
+
+        It 'Closes every set of processes it found by the time it returns' {
+            # Found before the prompt, again once the user chose to close them, gone after that, and one
+            # left over that the user could not close.
+            $script:Found = 1..5 | & { process { New-RunningApp -Description "Pester $_" } }
+            $script:Checks.Enqueue($script:Found[0..1])
+            $script:Checks.Enqueue($script:Found[2..3])
+            $script:Checks.Enqueue(@())
+            $script:Checks.Enqueue($script:Found[4])
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Close } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+
+            Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -ErrorAction Stop
+
+            $script:Checks.Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Stop-Process -Times 3 -Exactly
+            $script:Found | Where-Object { !$_.Disposed -or $_.DisposedBeforeStop } | ForEach-Object -MemberName Description | Should -BeNullOrEmpty
+        }
+
+        It 'Closes the processes it holds when the prompt times out' {
+            $script:Found = New-RunningApp -Description 'Pester'
+            $script:Checks.Enqueue($script:Found)
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Timeout } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+
+            Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -PassThru -ErrorAction Stop | Should -Be ([PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Timeout)
+            $script:Found.Disposed | Should -BeTrue
+        }
+
+        It 'Closes the processes it leaves out as belonging to someone else' -Skip:(!$script:RunningAsSystem) {
+            # Running as SYSTEM for a user who is not an administrator, only the user's own processes are kept.
+            $user = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false)
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { $user }.GetNewClosure()
+            $script:Found = (New-RunningApp -Description 'Pester Mine' -SID $user.SID), (New-RunningApp -Description 'Pester Theirs' -SID ([System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1002'))
+            $script:Checks.Enqueue($script:Found)
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Timeout } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+
+            Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -PassThru -ErrorAction Stop | Should -Be ([PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Timeout)
+            $script:Found | Where-Object { !$_.Disposed } | ForEach-Object -MemberName Description | Should -BeNullOrEmpty
         }
     }
 

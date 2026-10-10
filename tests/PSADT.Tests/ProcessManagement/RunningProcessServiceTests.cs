@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using PSADT.Collections;
 using PSADT.ProcessManagement;
 using Xunit;
 
@@ -36,8 +37,38 @@ namespace PSADT.Tests.ProcessManagement
             try
             {
                 Assert.False(service.IsRunning);
-                Assert.Contains(service.RunningProcesses, info => info.Process.Id == current.Id);
+                using (DisposableList<RunningProcessInfo>? running = service.GetRunningProcesses())
+                {
+                    Assert.NotNull(running);
+                    Assert.Contains(running, info => info.Process.Id == current.Id);
+                }
                 Assert.Contains(service.ProcessesToClose, info => info.Name.Equals(current.ProcessName, StringComparison.OrdinalIgnoreCase));
+            }
+            finally
+            {
+                await service.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the service answers with no list at all for a process that is not running, and with
+        /// nothing to close, before it is started.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task RunningProcesses_AnswerNothingForWhatIsNotRunningAsync()
+        {
+            // Arrange
+            RunningProcessService service = NewService("PSADTNoSuchProcessNameForTesting");
+
+            // Act & Assert
+            try
+            {
+                using (DisposableList<RunningProcessInfo>? running = service.GetRunningProcesses())
+                {
+                    Assert.Null(running);
+                }
+                Assert.Empty(service.ProcessesToClose);
             }
             finally
             {
@@ -62,6 +93,34 @@ namespace PSADT.Tests.ProcessManagement
             {
                 IReadOnlyList<ProcessToClose> toClose = service.ProcessesToClose;
                 Assert.Equal(toClose.Count, toClose.Select(static info => info.Path.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            }
+            finally
+            {
+                await service.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the snapshot polled for a process that is not running holds nothing to close, rather
+        /// than the poll failing.
+        /// </summary>
+        /// <remarks>
+        /// The first poll is taken before <see cref="RunningProcessService.Start"/> returns, so the snapshot can be
+        /// read straight away, and a poll that failed would fault the polling task that disposing of the service
+        /// waits on.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ProcessesToClose_IsEmptyWhilePollingForWhatIsNotRunningAsync()
+        {
+            // Arrange
+            RunningProcessService service = NewService("PSADTNoSuchProcessNameForTesting");
+
+            // Act & Assert
+            try
+            {
+                service.Start();
+                Assert.Empty(service.ProcessesToClose);
             }
             finally
             {
@@ -204,7 +263,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert: settled, unreadable, unstartable, and safe to dispose again
             Assert.False(service.IsRunning);
-            _ = Assert.Throws<ObjectDisposedException>(() => service.RunningProcesses);
+            _ = Assert.Throws<ObjectDisposedException>(service.GetRunningProcesses);
             _ = Assert.Throws<ObjectDisposedException>(() => service.ProcessesToClose);
             _ = Assert.Throws<ObjectDisposedException>(service.Start);
             await service.DisposeAsync().ConfigureAwait(true);

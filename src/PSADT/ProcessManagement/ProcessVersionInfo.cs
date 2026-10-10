@@ -34,6 +34,11 @@ namespace PSADT.ProcessManagement
     public sealed record class ProcessVersionInfo
     {
         /// <summary>
+        /// Gets a value indicating whether the current process has the necessary privileges to retrieve version information from other processes.
+        /// </summary>
+        public static bool CanGet => PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeDebugPrivilege);
+
+        /// <summary>
         /// Retrieves version information for the specified process.
         /// </summary>
         /// <param name="process">The process for which to obtain version information. Cannot be null.</param>
@@ -199,13 +204,9 @@ namespace PSADT.ProcessManagement
         private static MODULEINFO GetMainModuleInfo(SafeProcessHandle processHandle)
         {
             // A 32-bit caller can only enumerate the modules of a process with the same architecture.
-            if (!Environment.Is64BitProcess)
+            if (!ProcessUtilities.CanEnumerateProcessModules(processHandle))
             {
-                _ = NativeMethods.IsWow64Process2(processHandle, out Windows.Win32.System.SystemInformation.IMAGE_FILE_MACHINE processMachine, out _);
-                if (processMachine != CallerProcessInfo.Wow64Machine)
-                {
-                    throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
-                }
+                throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
             }
 
             // Get all process modules, then return the first one (main module).

@@ -2,8 +2,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Reflection;
-using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Threading.Tasks;
@@ -295,6 +293,56 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a 64-bit caller is told it can enumerate the modules of any process, whatever that
+        /// process was built for.
+        /// </summary>
+        /// <remarks>The architecture only limits a caller running under WOW64, so this answers without asking
+        /// the kernel at all. The test hosts are 64-bit, which is what makes this the branch they reach.</remarks>
+        [Fact]
+        public void CanEnumerateProcessModules_AllowsAnyProcessForA64BitCaller()
+        {
+            // Arrange
+            Assert.SkipUnless(Environment.Is64BitProcess, "Requires a 64-bit test host.");
+            using Process current = Process.GetCurrentProcess();
+
+            // Act & Assert
+            Assert.True(ProcessUtilities.CanEnumerateProcessModules(current.SafeHandle));
+        }
+
+        /// <summary>
+        /// Verifies that a caller running under WOW64 is told it cannot enumerate the modules of a native
+        /// 64-bit process, which is the refusal the version resource reader turns into a fallback.
+        /// </summary>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task CanEnumerateProcessModules_RefusesANative64BitProcessFromA32BitCallerAsync()
+        {
+            // Arrange: this test host, which is native 64-bit
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessUtilities].GetMethod('CanEnumerateProcessModules', [System.Reflection.BindingFlags]'Static,NonPublic').Invoke($null, @([System.Diagnostics.Process]::GetProcessById({current.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}).SafeHandle))").ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal(bool.FalseString, result.Value);
+        }
+
+        /// <summary>
+        /// Verifies that a caller running under WOW64 is told it can enumerate the modules of a process sharing
+        /// its architecture, so the refusal above is about the architecture rather than about WOW64 itself.
+        /// </summary>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task CanEnumerateProcessModules_AllowsA32BitProcessFromA32BitCallerAsync()
+        {
+            // Act: the 32-bit host asks about itself
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync("[PSADT.ProcessManagement.ProcessUtilities].GetMethod('CanEnumerateProcessModules', [System.Reflection.BindingFlags]'Static,NonPublic').Invoke($null, @([System.Diagnostics.Process]::GetCurrentProcess().SafeHandle))").ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal(bool.TrueString, result.Value);
+        }
+
+        /// <summary>
         /// Verifies that the owner reported for this process is the identity it is running as.
         /// </summary>
         [Fact]
@@ -335,6 +383,24 @@ namespace PSADT.Tests.ProcessManagement
             Assert.False(string.IsNullOrWhiteSpace(commandLine));
             Assert.Contains(moduleName, commandLine, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(commandLine, ProcessUtilities.GetProcessCommandLine(current.Id));
+        }
+
+        /// <summary>
+        /// Verifies that a handle that cannot name a process is rejected as a bad argument before any way of asking is tried.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void GetProcessImageName_RejectsAnUnusableHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            SafeProcessHandle closed = NativeMethods.GetCurrentProcess();
+            closed.Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessImageName(null!));
+            _ = Assert.Throws<ObjectDisposedException>(() => ProcessUtilities.GetProcessImageName(closed));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => ProcessUtilities.GetProcessImageName(invalid));
         }
 
         /// <summary>
@@ -477,7 +543,7 @@ namespace PSADT.Tests.ProcessManagement
             _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetParentProcessId((Process)null!));
             _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessCommandLine((Process)null!));
             _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.HasProcessExited(null!));
-            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessSid(null!));
+            _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessSid((Process)null!));
             _ = Assert.Throws<ArgumentNullException>(static () => ProcessUtilities.GetProcessImageName(null!));
         }
 
@@ -605,17 +671,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <returns>The image the query names.</returns>
         private static System.IO.FileInfo QuerySystemProcessIdInformationImageName(uint processId)
         {
-            MethodInfo? method = typeof(ProcessUtilities).GetMethod(QuerySystemProcessIdInformationImageNameMethod, BindingFlags.NonPublic | BindingFlags.Static);
-            Assert.NotNull(method);
-            try
-            {
-                return Assert.IsType<System.IO.FileInfo>(method.Invoke(null, [processId, FileSystemUtilities.MakeNtPathLookupTable()]));
-            }
-            catch (TargetInvocationException ex) when (ex.InnerException is not null)
-            {
-                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
-                throw;
-            }
+            return ProcessUtilities.QuerySystemProcessIdInformationImageName(processId, FileSystemUtilities.MakeNtPathLookupTable());
         }
 
         /// <summary>
@@ -658,9 +714,9 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// The kernel query, which is private and so is reached by name.
+        /// The kernel query's name, by which Windows PowerShell reaches it, as it is internal.
         /// </summary>
-        private const string QuerySystemProcessIdInformationImageNameMethod = "QuerySystemProcessIdInformationImageName";
+        private const string QuerySystemProcessIdInformationImageNameMethod = nameof(ProcessUtilities.QuerySystemProcessIdInformationImageName);
 
         /// <summary>
         /// The identifier the system process always has.

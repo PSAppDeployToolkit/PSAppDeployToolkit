@@ -864,6 +864,7 @@ function Show-ADTInstallationWelcome
         $currentDateTimeLocal = [System.DateTime]::Now
         $deferDeadlineDateTime = $null
         $promptResult = $null
+        $runningApps = $null
 
         # Internal worker function to bring up the dialog.
         function Show-ADTWelcomePrompt
@@ -943,8 +944,14 @@ function Show-ADTInstallationWelcome
                 [System.Management.Automation.ActionPreference]$InformationAction
             )
 
+            # Every caller assigns our result over its $runningApps, so close the processes it holds from last time.
+            if ($runningApps)
+            {
+                $runningApps.Dispose()
+            }
+
             # Return early if there's no processes to close.
-            if (!$CloseProcesses -or !($runningApps = Get-ADTRunningProcesses -ProcessObjects $CloseProcesses @PSBoundParameters))
+            if (!$CloseProcesses -or !($candidateApps = Get-ADTRunningProcesses -ProcessObjects $CloseProcesses @PSBoundParameters))
             {
                 return
             }
@@ -952,17 +959,18 @@ function Show-ADTInstallationWelcome
             # If we're not running as SYSTEM, return the process list.
             if (![PSADT.AccountManagement.AccountUtilities]::CallerIsLocalSystem -or $runAsActiveUser.IsLocalAdmin)
             {
-                return $runningApps
+                return $candidateApps
             }
 
-            # Filter the running apps list based on the process's SID.
-            return $runningApps | & {
+            # Filter the running apps list based on the process's SID, closing the ones we don't return.
+            return $candidateApps | & {
                 process
                 {
                     if ($_.SID -eq $runAsActiveUser.SID)
                     {
                         return $_
                     }
+                    $_.Dispose()
                 }
             }
         }
@@ -1439,6 +1447,12 @@ function Show-ADTInstallationWelcome
         }
         finally
         {
+            # Close the processes held from the last check for running applications.
+            if ($runningApps)
+            {
+                $runningApps.Dispose()
+            }
+
             # Close the client/server process if we're running without a session.
             if (!$adtSession -and (Test-ADTClientServerActive))
             {

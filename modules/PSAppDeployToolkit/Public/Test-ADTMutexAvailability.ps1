@@ -90,14 +90,13 @@ function Test-ADTMutexAvailability
         {
             "$($MutexWaitTime.Milliseconds) millisecond(s)"
         }
-        $IsUnhandledException = $false
-        $IsMutexFree = $false
-        $OpenExistingMutex = $null
     }
 
     process
     {
         Write-ADTLogEntry -Message "Checking to see if mutex [$MutexName] is available. Wait up to [$WaitLogMsg] for the mutex to become available."
+        $IsUnhandledException = $false
+        $msiExecProcesses = $null
         $OpenExistingMutex = $null
         $IsMutexFree = $null
         try
@@ -108,22 +107,22 @@ function Test-ADTMutexAvailability
             # Attempt to acquire an exclusive lock on the mutex. Use a TimeSpan to specify a timeout value after which no further attempt is made to acquire a lock on the mutex.
             $IsMutexFree = $OpenExistingMutex.WaitOne($MutexWaitTime, $false)
         }
-        catch [Threading.WaitHandleCannotBeOpenedException]
+        catch [System.Threading.WaitHandleCannotBeOpenedException]
         {
             # The named mutex does not exist.
             $IsMutexFree = $true
         }
-        catch [ObjectDisposedException]
+        catch [System.ObjectDisposedException]
         {
             # Mutex was disposed between opening it and attempting to wait on it.
             $IsMutexFree = $true
         }
-        catch [UnauthorizedAccessException]
+        catch [System.UnauthorizedAccessException]
         {
             # The named mutex exists, but the user does not have the security access required to use it.
             $IsMutexFree = $false
         }
-        catch [Threading.AbandonedMutexException]
+        catch [System.Threading.AbandonedMutexException]
         {
             # The wait completed because a thread exited without releasing a mutex. This exception is thrown when one thread acquires a mutex object that another thread has abandoned by exiting without releasing it.
             $IsMutexFree = $true
@@ -144,7 +143,7 @@ function Test-ADTMutexAvailability
                     Write-ADTLogEntry -Message "Mutex [$MutexName] is available for an exclusive lock."
                 }
             }
-            elseif (($MutexName -eq 'Global\_MSIExecute') -and ($msiInProgress = Get-ADTRunningProcesses -ProcessObjects msiexec | Where-Object { $_.ArgumentList -match '\.msi' }))
+            elseif (($MutexName -eq 'Global\_MSIExecute') -and ($msiExecProcesses = Get-ADTRunningProcesses -ProcessObjects msiexec) -and ($msiInProgress = $msiExecProcesses | Where-Object { $_.ArgumentList -match '\.msi' }))
             {
                 Write-ADTLogEntry -Message "Mutex [$MutexName] is not available for an exclusive lock because the following MSI installation is in progress [$($msiInProgress.FileName) $([System.String]::Join(' ', $msiInProgress.ArgumentList))]." -Severity Warning
             }
@@ -152,6 +151,13 @@ function Test-ADTMutexAvailability
             {
                 Write-ADTLogEntry -Message "Mutex [$MutexName] is not available because another thread already has an exclusive lock on it."
             }
+
+            # Each msiexec found holds an open handle, installing or not.
+            if ($msiExecProcesses)
+            {
+                $msiExecProcesses.Dispose()
+            }
+
             if ($null -ne $OpenExistingMutex)
             {
                 if ($IsMutexFree -and !$IsUnhandledException)

@@ -128,14 +128,20 @@ Describe 'Test-ADTMutexAvailability' {
                     Set-ItResult -Skipped -Because 'the installer mutex could not be taken to test against'
                 }
 
-                # An msiexec installing a package, reduced to the members the function reports.
-                Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses {
-                    [pscustomobject]@{ FileName = [System.IO.FileInfo]"$env:SystemRoot\System32\msiexec.exe"; ArgumentList = [System.String[]]('/i', 'Pester.msi') }
-                }
+                # The installer service's msiexec and one installing a package, reduced to the members the function
+                # uses, each noting whether it was disposed.
+                $service = [pscustomobject]@{ FileName = [System.IO.FileInfo]"$env:SystemRoot\System32\msiexec.exe"; ArgumentList = [System.String[]]('/V'); Disposed = $false }
+                $installing = [pscustomobject]@{ FileName = [System.IO.FileInfo]"$env:SystemRoot\System32\msiexec.exe"; ArgumentList = [System.String[]]('/i', 'Pester.msi'); Disposed = $false }
+                $service, $installing | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed = $true }
+                Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses { $service; $installing }.GetNewClosure()
                 Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
                 Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -ErrorAction Stop | Should -BeFalse
                 Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Message -join ' ').Contains("[$env:SystemRoot\System32\msiexec.exe /i Pester.msi]") }
+
+                # Each holds a handle to its process, the one not named included.
+                $service.Disposed | Should -BeTrue
+                $installing.Disposed | Should -BeTrue
             }
             finally
             {

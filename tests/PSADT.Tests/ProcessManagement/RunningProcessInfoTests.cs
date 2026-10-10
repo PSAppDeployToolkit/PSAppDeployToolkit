@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -8,6 +7,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+using PSADT.Collections;
 using PSADT.FileSystem;
 using PSADT.Interop;
 using PSADT.ProcessManagement;
@@ -38,9 +38,10 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            IReadOnlyList<RunningProcessInfo> running = RunningProcessInfo.Get([new(current.ProcessName)]);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName)]);
 
             // Assert
+            Assert.NotNull(running);
             Assert.Contains(running, info => info.Process.Id == current.Id);
         }
 
@@ -57,9 +58,10 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(imagePath);
 
             // Act
-            IReadOnlyList<RunningProcessInfo> running = RunningProcessInfo.Get([new(imagePath)]);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(imagePath)]);
 
             // Assert
+            Assert.NotNull(running);
             Assert.Contains(running, info => info.Process.Id == current.Id);
         }
 
@@ -74,10 +76,10 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act: the host's own file name, but somewhere it certainly is not
-            IReadOnlyList<RunningProcessInfo> running = RunningProcessInfo.Get([new($@"C:\PSADTNoSuchDirectory\{current.ProcessName}.exe")]);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new($@"C:\PSADTNoSuchDirectory\{current.ProcessName}.exe")]);
 
             // Assert
-            Assert.DoesNotContain(running, info => info.Process.Id == current.Id);
+            Assert.Null(running);
         }
 
         /// <summary>
@@ -91,19 +93,21 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act: the leading portion of the host's own name, wildcarded
-            IReadOnlyList<RunningProcessInfo> running = RunningProcessInfo.Get([new($"{current.ProcessName[..3]}*")]);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new($"{current.ProcessName[..3]}*")]);
 
             // Assert
+            Assert.NotNull(running);
             Assert.Contains(running, info => info.Process.Id == current.Id);
         }
 
         /// <summary>
-        /// Verifies that a definition nothing can match reports nothing rather than failing.
+        /// Verifies that a definition nothing can match gives no list at all rather than failing, so there is nothing to dispose of.
         /// </summary>
         [Fact]
         public void Get_ReportsNothingForADefinitionThatCannotMatch()
         {
-            Assert.Empty(RunningProcessInfo.Get([new("PSADTNoSuchProcessNameForTesting")]));
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("PSADTNoSuchProcessNameForTesting")]);
+            Assert.Null(running);
         }
 
         /// <summary>
@@ -118,7 +122,9 @@ namespace PSADT.Tests.ProcessManagement
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
 
             // Act
-            RunningProcessInfo? host = RunningProcessInfo.Get([new(current.ProcessName)]).FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName)]);
+            Assert.NotNull(running);
+            RunningProcessInfo? host = running.FirstOrDefault(info => info.Process.Id == current.Id);
 
             // Assert
             Assert.NotNull(host);
@@ -138,7 +144,9 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            RunningProcessInfo? host = RunningProcessInfo.Get([new(current.ProcessName)]).FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName)]);
+            Assert.NotNull(running);
+            RunningProcessInfo? host = running.FirstOrDefault(info => info.Process.Id == current.Id);
 
             // Assert
             Assert.NotNull(host);
@@ -157,7 +165,9 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            RunningProcessInfo? host = RunningProcessInfo.Get([new(current.ProcessName, "A supplied description")]).FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName, "A supplied description")]);
+            Assert.NotNull(running);
+            RunningProcessInfo? host = running.FirstOrDefault(info => info.Process.Id == current.Id);
 
             // Assert
             Assert.NotNull(host);
@@ -179,7 +189,9 @@ namespace PSADT.Tests.ProcessManagement
             Assert.False(string.IsNullOrWhiteSpace(expected), "PING carries no description to read back.");
 
             // Act
-            RunningProcessInfo info = Assert.Single(RunningProcessInfo.Get([new(name)]));
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(name)]);
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running);
 
             // Assert: nothing is left at the reported path, so the description came out of the process
             Assert.False(info.FileName.Exists, $"The reported image {info.FileName.FullName} still exists.");
@@ -203,6 +215,7 @@ namespace PSADT.Tests.ProcessManagement
             Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($$"""
                 $running = [PSADT.ProcessManagement.RunningProcessInfo]::Get([PSADT.ProcessManagement.ProcessDefinition[]]@([PSADT.ProcessManagement.ProcessDefinition]::new('{{name}}')))
                 "$($running.Count)|$($running[0].Description)"
+                $running.Dispose()
                 """).ConfigureAwait(true);
 
             // Assert
@@ -223,9 +236,10 @@ namespace PSADT.Tests.ProcessManagement
         public void Get_OrdersResultsByDescription()
         {
             // Act: a pattern broad enough that most of the machine's processes match
-            IReadOnlyList<RunningProcessInfo> running = RunningProcessInfo.Get([new("*s*")]);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("*s*")]);
 
             // Assert: each description is at or after the one before it
+            Assert.NotNull(running);
             Assert.All(
                 running.Skip(1).Select((info, index) => (Previous: running[index].Description, Current: info.Description)),
                 static pair => Assert.True(
@@ -237,10 +251,11 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that an empty definition list is refused, since a caller passing one has lost its
         /// contents rather than meaning "match everything".
         /// </summary>
+        /// <remarks>One guard covers both an absent list and an empty one, so both are refused alike.</remarks>
         [Fact]
         public void Get_RefusesAnEmptyDefinitionList()
         {
-            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => RunningProcessInfo.Get([]));
+            _ = Assert.Throws<ArgumentException>(static () => RunningProcessInfo.Get([]));
         }
 
         /// <summary>
@@ -250,7 +265,28 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void Get_RefusesANullDefinitionList()
         {
-            _ = Assert.Throws<ArgumentNullException>(static () => RunningProcessInfo.Get(null!));
+            _ = Assert.Throws<ArgumentException>(static () => RunningProcessInfo.Get(null!));
+        }
+
+        /// <summary>
+        /// Verifies that a process this caller cannot end is left out of the results rather than ending the
+        /// enumeration, which is what the refusal being passed over is for.
+        /// </summary>
+        /// <remarks>
+        /// The client session runs this to offer the user a list of applications to close, and to close them on
+        /// request, so a process nobody can end has no place in it. The Client/Server subsystem is a protected
+        /// process on every supported version of Windows and refuses the right to terminate it even to an
+        /// elevated caller, which makes it the one process guaranteed to exercise this.
+        /// </remarks>
+        [Fact]
+        public void Get_SkipsAProcessItCannotEnd()
+        {
+            // Arrange: the subsystem is always running, so a definition naming it always matches the snapshot
+            Assert.Contains(SystemProcessInformation.Get(), static entry => entry.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase));
+
+            // Act & Assert: matched, refused, and passed over rather than thrown out of
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("csrss")]);
+            Assert.Null(running);
         }
 
         /// <summary>
@@ -271,8 +307,12 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act: two separate readings of the same process
-            RunningProcessInfo? first = RunningProcessInfo.Get([new(current.ProcessName)]).FirstOrDefault(info => info.Process.Id == current.Id);
-            RunningProcessInfo? second = RunningProcessInfo.Get([new(current.ProcessName)]).FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? firstReading = RunningProcessInfo.Get([new(current.ProcessName)]);
+            using DisposableList<RunningProcessInfo>? secondReading = RunningProcessInfo.Get([new(current.ProcessName)]);
+            Assert.NotNull(firstReading);
+            Assert.NotNull(secondReading);
+            RunningProcessInfo? first = firstReading.FirstOrDefault(info => info.Process.Id == current.Id);
+            RunningProcessInfo? second = secondReading.FirstOrDefault(info => info.Process.Id == current.Id);
             Assert.NotNull(first);
             Assert.NotNull(second);
 
@@ -291,7 +331,8 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: every process on the machine that this caller can describe
             using Process current = Process.GetCurrentProcess();
-            IReadOnlyList<RunningProcessInfo> running = RunningProcessInfo.Get([new("*s*")]);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("*s*")]);
+            Assert.NotNull(running);
             RunningProcessInfo? other = running.FirstOrDefault(info => info.Process.Id != current.Id);
             if (other is null)
             {
@@ -300,7 +341,9 @@ namespace PSADT.Tests.ProcessManagement
             }
 
             // Act
-            RunningProcessInfo? host = RunningProcessInfo.Get([new(current.ProcessName)]).FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? hostReading = RunningProcessInfo.Get([new(current.ProcessName)]);
+            Assert.NotNull(hostReading);
+            RunningProcessInfo? host = hostReading.FirstOrDefault(info => info.Process.Id == current.Id);
 
             // Assert
             Assert.NotNull(host);

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Linq;
+using PSADT.Collections;
 using PSADT.ProcessManagement;
 using Xunit;
 
@@ -24,7 +25,9 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            RunningProcessInfo? host = RunningProcessInfo.Get([new(current.ProcessName, "A supplied description")]).FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(current.ProcessName, "A supplied description")]);
+            Assert.NotNull(running);
+            RunningProcessInfo? host = running.FirstOrDefault(info => info.Process.Id == current.Id);
             Assert.NotNull(host);
 
             // Act

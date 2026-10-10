@@ -23,21 +23,34 @@
 
 Describe 'Get-ADTRunningProcesses' {
     Context 'Functionality' {
+        BeforeEach {
+            $script:Running = $null
+        }
+
+        AfterEach {
+            # Each process found holds an open handle to it, which disposing of it closes.
+            if ($script:Running)
+            {
+                $script:Running.Dispose()
+            }
+        }
+
         It 'Finds a process that is running' {
-            $running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))
-            $running.Count | Should -BeGreaterThan 0
-            $running[0] | Should -BeOfType ([PSADT.ProcessManagement.RunningProcessInfo])
+            $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))
+            $script:Running.Count | Should -BeGreaterThan 0
+            $script:Running[0] | Should -BeOfType ([PSADT.ProcessManagement.RunningProcessInfo])
         }
 
         It 'Reports the process it found' {
-            $running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))
-            $running.Process.Id | Should -Contain $PID
+            $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))
+            $script:Running.Process.Id | Should -Contain $PID
         }
 
         It 'Fills in a description for what it found' {
             # The description is what a close-applications prompt shows the user, so an empty one would
             # leave them looking at a blank row.
-            (@(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))[0]).Description | Should -Not -BeNullOrEmpty
+            $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))
+            $script:Running[0].Description | Should -Not -BeNullOrEmpty
         }
 
         It 'Returns nothing when no such process is running' {
@@ -45,13 +58,14 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Takes more than one definition at a time' {
-            $running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName), (New-Definition -Name 'ADTNoSuchProcessIsRunning12345'))
-            $running.Count | Should -BeGreaterThan 0
+            $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName), (New-Definition -Name 'ADTNoSuchProcessIsRunning12345'))
+            $script:Running.Count | Should -BeGreaterThan 0
         }
 
         It 'Takes the definition through its -ProcessObject alias' {
             # The parameter is named ProcessDefinition; the toolkit's own callers use the alias.
-            @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName)).Count | Should -BeGreaterThan 0
+            $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName))
+            $script:Running.Count | Should -BeGreaterThan 0
         }
     }
 }

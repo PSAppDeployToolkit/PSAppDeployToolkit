@@ -850,7 +850,7 @@ namespace PSAppDeployToolkit.Foundation
                     }
                     else if (!Settings.HasFlag(DeploymentSettings.NoProcessDetection))
                     {
-                        if (AppProcessesToClose.Count is 0 || (RunningProcessInfo.Get(AppProcessesToClose) is var runningProcesses && (runningProcesses.Count is 0)))
+                        if (AppProcessesToClose.Count is 0 || RunningProcessInfo.Get(AppProcessesToClose) is not { Count: > 0 } runningProcesses)
                         {
                             if (AppProcessesToClose.Count > 0 && !forceProcessDetection)
                             {
@@ -864,7 +864,10 @@ namespace PSAppDeployToolkit.Foundation
                         }
                         else
                         {
-                            WriteLogEntry($"The processes ['{string.Join("', '", runningProcesses.Select(static p => p.Process.ProcessName).Distinct(StringComparer.OrdinalIgnoreCase))}'] were found to be running and will require closure.");
+                            using (runningProcesses)
+                            {
+                                WriteLogEntry($"The processes ['{string.Join("', '", runningProcesses.Select(static p => p.Process.ProcessName).Distinct(StringComparer.OrdinalIgnoreCase))}'] were found to be running and will require closure.");
+                            }
                         }
                     }
                     else
