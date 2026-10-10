@@ -1074,6 +1074,57 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process opened from a snapshot entry names itself from that entry, as the framework would name it,
+        /// both once its process has exited and once it has been disposed of.
+        /// </summary>
+        /// <remarks>The framework enumerates every process for the name, and on .NET Framework throws if it first does so once
+        /// the process has exited.</remarks>
+        [Fact]
+        public void ToString_NamesAProcessFromTheEntryItWasOpenedFrom()
+        {
+            // Arrange: a PING opened from the snapshot, ended either way before anything asks its name
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            SystemProcessInformation entry;
+            ValueProcess opened;
+            try
+            {
+                entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)child.Id);
+                opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+            }
+            finally
+            {
+                child.Kill();
+                _ = child.WaitForExit(30_000);
+            }
+
+            // Act
+            string whileHeld = opened.ToString();
+            opened.Dispose();
+            string onceDisposed = opened.ToString();
+
+            // Assert
+            string expected = $"{typeof(ValueProcess)} ({entry.ProcessName})";
+            Assert.Equal(expected, whileHeld);
+            Assert.Equal(expected, onceDisposed);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier names its type alone, rather than enumerating every process for
+        /// its name.
+        /// </summary>
+        [Fact]
+        public void ToString_NamesOnlyTheTypeOfAProcessOpenedByIdentifier()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act & Assert
+            Assert.Equal(typeof(ValueProcess).ToString(), opened.ToString());
+        }
+
+        /// <summary>
         /// Verifies that a process disposed of is not walked up from, since its parent is read through the handle.
         /// </summary>
         [Fact]

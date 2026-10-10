@@ -336,6 +336,14 @@ namespace PSADT.ProcessManagement
             return HashCode.Combine(Id, StartTimeUtc);
         }
 
+        /// <inheritdoc/>
+        /// <remarks>Named from the snapshot entry it was opened from, where the base class enumerates every process for the
+        /// name and, on .NET Framework, throws once the process has exited. One opened any other way gives its type alone.</remarks>
+        public override string ToString()
+        {
+            return ProcessInformation is not null ? $"{typeof(ValueProcess)} ({ProcessInformation.ProcessName})" : typeof(ValueProcess).ToString();
+        }
+
         /// <summary>
         /// Retrieves an enumerable of parent processes for the current process, starting from the immediate parent and
         /// continuing up the hierarchy until no further parent processes are found.
