@@ -462,6 +462,36 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that an update that fails is reported to the dialog manager's handler for unhandled exceptions, as a
+        /// failed update to the Classic dialog is.
+        /// </summary>
+        /// <remarks>
+        /// The change is raised from another thread, as the service raises it, while the dialog lives on the apartment, so
+        /// the body awaits rather than blocks there and the update can run.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ProcessesToCloseChanged_ReportsAFailedUpdateToTheDialogManager()
+        {
+            // Arrange: a dialog listing the test host, whose log refuses entries once it is built.
+            InvalidOperationException failure = new("The log refused the entry.");
+            bool refuseEntries = false;
+            await using CloseAppsDialogState state = SomethingRunning((_, _, _) => refuseEntries ? new ValueTask(Task.FromException(failure)) : default);
+            Exception? reported = null;
+
+            // Act: the list empties. The body resumes on the apartment, where the dialog has to be disposed.
+            await DialogHost.RunAsync(async () =>
+            {
+                using CloseAppsDialog dialog = new(new CloseAppsDialogOptions(DeploymentType.Install, SampleOptions.CloseAppsDialog()), state);
+                refuseEntries = true;
+                reported = await DialogHost.ExpectUnhandledExceptionAsync(failure, () => Task.Run(() => ProcessesToCloseChanges.RaiseNothingLeft(dialog), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            });
+
+            // Assert
+            Assert.Same(failure, reported);
+        }
+
+        /// <summary>
         /// The description given to the process the tests use as a running application.
         /// </summary>
         private const string RunningApplicationDescription = "The Test Host";
@@ -483,8 +513,18 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// <returns>The state, which the caller owns.</returns>
         private static CloseAppsDialogState SomethingRunning()
         {
+            return SomethingRunning(NoOpLogAsync);
+        }
+
+        /// <summary>
+        /// A state watching a process that is certainly running, logging through the given action.
+        /// </summary>
+        /// <param name="logAction">The action the state logs through.</param>
+        /// <returns>The state, which the caller owns.</returns>
+        private static CloseAppsDialogState SomethingRunning(Func<string, LogSeverity, string, ValueTask> logAction)
+        {
             using Process current = Process.GetCurrentProcess();
-            return new([new ProcessDefinition(current.ProcessName, RunningApplicationDescription)], NoOpLogAsync);
+            return new([new ProcessDefinition(current.ProcessName, RunningApplicationDescription)], logAction);
         }
 
         /// <summary>

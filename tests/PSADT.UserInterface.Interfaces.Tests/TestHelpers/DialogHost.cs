@@ -140,6 +140,44 @@ namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Runs a test body expected to end in a failure reaching the dialog manager's unhandled exception handler, and
+        /// returns what that handler has recorded once the failure arrives or five seconds pass.
+        /// </summary>
+        /// <remarks>
+        /// The handler only records what it is given, and WPF ends the dispatcher's loop for an exception nothing marks
+        /// handled, which would stop the apartment every remaining test needs. So while the body runs, the expected
+        /// failure, and nothing else, is marked handled.
+        /// </remarks>
+        /// <param name="expected">The failure the body is expected to cause.</param>
+        /// <param name="body">The body to run.</param>
+        /// <returns>The exception the handler last recorded.</returns>
+        public static async Task<Exception?> ExpectUnhandledExceptionAsync(Exception expected, Func<Task> body)
+        {
+            ArgumentNullException.ThrowIfNull(expected);
+            ArgumentNullException.ThrowIfNull(body);
+            TaskCompletionSource<bool> arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            void MarkHandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+            {
+                if (ReferenceEquals(e.Exception, expected))
+                {
+                    e.Handled = true;
+                    _ = arrived.TrySetResult(true);
+                }
+            }
+            Run(() => Dispatcher.UnhandledException += MarkHandled);
+            try
+            {
+                await body().ConfigureAwait(false);
+                _ = await Task.WhenAny(arrived.Task, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ConfigureAwait(false);
+                return UnhandledDispatcherException;
+            }
+            finally
+            {
+                Run(() => Dispatcher.UnhandledException -= MarkHandled);
+            }
+        }
+
+        /// <summary>
         /// Starts <see cref="DialogManager"/> and hands back the dispatcher it created.
         /// </summary>
         /// <remarks>

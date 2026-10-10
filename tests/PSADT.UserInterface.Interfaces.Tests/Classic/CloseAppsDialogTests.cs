@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using PSADT.ProcessManagement;
@@ -394,6 +395,109 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that a change in what is running that reaches a dialog already closed is let go, rather than
+        /// thrown back at the thread that raised it.
+        /// </summary>
+        /// <remarks>
+        /// The service raises each change from its polling thread, and the dialog only stops listening as it closes,
+        /// so a change can be on its way in as the window goes. Windows Forms refuses to marshal to a window that has
+        /// gone, and that refusal used to end the polling, then stand in for the user's answer once it was stopped.
+        /// </remarks>
+        [Fact]
+        public async Task ProcessesToCloseChanged_LetsGoOfAChangeArrivingAfterTheDialogHasClosed()
+        {
+            // Arrange: a dialog that had a window and has since closed.
+            await using CloseAppsDialogState state = NothingRunning();
+            using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
+            DialogHost.Run(() =>
+            {
+                _ = dialog.Handle;
+                dialog.Dispose();
+            });
+
+            // Act: raised from another thread, as the service raises it.
+            Exception? thrown = await Record.ExceptionAsync(() => Task.Run(() => ProcessesToCloseChanges.RaiseNothingLeft(dialog), TestContext.Current.CancellationToken));
+
+            // Assert
+            Assert.Null(thrown);
+        }
+
+        /// <summary>
+        /// Verifies that a change in what is running is queued for the dialog rather than waited on, so a dialog that
+        /// closes before getting to it costs the thread that raised it nothing.
+        /// </summary>
+        /// <remarks>
+        /// Raised while the dialog's thread is busy, a change waits in that thread's queue. Marshalled synchronously,
+        /// the raising thread waited with it, and the dialog closing without getting to it failed that wait with an
+        /// <see cref="ObjectDisposedException"/>, ending the polling the same way.
+        /// </remarks>
+        [Fact]
+        public async Task ProcessesToCloseChanged_QueuesAChangeRatherThanWaitingOnTheDialog()
+        {
+            // Arrange: a dialog with a window, whose thread is kept busy until it closes the dialog.
+            await using CloseAppsDialogState state = NothingRunning();
+            using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
+            _ = DialogHost.Run(() => dialog.Handle);
+            TaskCompletionSource<bool> busy = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using ManualResetEventSlim release = new(initialState: false);
+            Task closed = DialogHost.RunAsync(() =>
+            {
+                _ = busy.TrySetResult(true);
+                release.Wait(TestContext.Current.CancellationToken);
+                dialog.Dispose();
+                return Task.CompletedTask;
+            });
+
+            // Act: raised from another thread while the dialog's thread is busy, which then closes the dialog.
+            Task raised;
+            bool returnedWhileBusy;
+            try
+            {
+                // The work itself ends first only if the dialog's thread never started it, which awaiting it then raises.
+                Task started = await Task.WhenAny(busy.Task, closed);
+                await started;
+                raised = Task.Run(() => ProcessesToCloseChanges.RaiseNothingLeft(dialog), TestContext.Current.CancellationToken);
+                returnedWhileBusy = await Task.WhenAny(raised, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)) == raised;
+            }
+            finally
+            {
+                release.Set();
+                await closed;
+            }
+
+            // Assert: the raising thread was not held up, and the dialog closing on the change reached nobody.
+            _ = await Task.WhenAny(raised);
+            Assert.True(returnedWhileBusy, "The thread raising the change waited on the dialog's busy thread.");
+            Assert.Null(raised.Exception);
+        }
+
+        /// <summary>
+        /// Verifies that an update that fails is reported to the dialog manager's handler for unhandled exceptions, as a
+        /// failed update to the Fluent dialog is, rather than lost.
+        /// </summary>
+        /// <remarks>
+        /// Once queued, the update runs on the dialog's thread with nothing waiting on it, so that handler is the only
+        /// place left to hear of a failure. In the client it ends the process, which is how a fault in a dialog is known.
+        /// </remarks>
+        [Fact]
+        public async Task ProcessesToCloseChanged_ReportsAFailedUpdateToTheDialogManager()
+        {
+            // Arrange: a dialog with a window, whose log refuses entries from here on.
+            InvalidOperationException failure = new("The log refused the entry.");
+            bool refuseEntries = false;
+            await using CloseAppsDialogState state = NothingRunning((_, _, _) => refuseEntries ? new ValueTask(Task.FromException(failure)) : default);
+            using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
+            _ = DialogHost.Run(() => dialog.Handle);
+            refuseEntries = true;
+
+            // Act: raised from another thread, as the service raises it.
+            Exception? reported = await DialogHost.ExpectUnhandledExceptionAsync(failure, () => Task.Run(() => ProcessesToCloseChanges.RaiseNothingLeft(dialog), TestContext.Current.CancellationToken));
+
+            // Assert
+            Assert.Same(failure, reported);
+        }
+
+        /// <summary>
         /// The description given to the process the tests use as a running application.
         /// </summary>
         private const string RunningApplicationDescription = "The Test Host";
@@ -414,7 +518,17 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// <returns>The state, which the caller owns.</returns>
         private static CloseAppsDialogState NothingRunning()
         {
-            return new([new ProcessDefinition("psadt-no-such-process-4f2b9c", "Nothing At All")], NoOpLogAsync);
+            return NothingRunning(NoOpLogAsync);
+        }
+
+        /// <summary>
+        /// A state watching a process nothing could be running under, logging through the given action.
+        /// </summary>
+        /// <param name="logAction">The action the state logs through.</param>
+        /// <returns>The state, which the caller owns.</returns>
+        private static CloseAppsDialogState NothingRunning(Func<string, LogSeverity, string, ValueTask> logAction)
+        {
+            return new([new ProcessDefinition("psadt-no-such-process-4f2b9c", "Nothing At All")], logAction);
         }
 
         /// <summary>
