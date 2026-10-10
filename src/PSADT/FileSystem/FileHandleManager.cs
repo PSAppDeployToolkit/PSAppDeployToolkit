@@ -480,9 +480,10 @@ namespace PSADT.FileSystem
         /// </summary>
         /// <remarks>Asking a synchronous file object its name waits until any synchronous operation pending on it has
         /// ended, which can be never, so the name is asked for on a thread of its own that is terminated if it has not
-        /// answered within half a second. That thread is started without the DLL thread attach notifications, which
-        /// keeps it off the loader lock: one terminated while holding that lock orphans it and hangs every later load.
-        /// Its routine reaches everything through addresses baked into it.</remarks>
+        /// answered within half a second. Termination only starts that thread on its way out, and the kernel can still
+        /// write the name until it has gone, so that is waited for. The thread is started without the DLL thread attach
+        /// notifications, which keeps it off the loader lock: one terminated while holding that lock orphans it and
+        /// hangs every later load. Its routine reaches everything through addresses baked into it.</remarks>
         /// <param name="handle">The handle to name. Must be held by this process.</param>
         /// <param name="currentProcessHandle">A handle to this process, which the thread is created in.</param>
         /// <param name="buffers">The buffers the name is written to and the executable copy of the routine the thread runs.</param>
@@ -512,16 +513,17 @@ namespace PSADT.FileSystem
                 NTSTATUS res;
                 using (hThread)
                 {
-                    // Terminate the thread if it's taking longer than our timeout (NtQueryObject() has hung); otherwise just get the exit code.
+                    // Terminate the thread if it's taking longer than our timeout (NtQueryObject() has hung), then wait for it to have gone; otherwise just get the exit code.
                     if (NativeMethods.WaitForSingleObject(hThread, 500) is not WAIT_EVENT.WAIT_OBJECT_0)
                     {
                         _ = NativeMethods.NtTerminateThread(hThread, NTSTATUS.STATUS_TIMEOUT);
+                        _ = NativeMethods.WaitForSingleObject(hThread, PInvoke.INFINITE);
                     }
                     _ = NativeMethods.GetExitCodeThread(hThread, out uint exitCode); res = unchecked((NTSTATUS)(int)exitCode);
                 }
 
                 // Handle the result of the NtQueryObject call; returning early on certain expected failure codes.
-                if (res == NTSTATUS.STATUS_TIMEOUT || res == NTSTATUS.STATUS_PENDING || res == NTSTATUS.STATUS_NOT_SUPPORTED || res == NTSTATUS.STATUS_OBJECT_PATH_INVALID || res == NTSTATUS.STATUS_ACCESS_DENIED || res == NTSTATUS.STATUS_PIPE_DISCONNECTED)
+                if (res == NTSTATUS.STATUS_TIMEOUT || res == NTSTATUS.STATUS_NOT_SUPPORTED || res == NTSTATUS.STATUS_OBJECT_PATH_INVALID || res == NTSTATUS.STATUS_ACCESS_DENIED || res == NTSTATUS.STATUS_PIPE_DISCONNECTED)
                 {
                     return null;
                 }
