@@ -32,8 +32,11 @@ namespace PSADT.Tests.ProcessManagement
     /// <remarks>
     /// The test host is the subject wherever it will do: it is certain to be running, its name and image path
     /// are known, and it is owned by the caller - which is what the matching needs in order to report an owner
-    /// at all. The exceptions start a copy of PING and rename its image, since only a process whose file has
-    /// gone shows where its description was read from.
+    /// at all. The exceptions start copies of PING under names no other process has, renaming the image where a
+    /// test has to show where a description was read from. Three start Windows PowerShell: one as a 32-bit caller,
+    /// one to be ended while it is described and one that has emptied its own command line, the last two describing
+    /// every other Windows PowerShell running too.
+    /// One names csrss, which no caller may end.
     /// </remarks>
     public sealed class RunningProcessInfoTests
     {
@@ -236,24 +239,25 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that results are ordered by description, so a list shown to a user is stable rather
         /// than following whatever order the machine enumerated processes in.
         /// </summary>
-        /// <remarks>
-        /// The wildcard also exercises the path that swallows failures: a definition containing one will
-        /// match processes this caller cannot open, and those have to be passed over rather than ending
-        /// the enumeration.
-        /// </remarks>
+        /// <remarks>Two processes of its own are matched in one order and described in the other, so only sorting puts them in order.</remarks>
         [Fact]
         public void Get_OrdersResultsByDescription()
         {
-            // Act: a pattern broad enough that most of the machine's processes match
-            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("*s*")]);
+            // Arrange: two copies of PING under names no other process has
+            using TempDirectory directory = new();
+            string first = NewProcessName();
+            string second = NewProcessName();
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), directory.GetPath($"{first}.exe"));
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), directory.GetPath($"{second}.exe"));
+            using SuspendedProcess firstProcess = SuspendedProcess.Start(directory.GetPath($"{first}.exe"));
+            using SuspendedProcess secondProcess = SuspendedProcess.Start(directory.GetPath($"{second}.exe"));
 
-            // Assert: each description is at or after the one before it
+            // Act: the one matched first is described to sort last
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(first, "PSADT Test B"), new(second, "PSADT Test A")]);
+
+            // Assert
             Assert.NotNull(running);
-            Assert.All(
-                running.Skip(1).Select((info, index) => (Previous: running[index].Description, Current: info.Description)),
-                static pair => Assert.True(
-                    StringComparer.OrdinalIgnoreCase.Compare(pair.Previous, pair.Current) <= 0,
-                    $"'{pair.Current}' was reported after '{pair.Previous}'."));
+            Assert.Equal(["PSADT Test A", "PSADT Test B"], running.Select(static info => info.Description), StringComparer.Ordinal);
         }
 
         /// <summary>
@@ -570,28 +574,29 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that descriptions of two different processes are not equal, so the comparison is
         /// doing work rather than matching everything.
         /// </summary>
+        /// <remarks>Both are started from one copy of PING, so they differ in nothing but which process each is.</remarks>
         [Fact]
         public void Equality_DistinguishesDifferentProcesses()
         {
-            // Arrange: every process on the machine that this caller can describe
-            using Process current = Process.GetCurrentProcess();
-            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("*s*")]);
-            Assert.NotNull(running);
-            RunningProcessInfo? other = running.FirstOrDefault(info => info.Process.Id != current.Id);
-            if (other is null)
-            {
-                // Nothing else on the machine was describable, so there is nothing to distinguish from.
-                return;
-            }
+            // Arrange: two processes from one copy of PING, under a name no other process has
+            using TempDirectory directory = new();
+            string name = NewProcessName();
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess firstProcess = SuspendedProcess.Start(image);
+            using SuspendedProcess secondProcess = SuspendedProcess.Start(image);
 
             // Act
-            using DisposableList<RunningProcessInfo>? hostReading = RunningProcessInfo.Get([new(current.ProcessName)]);
-            Assert.NotNull(hostReading);
-            RunningProcessInfo? host = hostReading.FirstOrDefault(info => info.Process.Id == current.Id);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(name)]);
 
-            // Assert
-            Assert.NotNull(host);
-            Assert.NotEqual(host, other);
+            // Assert: alike in everything but the process, and not equal
+            Assert.NotNull(running);
+            Assert.Equal(2, running.Count);
+            Assert.Equal(running[0].FileName.FullName, running[1].FileName.FullName);
+            Assert.Equal(running[0].Description, running[1].Description);
+            Assert.Equal(running[0].ArgumentList, running[1].ArgumentList);
+            Assert.Equal(running[0].SID, running[1].SID);
+            Assert.NotEqual(running[0], running[1]);
         }
 
         /// <summary>
