@@ -232,7 +232,7 @@ namespace PSADT.FileSystem
             // Use thread-local storage for both the object buffer and the reusable StartRoutine buffer.
             using ThreadLocal<(SafePinnedGCHandle ObjectBuffer, SafeVirtualAllocHandle StartRoutineBuffer)> threadBuffers = new
             (
-                static () => (SafePinnedGCHandle.Alloc(new byte[1024]), SafeVirtualAllocHandle.Alloc(NtQueryObjectStartRoutineTemplate.Bytes.Length, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE).Write(NtQueryObjectStartRoutineTemplate.Bytes)),
+                static () => (SafePinnedGCHandle.Alloc(new byte[ObjectNameBufferLength]), SafeVirtualAllocHandle.Alloc(NtQueryObjectStartRoutineTemplate.Bytes.Length, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE).Write(NtQueryObjectStartRoutineTemplate.Bytes)),
                 trackAllValues: true
             );
 
@@ -322,10 +322,9 @@ namespace PSADT.FileSystem
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="handles"/> is null.</exception>
         public static void CloseHandles(IReadOnlyList<FileHandleInfo> handles)
         {
-            // The name buffer holds the longest a UNICODE_STRING can be, so no name is refused for its length.
             ArgumentNullException.ThrowIfNull(handles);
             using SafeProcessHandle currentProcessHandle = NativeMethods.GetCurrentProcess();
-            using SafePinnedGCHandle objectBuffer = SafePinnedGCHandle.Alloc(new byte[Unsafe.SizeOf<OBJECT_NAME_INFORMATION>() + ushort.MaxValue]);
+            using SafePinnedGCHandle objectBuffer = SafePinnedGCHandle.Alloc(new byte[ObjectNameBufferLength]);
             using SafeVirtualAllocHandle startRoutineBuffer = SafeVirtualAllocHandle.Alloc(NtQueryObjectStartRoutineTemplate.Bytes.Length, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
             _ = startRoutineBuffer.Write(NtQueryObjectStartRoutineTemplate.Bytes);
             foreach (FileHandleInfo handle in handles)
@@ -532,7 +531,6 @@ namespace PSADT.FileSystem
                 {
                     buffers.Object.DangerousRelease();
                 }
-                buffers.Object.Clear();
             }
         }
 
@@ -603,5 +601,11 @@ namespace PSADT.FileSystem
         /// The pre-built StartRoutine template.
         /// </summary>
         private static readonly (byte[] Bytes, int HandleOffset, int BufferOffset, int BufferLengthOffset) NtQueryObjectStartRoutineTemplate;
+
+        /// <summary>
+        /// The length of the buffer a handle's name is written to, which holds the longest a UNICODE_STRING can be, so no
+        /// name is refused for its length.
+        /// </summary>
+        private static readonly int ObjectNameBufferLength = Unsafe.SizeOf<OBJECT_NAME_INFORMATION>() + ushort.MaxValue;
     }
 }

@@ -188,6 +188,45 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that a file held open at a path far longer than most is found, since every handle on the machine
+        /// is named, and one name that did not fit would fail the whole enumeration.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_FindsAFileHeldOpenAtALongPath()
+        {
+            // Arrange: a file about 800 characters deep, made through the \\?\ prefix so no path limit applies
+            using TempDirectory temp = new();
+            string firstDirectory = Path.Join(temp.FullName, new string('d', 40));
+            string directory = firstDirectory;
+            while (directory.Length < 800)
+            {
+                directory = Path.Join(directory, new string('d', 40));
+            }
+            string path = Path.Join(directory, "held.txt");
+            _ = Directory.CreateDirectory(@"\\?\" + directory);
+            try
+            {
+                // Act
+                using FileStream held = new(@"\\?\" + path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
+                IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(path);
+
+                // Assert
+                _ = Assert.Single(handles, h => h.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(@"\\?\" + firstDirectory, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+                {
+                    // As in TempDirectory, a handle something else still holds must not fail a test that was otherwise passing.
+                }
+            }
+        }
+
+        /// <summary>
         /// Verifies that a name query given up on returns only once the thread it terminated has gone, since
         /// the kernel can write the name into the buffer until then.
         /// </summary>
