@@ -248,9 +248,9 @@ namespace PSADT.FileSystem
                 using SafeProcessHandle currentProcessHandle = NativeMethods.GetCurrentProcess();
                 _ = Parallel.For(0, (int)handleInfo.NumberOfHandles, i =>
                 {
-                    // Read the handle information into a structure, skipping over if it's not a file or directory handle.
+                    // Read the handle information into a structure, skipping over if the handle's value is not valid or it's not a file or directory handle.
                     ref readonly SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX sysHandle = ref handleBuffer.AsSpan(handleInfoExSize + (handleEntryExSize * i)).AsReadOnlyStructure<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>();
-                    if (!ObjectTypeLookupTable.TryGetValue(sysHandle.ObjectTypeIndex, out string? objectType) || (!"File".Equals(objectType, StringComparison.Ordinal) && !"Directory".Equals(objectType, StringComparison.Ordinal)))
+                    if (sysHandle.HandleValue is 0 || !ObjectTypeLookupTable.TryGetValue(sysHandle.ObjectTypeIndex, out string? objectType) || (!"File".Equals(objectType, StringComparison.Ordinal) && !"Directory".Equals(objectType, StringComparison.Ordinal)))
                     {
                         return;
                     }
@@ -270,17 +270,10 @@ namespace PSADT.FileSystem
                         return;
                     }
 
-                    // Duplicate the remote handle into our process.
-                    SafeFileHandle fileDupHandle; string processName;
-                    using (SafeFileHandle fileOpenHandle = new((HANDLE)sysHandle.HandleValue, ownsHandle: false))
+                    // Get the handle's name to check if it's a disk handle and a hard drive path.
+                    string processName; string objectName;
                     using (fileProcessHandle)
                     {
-                        // Skip to the next iteration if the handle is invalid.
-                        if (fileOpenHandle.IsInvalid)
-                        {
-                            return;
-                        }
-
                         // Resolve the owning process's name while its handle is open, which keeps the process object
                         // alive: this snapshot is of the whole machine, and a process holding handles in it can exit
                         // before its own handles are reached. Cached because a process owns many handles, not one.
@@ -304,25 +297,9 @@ namespace PSADT.FileSystem
                         processName = knownName;
 
                         // Duplicate the handle into our process.
-                        try
-                        {
-                            _ = NativeMethods.DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, out fileDupHandle, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
-                        }
-                        catch (Win32Exception ex) when (ex.NativeErrorCode is ((int)WIN32_ERROR.ERROR_NOT_SUPPORTED) or ((int)WIN32_ERROR.ERROR_INVALID_HANDLE))
-                        {
-                            return;
-                        }
-                        catch (UnauthorizedAccessException)
-                        {
-                            return;
-                        }
-                    }
-
-                    // Get the handle's name to check if it's a disk handle and a hard drive path.
-                    string objectName;
-                    using (fileDupHandle)
-                    {
-                        if ((objectName = GetHandleNtPath(fileDupHandle, currentProcessHandle, threadBuffers.Value) ?? string.Empty).Length is 0)
+                        using SafeFileHandle fileOpenHandle = new((HANDLE)sysHandle.HandleValue, ownsHandle: false);
+                        using SafeFileHandle? fileDupHandle = DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+                        if (fileDupHandle is null || (objectName = GetHandleNtPath(fileDupHandle, currentProcessHandle, threadBuffers.Value) ?? string.Empty).Length is 0)
                         {
                             return;
                         }
