@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -445,7 +444,7 @@ namespace PSADT.Invoke
         /// <summary>
         /// Determines if the application is in debug mode.
         /// </summary>
-        private static bool inDebugMode = Debugger.IsAttached;
+        private static bool inDebugMode = System.Diagnostics.Debugger.IsAttached;
 
         /// <summary>
         /// Ignores Ctrl+C and Ctrl+Break in debug mode, leaving them to the PowerShell process sharing the console.

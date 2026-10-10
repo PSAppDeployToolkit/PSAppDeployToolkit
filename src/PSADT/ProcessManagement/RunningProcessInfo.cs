@@ -174,7 +174,7 @@ namespace PSADT.ProcessManagement
             ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
             Dictionary<ValueProcess, string> processFilePathMap = new(EqualityComparer<ValueProcess>.Default);
             Dictionary<ValueProcess, string[]> processArgvMap = new(EqualityComparer<ValueProcess>.Default);
-            ReadOnlyCollection<SystemProcessInformation> systemProcesses = SystemProcessInformation.Get();
+            IReadOnlyList<SystemProcessInformation> systemProcesses = [.. SystemProcessInformation.Get()];
             List<RunningProcessInfo> runningProcesses = []; HashSet<uint> describedProcesses = [];
             bool canUseProcessVersionInfo = ProcessVersionInfo.CanGet;
             try

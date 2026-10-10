@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
@@ -55,7 +54,7 @@ namespace PSADT.Tests.ProcessManagement
         public void Get_DescribesEveryProcessOnTheMachine()
         {
             // Act
-            ReadOnlyCollection<SystemProcessInformation> entries = SystemProcessInformation.Get();
+            IReadOnlyList<SystemProcessInformation> entries = [.. SystemProcessInformation.Get()];
 
             // Assert: a machine running these has many processes, and no identifier is reported twice
             Assert.True(entries.Count > 10, $"Only {entries.Count} processes were reported.");
@@ -81,7 +80,7 @@ namespace PSADT.Tests.ProcessManagement
             try
             {
                 // Act
-                ReadOnlyCollection<SystemProcessInformation> entries = SystemProcessInformation.Get();
+                IReadOnlyList<SystemProcessInformation> entries = [.. SystemProcessInformation.Get()];
 
                 // Assert: processes come and go between the two, so only the overlap is asserted on
                 HashSet<uint> reported = [.. entries.Select(static entry => entry.ProcessId)];

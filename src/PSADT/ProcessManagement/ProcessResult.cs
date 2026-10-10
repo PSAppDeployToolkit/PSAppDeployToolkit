@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Runtime.Serialization;
 using PSADT.Utilities;
 
@@ -24,7 +23,7 @@ namespace PSADT.ProcessManagement
         /// <param name="stdOut">The standard output of the process.</param>
         /// <param name="stdErr">The standard error output of the process.</param>
         /// <param name="interleaved">The interleaved output of the process.</param>
-        internal ProcessResult(Process process, ProcessLaunchInfo launchInfo, string commandLine, int exitCode, IReadOnlyCollection<string>? stdOut, IReadOnlyCollection<string>? stdErr, IReadOnlyCollection<string>? interleaved) : this(launchInfo, commandLine, exitCode, stdOut, stdErr, interleaved)
+        internal ProcessResult(ValueProcess process, ProcessLaunchInfo launchInfo, string commandLine, int exitCode, IReadOnlyCollection<string>? stdOut, IReadOnlyCollection<string>? stdErr, IReadOnlyCollection<string>? interleaved) : this(launchInfo, commandLine, exitCode, stdOut, stdErr, interleaved)
         {
             Process = process;
         }
@@ -85,7 +84,7 @@ namespace PSADT.ProcessManagement
         /// Represents the process associated with the current operation.
         /// </summary>
         [IgnoreDataMember]
-        public readonly Process? Process;
+        public readonly ValueProcess? Process;
 
         /// <summary>
         /// Gets the information required to launch a process.
