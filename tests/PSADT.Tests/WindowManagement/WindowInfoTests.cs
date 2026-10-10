@@ -236,40 +236,39 @@ namespace PSADT.Tests.WindowManagement
         /// Verifies that narrowing by process name reports only that process's windows, so a caller asking
         /// about one application is not shown another's.
         /// </summary>
+        /// <remarks>This process's window is the only one on the desktop, so a filter left unapplied would find it for the kernel's process too.</remarks>
         [Fact]
         public void Get_NarrowsByProcessName()
         {
-            // Arrange: whichever process owns the first window found, if any
-            if (WindowInfo.Get().FirstOrDefault() is not WindowInfo first)
+            PrivateDesktop.Run(static () =>
             {
-                // Nothing is on screen, so there is nothing to narrow.
-                return;
-            }
+                // Arrange
+                using Process current = Process.GetCurrentProcess();
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
 
-            // Act
-            IReadOnlyList<WindowInfo> narrowed = [.. WindowInfo.Get(parentProcessFilter: [first.ParentProcess])];
-
-            // Assert
-            Assert.All(narrowed, window => Assert.Equal(first.ParentProcess, window.ParentProcess, StringComparer.OrdinalIgnoreCase));
+                // Act & Assert: found by this process's name, and not by that of the kernel's, which is always running
+                Assert.Equal((nint)main, Assert.Single(WindowInfo.Get(parentProcessFilter: [current.ProcessName])).WindowHandle);
+                Assert.Empty(WindowInfo.Get(parentProcessFilter: ["System"]));
+            });
         }
 
         /// <summary>
         /// Verifies that narrowing by process identifier reports only that process's windows.
         /// </summary>
+        /// <remarks>This process's window is the only one on the desktop, so a filter left unapplied would find it for the kernel's process too.</remarks>
         [Fact]
         public void Get_NarrowsByProcessIdentifier()
         {
-            // Arrange
-            if (WindowInfo.Get().FirstOrDefault() is not WindowInfo first)
+            PrivateDesktop.Run(static () =>
             {
-                return;
-            }
+                // Arrange
+                using Process current = Process.GetCurrentProcess();
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
 
-            // Act
-            IReadOnlyList<WindowInfo> narrowed = [.. WindowInfo.Get(parentProcessIdFilter: [first.ParentProcessId])];
-
-            // Assert
-            Assert.All(narrowed, window => Assert.Equal(first.ParentProcessId, window.ParentProcessId));
+                // Act & Assert: found by this process's identifier, and not by that of the kernel's, which is always running
+                Assert.Equal((nint)main, Assert.Single(WindowInfo.Get(parentProcessIdFilter: [(uint)current.Id])).WindowHandle);
+                Assert.Empty(WindowInfo.Get(parentProcessIdFilter: [4]));
+            });
         }
 
         /// <summary>
