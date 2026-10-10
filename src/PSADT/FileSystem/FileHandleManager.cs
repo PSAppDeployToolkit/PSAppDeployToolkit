@@ -292,7 +292,9 @@ namespace PSADT.FileSystem
                         openFileHandleInfoList.Add(new(in sysHandle, processInfo.ProcessName, dosPath, objectName, objectType));
                     }
                 });
-                return new ReadOnlyCollection<FileHandleInfo>([.. openFileHandleInfoList]);
+
+                // Copied once; spreading the bag would copy it twice, as its enumerator works from a snapshot of its own.
+                return Array.AsReadOnly(openFileHandleInfoList.ToArray());
             }
             finally
             {
