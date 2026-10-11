@@ -2850,6 +2850,777 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the maximum working set size of a process opened only to be queried is given on an MTA thread, as the framework set it,
+        /// where the base refuses it there.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_GivesThatOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange: set through the framework, then opened only to be queried
+            Assert.Equal(ApartmentState.MTA, Thread.CurrentThread.GetApartmentState());
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using (Process asFramework = Process.GetProcessById((int)subject.Id))
+            {
+                asFramework.MaxWorkingSet = new IntPtr(1_048_576);
+            }
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            Assert.Equal(new IntPtr(1_048_576), opened.MaxWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the maximum working set size of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_RefusesAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.MaxWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the maximum working set size of a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_RefusesADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.MaxWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the maximum working set size of a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void MaxWorkingSet_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.MaxWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the maximum working set size set is the one the framework then reads.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_SetsTheMaximumWorkingSetSize()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.MaxWorkingSet = new IntPtr(1_048_576);
+
+            // Assert
+            using Process asFramework = Process.GetProcessById((int)subject.Id);
+            Assert.Equal(new IntPtr(1_048_576), asFramework.MaxWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that setting the maximum working set size of a process opened without the right to set its quota is refused alike on an MTA thread and
+        /// on an STA thread, where the base refuses it with a different exception on each.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_RefusesToSetWithoutTheRight()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.MaxWorkingSet = new IntPtr(1_048_576));
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.MaxWorkingSet = new IntPtr(1_048_576)));
+        }
+
+        /// <summary>
+        /// Verifies that setting the maximum working set size of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_RefusesToSetForAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.MaxWorkingSet = new IntPtr(1_048_576));
+        }
+
+        /// <summary>
+        /// Verifies that setting the maximum working set size of a process disposed of is refused, since the handle it would be set through has
+        /// been closed.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_RefusesToSetForADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.MaxWorkingSet = new IntPtr(1_048_576));
+        }
+
+        /// <summary>
+        /// Verifies that setting the maximum working set size of a process whose handle was closed without disposing of it, however that was done,
+        /// is refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void MaxWorkingSet_RefusesToSetForAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.MaxWorkingSet = new IntPtr(1_048_576));
+        }
+
+        /// <summary>
+        /// Verifies that setting a maximum working set size below the minimum is refused, as the base refuses it.
+        /// </summary>
+        [Fact]
+        public void MaxWorkingSet_RefusesAMaximumBelowTheMinimum()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+            IntPtr tooSmall = (IntPtr)((long)opened.MinWorkingSet - 4096);
+
+            // Act & Assert
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => opened.MaxWorkingSet = tooSmall);
+            Assert.Equal("value", exception.ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that a 32-bit caller is given a maximum working set size of 2 GB or more as the framework gives it, which is
+        /// negative once it is held in a 32-bit <see cref="IntPtr"/>.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task MaxWorkingSet_GivesALimitOfTwoGigabytesOrMoreToA32BitCallerAsync()
+        {
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync(WorkingSetLimitsOverTwoGigabytesScript).ConfigureAwait(true);
+
+            // Assert: read as "min|max|framework min|framework max", with 3 GB as the framework holds it
+            Assert.True(result.Value is not null, result.Describe());
+            string[] limits = result.Value.Split('|');
+            Assert.Equal("-1073741824", limits[3]);
+            Assert.Equal(limits[3], limits[1]);
+        }
+
+        /// <summary>
+        /// Verifies that the minimum working set size of a process opened only to be queried is given on an MTA thread, as the framework set it,
+        /// where the base refuses it there.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_GivesThatOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange: set through the framework, then opened only to be queried
+            Assert.Equal(ApartmentState.MTA, Thread.CurrentThread.GetApartmentState());
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using (Process asFramework = Process.GetProcessById((int)subject.Id))
+            {
+                asFramework.MinWorkingSet = new IntPtr(102_400);
+            }
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            Assert.Equal(new IntPtr(102_400), opened.MinWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the minimum working set size of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_RefusesAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.MinWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the minimum working set size of a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_RefusesADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.MinWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the minimum working set size of a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void MinWorkingSet_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.MinWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that the minimum working set size set is the one the framework then reads.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_SetsTheMinimumWorkingSetSize()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.MinWorkingSet = new IntPtr(102_400);
+
+            // Assert
+            using Process asFramework = Process.GetProcessById((int)subject.Id);
+            Assert.Equal(new IntPtr(102_400), asFramework.MinWorkingSet);
+        }
+
+        /// <summary>
+        /// Verifies that setting the minimum working set size of a process opened without the right to set its quota is refused alike on an MTA thread and
+        /// on an STA thread, where the base refuses it with a different exception on each.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_RefusesToSetWithoutTheRight()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.MinWorkingSet = new IntPtr(102_400));
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.MinWorkingSet = new IntPtr(102_400)));
+        }
+
+        /// <summary>
+        /// Verifies that setting the minimum working set size of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_RefusesToSetForAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.MinWorkingSet = new IntPtr(102_400));
+        }
+
+        /// <summary>
+        /// Verifies that setting the minimum working set size of a process disposed of is refused, since the handle it would be set through has
+        /// been closed.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_RefusesToSetForADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.MinWorkingSet = new IntPtr(102_400));
+        }
+
+        /// <summary>
+        /// Verifies that setting the minimum working set size of a process whose handle was closed without disposing of it, however that was done,
+        /// is refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void MinWorkingSet_RefusesToSetForAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.MinWorkingSet = new IntPtr(102_400));
+        }
+
+        /// <summary>
+        /// Verifies that setting a minimum working set size above the maximum is refused, as the base refuses it.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_RefusesAMinimumAboveTheMaximum()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+            IntPtr tooLarge = (IntPtr)((long)opened.MaxWorkingSet + 4096);
+
+            // Act & Assert
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => opened.MinWorkingSet = tooLarge);
+            Assert.Equal("value", exception.ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that a negative minimum working set size is handed to Windows to refuse, as the base hands it, rather
+        /// than refused on its way there.
+        /// </summary>
+        [Fact]
+        public void MinWorkingSet_HandsANegativeMinimumToWindowsToRefuse()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act & Assert
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => opened.MinWorkingSet = new IntPtr(-1));
+            Win32Exception inner = Assert.IsType<Win32Exception>(exception.InnerException);
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_PARAMETER, inner.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a 32-bit caller is given the minimum working set size of a process whose maximum is 2 GB or more, as
+        /// the framework gives it, where reading the two together would otherwise fail on the maximum.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task MinWorkingSet_GivesThatOfAProcessWhoseMaximumIsTwoGigabytesOrMoreToA32BitCallerAsync()
+        {
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync(WorkingSetLimitsOverTwoGigabytesScript).ConfigureAwait(true);
+
+            // Assert: read as "min|max|framework min|framework max", with 1 MB as the minimum asked for
+            Assert.True(result.Value is not null, result.Describe());
+            string[] limits = result.Value.Split('|');
+            Assert.Equal("1048576", limits[2]);
+            Assert.Equal(limits[2], limits[0]);
+        }
+
+        /// <summary>
+        /// Verifies that the priority boosting of a process opened only to be queried is given on an MTA thread, as the framework set it,
+        /// where the base refuses it there.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_GivesThatOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange: set through the framework, then opened only to be queried
+            Assert.Equal(ApartmentState.MTA, Thread.CurrentThread.GetApartmentState());
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using (Process asFramework = Process.GetProcessById((int)subject.Id))
+            {
+                asFramework.PriorityBoostEnabled = false;
+            }
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            Assert.False(opened.PriorityBoostEnabled);
+        }
+
+        /// <summary>
+        /// Verifies that the priority boosting of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_RefusesAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.PriorityBoostEnabled);
+        }
+
+        /// <summary>
+        /// Verifies that the priority boosting of a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_RefusesADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.PriorityBoostEnabled);
+        }
+
+        /// <summary>
+        /// Verifies that the priority boosting of a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void PriorityBoostEnabled_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.PriorityBoostEnabled);
+        }
+
+        /// <summary>
+        /// Verifies that the priority boosting set is the one the framework then reads.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_SetsWhetherPriorityIsBoosted()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+
+            // Act
+            opened.PriorityBoostEnabled = false;
+
+            // Assert
+            using Process asFramework = Process.GetProcessById((int)subject.Id);
+            Assert.False(asFramework.PriorityBoostEnabled);
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority boosting of a process opened without the right to set its information is refused alike on an MTA thread and
+        /// on an STA thread, where the base refuses it with a different exception on each.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_RefusesToSetWithoutTheRight()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.PriorityBoostEnabled = false);
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.PriorityBoostEnabled = false));
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority boosting of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_RefusesToSetForAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.PriorityBoostEnabled = false);
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority boosting of a process disposed of is refused, since the handle it would be set through has
+        /// been closed.
+        /// </summary>
+        [Fact]
+        public void PriorityBoostEnabled_RefusesToSetForADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.PriorityBoostEnabled = false);
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority boosting of a process whose handle was closed without disposing of it, however that was done,
+        /// is refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void PriorityBoostEnabled_RefusesToSetForAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.PriorityBoostEnabled = false);
+        }
+
+        /// <summary>
+        /// Verifies that the priority class of a process opened only to be queried is given on an MTA thread, as the framework set it,
+        /// where the base refuses it there.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_GivesThatOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange: set through the framework, then opened only to be queried
+            Assert.Equal(ApartmentState.MTA, Thread.CurrentThread.GetApartmentState());
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using (Process asFramework = Process.GetProcessById((int)subject.Id))
+            {
+                asFramework.PriorityClass = ProcessPriorityClass.BelowNormal;
+            }
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            Assert.Equal(ProcessPriorityClass.BelowNormal, opened.PriorityClass);
+        }
+
+        /// <summary>
+        /// Verifies that the priority class of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_RefusesAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.PriorityClass);
+        }
+
+        /// <summary>
+        /// Verifies that the priority class of a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_RefusesADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.PriorityClass);
+        }
+
+        /// <summary>
+        /// Verifies that the priority class of a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void PriorityClass_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.PriorityClass);
+        }
+
+        /// <summary>
+        /// Verifies that the priority class set is the one the framework then reads.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_SetsThePriorityClass()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+
+            // Act
+            opened.PriorityClass = ProcessPriorityClass.BelowNormal;
+
+            // Assert
+            using Process asFramework = Process.GetProcessById((int)subject.Id);
+            Assert.Equal(ProcessPriorityClass.BelowNormal, asFramework.PriorityClass);
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority class of a process opened without the right to set its information is refused alike on an MTA thread and
+        /// on an STA thread, where the base refuses it with a different exception on each.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_RefusesToSetWithoutTheRight()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.PriorityClass = ProcessPriorityClass.BelowNormal);
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.PriorityClass = ProcessPriorityClass.BelowNormal));
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority class of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_RefusesToSetForAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.PriorityClass = ProcessPriorityClass.BelowNormal);
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority class of a process disposed of is refused, since the handle it would be set through has
+        /// been closed.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_RefusesToSetForADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.PriorityClass = ProcessPriorityClass.BelowNormal);
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority class of a process whose handle was closed without disposing of it, however that was done,
+        /// is refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void PriorityClass_RefusesToSetForAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.PriorityClass = ProcessPriorityClass.BelowNormal);
+        }
+
+        /// <summary>
+        /// Verifies that setting a value that is not a priority class is refused, as the base refuses it.
+        /// </summary>
+        [Fact]
+        public void PriorityClass_RefusesAValueThatIsNotAPriorityClass()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidEnumArgumentException>(() => opened.PriorityClass = (ProcessPriorityClass)1);
+        }
+
+        /// <summary>
         /// Verifies that the processor time used in kernel mode is what the framework reads for the process, for one opened only to be queried.
         /// </summary>
         [Fact]
@@ -2948,6 +3719,193 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             AssertRefusedAsDisposed(() => _ = opened.ProcessName);
+        }
+
+        /// <summary>
+        /// Verifies that the processor affinity of a process opened only to be queried is given on an MTA thread, as the framework set it,
+        /// where the base refuses it there.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_GivesThatOfAProcessOpenedOnlyToQuery()
+        {
+            // Arrange: set through the framework, then opened only to be queried
+            Assert.Equal(ApartmentState.MTA, Thread.CurrentThread.GetApartmentState());
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using (Process asFramework = Process.GetProcessById((int)subject.Id))
+            {
+                asFramework.ProcessorAffinity = new IntPtr(1);
+            }
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            Assert.Equal(new IntPtr(1), opened.ProcessorAffinity);
+        }
+
+        /// <summary>
+        /// Verifies that the processor affinity of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_RefusesAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.ProcessorAffinity);
+        }
+
+        /// <summary>
+        /// Verifies that the processor affinity of a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_RefusesADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ProcessorAffinity);
+        }
+
+        /// <summary>
+        /// Verifies that the processor affinity of a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void ProcessorAffinity_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ProcessorAffinity);
+        }
+
+        /// <summary>
+        /// Verifies that the processor affinity set is the one the framework then reads.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_SetsTheProcessorAffinity()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+
+            // Act
+            opened.ProcessorAffinity = new IntPtr(1);
+
+            // Assert
+            using Process asFramework = Process.GetProcessById((int)subject.Id);
+            Assert.Equal(new IntPtr(1), asFramework.ProcessorAffinity);
+        }
+
+        /// <summary>
+        /// Verifies that setting the processor affinity of a process opened without the right to set its information is refused alike on an MTA thread and
+        /// on an STA thread, where the base refuses it with a different exception on each.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_RefusesToSetWithoutTheRight()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.ProcessorAffinity = new IntPtr(1));
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.ProcessorAffinity = new IntPtr(1)));
+        }
+
+        /// <summary>
+        /// Verifies that setting the processor affinity of a process that has exited is refused.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_RefusesToSetForAProcessThatHasExited()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => opened.ProcessorAffinity = new IntPtr(1));
+        }
+
+        /// <summary>
+        /// Verifies that setting the processor affinity of a process disposed of is refused, since the handle it would be set through has
+        /// been closed.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_RefusesToSetForADisposedProcess()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.ProcessorAffinity = new IntPtr(1));
+        }
+
+        /// <summary>
+        /// Verifies that setting the processor affinity of a process whose handle was closed without disposing of it, however that was done,
+        /// is refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void ProcessorAffinity_RefusesToSetForAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.ProcessorAffinity = new IntPtr(1));
+        }
+
+        /// <summary>
+        /// Verifies that a processor affinity with its top bit set is handed to Windows to refuse, as the base hands it,
+        /// rather than refused on its way there.
+        /// </summary>
+        [Fact]
+        public void ProcessorAffinity_HandsAMaskWithItsTopBitSetToWindowsToRefuse()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SET_INFORMATION);
+            _ = NativeMethods.GetProcessAffinityMask(subject.Handle, out _, out nuint systemAffinityMask);
+            Assert.SkipWhen(Unsafe.As<nuint, nint>(ref systemAffinityMask) < 0, "Requires a machine without a processor for the mask's top bit, so that Windows refuses the mask.");
+
+            // Act & Assert
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => opened.ProcessorAffinity = new IntPtr(-1));
+            Win32Exception inner = Assert.IsType<Win32Exception>(exception.InnerException);
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_PARAMETER, inner.NativeErrorCode);
         }
 
         /// <summary>
@@ -3457,6 +4415,18 @@ namespace PSADT.Tests.ProcessManagement
         /// The reason the tests needing an unprivileged caller are gated, spelled once.
         /// </summary>
         private const string WithoutDebugPrivilegeSkipReason = "Requires a caller without the privilege to open every process.";
+
+        /// <summary>
+        /// The reason the tests run in 32-bit Windows PowerShell are gated, spelled once.
+        /// </summary>
+        private const string Wow64SkipReason = "Requires the net472 test host on 64-bit Windows, which runs the code under test in 32-bit Windows PowerShell.";
+
+        /// <summary>
+        /// A body for <see cref="Wow64PowerShell.InvokeAsync(string)"/> that gives its own process working set limits of 1 MB
+        /// and 3 GB, then reads them as "min|max|framework min|framework max".
+        /// </summary>
+        /// <remarks>Read through reflection, as PowerShell turns a getter's exception into nothing.</remarks>
+        private const string WorkingSetLimitsOverTwoGigabytesScript = "$type = [AppDomain]::CurrentDomain.DefineDynamicAssembly([Reflection.AssemblyName]::new('PSADTWorkingSet'), 'Run').DefineDynamicModule('PSADTWorkingSet').DefineType('WorkingSet', 'Public, Abstract, Sealed'); $type.DefinePInvokeMethod('SetProcessWorkingSetSizeEx', 'kernel32.dll', 'Public, Static, PinvokeImpl', 'Standard', [bool], [Type[]]@([IntPtr], [UIntPtr], [UIntPtr], [uint32]), 'Winapi', 'Auto').SetImplementationFlags('PreserveSig'); $self = [System.Diagnostics.Process]::GetCurrentProcess(); if (!$type.CreateType()::SetProcessWorkingSetSizeEx($self.Handle, [UIntPtr]::new(1MB), [UIntPtr]::new(3GB), 0)) { throw 'The working set limits could not be set.' }; $opened = [PSADT.ProcessManagement.ValueProcess]::GetCurrentProcess(); try { '{0}|{1}|{2}|{3}' -f [PSADT.ProcessManagement.ValueProcess].GetProperty('MinWorkingSet').GetValue($opened), [PSADT.ProcessManagement.ValueProcess].GetProperty('MaxWorkingSet').GetValue($opened), $self.MinWorkingSet, $self.MaxWorkingSet } finally { $opened.Dispose() }";
 
         /// <summary>
         /// Tests that a process is still told apart by when it started once the machine's zone has changed, which comparing

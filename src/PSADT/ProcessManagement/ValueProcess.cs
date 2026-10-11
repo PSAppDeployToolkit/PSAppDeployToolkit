@@ -702,6 +702,34 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Reads the minimum and maximum working set sizes of this process.
+        /// </summary>
+        /// <param name="minWorkingSet">When this returns, the minimum working set size, in bytes.</param>
+        /// <param name="maxWorkingSet">When this returns, the maximum working set size, in bytes.</param>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        private void GetWorkingSetLimits(out nint minWorkingSet, out nint maxWorkingSet)
+        {
+            ThrowIfExited();
+            _ = NativeMethods.GetProcessWorkingSetSizeEx(SafeHandle, out nuint minimumWorkingSetSize, out nuint maximumWorkingSetSize, out _);
+
+            // Reinterpreted rather than converted, as the base reads them, so a 32-bit caller gets 2 GB and over back as negative.
+            minWorkingSet = Unsafe.As<nuint, nint>(ref minimumWorkingSetSize);
+            maxWorkingSet = Unsafe.As<nuint, nint>(ref maximumWorkingSetSize);
+        }
+
+        /// <summary>
+        /// Sets the minimum and maximum working set sizes of this process without making either a hard limit, as the base does.
+        /// </summary>
+        /// <param name="minWorkingSet">The minimum working set size, in bytes.</param>
+        /// <param name="maxWorkingSet">The maximum working set size, in bytes.</param>
+        private void SetWorkingSetLimits(nint minWorkingSet, nint maxWorkingSet)
+        {
+            // Reinterpreted as the base passes them, leaving Windows to refuse a negative size.
+            _ = NativeMethods.SetProcessWorkingSetSizeEx(SafeHandle, Unsafe.As<nint, nuint>(ref minWorkingSet), Unsafe.As<nint, nuint>(ref maxWorkingSet), 0);
+        }
+
+        /// <summary>
         /// Refuses a wait this process was opened without the right to make.
         /// </summary>
         /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
@@ -710,6 +738,19 @@ namespace PSADT.ProcessManagement
             if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
             {
                 throw new UnauthorizedAccessException("The process was opened without the right to wait on it.");
+            }
+        }
+
+        /// <summary>
+        /// Refuses what the base refuses to ask of, or set on, a process that has exited.
+        /// </summary>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        private void ThrowIfExited()
+        {
+            if (HasExited)
+            {
+                throw new InvalidOperationException("The process has exited, so the requested information is not available.");
             }
         }
 
@@ -956,6 +997,112 @@ namespace PSADT.ProcessManagement
         public new int Id { get; }
 
         /// <summary>
+        /// Gets or sets the maximum working set size of this process, in bytes.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reasons as <see cref="PriorityClass"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="ArgumentException">Thrown if the value set is less than the minimum working set size.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if it is set where the process was opened without the right to
+        /// set its quota.</exception>
+        public new IntPtr MaxWorkingSet
+        {
+            get
+            {
+                GetWorkingSetLimits(out _, out nint maxWorkingSet);
+                return maxWorkingSet;
+            }
+            set
+            {
+                GetWorkingSetLimits(out nint minWorkingSet, out _);
+                if (minWorkingSet > value)
+                {
+                    throw new ArgumentException("The maximum working set size must be no less than the minimum.", nameof(value));
+                }
+                SetWorkingSetLimits(minWorkingSet, value);
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the minimum working set size of this process, in bytes.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reasons as <see cref="PriorityClass"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="ArgumentException">Thrown if the value set is greater than the maximum working set size.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if it is set where the process was opened without the right to
+        /// set its quota.</exception>
+        public new IntPtr MinWorkingSet
+        {
+            get
+            {
+                GetWorkingSetLimits(out nint minWorkingSet, out _);
+                return minWorkingSet;
+            }
+            set
+            {
+                GetWorkingSetLimits(out _, out nint maxWorkingSet);
+                if (value > maxWorkingSet)
+                {
+                    throw new ArgumentException("The minimum working set size must be no greater than the maximum.", nameof(value));
+                }
+                SetWorkingSetLimits(value, maxWorkingSet);
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets whether Windows may temporarily boost the priority of this process's threads.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reasons as <see cref="PriorityClass"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if it is set where the process was opened without the right to
+        /// set its information.</exception>
+        public new bool PriorityBoostEnabled
+        {
+            get
+            {
+                ThrowIfExited();
+                _ = NativeMethods.GetProcessPriorityBoost(SafeHandle, out BOOL disablePriorityBoost);
+                return !disablePriorityBoost;
+            }
+            set
+            {
+                ThrowIfExited();
+                _ = NativeMethods.SetProcessPriorityBoost(SafeHandle, !value);
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the priority class of this process.
+        /// </summary>
+        /// <remarks>Shadows the base's, which an MTA thread refuses for a process opened without the right to wait on it,
+        /// where an STA thread answers. Read from the process each time, where the base keeps what it read until
+        /// <see cref="Process.Refresh()"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="InvalidEnumArgumentException">Thrown if the value set is not a priority class.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if it is set where the process was opened without the right to
+        /// set its information.</exception>
+        public new ProcessPriorityClass PriorityClass
+        {
+            get
+            {
+                ThrowIfExited();
+                return (ProcessPriorityClass)NativeMethods.GetPriorityClass(SafeHandle);
+            }
+            set
+            {
+                if (!Enum.IsDefined(value))
+                {
+                    throw new InvalidEnumArgumentException(nameof(value), (int)value, typeof(ProcessPriorityClass));
+                }
+                ThrowIfExited();
+                _ = NativeMethods.SetPriorityClass(SafeHandle, (PROCESS_CREATION_FLAGS)value);
+            }
+        }
+
+        /// <summary>
         /// Gets the processor time this process has used in kernel mode.
         /// </summary>
         /// <remarks>Shadows the base's, for the same reason as <see cref="TotalProcessorTime"/>.</remarks>
@@ -984,6 +1131,34 @@ namespace PSADT.ProcessManagement
                 }
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
                 return base.ProcessName;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the processors this process's threads may run on.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reasons as <see cref="PriorityClass"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if it is set where the process was opened without the right to
+        /// set its information.</exception>
+        public new IntPtr ProcessorAffinity
+        {
+            get
+            {
+                ThrowIfExited();
+                _ = NativeMethods.GetProcessAffinityMask(SafeHandle, out nuint processAffinityMask, out _);
+
+                // Reinterpreted rather than converted, as the base reads it, so a mask with its top processor set comes back negative.
+                return Unsafe.As<nuint, nint>(ref processAffinityMask);
+            }
+            set
+            {
+                ThrowIfExited();
+                nint processAffinityMask = value;
+
+                // Reinterpreted as the base passes it, leaving Windows to refuse a processor the machine lacks.
+                _ = NativeMethods.SetProcessAffinityMask(SafeHandle, Unsafe.As<nint, nuint>(ref processAffinityMask));
             }
         }
 
