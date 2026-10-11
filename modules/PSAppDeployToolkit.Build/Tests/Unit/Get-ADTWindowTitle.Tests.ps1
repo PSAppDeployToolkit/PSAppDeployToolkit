@@ -29,6 +29,9 @@ Describe 'Get-ADTWindowTitle' {
                 "Add-Type -AssemblyName System.Windows.Forms; `$form = [System.Windows.Forms.Form]::new(); `$form.Text = '$script:SampleTitle'; [System.Void]`$form.ShowDialog()"
             )
 
+            # The form never closes by itself, so it is ended once this PowerShell process has gone, should AfterAll never run.
+            Add-ADTTestHelperProcess -Process $script:SampleProcess
+
             # The child has to load WinForms and show the form before the window can be enumerated.
             $deadline = [System.DateTime]::UtcNow.AddSeconds(30)
             while ([System.DateTime]::UtcNow -lt $deadline)
