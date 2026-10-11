@@ -40,7 +40,9 @@ namespace PSADT.Interop.Tests
     /// </summary>
     /// <remarks>
     /// Every call made here queries state and changes none, apart from creating hidden windows, starting the
-    /// short-lived 32-bit process one test inspects and writing a file of its own in a temporary directory.
+    /// short-lived 32-bit process one test inspects, writing a file of its own in a temporary directory, setting a
+    /// debug object on a thread of its own before clearing it, and setting this host's priority class, priority
+    /// boost, affinity and working set sizes to the values they already have.
     /// Where a wrapper can only be exercised with elevation the test is written but skipped, so an unelevated
     /// run reports what it could not cover rather than silently omitting it.
     /// </remarks>
@@ -453,6 +455,364 @@ namespace PSADT.Interop.Tests
 
             // Act & Assert
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessTimes(invalid, out _, out _, out _, out _));
+        }
+
+        /// <summary>
+        /// Verifies that the priority class reported for the running process is the one the framework reports.
+        /// </summary>
+        [Fact]
+        public void GetPriorityClass_MatchesWhatTheFrameworkReports()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            uint priorityClass = NativeMethods.GetPriorityClass(process);
+
+            // Assert
+            Assert.Equal((uint)current.PriorityClass, priorityClass);
+        }
+
+        /// <summary>
+        /// Verifies that asking for the priority class through a handle without the right to query it is refused.
+        /// </summary>
+        [Fact]
+        public void GetPriorityClass_RefusesAHandleThatMayNotQuery()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.GetPriorityClass(process));
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its priority class is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetPriorityClass_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetPriorityClass(invalid));
+        }
+
+        /// <summary>
+        /// Verifies that the running process can be given the priority class it already has.
+        /// </summary>
+        [Fact]
+        public void SetPriorityClass_SetsTheRunningProcessToItsOwnPriorityClass()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            uint priorityClass = NativeMethods.GetPriorityClass(process);
+
+            // Act
+            BOOL result = NativeMethods.SetPriorityClass(process, (PROCESS_CREATION_FLAGS)priorityClass);
+
+            // Assert
+            Assert.True(result);
+            Assert.Equal(priorityClass, NativeMethods.GetPriorityClass(process));
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority class through a handle without the right to set it is refused.
+        /// </summary>
+        [Fact]
+        public void SetPriorityClass_RefusesAHandleThatMayNotSet()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            PROCESS_CREATION_FLAGS priorityClass = (PROCESS_CREATION_FLAGS)NativeMethods.GetPriorityClass(process);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.SetPriorityClass(process, priorityClass));
+        }
+
+        /// <summary>
+        /// Verifies that setting the priority class of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void SetPriorityClass_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetPriorityClass(invalid, PROCESS_CREATION_FLAGS.NORMAL_PRIORITY_CLASS));
+        }
+
+        /// <summary>
+        /// Verifies that whether priority boosting is disabled for the running process is what the framework reports.
+        /// </summary>
+        [Fact]
+        public void GetProcessPriorityBoost_MatchesWhatTheFrameworkReports()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            _ = NativeMethods.GetProcessPriorityBoost(process, out BOOL disabled);
+
+            // Assert
+            Assert.Equal(current.PriorityBoostEnabled, !disabled);
+        }
+
+        /// <summary>
+        /// Verifies that asking whether priority boosting is disabled through a handle without the right to query it is refused.
+        /// </summary>
+        [Fact]
+        public void GetProcessPriorityBoost_RefusesAHandleThatMayNotQuery()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.GetProcessPriorityBoost(process, out _));
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle whether priority boosting is disabled is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetProcessPriorityBoost_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessPriorityBoost(invalid, out _));
+        }
+
+        /// <summary>
+        /// Verifies that the running process can be given the priority boosting it already has.
+        /// </summary>
+        [Fact]
+        public void SetProcessPriorityBoost_SetsTheRunningProcessToItsOwnSetting()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.GetProcessPriorityBoost(process, out BOOL disabled);
+
+            // Act
+            BOOL result = NativeMethods.SetProcessPriorityBoost(process, disabled);
+
+            // Assert
+            Assert.True(result);
+            _ = NativeMethods.GetProcessPriorityBoost(process, out BOOL disabledAfter);
+            Assert.Equal(disabled, disabledAfter);
+        }
+
+        /// <summary>
+        /// Verifies that setting priority boosting through a handle without the right to set it is refused.
+        /// </summary>
+        [Fact]
+        public void SetProcessPriorityBoost_RefusesAHandleThatMayNotSet()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            _ = NativeMethods.GetProcessPriorityBoost(process, out BOOL disabled);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.SetProcessPriorityBoost(process, disabled));
+        }
+
+        /// <summary>
+        /// Verifies that setting priority boosting on an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void SetProcessPriorityBoost_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetProcessPriorityBoost(invalid, bDisablePriorityBoost: false));
+        }
+
+        /// <summary>
+        /// Verifies that the affinity mask reported for the running process is the one the framework reports.
+        /// </summary>
+        [Fact]
+        public void GetProcessAffinityMask_MatchesWhatTheFrameworkReports()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            _ = NativeMethods.GetProcessAffinityMask(process, out nuint processAffinityMask, out nuint systemAffinityMask);
+
+            // Assert
+            Assert.Equal(current.ProcessorAffinity.ToInt64(), (long)processAffinityMask);
+            Assert.Equal(processAffinityMask, processAffinityMask & systemAffinityMask);
+        }
+
+        /// <summary>
+        /// Verifies that asking for the affinity mask through a handle without the right to query it is refused.
+        /// </summary>
+        [Fact]
+        public void GetProcessAffinityMask_RefusesAHandleThatMayNotQuery()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.GetProcessAffinityMask(process, out _, out _));
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its affinity mask is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetProcessAffinityMask_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessAffinityMask(invalid, out _, out _));
+        }
+
+        /// <summary>
+        /// Verifies that the running process can be given the affinity mask it already has.
+        /// </summary>
+        [Fact]
+        public void SetProcessAffinityMask_SetsTheRunningProcessToItsOwnMask()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.GetProcessAffinityMask(process, out nuint processAffinityMask, out _);
+
+            // Act
+            BOOL result = NativeMethods.SetProcessAffinityMask(process, processAffinityMask);
+
+            // Assert
+            Assert.True(result);
+            _ = NativeMethods.GetProcessAffinityMask(process, out nuint processAffinityMaskAfter, out _);
+            Assert.Equal(processAffinityMask, processAffinityMaskAfter);
+        }
+
+        /// <summary>
+        /// Verifies that setting the affinity mask through a handle without the right to set it is refused.
+        /// </summary>
+        [Fact]
+        public void SetProcessAffinityMask_RefusesAHandleThatMayNotSet()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            _ = NativeMethods.GetProcessAffinityMask(process, out nuint processAffinityMask, out _);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.SetProcessAffinityMask(process, processAffinityMask));
+        }
+
+        /// <summary>
+        /// Verifies that setting the affinity mask of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void SetProcessAffinityMask_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetProcessAffinityMask(invalid, 1));
+        }
+
+        /// <summary>
+        /// Verifies that the working set sizes reported for the running process are the ones the framework reports.
+        /// </summary>
+        [Fact]
+        public void GetProcessWorkingSetSizeEx_MatchesWhatTheFrameworkReports()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            _ = NativeMethods.GetProcessWorkingSetSizeEx(process, out nuint minimumWorkingSetSize, out nuint maximumWorkingSetSize, out _);
+
+            // Assert
+            Assert.Equal(current.MinWorkingSet.ToInt64(), (long)minimumWorkingSetSize);
+            Assert.Equal(current.MaxWorkingSet.ToInt64(), (long)maximumWorkingSetSize);
+        }
+
+        /// <summary>
+        /// Verifies that asking for the working set sizes through a handle without the right to query them is refused.
+        /// </summary>
+        [Fact]
+        public void GetProcessWorkingSetSizeEx_RefusesAHandleThatMayNotQuery()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.GetProcessWorkingSetSizeEx(process, out _, out _, out _));
+        }
+
+        /// <summary>
+        /// Verifies that asking an invalid handle for its working set sizes is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetProcessWorkingSetSizeEx_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetProcessWorkingSetSizeEx(invalid, out _, out _, out _));
+        }
+
+        /// <summary>
+        /// Verifies that the running process can be given the working set sizes it already has.
+        /// </summary>
+        [Fact]
+        public void SetProcessWorkingSetSizeEx_SetsTheRunningProcessToItsOwnSizes()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.GetProcessWorkingSetSizeEx(process, out nuint minimumWorkingSetSize, out nuint maximumWorkingSetSize, out uint flags);
+
+            // Act
+            BOOL result = NativeMethods.SetProcessWorkingSetSizeEx(process, minimumWorkingSetSize, maximumWorkingSetSize, (SETPROCESSWORKINGSETSIZEEX_FLAGS)flags);
+
+            // Assert
+            Assert.True(result);
+            _ = NativeMethods.GetProcessWorkingSetSizeEx(process, out nuint minimumWorkingSetSizeAfter, out nuint maximumWorkingSetSizeAfter, out _);
+            Assert.Equal(minimumWorkingSetSize, minimumWorkingSetSizeAfter);
+            Assert.Equal(maximumWorkingSetSize, maximumWorkingSetSizeAfter);
+        }
+
+        /// <summary>
+        /// Verifies that setting the working set sizes through a handle without the right to set them is refused.
+        /// </summary>
+        [Fact]
+        public void SetProcessWorkingSetSizeEx_RefusesAHandleThatMayNotSet()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            _ = NativeMethods.GetProcessWorkingSetSizeEx(process, out nuint minimumWorkingSetSize, out nuint maximumWorkingSetSize, out _);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.SetProcessWorkingSetSizeEx(process, minimumWorkingSetSize, maximumWorkingSetSize, 0));
+        }
+
+        /// <summary>
+        /// Verifies that setting the working set sizes of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void SetProcessWorkingSetSizeEx_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.SetProcessWorkingSetSizeEx(invalid, 0, 0, 0));
         }
 
         /// <summary>

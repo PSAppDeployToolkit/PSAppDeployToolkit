@@ -2095,6 +2095,161 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Retrieves the priority class of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_INFORMATION or
+        /// PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
+        /// <returns>The priority class of the process; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static uint GetPriorityClass(SafeProcessHandle hProcess)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            uint res = PInvoke.GetPriorityClass(hProcess);
+            return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Sets the priority class of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_SET_INFORMATION access right.</param>
+        /// <param name="dwPriorityClass">The priority class for the process.</param>
+        /// <returns><see langword="true"/> if the priority class was set; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL SetPriorityClass(SafeProcessHandle hProcess, PROCESS_CREATION_FLAGS dwPriorityClass)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = PInvoke.SetPriorityClass(hProcess, dwPriorityClass);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Retrieves whether dynamic priority boosting is disabled for the threads of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_INFORMATION or
+        /// PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
+        /// <param name="pDisablePriorityBoost">When this method returns, contains <see langword="true"/> if priority boosting is disabled.</param>
+        /// <returns><see langword="true"/> if the setting was retrieved; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL GetProcessPriorityBoost(SafeProcessHandle hProcess, out BOOL pDisablePriorityBoost)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = PInvoke.GetProcessPriorityBoost(hProcess, out pDisablePriorityBoost);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Disables or enables dynamic priority boosting for the threads of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_SET_INFORMATION access right.</param>
+        /// <param name="bDisablePriorityBoost"><see langword="true"/> to disable priority boosting; <see langword="false"/> to enable it.</param>
+        /// <returns><see langword="true"/> if the setting was changed; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL SetProcessPriorityBoost(SafeProcessHandle hProcess, BOOL bDisablePriorityBoost)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = PInvoke.SetProcessPriorityBoost(hProcess, bDisablePriorityBoost);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Retrieves the process affinity mask for the specified process and the system affinity mask for the system.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_INFORMATION or
+        /// PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
+        /// <param name="lpProcessAffinityMask">When this method returns, contains the affinity mask for the process.</param>
+        /// <param name="lpSystemAffinityMask">When this method returns, contains the affinity mask for the system.</param>
+        /// <returns><see langword="true"/> if the masks were retrieved; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL GetProcessAffinityMask(SafeProcessHandle hProcess, out nuint lpProcessAffinityMask, out nuint lpSystemAffinityMask)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = PInvoke.GetProcessAffinityMask(hProcess, out lpProcessAffinityMask, out lpSystemAffinityMask);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Sets a processor affinity mask for the threads of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_SET_INFORMATION access right.</param>
+        /// <param name="dwProcessAffinityMask">The affinity mask for the threads of the process.</param>
+        /// <returns><see langword="true"/> if the mask was set; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL SetProcessAffinityMask(SafeProcessHandle hProcess, nuint dwProcessAffinityMask)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = PInvoke.SetProcessAffinityMask(hProcess, dwProcessAffinityMask);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Retrieves the minimum and maximum working set sizes of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_INFORMATION or
+        /// PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
+        /// <param name="lpMinimumWorkingSetSize">When this method returns, contains the minimum working set size, in bytes.</param>
+        /// <param name="lpMaximumWorkingSetSize">When this method returns, contains the maximum working set size, in bytes.</param>
+        /// <param name="Flags">When this method returns, contains flags that control the enforcement of the working set sizes.</param>
+        /// <returns><see langword="true"/> if the sizes were retrieved; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL GetProcessWorkingSetSizeEx(SafeProcessHandle hProcess, out nuint lpMinimumWorkingSetSize, out nuint lpMaximumWorkingSetSize, out uint Flags)
+        {
+            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), without which a refusal would read as success.
+            [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern BOOL GetProcessWorkingSetSizeEx(SafeProcessHandle hProcess, out nuint lpMinimumWorkingSetSize, out nuint lpMaximumWorkingSetSize, out uint Flags);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = GetProcessWorkingSetSizeEx(hProcess, out lpMinimumWorkingSetSize, out lpMaximumWorkingSetSize, out Flags);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
+        /// Sets the minimum and maximum working set sizes of the specified process.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_SET_QUOTA access right.</param>
+        /// <param name="dwMinimumWorkingSetSize">The minimum working set size, in bytes.</param>
+        /// <param name="dwMaximumWorkingSetSize">The maximum working set size, in bytes.</param>
+        /// <param name="Flags">Flags that control the enforcement of the working set sizes.</param>
+        /// <returns><see langword="true"/> if the sizes were set; otherwise, an exception is thrown.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access right the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        internal static BOOL SetProcessWorkingSetSizeEx(SafeProcessHandle hProcess, nuint dwMinimumWorkingSetSize, nuint dwMaximumWorkingSetSize, Windows.Win32.System.Memory.SETPROCESSWORKINGSETSIZEEX_FLAGS Flags)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            BOOL res = PInvoke.SetProcessWorkingSetSizeEx(hProcess, dwMinimumWorkingSetSize, dwMaximumWorkingSetSize, Flags);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
         /// Duplicates an object handle from one process to another, allowing the target process to access the same
         /// object with specified access rights and options.
         /// </summary>

@@ -55,12 +55,15 @@ GetLastInputInfo
 GetModuleHandle
 GetModuleInformation
 GetNamedSecurityInfo
+GetPriorityClass
 GetPrivateProfileSection
 GetPrivateProfileSectionNames
 GetPrivateProfileString
 GetProcAddress
+GetProcessAffinityMask
 GetProcessId
 GetProcessImageFileName
+GetProcessPriorityBoost
 GetProcessTimes
 GetProductInfo
 GetQueuedCompletionStatus
@@ -450,6 +453,10 @@ SetForegroundWindow
 SetInformationJobObject
 SetLastError
 SetNamedSecurityInfo
+SetPriorityClass
+SetProcessAffinityMask
+SetProcessPriorityBoost
+SetProcessWorkingSetSizeEx
 SetSecurityInfo
 SetTokenInformation
 SHChangeNotify
