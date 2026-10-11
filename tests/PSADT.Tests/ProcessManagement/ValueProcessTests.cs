@@ -872,6 +872,400 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that waiting a given number of milliseconds on a process that can be waited on times out while it runs,
+        /// and returns once it has gone.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_WaitsTheTimeGivenForTheProcessToGo()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert
+            Assert.False(opened.WaitForExit(100));
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.True(opened.WaitForExit(30_000));
+        }
+
+        /// <summary>
+        /// Verifies that waiting a given number of milliseconds on a process until it has gone raises
+        /// <see cref="Process.Exited"/> before returning, as the base's wait does when raising it is turned on.
+        /// </summary>
+        /// <remarks>Left off here, so that nothing else can have raised it.</remarks>
+        [Fact]
+        public void WaitForExit_RaisesExitedOnceTheProcessHasGone()
+        {
+            // Arrange: a process that ends by itself after about a second, so goes while it is waited on
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 2 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            int raised = 0;
+            opened.Exited += (_, _) => raised++;
+
+            // Act
+            bool exited = opened.WaitForExit(30_000);
+
+            // Assert
+            Assert.True(exited);
+            Assert.Equal(1, raised);
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a running process opened only to be queried is refused on an STA thread, as PowerShell's
+        /// are, where the base would return at once without waiting.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_RefusesToWaitOnARunningProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.WaitForExit(100)));
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a process opened only to be queried that has already gone returns at once, as there is
+        /// nothing to wait for.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_ReturnsAtOnceForAProcessOpenedOnlyToQueryThatHasGone()
+        {
+            // Arrange: a process that has ended, kept from going by the handle the helper holds to it
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            Assert.True(opened.WaitForExit(0));
+        }
+
+        /// <summary>
+        /// Verifies that a time below -1, which means waiting indefinitely, is refused before anything is asked of the
+        /// process, even one that has gone.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_RefusesATimeBelowInfinite()
+        {
+            // Arrange: a process that has ended, which would otherwise answer at once
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => opened.WaitForExit(-2));
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not waited on, since the handle that would be waited on has been closed.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.WaitForExit(100));
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not waited on
+        /// either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void WaitForExit_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.WaitForExit(100));
+        }
+
+        /// <summary>
+        /// Verifies that waiting indefinitely on a process that can be waited on returns once it has gone.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "The blocking overload is what is under test.")]
+        [Fact]
+        public async Task WaitForExit_WaitsIndefinitelyForTheProcessToGoAsync()
+        {
+            // Arrange: a process that ends by itself after about a second
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 2 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+
+            // Act: on a task of its own, so a wait that never returns fails this test rather than holding the host open
+            await Task.Run(opened.WaitForExit, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(true);
+
+            // Assert
+            Assert.True(opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that waiting indefinitely on a process until it has gone raises <see cref="Process.Exited"/> before
+        /// returning, as the base's wait does when raising it is turned on.
+        /// </summary>
+        /// <remarks>Left off here, so that nothing else can have raised it.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "The blocking overload is what is under test.")]
+        [Fact]
+        public async Task WaitForExit_RaisesExitedOnceTheProcessHasGoneWhenWaitingIndefinitelyAsync()
+        {
+            // Arrange: a process that ends by itself after about a second, so goes while it is waited on
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 2 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            int raised = 0;
+            opened.Exited += (_, _) => raised++;
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+
+            // Act: on a task of its own, so a wait that never returns fails this test rather than holding the host open
+            await Task.Run(opened.WaitForExit, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(1, raised);
+        }
+
+        /// <summary>
+        /// Verifies that waiting indefinitely on a running process opened only to be queried is refused on an STA thread, as
+        /// PowerShell's are, where the base would return at once without waiting.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "The blocking overload is what is under test.")]
+        [Fact]
+        public void WaitForExit_RefusesToWaitIndefinitelyOnARunningProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(opened.WaitForExit));
+        }
+
+        /// <summary>
+        /// Verifies that waiting indefinitely on a process opened only to be queried that has already gone returns at once,
+        /// as there is nothing to wait for.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "The blocking overload is what is under test.")]
+        [Fact]
+        public void WaitForExit_ReturnsAtOnceWhenWaitingIndefinitelyForAProcessOpenedOnlyToQueryThatHasGone()
+        {
+            // Arrange: a process that has ended, kept from going by the handle the helper holds to it
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            Exception? failure = Record.Exception(opened.WaitForExit);
+
+            // Assert
+            Assert.Null(failure);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not waited on indefinitely either.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "The blocking overload is what is under test.")]
+        [Fact]
+        public void WaitForExit_RefusesADisposedProcessWhenWaitingIndefinitely()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(opened.WaitForExit);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not waited on
+        /// indefinitely either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "The blocking overload is what is under test.")]
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void WaitForExit_RefusesAProcessWhoseHandleWasClosedOtherwiseWhenWaitingIndefinitely(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(opened.WaitForExit);
+        }
+
+#if !NETFRAMEWORK
+        /// <summary>
+        /// Verifies that waiting a given time on a process that can be waited on times out while it runs, and returns once it
+        /// has gone.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_WaitsTheTimeSpanGivenForTheProcessToGo()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert
+            Assert.False(opened.WaitForExit(TimeSpan.FromMilliseconds(100)));
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.True(opened.WaitForExit(TimeSpan.FromSeconds(30)));
+        }
+
+        /// <summary>
+        /// Verifies that waiting a given time on a process until it has gone raises <see cref="Process.Exited"/> before
+        /// returning, as the base's wait does when raising it is turned on.
+        /// </summary>
+        /// <remarks>Left off here, so that nothing else can have raised it.</remarks>
+        [Fact]
+        public void WaitForExit_RaisesExitedOnceTheProcessHasGoneGivenATimeSpan()
+        {
+            // Arrange: a process that ends by itself after about a second, so goes while it is waited on
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 2 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            int raised = 0;
+            opened.Exited += (_, _) => raised++;
+
+            // Act
+            bool exited = opened.WaitForExit(TimeSpan.FromSeconds(30));
+
+            // Assert
+            Assert.True(exited);
+            Assert.Equal(1, raised);
+        }
+
+        /// <summary>
+        /// Verifies that waiting a given time on a running process opened only to be queried is refused on an STA thread, as
+        /// PowerShell's are, where the base would return at once without waiting.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_RefusesToWaitATimeSpanOnARunningProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.WaitForExit(TimeSpan.FromMilliseconds(100))));
+        }
+
+        /// <summary>
+        /// Verifies that waiting a given time on a process opened only to be queried that has already gone returns at once,
+        /// as there is nothing to wait for.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_ReturnsAtOnceGivenATimeSpanForAProcessOpenedOnlyToQueryThatHasGone()
+        {
+            // Arrange: a process that has ended, kept from going by the handle the helper holds to it
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            Assert.True(opened.WaitForExit(TimeSpan.Zero));
+        }
+
+        /// <summary>
+        /// Verifies that a time below <see cref="Timeout.InfiniteTimeSpan"/>, or beyond the milliseconds an
+        /// <see cref="int"/> holds, is refused as the time given, before anything is asked of the process, even one that has
+        /// gone.
+        /// </summary>
+        /// <param name="milliseconds">The time to give, in milliseconds.</param>
+        [Theory]
+        [InlineData(-2d)]
+        [InlineData(2_147_483_648d)]
+        public void WaitForExit_RefusesATimeSpanOutOfRange(double milliseconds)
+        {
+            // Arrange: a process that has ended, which would otherwise answer at once
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => opened.WaitForExit(TimeSpan.FromMilliseconds(milliseconds)));
+
+            // Assert
+            Assert.Equal("timeout", exception.ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not waited on for a given time either.
+        /// </summary>
+        [Fact]
+        public void WaitForExit_RefusesADisposedProcessGivenATimeSpan()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.WaitForExit(TimeSpan.FromMilliseconds(100)));
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not waited on
+        /// for a given time either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void WaitForExit_RefusesAProcessWhoseHandleWasClosedOtherwiseGivenATimeSpan(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.WaitForExit(TimeSpan.FromMilliseconds(100)));
+        }
+#endif
+
+        /// <summary>
         /// Verifies that waiting on a running process opened only to be queried is refused, rather than leaving the base to
         /// register a wait it cannot make.
         /// </summary>
@@ -1752,6 +2146,112 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process opened only to be queried that ended with 259, the exit code a running process reports
+        /// too, gives that exit code, where the base cannot tell it from one still running.
+        /// </summary>
+        [Fact]
+        public void ExitCode_GivesTheExitCodeOfAProcessOpenedOnlyToQueryThatEndedWith259()
+        {
+            // Arrange: a process that has ended with 259, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 259") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            Assert.Equal(259, opened.ExitCode);
+        }
+
+        /// <summary>
+        /// Verifies that a running process opened only to be queried gives no exit code, as it has none yet.
+        /// </summary>
+        [Fact]
+        public void ExitCode_RefusesARunningProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.ExitCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process on its way out, which has its exit code but has not yet signalled, gives no exit code until
+        /// it has gone, though the base, which goes by the exit code, gives it.
+        /// </summary>
+        /// <remarks>Held there by debugging the process, whose events reach only the thread that started it, so this stays
+        /// synchronous.</remarks>
+        [Fact]
+        public void ExitCode_RefusesAProcessOnItsWayOut()
+        {
+            // Arrange: a process ended with an exit code of its own that has not yet signalled
+            using ExitingProcess subject = ExitingProcess.Start(7);
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            Process asTheBase = opened;
+
+            // Act & Assert: not yet, where the base already gives it
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.ExitCode);
+            Assert.Equal(7, asTheBase.ExitCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process that can be waited on gives the exit code it ended with once it has gone.
+        /// </summary>
+        [Fact]
+        public void ExitCode_GivesTheExitCodeOnceTheProcessHasGone()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            Assert.Equal(7, opened.ExitCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of gives no exit code, since the handle it would be read through has been closed.
+        /// </summary>
+        [Fact]
+        public void ExitCode_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ExitCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, gives no exit code
+        /// either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void ExitCode_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ExitCode);
+        }
+
+        /// <summary>
         /// Verifies that a running process opened only to be queried is told to be running, though its exit code of 259
         /// could also mean it ended with that, since it is still in the process snapshot.
         /// </summary>
@@ -1951,6 +2451,111 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             AssertRefusedAsDisposed(() => _ = opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened only to be queried that ended with 259 gives when it exited, where the base cannot
+        /// tell it from one still running.
+        /// </summary>
+        [Fact]
+        public void ExitTime_GivesTheExitTimeOfAProcessOpenedOnlyToQueryThatEndedWith259()
+        {
+            // Arrange: a process that has ended with 259, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 259") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert: as the framework reads it through the handle it holds
+            Assert.Equal(child.ExitTime, opened.ExitTime);
+        }
+
+        /// <summary>
+        /// Verifies that a running process opened only to be queried gives no exit time, as it has none yet.
+        /// </summary>
+        [Fact]
+        public void ExitTime_RefusesARunningProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.ExitTime);
+        }
+
+        /// <summary>
+        /// Verifies that a process on its way out, which has its exit code but has not yet signalled, gives no exit time until
+        /// it has gone.
+        /// </summary>
+        /// <remarks>Held there by debugging the process, whose events reach only the thread that started it, so this stays
+        /// synchronous.</remarks>
+        [Fact]
+        public void ExitTime_RefusesAProcessOnItsWayOut()
+        {
+            // Arrange: a process ended with an exit code of its own that has not yet signalled
+            using ExitingProcess subject = ExitingProcess.Start(7);
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.ExitTime);
+        }
+
+        /// <summary>
+        /// Verifies that a process that can be waited on gives when it exited once it has gone.
+        /// </summary>
+        [Fact]
+        public void ExitTime_GivesTheExitTimeOnceTheProcessHasGone()
+        {
+            // Arrange: a process ended and waited for, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("ping.exe", "-n 30 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            child.Kill();
+            Assert.True(child.WaitForExit(30_000), "The process did not end.");
+
+            // Act & Assert: as the framework reads it through the handle it holds
+            Assert.Equal(child.ExitTime, opened.ExitTime);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of gives no exit time, since the handle it would be read through has been closed.
+        /// </summary>
+        [Fact]
+        public void ExitTime_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ExitTime);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, gives no exit time
+        /// either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void ExitTime_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ExitTime);
         }
 
         /// <summary>

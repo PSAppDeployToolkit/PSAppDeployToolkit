@@ -241,6 +241,63 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Waits indefinitely for this process to exit, which is once it has gone, as <see cref="HasExited"/> reports it.
+        /// </summary>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process is still running and was opened without the
+        /// right to wait on it.</exception>
+        public new void WaitForExit()
+        {
+            _ = WaitForExit(Timeout.Infinite);
+        }
+
+        /// <summary>
+        /// Waits up to the given number of milliseconds for this process to exit, which is once it has gone, as
+        /// <see cref="HasExited"/> reports it.
+        /// </summary>
+        /// <remarks>Shadows the base's, which waits on a handle opened without the right to be waited on as though it could:
+        /// on an MTA thread that throws, and on an STA thread, as PowerShell's are, it returns at once without waiting.</remarks>
+        /// <param name="milliseconds">How long to wait, or -1 to wait indefinitely.</param>
+        /// <returns><see langword="true"/> if the process has gone; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="milliseconds"/> is less than -1.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process is still running and was opened without the
+        /// right to wait on it.</exception>
+        public new bool WaitForExit(int milliseconds)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(milliseconds, Timeout.Infinite);
+            if (HasExited)
+            {
+                return true;
+            }
+            ThrowIfCannotBeWaitedOn();
+            using ProcessWaitHandle waitHandle = new(SafeHandle);
+
+            // Asked again once it has gone, which raises Exited before this returns, as the base's wait does.
+            return waitHandle.WaitOne(milliseconds) && HasExited;
+        }
+
+#if !NETFRAMEWORK
+        /// <summary>
+        /// Waits up to the given time for this process to exit, which is once it has gone, as <see cref="HasExited"/>
+        /// reports it.
+        /// </summary>
+        /// <param name="timeout">How long to wait, or <see cref="Timeout.InfiniteTimeSpan"/> to wait indefinitely.</param>
+        /// <returns><see langword="true"/> if the process has gone; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="timeout"/> is less than
+        /// <see cref="Timeout.InfiniteTimeSpan"/>, or longer than <see cref="int.MaxValue"/> milliseconds.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process is still running and was opened without the
+        /// right to wait on it.</exception>
+        public new bool WaitForExit(TimeSpan timeout)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(timeout, Timeout.InfiniteTimeSpan);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(timeout, TimeSpan.FromMilliseconds(int.MaxValue));
+            return WaitForExit((int)timeout.TotalMilliseconds);
+        }
+#endif
+
+        /// <summary>
         /// Waits for this process to exit, which is once it has gone, as <see cref="HasExited"/> reports it.
         /// </summary>
         /// <remarks>Shadows the base's, which on .NET completes as soon as there is an exit code, and for a process opened
@@ -263,10 +320,7 @@ namespace PSADT.ProcessManagement
             {
                 return;
             }
-            if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
-            {
-                throw new UnauthorizedAccessException("The process was opened without the right to wait on it.");
-            }
+            ThrowIfCannotBeWaitedOn();
 
             // Waited on directly rather than through Exited, which the base raises only once, so may already have spent.
             using ProcessWaitHandle waitHandle = new(SafeHandle);
@@ -553,6 +607,18 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Refuses a wait this process was opened without the right to make.
+        /// </summary>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
+        private void ThrowIfCannotBeWaitedOn()
+        {
+            if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+            {
+                throw new UnauthorizedAccessException("The process was opened without the right to wait on it.");
+            }
+        }
+
+        /// <summary>
         /// Gets when the given process started.
         /// </summary>
         /// <remarks>This is the one thing about a process that tells it apart from a later one given its identifier,
@@ -694,9 +760,25 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Gets the identifier of this process, so that this still knows it once disposed of.
+        /// Gets the exit code this process ended with, once it has gone, as <see cref="HasExited"/> reports it.
         /// </summary>
-        public new int Id { get; }
+        /// <remarks>Shadows the base's, which answers as soon as there is an exit code, and which cannot tell one that ended
+        /// with 259 (STILL_ACTIVE) from one still running without the right to wait on it: on an MTA thread it throws, and
+        /// on an STA thread, as PowerShell's are, it says the process has not exited.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has not exited.</exception>
+        public new int ExitCode
+        {
+            get
+            {
+                if (!HasExited)
+                {
+                    throw new InvalidOperationException("The process has not exited, so it has no exit code yet.");
+                }
+                _ = NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode);
+                return unchecked((int)exitCode);
+            }
+        }
 
         /// <summary>
         /// Gets whether this process has exited.
@@ -734,6 +816,30 @@ namespace PSADT.ProcessManagement
                 return exitCode != (uint)NTSTATUS.STATUS_PENDING.Value || !SystemProcessInformation.Enumerate().Any(spi => spi.ProcessId == (uint)Id && spi.CreateTimeUtc == StartTimeUtc);
             }
         }
+
+        /// <summary>
+        /// Gets when this process exited, once it has gone, as <see cref="HasExited"/> reports it.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reasons as <see cref="ExitCode"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has not exited.</exception>
+        public new DateTime ExitTime
+        {
+            get
+            {
+                if (!HasExited)
+                {
+                    throw new InvalidOperationException("The process has not exited, so it has no exit time yet.");
+                }
+                _ = NativeMethods.GetProcessTimes(SafeHandle, out _, out System.Runtime.InteropServices.ComTypes.FILETIME exitTime, out _, out _);
+                return exitTime.ToDateTime();
+            }
+        }
+
+        /// <summary>
+        /// Gets the identifier of this process, so that this still knows it once disposed of.
+        /// </summary>
+        public new int Id { get; }
 
         /// <summary>
         /// Gets the name of this process, being its image's file name without the .exe extension.
