@@ -39,6 +39,8 @@
                 # Stands in for a machine with nobody logged on, which is otherwise not reproducible here.
                 Mock Get-ADTClientServerUser { }
             }
+            # As every public caller does first, which leaves what the error handler reads.
+            Initialize-ADTFunction -Cmdlet $Cmdlet -SessionState $ExecutionContext.SessionState
             Update-ADTProcessAsUserBoundParameters -Cmdlet $Cmdlet -BoundParameters $Dict
         }
         return [PSCustomObject]@{ Result = $result; BoundParameters = $dictionary }
@@ -79,7 +81,7 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
         }
 
         It 'Errors when nobody is logged on and the caller did not allow it' {
-            { Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe' } -NoUser -ErrorAction Stop } | Should -Throw
+            { Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe' } -NoUser -ErrorAction Stop } | Should -Throw -ErrorId 'NoActiveUserError,Invoke-Probe'
         }
     }
 }
