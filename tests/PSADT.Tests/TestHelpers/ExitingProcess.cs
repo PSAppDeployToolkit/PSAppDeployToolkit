@@ -43,6 +43,11 @@ namespace PSADT.Tests.TestHelpers
         public uint Id { get; }
 
         /// <summary>
+        /// The image every process is created from, which never gets to run.
+        /// </summary>
+        public static string ImagePath { get; } = Path.Join(Environment.SystemDirectory, "rundll32.exe");
+
+        /// <summary>
         /// Starts a process as this thread's debuggee, ends it with the given exit code, and holds it at its exit.
         /// </summary>
         /// <param name="exitCode">The exit code to end it with.</param>
@@ -228,11 +233,6 @@ namespace PSADT.Tests.TestHelpers
             /// </summary>
             public readonly nint FirstField;
         }
-
-        /// <summary>
-        /// The image every process is created from, which never gets to run.
-        /// </summary>
-        public static string ImagePath { get; } = Path.Join(Environment.SystemDirectory, "rundll32.exe");
 
         /// <summary>
         /// A size every debug event fits in, being 176 bytes on 64-bit Windows.

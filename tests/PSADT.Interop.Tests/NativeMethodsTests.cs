@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop.Exceptions;
 using PSADT.Interop.SafeHandles;
+using Windows.Wdk.System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Security;
@@ -422,20 +423,22 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
-        /// Verifies that the creation time reported for the running process lies within the last day.
+        /// Verifies that the creation time reported for the running process is the one the kernel records, asked for another way,
+        /// which no change to the clock since can disturb.
         /// </summary>
         [Fact]
         public void GetProcessTimes_ReportsWhenTheRunningProcessStarted()
         {
-            // Arrange
+            // Arrange: the kernel's four times, the creation time first
             using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            Span<byte> kernelTimes = stackalloc byte[4 * sizeof(long)];
+            _ = NativeMethods.NtQueryInformationProcess(process, PROCESSINFOCLASS.ProcessTimes, kernelTimes, out _);
 
             // Act
             _ = NativeMethods.GetProcessTimes(process, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
 
             // Assert
-            DateTime startTime = DateTime.FromFileTimeUtc(unchecked(((long)creationTime.dwHighDateTime << 32) | (uint)creationTime.dwLowDateTime));
-            Assert.InRange(startTime, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow);
+            Assert.Equal(MemoryMarshal.Read<long>(kernelTimes), unchecked(((long)creationTime.dwHighDateTime << 32) | (uint)creationTime.dwLowDateTime));
         }
 
         /// <summary>
@@ -1323,6 +1326,35 @@ namespace PSADT.Interop.Tests
 
             // Assert
             Assert.Equal(NTSTATUS.STATUS_INFO_LENGTH_MISMATCH, Assert.IsType<NtStatusException>(thrown.InnerException).NtStatus);
+        }
+
+        /// <summary>
+        /// Verifies that a process query the kernel answers without writing a return length still comes back as the success it was.
+        /// </summary>
+        /// <remarks>The handle-checking mode is one of several flags the kernel answers with the value alone.</remarks>
+        [Fact]
+        public void NtQueryInformationProcess_ReturnsASuccessThatWritesNoLength()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            Span<byte> mode = stackalloc byte[sizeof(uint)];
+
+            // Act & Assert
+            Assert.Equal(NTSTATUS.STATUS_SUCCESS, NativeMethods.NtQueryInformationProcess(process, PROCESSINFOCLASS.ProcessHandleCheckingMode, mode, out _));
+        }
+
+        /// <summary>
+        /// Verifies that querying the process of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void NtQueryInformationProcess_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            byte[] buffer = new byte[64];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.NtQueryInformationProcess(invalid, PROCESSINFOCLASS.ProcessBasicInformation, buffer, out _));
         }
 
         /// <summary>

@@ -3068,7 +3068,7 @@ namespace PSADT.Interop
         /// <param name="ProcessInformation">A span of bytes that receives the requested process information. The format and required size depend on the
         /// value of the ProcessInformationClass parameter. Must not be empty.</param>
         /// <param name="ReturnLength">When this method returns, contains the number of bytes written to ProcessInformation or, if the buffer was
-        /// too small, the number of bytes required.</param>
+        /// too small, the number of bytes required. Some information classes leave it unwritten.</param>
         /// <returns>An NTSTATUS code that indicates the result of the operation. STATUS_SUCCESS indicates success;
         /// STATUS_INFO_LENGTH_MISMATCH indicates that the buffer was too small.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null.</exception>
@@ -3104,7 +3104,6 @@ namespace PSADT.Interop
                     ProcessHandle.DangerousRelease();
                 }
             }
-            InvalidOperationException.ThrowIfZero(ReturnLength, "The return length from 'NtQueryInformationProcess()' is zero.");
             return res;
         }
 
