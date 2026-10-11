@@ -240,6 +240,55 @@ namespace PSADT.ProcessManagement
             Kill(unchecked((uint)exitCode));
         }
 
+#if !NETFRAMEWORK
+        /// <summary>
+        /// Ends the process and, if asked, every process descended from it, leaving one that has exited, or is on its way
+        /// out, to finish as it is.
+        /// </summary>
+        /// <remarks>Shadows the base's, which reads the raw handle, so would end whatever a handle closed under it was handed
+        /// to next, and which ends the descendants of a process it may not end before failing on that process. One this may
+        /// not end is refused here before anything is ended, from the rights it was opened with rather than by Windows, so
+        /// with <see cref="UnauthorizedAccessException"/>.</remarks>
+        /// <param name="entireProcessTree"><see langword="true"/> to end every process descended from this one too;
+        /// otherwise, <see langword="false"/>.</param>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if asked to end the tree of a running process this was opened
+        /// without the right to end.</exception>
+        /// <exception cref="Win32Exception">Thrown if, asked to end the process alone, it could not be ended and has no exit
+        /// code, as <see cref="Kill()"/> throws.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the calling process is in the tree, which the base refuses.</exception>
+        /// <exception cref="AggregateException">Thrown if a process in the tree could not be ended.</exception>
+        public new void Kill(bool entireProcessTree)
+        {
+            if (!entireProcessTree)
+            {
+                Kill();
+                return;
+            }
+            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+            if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE) && NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode) && exitCode == (uint)NTSTATUS.STATUS_PENDING.Value)
+            {
+                throw new UnauthorizedAccessException("The process was opened without the right to end it, so its tree cannot be ended.");
+            }
+
+            // Held open while the base works through the tree, as it reads the raw value, which a handle closed meanwhile would free for reuse.
+            SafeProcessHandle hProcess = SafeHandle;
+            bool hProcessAddRef = false;
+            try
+            {
+                hProcess.DangerousAddRef(ref hProcessAddRef);
+                base.Kill(entireProcessTree);
+            }
+            finally
+            {
+                if (hProcessAddRef)
+                {
+                    hProcess.DangerousRelease();
+                }
+            }
+        }
+#endif
+
         /// <summary>
         /// Refuses to start a process, as this stands for one it opened.
         /// </summary>
@@ -639,6 +688,20 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Reads the processor time this process has used in kernel mode and in user mode.
+        /// </summary>
+        /// <param name="privilegedProcessorTime">When this returns, the time used in kernel mode.</param>
+        /// <param name="userProcessorTime">When this returns, the time used in user mode.</param>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        private void GetProcessorTimes(out TimeSpan privilegedProcessorTime, out TimeSpan userProcessorTime)
+        {
+            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+            _ = NativeMethods.GetProcessTimes(SafeHandle, out _, out _, out System.Runtime.InteropServices.ComTypes.FILETIME kernelTime, out System.Runtime.InteropServices.ComTypes.FILETIME userTime);
+            privilegedProcessorTime = new(kernelTime.ToLong());
+            userProcessorTime = new(userTime.ToLong());
+        }
+
+        /// <summary>
         /// Refuses a wait this process was opened without the right to make.
         /// </summary>
         /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
@@ -873,9 +936,38 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Gets the value of the handle this was opened with.
+        /// </summary>
+        /// <remarks>Shadows the base's, which gives the value even once the handle has been closed, by which time Windows may
+        /// have handed it to something else.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        public new IntPtr Handle
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+                return SafeHandle.DangerousGetHandle();
+            }
+        }
+
+        /// <summary>
         /// Gets the identifier of this process, so that this still knows it once disposed of.
         /// </summary>
         public new int Id { get; }
+
+        /// <summary>
+        /// Gets the processor time this process has used in kernel mode.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reason as <see cref="TotalProcessorTime"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        public new TimeSpan PrivilegedProcessorTime
+        {
+            get
+            {
+                GetProcessorTimes(out TimeSpan privilegedProcessorTime, out _);
+                return privilegedProcessorTime;
+            }
+        }
 
         /// <summary>
         /// Gets the name of this process, being its image's file name without the .exe extension.
@@ -920,6 +1012,35 @@ namespace PSADT.ProcessManagement
         /// learned of that process somewhere other than by opening it. Converted each time it is read, so that it agrees
         /// with a time converted alongside it after the machine's zone has changed.</remarks>
         public new DateTime StartTime => StartTimeUtc.ToLocalTime();
+
+        /// <summary>
+        /// Gets the processor time this process has used, in kernel mode and user mode together.
+        /// </summary>
+        /// <remarks>Shadows the base's, which on .NET reads the raw handle, so would answer for whatever a handle closed under
+        /// it was handed to next.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        public new TimeSpan TotalProcessorTime
+        {
+            get
+            {
+                GetProcessorTimes(out TimeSpan privilegedProcessorTime, out TimeSpan userProcessorTime);
+                return privilegedProcessorTime + userProcessorTime;
+            }
+        }
+
+        /// <summary>
+        /// Gets the processor time this process has used in user mode.
+        /// </summary>
+        /// <remarks>Shadows the base's, for the same reason as <see cref="TotalProcessorTime"/>.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        public new TimeSpan UserProcessorTime
+        {
+            get
+            {
+                GetProcessorTimes(out _, out TimeSpan userProcessorTime);
+                return userProcessorTime;
+            }
+        }
 
         /// <summary>
         /// Gets or sets whether <see cref="Process.Exited"/> is raised when this process exits.

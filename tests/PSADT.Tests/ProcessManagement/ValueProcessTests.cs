@@ -871,6 +871,134 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Equal(7u, exitCode);
         }
 
+#if !NETFRAMEWORK
+        /// <summary>
+        /// Verifies that ending the whole tree ends the process and the processes descended from it.
+        /// </summary>
+        [Fact]
+        public void Kill_EndsTheProcessAndItsDescendantsGivenTheWholeTree()
+        {
+            // Arrange
+            using SuspendedProcess parent = SuspendedProcess.Start();
+            using SuspendedProcess child = SuspendedProcess.Start(parent);
+            using ValueProcess opened = ValueProcess.GetProcessById(parent.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Kill(entireProcessTree: true);
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(parent.Handle, 30_000));
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(child.Handle, 30_000));
+        }
+
+        /// <summary>
+        /// Verifies that ending the process alone leaves the processes descended from it running.
+        /// </summary>
+        [Fact]
+        public void Kill_EndsOnlyTheProcessGivenNotTheWholeTree()
+        {
+            // Arrange
+            using SuspendedProcess parent = SuspendedProcess.Start();
+            using SuspendedProcess child = SuspendedProcess.Start(parent);
+            using ValueProcess opened = ValueProcess.GetProcessById(parent.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Kill(entireProcessTree: false);
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(parent.Handle, 30_000));
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(child.Handle, 1000));
+        }
+
+        /// <summary>
+        /// Verifies that ending the whole tree of a running process opened without the right to end it is refused before
+        /// anything is ended, where the base ends the processes descended from it first.
+        /// </summary>
+        [Fact]
+        public void Kill_RefusesTheWholeTreeOfARunningProcessItMayNotEnd()
+        {
+            // Arrange
+            using SuspendedProcess parent = SuspendedProcess.Start();
+            using SuspendedProcess child = SuspendedProcess.Start(parent);
+            using ValueProcess opened = ValueProcess.GetProcessById(parent.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert: refused from the rights it holds, with both left running
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.Kill(entireProcessTree: true));
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(parent.Handle, 0));
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(child.Handle, 1000));
+        }
+
+        /// <summary>
+        /// Verifies that ending the whole tree of a process that has gone still ends the processes descended from it, as the
+        /// base does, though this may not end the process itself.
+        /// </summary>
+        [Fact]
+        public void Kill_EndsTheDescendantsOfAProcessThatHasGoneGivenTheWholeTree()
+        {
+            // Arrange: a parent that has gone, opened without the right to end it, with its child still running
+            using SuspendedProcess parent = SuspendedProcess.Start();
+            using SuspendedProcess child = SuspendedProcess.Start(parent);
+            _ = NativeMethods.TerminateProcess(parent.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(parent.Handle, 30_000));
+            using ValueProcess opened = ValueProcess.GetProcessById(parent.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Kill(entireProcessTree: true);
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(child.Handle, 30_000));
+        }
+
+        /// <summary>
+        /// Verifies that ending one that has been disposed of is refused whether or not the whole tree is asked for, since
+        /// the handle the base would read has been closed.
+        /// </summary>
+        /// <param name="entireProcessTree">Whether the whole tree is asked for.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Kill_RefusesADisposedProcessWhicheverTheTree(bool entireProcessTree)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.Kill(entireProcessTree));
+        }
+
+        /// <summary>
+        /// Verifies that ending one whose handle was closed without disposing of it, however that was done, is refused whether
+        /// or not the whole tree is asked for.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        /// <param name="entireProcessTree">Whether the whole tree is asked for.</param>
+        [Theory]
+        [InlineData("Close", true)]
+        [InlineData("Start", true)]
+        [InlineData("SafeHandle.Dispose", true)]
+        [InlineData("SafeHandle.SetHandleAsInvalid", true)]
+        [InlineData("Close", false)]
+        [InlineData("Start", false)]
+        [InlineData("SafeHandle.Dispose", false)]
+        [InlineData("SafeHandle.SetHandleAsInvalid", false)]
+        public void Kill_RefusesAProcessWhoseHandleWasClosedOtherwiseWhicheverTheTree(string route, bool entireProcessTree)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.Kill(entireProcessTree));
+        }
+#endif
+
         /// <summary>
         /// Verifies that being asked to start is refused without closing the handle this was opened with, so that it goes on
         /// answering for the process it was opened for.
@@ -2667,6 +2795,121 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the handle's value is that of the handle this holds.
+        /// </summary>
+        [Fact]
+        public void Handle_GivesTheValueOfTheHandleItHolds()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act & Assert
+            Assert.Equal(opened.SafeHandle.DangerousGetHandle(), opened.Handle);
+        }
+
+        /// <summary>
+        /// Verifies that the handle's value is refused once disposed of, since by then Windows may have handed it to
+        /// something else.
+        /// </summary>
+        [Fact]
+        public void Handle_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.Handle);
+        }
+
+        /// <summary>
+        /// Verifies that the handle's value is refused once the handle was closed without disposing of it, however that was
+        /// done.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void Handle_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.Handle);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in kernel mode is what the framework reads for the process, for one opened only to be queried.
+        /// </summary>
+        [Fact]
+        public void PrivilegedProcessorTime_GivesWhatTheProcessUsed()
+        {
+            // Arrange: a process that used processor time in both modes, and has gone, so its times no longer change
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c (for /l %i in (1,1,100000) do @if %i==0 ver) & (for /l %i in (1,1,15000) do @if not exist %ComSpec% ver)") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(60_000), "The process did not end.");
+            Assert.Equal(0, child.ExitCode);
+            Assert.NotEqual(TimeSpan.Zero, child.UserProcessorTime);
+            Assert.NotEqual(TimeSpan.Zero, child.PrivilegedProcessorTime);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert: as the framework reads it through the handle it holds
+            Assert.Equal(child.PrivilegedProcessorTime, opened.PrivilegedProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in kernel mode by a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void PrivilegedProcessorTime_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.PrivilegedProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in kernel mode by a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void PrivilegedProcessorTime_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.PrivilegedProcessorTime);
+        }
+
+        /// <summary>
         /// Verifies that a process opened by its identifier refuses to give its name once disposed of, since that would
         /// then be asked of the base class, which has stopped answering for it.
         /// </summary>
@@ -2763,6 +3006,126 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(current.StartTime, opened.StartTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in all is what the framework reads for the process, for one opened only to be queried.
+        /// </summary>
+        [Fact]
+        public void TotalProcessorTime_GivesWhatTheProcessUsed()
+        {
+            // Arrange: a process that used processor time in both modes, and has gone, so its times no longer change
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c (for /l %i in (1,1,100000) do @if %i==0 ver) & (for /l %i in (1,1,15000) do @if not exist %ComSpec% ver)") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(60_000), "The process did not end.");
+            Assert.Equal(0, child.ExitCode);
+            Assert.NotEqual(TimeSpan.Zero, child.UserProcessorTime);
+            Assert.NotEqual(TimeSpan.Zero, child.PrivilegedProcessorTime);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert: as the framework reads it through the handle it holds
+            Assert.Equal(child.TotalProcessorTime, opened.TotalProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in all by a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void TotalProcessorTime_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.TotalProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in all by a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void TotalProcessorTime_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.TotalProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in user mode is what the framework reads for the process, for one opened only to be queried.
+        /// </summary>
+        [Fact]
+        public void UserProcessorTime_GivesWhatTheProcessUsed()
+        {
+            // Arrange: a process that used processor time in both modes, and has gone, so its times no longer change
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c (for /l %i in (1,1,100000) do @if %i==0 ver) & (for /l %i in (1,1,15000) do @if not exist %ComSpec% ver)") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(60_000), "The process did not end.");
+            Assert.Equal(0, child.ExitCode);
+            Assert.NotEqual(TimeSpan.Zero, child.UserProcessorTime);
+            Assert.NotEqual(TimeSpan.Zero, child.PrivilegedProcessorTime);
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert: as the framework reads it through the handle it holds
+            Assert.Equal(child.UserProcessorTime, opened.UserProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in user mode by a process disposed of is refused, since the handle it would be read through has been
+        /// closed.
+        /// </summary>
+        [Fact]
+        public void UserProcessorTime_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.UserProcessorTime);
+        }
+
+        /// <summary>
+        /// Verifies that the processor time used in user mode by a process whose handle was closed without disposing of it, however that was done, is
+        /// refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void UserProcessorTime_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.UserProcessorTime);
         }
 
         /// <summary>
