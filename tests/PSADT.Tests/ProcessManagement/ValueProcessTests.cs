@@ -615,6 +615,66 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that ending a process with an exit code ends it with that exit code, a negative one such as the
+        /// toolkit's own timeout exit code included.
+        /// </summary>
+        /// <param name="exitCode">The exit code to end it with.</param>
+        [Theory]
+        [InlineData(42)]
+        [InlineData(ProcessManager.TimeoutExitCode)]
+        public void Kill_EndsTheProcessWithTheExitCodeGiven(int exitCode)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Kill(exitCode);
+
+            // Assert: read back as Process.ExitCode reads it
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+            _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint actual);
+            Assert.Equal(exitCode, unchecked((int)actual));
+        }
+
+        /// <summary>
+        /// Verifies that ending a process without an exit code ends it with -1, as <see cref="Process.Kill()"/> does.
+        /// </summary>
+        [Fact]
+        public void Kill_EndsTheProcessWithTheExitCodeTheFrameworkDoes()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Kill();
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+            _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint exitCode);
+            Assert.Equal(uint.MaxValue, exitCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened with the right to end it, but not to wait on it, can be ended, where .NET
+        /// Framework's own <see cref="Process.Kill()"/> waits on the handle first and is refused.
+        /// </summary>
+        [Fact]
+        public void Kill_EndsAProcessThatMayNotBeWaitedOn()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Kill();
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+        }
+
+        /// <summary>
         /// Verifies that ending a process that has exited while held leaves it as it is, rather than refusing as .NET
         /// Framework's own <see cref="Process.Kill()"/> does once the handle has signalled.
         /// </summary>
@@ -634,6 +694,36 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Null(failure);
             _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint exitCode);
             Assert.Equal(1u, exitCode);
+        }
+
+        /// <summary>
+        /// Verifies that ending a process that has exited with 259, the exit code a running process reports too, leaves it as
+        /// it is rather than refusing as if it were running, whether or not it may be waited on.
+        /// </summary>
+        /// <param name="mayBeWaitedOn">Whether the process is opened with the right to wait on it.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Kill_PassesOverAProcessThatHasExitedWith259(bool mayBeWaitedOn)
+        {
+            // Arrange: a process held here, ended with 259 and gone
+            PROCESS_ACCESS_RIGHTS rights = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE;
+            if (mayBeWaitedOn)
+            {
+                rights |= PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE;
+            }
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, rights);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 259);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            Exception? failure = Record.Exception(opened.Kill);
+
+            // Assert: nothing raised, and the exit code is still 259
+            Assert.Null(failure);
+            _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint exitCode);
+            Assert.Equal(259u, exitCode);
         }
 
         /// <summary>

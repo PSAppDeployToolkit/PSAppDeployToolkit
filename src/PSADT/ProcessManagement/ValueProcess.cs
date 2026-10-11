@@ -13,6 +13,7 @@ using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
+using PSADT.Interop.Utilities;
 using PSADT.Security;
 using Windows.Wdk.System.Threading;
 using Windows.Win32;
@@ -210,6 +211,34 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Ends the process, leaving one that has exited, or is on its way out, to finish as it is.
+        /// </summary>
+        /// <remarks>Ended with an exit code of -1, as <see cref="Process.Kill()"/> ends one. A refusal by Windows is passed on
+        /// as the <see cref="Win32Exception"/> the base throws for it, so that code catching it there catches it here too,
+        /// though this class's other members, and PSADT elsewhere, throw <see cref="UnauthorizedAccessException"/> for one.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process could not be ended and has no exit code, as one opened
+        /// without the right to end it cannot be.</exception>
+        public new void Kill()
+        {
+            Kill(uint.MaxValue);
+        }
+
+        /// <summary>
+        /// Ends the process with the given exit code, leaving one that has exited, or is on its way out, to finish as it is
+        /// with the exit code it already has.
+        /// </summary>
+        /// <remarks>Refuses as <see cref="Kill()"/> does, with the base's exception.</remarks>
+        /// <param name="exitCode">The exit code to end the process with, as <see cref="Process.ExitCode"/> reports one.</param>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process could not be ended and has no exit code, as one opened
+        /// without the right to end it cannot be.</exception>
+        public void Kill(int exitCode)
+        {
+            Kill(unchecked((uint)exitCode));
+        }
+
+        /// <summary>
         /// Gets the file path of the process's image, which is what the process is.
         /// </summary>
         /// <param name="ntPathLookupTable">An optional lookup table for translating NT paths to Win32 paths. If not provided, a default lookup table will be created.</param>
@@ -264,31 +293,6 @@ namespace PSADT.ProcessManagement
             return HasExited
                 ? throw new InvalidOperationException("The process has exited, so its command line cannot be retrieved.")
                 : ProcessUtilities.GetProcessCommandLine(SafeHandle);
-        }
-
-        /// <summary>
-        /// Ends the process, leaving one that has exited, or is on its way out, to finish as it is.
-        /// </summary>
-        /// <remarks>This is what <see cref="Process.Kill()"/> does on .NET. On .NET Framework it throws for a process
-        /// whose handle has signalled, and Windows refuses to end a process already ending, which has its exit code before
-        /// it signals. Asking whether the process has exited first only narrows the window for either, so this looks for an
-        /// exit code once the attempt fails, as .NET does.</remarks>
-        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
-        /// <exception cref="Win32Exception">Thrown if the process could not be ended and has no exit code, as one opened
-        /// without the right to end it cannot be.</exception>
-        public new void Kill()
-        {
-            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
-            try
-            {
-                base.Kill();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_ACCESS_DENIED } && PInvoke.GetExitCodeProcess(SafeHandle, out uint exitCode) && exitCode != (uint)NTSTATUS.STATUS_PENDING.Value)
-            {
-                // Gone, or on its way out, which is what was asked for.
-                return;
-                throw;
-            }
         }
 
         /// <summary>
@@ -396,6 +400,35 @@ namespace PSADT.ProcessManagement
                 parentProcessId = grandParentProcessId;
                 childCreationTime = creationTime;
                 yield return parentProcess;
+            }
+        }
+
+        /// <summary>
+        /// Ends the process with the given exit code, leaving one that has exited, or is on its way out, to finish as it is
+        /// with the exit code it already has.
+        /// </summary>
+        /// <remarks>Windows refuses to end a process that has exited or is on its way out, and refuses a handle without the
+        /// right to end one in the same way. Only the first has an exit code, which it has before it signals, so this tells
+        /// the two apart by that once the attempt fails, as <see cref="Process.Kill()"/> does on .NET, and by
+        /// <see cref="HasExited"/> for 259 (STILL_ACTIVE), which a running process reports too; asking whether the
+        /// process has exited first would only narrow the window. On .NET Framework that throws for both, and throws without
+        /// trying for a process whose handle has signalled or may not be waited on. A refusal is the base's
+        /// <see cref="Win32Exception"/> rather than one from ExceptionUtilities, for the reason <see cref="Kill()"/> gives.</remarks>
+        /// <param name="exitCode">The exit code to end the process with.</param>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process could not be ended and has no exit code, as one opened
+        /// without the right to end it cannot be.</exception>
+        internal void Kill(uint exitCode)
+        {
+            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+            if (!PInvoke.TerminateProcess(SafeHandle, exitCode))
+            {
+                // Refused alike for a process gone or on its way out, which is what was asked for, and for a handle that may not end one.
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.ERROR_ACCESS_DENIED || !PInvoke.GetExitCodeProcess(SafeHandle, out uint lpExitCode) || (lpExitCode == (uint)NTSTATUS.STATUS_PENDING.Value && !HasExited))
+                {
+                    throw new Win32Exception(unchecked((int)lastWin32Error));
+                }
             }
         }
 
