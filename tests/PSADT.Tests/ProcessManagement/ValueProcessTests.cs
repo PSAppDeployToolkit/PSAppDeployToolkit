@@ -872,6 +872,230 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that waiting on a running process opened only to be queried is refused, rather than leaving the base to
+        /// register a wait it cannot make.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_RefusesToWaitOnARunningProcessOpenedOnlyToQueryAsync()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+
+            // Act & Assert
+            _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => opened.WaitForExitAsync(timeout.Token)).ConfigureAwait(true);
+            Assert.False(opened.EnableRaisingEvents);
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a process opened only to be queried that has already gone completes at once, as there is
+        /// nothing to wait for.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_CompletesAtOnceForAProcessOpenedOnlyToQueryThatHasGoneAsync()
+        {
+            // Arrange: a process that has ended, kept from going by the handle the helper holds to it
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            Exception? failure = await Record.ExceptionAsync(() => opened.WaitForExitAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+
+            // Assert
+            Assert.Null(failure);
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a process that can be waited on goes on while it runs, and completes once it has gone.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_CompletesOnceTheProcessHasGoneAsync()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            Task waiting = opened.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.False(waiting.IsCompleted);
+
+            // Act
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+
+            // Assert
+            Task finished = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            Assert.Same(waiting, finished);
+            Assert.Equal(TaskStatus.RanToCompletion, waiting.Status);
+            Assert.True(opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a process until it has gone raises <see cref="Process.Exited"/> before completing, as the
+        /// base's does, which completes from it.
+        /// </summary>
+        /// <remarks>Raising it is left off here, so that nothing else can have raised it.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_RaisesExitedOnceTheProcessHasGoneAsync()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            int raised = 0;
+            opened.Exited += (_, _) => _ = Interlocked.Increment(ref raised);
+            Task waiting = opened.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.False(waiting.IsCompleted);
+
+            // Act
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Task finished = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+
+            // Assert
+            Assert.Same(waiting, finished);
+            Assert.Equal(TaskStatus.RanToCompletion, waiting.Status);
+            Assert.Equal(1, Volatile.Read(ref raised));
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a process on its way out, which has its exit code but has not yet signalled, goes on until
+        /// it has gone, where the base would stop at the exit code.
+        /// </summary>
+        /// <remarks>Held there by debugging the process, whose events reach only the thread that started it, so everything up
+        /// to letting it go is done before the first await, on the thread the test starts on.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_WaitsForAProcessOnItsWayOutToSignalAsync()
+        {
+            ValueProcess? opened = null;
+            try
+            {
+                // Arrange: a process ended with an exit code of its own that has not yet signalled
+                Task waiting;
+                using (ExitingProcess subject = ExitingProcess.Start(7))
+                {
+                    opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+                    // Act & Assert: still waiting while it is held on its way out, then let go
+                    waiting = opened.WaitForExitAsync(TestContext.Current.CancellationToken);
+                    Assert.False(waiting.IsCompleted);
+                }
+                Task finished = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+                Assert.Same(waiting, finished);
+                Assert.Equal(TaskStatus.RanToCompletion, waiting.Status);
+            }
+            finally
+            {
+                opened?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Verifies that waiting completes once the process has gone even where <see cref="Process.Exited"/> was already
+        /// raised, which the base does only once, and early for a process on its way out when it is the one asked.
+        /// </summary>
+        /// <remarks>Held there by debugging the process, whose events reach only the thread that started it, so everything up
+        /// to letting it go is done before the first await, on the thread the test starts on.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "The base being asked first is the situation under test.")]
+        [Fact]
+        public async Task WaitForExitAsync_CompletesOnceGoneThoughExitedWasRaisedOnItsWayOutAsync()
+        {
+            ValueProcess? opened = null;
+            try
+            {
+                // Arrange: a process on its way out, which the base, asked first, has already raised Exited for
+                Task waiting;
+                using (ExitingProcess subject = ExitingProcess.Start(7))
+                {
+                    opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+                    Process asTheBase = opened;
+                    Assert.True(asTheBase.HasExited);
+
+                    // Act & Assert: still waiting while it is held on its way out, then let go
+                    waiting = opened.WaitForExitAsync(TestContext.Current.CancellationToken);
+                    Assert.False(waiting.IsCompleted);
+                }
+                Task finished = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+                Assert.Same(waiting, finished);
+                Assert.Equal(TaskStatus.RanToCompletion, waiting.Status);
+            }
+            finally
+            {
+                opened?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Verifies that waiting is given up once cancelled, while the process goes on running.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_StopsWaitingOnceCancelledAsync()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            Task waiting = opened.WaitForExitAsync(cancellation.Token);
+
+            // Act
+            await cancellation.CancelAsync().ConfigureAwait(true);
+
+            // Assert: given up rather than left waiting, with the process still running
+            Task finished = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            Assert.Same(waiting, finished);
+            Assert.True(waiting.IsCanceled);
+            Assert.False(opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not waited on, since the handle that would be waited on has been closed.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForExitAsync_RefusesADisposedProcessAsync()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            await AssertRefusedAsDisposedAsync(() => opened.WaitForExitAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not waited on
+        /// either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public async Task WaitForExitAsync_RefusesAProcessWhoseHandleWasClosedOtherwiseAsync(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            await AssertRefusedAsDisposedAsync(() => opened.WaitForExitAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        }
+
+        /// <summary>
         /// Verifies that the path reported is the image the process is running.
         /// </summary>
         [Fact]
@@ -2094,6 +2318,18 @@ namespace PSADT.Tests.ProcessManagement
         private static void AssertRefusedAsDisposed(Action action)
         {
             ObjectDisposedException exception = Assert.Throws<ObjectDisposedException>(action);
+            Assert.Equal(typeof(ValueProcess).FullName, exception.ObjectName);
+        }
+
+        /// <summary>
+        /// Asserts that something asynchronous is refused because the process was disposed of, as
+        /// <see cref="AssertRefusedAsDisposed(Action)"/> does for something synchronous.
+        /// </summary>
+        /// <param name="action">What to try.</param>
+        /// <returns>A task that represents the asynchronous assertion.</returns>
+        private static async Task AssertRefusedAsDisposedAsync(Func<Task> action)
+        {
+            ObjectDisposedException exception = await Assert.ThrowsAsync<ObjectDisposedException>(action).ConfigureAwait(true);
             Assert.Equal(typeof(ValueProcess).FullName, exception.ObjectName);
         }
 

@@ -8,9 +8,10 @@ M:System.Environment.SetEnvironmentVariable(System.String,System.String,System.E
 M:System.Environment.ExpandEnvironmentVariables(System.String);Use EnvironmentUtilities.ExpandEnvironmentVariables(System.String) instead.
 M:System.IO.Path.Combine(System.String,System.String);Use Path.Join(System.String,System.String) instead.
 M:System.IO.Path.Combine(System.String,System.String,System.String);Use Path.Join(System.String,System.String,System.String) instead.
-P:System.Diagnostics.Process.EnableRaisingEvents;Use ValueProcess.EnableRaisingEvents instead.
 M:System.Runtime.InteropServices.Marshal.GetLastWin32Error();Use ExceptionUtilities.GetLastWin32Error() instead.
 M:System.String.IsNullOrEmpty(System.String);Use string.IsNullOrWhiteSpace() instead.
 M:Windows.Win32.Foundation.HRESULT.ThrowOnFailure(System.IntPtr);Use ExceptionUtilities.GetException() instead.
+M:System.Diagnostics.Process.WaitForExitAsync(System.Threading.CancellationToken);Use ValueProcess.WaitForExitAsync(System.Threading.CancellationToken) instead.
+P:System.Diagnostics.Process.EnableRaisingEvents;Use ValueProcess.EnableRaisingEvents instead.
 P:System.Diagnostics.Process.HasExited;Use ValueProcess.HasExited instead.
 P:System.Windows.Application.Current;Use InvokeDialogActionAsync() methods instead.

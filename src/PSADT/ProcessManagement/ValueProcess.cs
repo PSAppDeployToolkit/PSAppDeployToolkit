@@ -10,6 +10,8 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Principal;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
@@ -236,6 +238,52 @@ namespace PSADT.ProcessManagement
         public void Kill(int exitCode)
         {
             Kill(unchecked((uint)exitCode));
+        }
+
+        /// <summary>
+        /// Waits for this process to exit, which is once it has gone, as <see cref="HasExited"/> reports it.
+        /// </summary>
+        /// <remarks>Shadows the base's, which on .NET completes as soon as there is an exit code, and for a process opened
+        /// without the right to wait on it ends this process. On .NET Framework there is no other, as nothing is polyfilled
+        /// onto <see cref="Process"/>.</remarks>
+        /// <param name="cancellationToken">A token to stop waiting with.</param>
+        /// <returns>A task that completes once the process has gone.</returns>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process is still running and was opened without the
+        /// right to wait on it.</exception>
+        /// <exception cref="OperationCanceledException">Thrown if the wait is cancelled before the process has gone.</exception>
+#if NETFRAMEWORK
+        public async Task WaitForExitAsync(CancellationToken cancellationToken = default)
+#else
+        public new async Task WaitForExitAsync(CancellationToken cancellationToken = default)
+#endif
+        {
+            // One that has gone needs no wait, which also spares one that may not be waited on a refusal.
+            if (HasExited)
+            {
+                return;
+            }
+            if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+            {
+                throw new UnauthorizedAccessException("The process was opened without the right to wait on it.");
+            }
+
+            // Waited on directly rather than through Exited, which the base raises only once, so may already have spent.
+            using ProcessWaitHandle waitHandle = new(SafeHandle);
+            TaskCompletionSource<bool> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            RegisteredWaitHandle registration = ThreadPool.RegisterWaitForSingleObject(waitHandle, (_, _) => exited.TrySetResult(true), state: null, Timeout.Infinite, executeOnlyOnce: true);
+            try
+            {
+                using CancellationTokenRegistration cancellation = cancellationToken.Register(() => exited.TrySetCanceled(cancellationToken));
+                _ = await exited.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                _ = registration.Unregister(waitObject: null);
+            }
+
+            // Asked again once it has gone, which raises Exited before this completes, as the base's completes from it.
+            _ = HasExited;
         }
 
         /// <summary>
@@ -801,6 +849,29 @@ namespace PSADT.ProcessManagement
         /// </summary>
         [Obsolete("Only ProcessDisposed reads this; use SafeHandle, which is this same handle until it has been closed.")]
         private readonly SafeProcessHandle ProcessSafeHandle;
+
+        /// <summary>
+        /// A wait handle over a copy of a handle to a process, which is signalled once the process has gone.
+        /// </summary>
+        /// <remarks>A copy of its own, as the base's is, so that the thread pool's reference to it keeps it open however the
+        /// original is closed meanwhile.</remarks>
+        private sealed class ProcessWaitHandle : WaitHandle
+        {
+            /// <summary>
+            /// Initializes a new instance of the <see cref="ProcessWaitHandle"/> class over a copy of the given handle.
+            /// </summary>
+            /// <param name="hProcess">A handle to the process, opened with the right to wait on it.</param>
+            internal ProcessWaitHandle(SafeProcessHandle hProcess)
+            {
+                using SafeProcessHandle hCurrentProcess = NativeMethods.GetCurrentProcess();
+                _ = NativeMethods.DuplicateHandle(hCurrentProcess, hProcess, hCurrentProcess, out SafeFileHandle hWait, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+                using (hWait)
+                {
+                    SafeWaitHandle = new(hWait.DangerousGetHandle(), ownsHandle: true);
+                    hWait.SetHandleAsInvalid();
+                }
+            }
+        }
 
         /// <summary>
         /// A cache of reflection information used to access private members of the <see cref="Process"/> class.

@@ -63,7 +63,6 @@
       M:System.ArgumentOutOfRangeException.ThrowIfNotEqual`|
       M:System.ArgumentOutOfRangeException.ThrowIfZero`|
       M:System.Collections.Generic.Dictionary`2.TryAdd|
-      M:System.Diagnostics.Process.WaitForExitAsync|
       M:System.Enum.GetNames`|
       M:System.Enum.GetValues`|
       M:System.Enum.IsDefined`|

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -10,7 +9,7 @@ namespace PSADT.Interop.Tests.Polyfills
 {
     /// <summary>
     /// Tests the asynchronous polyfills: Task.WaitAsync, CancellationTokenSource.CancelAsync,
-    /// Stream.ReadAsync, StreamReader.ReadLineAsync and Process.WaitForExitAsync.
+    /// Stream.ReadAsync and StreamReader.ReadLineAsync.
     /// </summary>
     /// <remarks>
     /// Two of these cannot fully reproduce the framework, because .NET Framework offers no underlying
@@ -230,62 +229,6 @@ namespace PSADT.Interop.Tests.Polyfills
             // Act & Assert
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await reader.ReadLineAsync(source.Token).ConfigureAwait(true)).ConfigureAwait(true);
             Assert.Equal(0, stream.Position);
-        }
-
-        /// <summary>
-        /// Verifies that waiting on a process that has already exited completes rather than hanging, which
-        /// is the race the framework implementation is careful about and the polyfill mirrors.
-        /// </summary>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S6966:Awaitable method should be used", Justification = "The synchronous wait is what establishes the already-exited state under test.")]
-        [Fact]
-        public async Task WaitForExitAsync_ProcessAlreadyExited_Completes()
-        {
-            // Arrange
-            using Process process = StartTrivialProcess();
-            process.WaitForExit();
-
-            // Act & Assert
-            Assert.Null(await Record.ExceptionAsync(() => process.WaitForExitAsync(CancellationToken.None)).ConfigureAwait(true));
-            Assert.True(process.WaitForExit(0));
-        }
-
-        /// <summary>
-        /// Verifies that waiting on a running process completes once it exits.
-        /// </summary>
-        /// <remarks>
-        /// Like .NET's own, the wait can end a few milliseconds before the process handle signals. The test
-        /// reads the exit code instead. Reading it throws while the process is still running.
-        /// </remarks>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
-        public async Task WaitForExitAsync_RunningProcess_CompletesOnExit()
-        {
-            // Arrange
-            using Process process = StartTrivialProcess();
-
-            // Act
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(true);
-
-            // Assert
-            Assert.Equal(0, process.ExitCode);
-        }
-
-        /// <summary>
-        /// Starts a short-lived child process that exits immediately and touches nothing. Spawning the
-        /// test's own child is the only way to exercise this member, and it leaves no state behind.
-        /// </summary>
-        /// <returns>The started process.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the child process could not be started.</exception>
-        private static Process StartTrivialProcess()
-        {
-            ProcessStartInfo startInfo = new("cmd.exe", "/c exit 0")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-
-            return Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start the child process.");
         }
     }
 }
