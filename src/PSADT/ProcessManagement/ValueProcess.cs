@@ -706,6 +706,33 @@ namespace PSADT.ProcessManagement
         public new DateTime StartTime => StartTimeUtc.ToLocalTime();
 
         /// <summary>
+        /// Gets or sets whether <see cref="Process.Exited"/> is raised when this process exits.
+        /// </summary>
+        /// <remarks>Turning it on is refused where the process was opened without the right to wait on it, as the wait the
+        /// base would register cannot be made: on .NET that ends this process from the thread pool, and on .NET Framework
+        /// the event is never raised.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if it is turned on once this has been disposed of.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if it is turned on where the process was opened without the
+        /// right to wait on it.</exception>
+        [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Allowed here as it's our safe wrapper, which refuses what the base cannot do.")]
+        public new bool EnableRaisingEvents
+        {
+            get => base.EnableRaisingEvents;
+            set
+            {
+                if (value)
+                {
+                    ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+                    if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+                    {
+                        throw new UnauthorizedAccessException("The process was opened without the right to wait on it, so it cannot raise Exited.");
+                    }
+                }
+                base.EnableRaisingEvents = value;
+            }
+        }
+
+        /// <summary>
         /// Gets the security identifier (SID) of the owner of this process, which can be asked of a process opened with the right to query its information.
         /// </summary>
         /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>

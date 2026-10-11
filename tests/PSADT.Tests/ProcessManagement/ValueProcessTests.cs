@@ -1787,6 +1787,88 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that raising <see cref="Process.Exited"/> cannot be turned on for a process opened only to be queried,
+        /// whose wait the base cannot make, while turning it off is left alone.
+        /// </summary>
+        /// <remarks>On .NET the wait the base would register fails on the thread pool and ends the test host; on .NET
+        /// Framework it never signals.</remarks>
+        [Fact]
+        public void EnableRaisingEvents_RefusesToTurnOnForAProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            opened.EnableRaisingEvents = false;
+            _ = Assert.Throws<UnauthorizedAccessException>(() => opened.EnableRaisingEvents = true);
+            Assert.False(opened.EnableRaisingEvents);
+        }
+
+        /// <summary>
+        /// Verifies that a process that can be waited on raises <see cref="Process.Exited"/> through the base's own wait once
+        /// raising it is turned on, without anything asking whether it has exited.
+        /// </summary>
+        [Fact]
+        public void EnableRaisingEvents_RaisesExitedForAProcessThatCanBeWaitedOn()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            using ManualResetEventSlim raised = new();
+            opened.Exited += (_, _) => raised.Set();
+
+            // Act
+            opened.EnableRaisingEvents = true;
+            _ = NativeMethods.TerminateProcess(subject.Handle, 0);
+
+            // Assert
+            Assert.True(opened.EnableRaisingEvents);
+            Assert.True(raised.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "Exited was not raised.");
+        }
+
+        /// <summary>
+        /// Verifies that raising <see cref="Process.Exited"/> cannot be turned on once this has been disposed of, since the
+        /// handle the base would wait on has been closed.
+        /// </summary>
+        [Fact]
+        public void EnableRaisingEvents_RefusesToTurnOnForADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.EnableRaisingEvents = true);
+        }
+
+        /// <summary>
+        /// Verifies that raising <see cref="Process.Exited"/> cannot be turned on for a process whose handle was closed
+        /// without disposing of it, however that was done.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void EnableRaisingEvents_RefusesToTurnOnForAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.EnableRaisingEvents = true);
+        }
+
+        /// <summary>
         /// Verifies that the owner reported for this process is the identity it is running as.
         /// </summary>
         [Fact]
