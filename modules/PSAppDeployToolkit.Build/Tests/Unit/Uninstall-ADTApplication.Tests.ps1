@@ -345,19 +345,23 @@ Describe 'Uninstall-ADTApplication' {
 
         It 'Removes nothing and says nothing' {
             Uninstall-ADTApplication -Name $script:Absent | Should -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Does not object' {
             # A deployment uninstalls a previous version that may never have been there.
             { Uninstall-ADTApplication -Name $script:Absent } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Finds nothing to remove for a product code nothing carries' {
             { Uninstall-ADTApplication -ProductCode ([System.Guid]::NewGuid()) } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Finds nothing to remove for a filter that matches nothing' {
             { Uninstall-ADTApplication -FilterScript { $false } } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Accepts each way of matching a name' -ForEach @(
@@ -367,6 +371,7 @@ Describe 'Uninstall-ADTApplication' {
             @{ Mode = 'Regex' }
         ) {
             { Uninstall-ADTApplication -Name $script:Absent -NameMatch $Mode } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
 

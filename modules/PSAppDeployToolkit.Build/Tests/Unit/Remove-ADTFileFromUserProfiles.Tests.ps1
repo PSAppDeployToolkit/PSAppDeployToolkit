@@ -39,6 +39,7 @@ Describe 'Remove-ADTFileFromUserProfiles' {
             {
                 Test-Path -LiteralPath "$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\keep.dat" | Should -BeTrue
             }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Resolves a wildcard within each profile' {
@@ -55,6 +56,7 @@ Describe 'Remove-ADTFileFromUserProfiles' {
         It 'Leaves a folder alone unless asked to recurse' {
             Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor'
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor" | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Removes a folder when asked to recurse' {
@@ -65,11 +67,13 @@ Describe 'Remove-ADTFileFromUserProfiles' {
         It 'Does not object to a path no profile has' {
             # A deployment cleans up after software that may never have run for a given user.
             { Remove-ADTFileFromUserProfiles -Path 'AppData\Local\NeverExisted\nothing.txt' } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Removes nothing with -WhatIf' {
             Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -WhatIf
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor\leftover.txt" | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
 

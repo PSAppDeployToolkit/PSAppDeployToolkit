@@ -41,7 +41,9 @@ Describe 'Test-ADTMutexAvailability' {
                 throw "Failed to acquire an unlocked mutex after $maxAttempts attempts."
             }
 
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
             Test-ADTMutexAvailability -MutexName $mutexName | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
         }
         It 'Should return $false when the mutex is locked' {
             # Named mutex ownership is thread-affine, so WaitOne() re-enters and returns $true on the thread
@@ -192,7 +194,9 @@ Describe 'Test-ADTMutexAvailability' {
                 throw "Failed to find a non-existent mutex name after $maxAttempts attempts."
             }
 
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
             Test-ADTMutexAvailability -MutexName $mutexName | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
         }
     }
 

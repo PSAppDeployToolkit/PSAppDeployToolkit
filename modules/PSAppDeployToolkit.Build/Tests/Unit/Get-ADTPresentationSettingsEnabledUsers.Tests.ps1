@@ -11,6 +11,7 @@ Describe 'Get-ADTPresentationSettingsEnabledUsers' {
             # Presentation mode is off unless somebody turns it on, so the empty result is the case that
             # matters: callers treat anything returned as a reason not to interrupt.
             Get-ADTPresentationSettingsEnabledUsers | Should -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Warns that it is deprecated' {
