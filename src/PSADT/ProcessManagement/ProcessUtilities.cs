@@ -311,12 +311,12 @@ namespace PSADT.ProcessManagement
         internal static FileInfo QuerySystemProcessIdInformationImageName(uint processId, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
             // Query into the most a UNICODE_STRING can hold, so any name fits without the sizing call WOW64 can't answer.
-            const int imageNameLength = ushort.MaxValue / sizeof(char);
-            char[] imageNameBuffer = ArrayPool<char>.Shared.Rent(imageNameLength);
             string imageName;
-            try
+            unsafe
             {
-                unsafe
+                const ushort imageNameLength = ushort.MaxValue / sizeof(char);
+                char[] imageNameBuffer = ArrayPool<char>.Shared.Rent(imageNameLength);
+                try
                 {
                     fixed (char* pImageName = imageNameBuffer)
                     {
@@ -327,10 +327,10 @@ namespace PSADT.ProcessManagement
                         imageName = processIdInfo.ImageName.ToManagedString();
                     }
                 }
-            }
-            finally
-            {
-                ArrayPool<char>.Shared.Return(imageNameBuffer);
+                finally
+                {
+                    ArrayPool<char>.Shared.Return(imageNameBuffer);
+                }
             }
 
             // Throw if the value doesn't start with \Device\ (indicating an NT path).
