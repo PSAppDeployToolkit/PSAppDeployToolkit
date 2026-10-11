@@ -913,6 +913,96 @@ function Start-ADTTestSuspendedProcess
         [System.String]$ArgumentList
     )
 
+    Add-ADTTestNativeType
+    return [PSADT.Pester.SuspendedProcess]::Start($FilePath, $ArgumentList)
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: Add-ADTTestHelperProcess
+#
+#-----------------------------------------------------------------------------
+
+function Add-ADTTestHelperProcess
+{
+    <#
+    .SYNOPSIS
+        Ends a process a test started once this PowerShell process has gone, however it went.
+
+    .DESCRIPTION
+        The `Add-ADTTestHelperProcess` function puts the process in the job that `Start-ADTTestSuspendedProcess` puts its processes in, which ends what it holds once its only handle, held for the life of this PowerShell process, closes. Whatever the process starts from then on goes in the job too.
+
+        Call it straight after starting the process, so that the process is in the job before it can start anything of its own.
+
+    .PARAMETER Process
+        The process to put in the job, as returned by `Start-Process -PassThru` or `[System.Diagnostics.Process]::Start()`.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Add-ADTTestHelperProcess -Process (Start-Process -FilePath "$env:SystemRoot\System32\notepad.exe" -PassThru)
+
+        Starts Notepad, which ends once this PowerShell process has gone.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNull()]
+        [System.Diagnostics.Process]$Process
+    )
+
+    Add-ADTTestNativeType
+    [PSADT.Pester.HelperProcessJob]::Add($Process.Handle)
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: Add-ADTTestNativeType
+#
+#-----------------------------------------------------------------------------
+
+function Add-ADTTestNativeType
+{
+    <#
+    .SYNOPSIS
+        Compiles the native types behind the process helpers.
+
+    .DESCRIPTION
+        The `Add-ADTTestNativeType` function compiles the job and the suspended process that `Start-ADTTestSuspendedProcess` and `Add-ADTTestHelperProcess` are built on.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Add-ADTTestNativeType
+
+        Compiles the types, unless this PowerShell process already has.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+    )
+
     # Written for the C# 5 compiler, which is what Add-Type uses under Windows PowerShell. Adding the same source
     # again is a no-op, so only the first call compiles it.
     Add-Type -TypeDefinition @'
@@ -923,25 +1013,8 @@ using System.Text;
 
 namespace PSADT.Pester
 {
-    public sealed class SuspendedProcess : IDisposable
+    public static class HelperProcessJob
     {
-        [StructLayout(LayoutKind.Sequential)]
-        private struct STARTUPINFO
-        {
-            public int cb;
-            public IntPtr lpReserved, lpDesktop, lpTitle;
-            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
-            public short wShowWindow, cbReserved2;
-            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct PROCESS_INFORMATION
-        {
-            public IntPtr hProcess, hThread;
-            public uint dwProcessId, dwThreadId;
-        }
-
         [StructLayout(LayoutKind.Sequential)]
         private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
         {
@@ -962,9 +1035,6 @@ namespace PSADT.Pester
         }
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-        private static extern bool CreateProcessW(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
-
-        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern IntPtr CreateJobObjectW(IntPtr lpJobAttributes, string lpName);
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -974,6 +1044,70 @@ namespace PSADT.Pester
         private static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
 
         [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        private static readonly object jobLock = new object();
+
+        private static IntPtr job;
+
+        public static void Add(IntPtr hProcess)
+        {
+            if (!AssignProcessToJobObject(GetJob(), hProcess))
+            {
+                throw new Win32Exception();
+            }
+        }
+
+        // A job that ends what it holds once its only handle, held here for the life of this process, closes.
+        private static IntPtr GetJob()
+        {
+            lock (jobLock)
+            {
+                if (job == IntPtr.Zero)
+                {
+                    IntPtr created = CreateJobObjectW(IntPtr.Zero, null);
+                    if (created == IntPtr.Zero)
+                    {
+                        throw new Win32Exception();
+                    }
+                    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+                    limits.BasicLimitInformation.LimitFlags = 0x00002000;
+                    if (!SetInformationJobObject(created, 9, ref limits, Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION))))
+                    {
+                        Win32Exception failure = new Win32Exception();
+                        CloseHandle(created);
+                        throw failure;
+                    }
+                    job = created;
+                }
+                return job;
+            }
+        }
+    }
+
+    public sealed class SuspendedProcess : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct STARTUPINFO
+        {
+            public int cb;
+            public IntPtr lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess, hThread;
+            public uint dwProcessId, dwThreadId;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CreateProcessW(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -981,10 +1115,6 @@ namespace PSADT.Pester
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr hObject);
-
-        private static readonly object jobLock = new object();
-
-        private static IntPtr job;
 
         [DllImport("ntdll.dll")]
         private static extern int NtQueryInformationProcess(IntPtr ProcessHandle, int ProcessInformationClass, byte[] ProcessInformation, int ProcessInformationLength, out int ReturnLength);
@@ -1019,10 +1149,7 @@ namespace PSADT.Pester
             SuspendedProcess process = new SuspendedProcess(processInformation);
             try
             {
-                if (!AssignProcessToJobObject(GetJob(), processInformation.hProcess))
-                {
-                    throw new Win32Exception();
-                }
+                HelperProcessJob.Add(processInformation.hProcess);
             }
             catch
             {
@@ -1083,36 +1210,9 @@ namespace PSADT.Pester
             CloseHandle(processInformation.hProcess);
             processInformation = new PROCESS_INFORMATION();
         }
-
-        // A job that ends what it holds once its only handle, held here for the life of this process, closes.
-        private static IntPtr GetJob()
-        {
-            lock (jobLock)
-            {
-                if (job == IntPtr.Zero)
-                {
-                    IntPtr created = CreateJobObjectW(IntPtr.Zero, null);
-                    if (created == IntPtr.Zero)
-                    {
-                        throw new Win32Exception();
-                    }
-                    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
-                    limits.BasicLimitInformation.LimitFlags = 0x00002000;
-                    if (!SetInformationJobObject(created, 9, ref limits, Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION))))
-                    {
-                        Win32Exception failure = new Win32Exception();
-                        CloseHandle(created);
-                        throw failure;
-                    }
-                    job = created;
-                }
-                return job;
-            }
-        }
     }
 }
 '@
-    return [PSADT.Pester.SuspendedProcess]::Start($FilePath, $ArgumentList)
 }
 
 
@@ -1122,4 +1222,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess

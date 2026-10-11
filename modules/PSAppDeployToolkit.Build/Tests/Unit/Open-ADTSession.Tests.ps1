@@ -279,4 +279,103 @@ Describe 'Open-ADTSession' {
             $session | Should -BeOfType ([PSAppDeployToolkit.Foundation.DeploymentSession])
         }
     }
+
+    Context 'Started by a process with no command line' {
+        It 'Opens without looking for /32 on a command line that is not there' {
+            # The check for the launcher's /32 switch reads the parent's command line, which a process can empty, as one
+            # hiding a secret may. So the session is opened in a child of a Windows PowerShell that has emptied its own.
+            $sessionScript = @'
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try
+{
+    Import-Module -Name '<Helper>'
+    Import-ADTModuleUnderTest
+    Initialize-ADTTestModule -Path '<Path>'
+    $parent = [PSADT.ProcessManagement.ProcessUtilities]::GetParentProcess()
+    try { if ($null -eq [PSADT.ProcessManagement.ProcessUtilities]::GetProcessCommandLine($parent.Id)) { 'The parent has no command line.' } } finally { $parent.Dispose() }
+
+    # Opened from a script block, as a call straight from the command line resets the module, and with it the paths redirected above.
+    & {
+        $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'NoParentCommandLine' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+
+        # Said before closing, as closing the last session breaks out of the script.
+        'The session opened.'
+        Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+    }
+}
+catch
+{
+    # Reported on standard output, where the assertion shows it.
+    "Failed: $($_.Exception.Message)"
+}
+'@
+            $parentScript = @'
+# Wait until the test has put this process in its job, so that nothing this process starts is left out of it.
+$null = [System.Threading.EventWaitHandle]::OpenExisting('<Ready>').WaitOne(60000)
+
+$type = [AppDomain]::CurrentDomain.DefineDynamicAssembly([Reflection.AssemblyName]::new('PSADTCommandLine'), 'Run').DefineDynamicModule('PSADTCommandLine').DefineType('Native', 'Public, Abstract, Sealed')
+$type.DefinePInvokeMethod('RtlGetCurrentPeb', 'ntdll.dll', 'Public, Static, PinvokeImpl', 'Standard', [IntPtr], [Type[]]@(), 'Winapi', 'Auto').SetImplementationFlags('PreserveSig')
+$type.DefinePInvokeMethod('CreateJobObjectW', 'kernel32.dll', 'Public, Static, PinvokeImpl', 'Standard', [IntPtr], [Type[]]@([IntPtr], [IntPtr]), 'Winapi', 'Auto').SetImplementationFlags('PreserveSig')
+$type.DefinePInvokeMethod('SetInformationJobObject', 'kernel32.dll', 'Public, Static, PinvokeImpl', 'Standard', [bool], [Type[]]@([IntPtr], [int], [byte[]], [int]), 'Winapi', 'Auto').SetImplementationFlags('PreserveSig')
+$type.DefinePInvokeMethod('AssignProcessToJobObject', 'kernel32.dll', 'Public, Static, PinvokeImpl', 'Standard', [bool], [Type[]]@([IntPtr], [IntPtr]), 'Winapi', 'Auto').SetImplementationFlags('PreserveSig')
+$native = $type.CreateType()
+
+# Zero the length of its own command line, at PEB.ProcessParameters and then RTL_USER_PROCESS_PARAMETERS.CommandLine.
+[Runtime.InteropServices.Marshal]::WriteInt16([Runtime.InteropServices.Marshal]::ReadIntPtr($native::RtlGetCurrentPeb(), 4 * [IntPtr]::Size), 16 + 12 * [IntPtr]::Size, 0)
+
+# Join a job only this process holds, set to end what it holds once closed, so ending this process ends the child too.
+$limits = [byte[]]::new($(if ([IntPtr]::Size -eq 8) { 144 } else { 112 }))
+[BitConverter]::GetBytes(0x2000).CopyTo($limits, 16)
+$job = $native::CreateJobObjectW([IntPtr]::Zero, [IntPtr]::Zero)
+if (!$native::SetInformationJobObject($job, 9, $limits, $limits.Length) -or !$native::AssignProcessToJobObject($job, [IntPtr]::new(-1)))
+{
+    throw 'This process could not be put in a job of its own.'
+}
+& '<PowerShell>' -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <Session>
+exit $LASTEXITCODE
+'@
+            $encode = { [System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($args[0])) }
+            $sessionScript = $sessionScript.Replace('<Helper>', [System.IO.Path]::GetFullPath("$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1").Replace("'", "''")).Replace('<Path>', $TestDrive.Replace("'", "''"))
+            $readyName = "Local\ADTNoParentCommandLine$([System.Guid]::NewGuid().ToString('N'))"
+            $parentScript = $parentScript.Replace('<PowerShell>', [System.IO.Path]::Combine($PSHOME, $(if ($PSVersionTable.PSEdition.Equals('Core')) { 'pwsh.exe' } else { 'powershell.exe' })).Replace("'", "''")).Replace('<Session>', (& $encode $sessionScript)).Replace('<Ready>', $readyName)
+
+            # Module paths inherited from PowerShell 7 can break Windows PowerShell, and the parent needs no module.
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoLogo -NoProfile -NonInteractive -EncodedCommand $(& $encode $parentScript)")
+            $startInfo.UseShellExecute = $false
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            $startInfo.CreateNoWindow = $true
+            $null = $startInfo.EnvironmentVariables.Remove('PSModulePath')
+            $ready = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $readyName)
+            $process = $null
+            try
+            {
+                # Put in the job before the parent goes on, so that it and the child end once this PowerShell process has gone.
+                $process = [System.Diagnostics.Process]::Start($startInfo)
+                Add-ADTTestHelperProcess -Process $process
+                $null = $ready.Set()
+                $output = $process.StandardOutput.ReadToEndAsync()
+                $errors = $process.StandardError.ReadToEndAsync()
+                $process.WaitForExit(120000) | Should -BeTrue -Because 'the session should open within two minutes'
+                $process.WaitForExit()
+                $lines = $output.Result -split '\r?\n'
+                $lines | Should -Contain 'The parent has no command line.' -Because $errors.Result
+                $lines | Should -Contain 'The session opened.' -Because $errors.Result
+            }
+            finally
+            {
+                # Ending the parent ends the child too, through the job the parent put itself in.
+                if ($process)
+                {
+                    if (!$process.HasExited)
+                    {
+                        $process.Kill()
+                    }
+                    $process.Dispose()
+                }
+                $ready.Dispose()
+            }
+        }
+    }
 }
