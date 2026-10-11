@@ -36,7 +36,7 @@ Describe 'Get-ADTUserProfiles' {
             if ((Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid))
             {
                 $script:Mine | Should -BeNullOrEmpty
-                @(Get-ADTUserProfiles -IncludeSystemProfiles) | & { process { if ($_.SID.Value.Equals('S-1-5-18')) { return $_ } } } | Should -Not -BeNullOrEmpty
+                @(Get-ADTUserProfiles -IncludeSystemProfiles -ErrorAction Stop) | & { process { if ($_.SID.Value.Equals('S-1-5-18')) { return $_ } } } | Should -Not -BeNullOrEmpty
                 return
             }
             $script:Mine | Should -Not -BeNullOrEmpty
@@ -44,33 +44,32 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Includes the default user unless asked not to' {
-            # The default profile is what a first logon is seeded from, so callers copying files into every
-            # profile want it, and callers acting on real people do not.
-            # Matched on the null SID it is given rather than its name, as real accounts such as defaultuser0 also contain "Default".
+            # The default profile is what a first logon is seeded from, so callers copying files into every profile want it, and callers acting on real
+            # people do not. Matched on the null SID it is given rather than its name, as real accounts such as defaultuser0 also contain "Default".
             $isDefault = { process { if ($_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) -and $_.NTAccount.Value.Equals('Default', [System.StringComparison]::Ordinal)) { return $_ } } }
             @($script:Profiles | & $isDefault).Count | Should -Be 1
             @(Get-ADTUserProfiles -ExcludeDefaultUser | & $isDefault).Count | Should -Be 0
         }
 
         It 'Leaves the system profiles out unless asked for them' {
-            @(Get-ADTUserProfiles -IncludeSystemProfiles).Count | Should -BeGreaterThan $script:Profiles.Count
+            @(Get-ADTUserProfiles -IncludeSystemProfiles -ErrorAction Stop).Count | Should -BeGreaterThan $script:Profiles.Count
         }
 
         It 'Drops an account named to -ExcludeNTAccount' {
-            $remaining = @(Get-ADTUserProfiles -ExcludeNTAccount $script:Subject.NTAccount)
+            $remaining = @(Get-ADTUserProfiles -ExcludeNTAccount $script:Subject.NTAccount -ErrorAction Stop)
             $remaining.Count | Should -Be ($script:Profiles.Count - 1)
             $remaining.SID.Value | Should -Not -Contain $script:Subject.SID.Value
         }
 
         It 'Returns just the profile asked for by -SID' {
-            $single = @(Get-ADTUserProfiles -SID $script:Subject.SID)
+            $single = @(Get-ADTUserProfiles -SID $script:Subject.SID -ErrorAction Stop)
             $single.Count | Should -Be 1
             $single[0].SID.Value | Should -BeExactly $script:Subject.SID.Value
         }
 
         It 'Applies a -FilterScript' {
             $script:WantedAccount = $script:Subject.NTAccount
-            $filtered = @(Get-ADTUserProfiles -FilterScript { $_.NTAccount -eq $script:WantedAccount })
+            $filtered = @(Get-ADTUserProfiles -FilterScript { $_.NTAccount -eq $script:WantedAccount } -ErrorAction Stop)
             $filtered.Count | Should -Be 1
         }
 
@@ -80,13 +79,17 @@ Describe 'Get-ADTUserProfiles' {
             $script:Subject.DesktopPath | Should -BeNullOrEmpty
 
             $wantedSid = $script:Subject.SID.Value
-            $loaded = @(Get-ADTUserProfiles -LoadProfilePaths) | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
+            $loaded = @(Get-ADTUserProfiles -LoadProfilePaths -ErrorAction Stop) | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
             $loaded.AppDataPath | Should -Not -BeNullOrEmpty
             $loaded.DesktopPath | Should -Not -BeNullOrEmpty
         }
 
         It 'Rejects a repeated SID' {
             { Get-ADTUserProfiles -SID $script:Subject.SID, $script:Subject.SID } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+        }
+
+        It 'Completes without erroring by default' {
+            { Get-ADTUserProfiles -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Completes without erroring for <Switch>' -ForEach @(

@@ -43,7 +43,7 @@ Describe 'Remove-ADTFile' {
             $folder = "$TestDrive\Keep"
             $null = New-Item -Path $folder -ItemType Directory -Force
             Set-Content -LiteralPath "$folder\inside.txt" -Value 'content'
-            Remove-ADTFile -LiteralPath $folder
+            Remove-ADTFile -LiteralPath $folder -ErrorAction Stop
             Test-Path -LiteralPath $folder | Should -BeTrue
         }
 
@@ -90,7 +90,7 @@ Describe 'Remove-ADTFile' {
         It 'Leaves the file where it is' {
             $file = "$TestDrive\whatif.txt"
             Set-Content -LiteralPath $file -Value 'content'
-            Remove-ADTFile -LiteralPath $file -WhatIf
+            Remove-ADTFile -LiteralPath $file -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath $file | Should -BeTrue
         }
     }

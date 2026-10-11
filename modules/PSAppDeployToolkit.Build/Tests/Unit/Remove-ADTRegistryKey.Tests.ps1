@@ -22,7 +22,7 @@ Describe 'Remove-ADTRegistryKey' {
         It 'Leaves the other values alone' {
             Set-ItemProperty -LiteralPath $TestKey -Name 'Wanted' -Value 'gone'
             Set-ItemProperty -LiteralPath $TestKey -Name 'Kept' -Value 'here'
-            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Wanted'
+            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Wanted' -ErrorAction Stop
             (Get-ItemProperty -LiteralPath $TestKey).Kept | Should -BeExactly 'here'
         }
 
@@ -35,7 +35,7 @@ Describe 'Remove-ADTRegistryKey' {
 
         It 'Leaves the key itself in place' {
             Set-ItemProperty -LiteralPath $TestKey -Name 'Wanted' -Value 'gone'
-            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Wanted'
+            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Wanted' -ErrorAction Stop
             Test-Path -LiteralPath $TestKey | Should -BeTrue
         }
     }
@@ -94,13 +94,13 @@ Describe 'Remove-ADTRegistryKey' {
 
     Context 'WhatIf' {
         It 'Leaves the key where it is' {
-            Remove-ADTRegistryKey -LiteralPath $TestKey -WhatIf
+            Remove-ADTRegistryKey -LiteralPath $TestKey -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath $TestKey | Should -BeTrue
         }
 
         It 'Leaves the value where it is' {
             Set-ItemProperty -LiteralPath $TestKey -Name 'Kept' -Value 'here'
-            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Kept' -WhatIf
+            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Kept' -WhatIf -ErrorAction Stop
             (Get-ItemProperty -LiteralPath $TestKey).Kept | Should -BeExactly 'here'
         }
     }

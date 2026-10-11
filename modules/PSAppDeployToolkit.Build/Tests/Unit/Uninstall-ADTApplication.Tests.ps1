@@ -49,7 +49,7 @@ BeforeAll {
         (
         )
 
-        return !!(Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue)
+        return !!(Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop)
     }
 
     function Remove-TestProduct

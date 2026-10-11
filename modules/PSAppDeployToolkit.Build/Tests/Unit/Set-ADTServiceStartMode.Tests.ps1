@@ -67,14 +67,14 @@ Describe 'Set-ADTServiceStartMode' {
         It 'Reconfigures nothing while sc.exe is stood in for' {
             # Proves the rest of this context is testing the reporting rather than the machine.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
             (Get-Service -Name $script:Subject.ServiceName).StartType | Should -Be $script:Subject.StartType
         }
 
         It 'Says it set the mode when sc.exe succeeded' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Successfully set service*' }
         }
 

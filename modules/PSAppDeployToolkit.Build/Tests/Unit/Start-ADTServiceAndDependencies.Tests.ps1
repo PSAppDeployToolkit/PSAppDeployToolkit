@@ -56,19 +56,19 @@ Describe 'Start-ADTServiceAndDependencies' {
         It 'Should start all dependent services' {
             # This function starts each stopped dependent itself, in order, before the parent, so the call
             # count follows the number of them.
-            Start-ADTServiceAndDependencies -InputObject $script:Subject
+            Start-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction Stop
             Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times ($script:DependentCount + 1) -Exactly
         }
         It 'Should not start dependent services when -SkipDependentServices is provided' {
-            Start-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices
+            Start-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop
             Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
         }
         It 'Should accept ServiceController objects through the pipeline' {
-            $script:Subject | Start-ADTServiceAndDependencies
+            $script:Subject | Start-ADTServiceAndDependencies -ErrorAction Stop
             Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times ($script:DependentCount + 1) -Exactly
         }
         It 'Should return the specified service when -PassThru is provided' {
-            $return = Start-ADTServiceAndDependencies -InputObject $script:Subject -PassThru
+            $return = Start-ADTServiceAndDependencies -InputObject $script:Subject -PassThru -ErrorAction Stop
             $return | Should -HaveCount 1
             $return | Should -BeOfType ([System.ServiceProcess.ServiceController])
             $return.ServiceName | Should -BeExactly $script:Subject.ServiceName

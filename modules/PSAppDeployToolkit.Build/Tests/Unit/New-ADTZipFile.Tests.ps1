@@ -40,32 +40,32 @@ Describe 'New-ADTZipFile' {
         }
 
         It 'Writes the archive it was asked for' {
-            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination
+            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -ErrorAction Stop
             Test-Path -LiteralPath $script:Destination -PathType Leaf | Should -BeTrue
         }
 
         It 'Puts the source content inside it' {
-            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination
+            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop
             Get-ArchiveEntry -Path $script:Destination | Should -Contain 'one.txt'
             Get-ArchiveEntry -Path $script:Destination | Should -Contain 'two.txt'
         }
 
         It 'Replaces an existing archive when forced' {
-            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination
+            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop
             Remove-Item -LiteralPath "$script:Source\two.txt" -Force
-            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -Force
+            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -Force -ErrorAction Stop
             Get-ArchiveEntry -Path $script:Destination | Should -Not -Contain 'two.txt'
         }
 
         It 'Refuses to overwrite an existing archive otherwise' {
             # Silently replacing an archive would lose whatever a previous step had put in it.
-            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination
+            New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop
             { New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination } | Should -Throw
         }
 
         It 'Adds to an existing archive when updating' {
-            New-ADTZipFile -Path "$script:Source\one.txt" -DestinationPath $script:Destination
-            New-ADTZipFile -Path "$script:Source\two.txt" -DestinationPath $script:Destination -Update
+            New-ADTZipFile -Path "$script:Source\one.txt" -DestinationPath $script:Destination -ErrorAction Stop
+            New-ADTZipFile -Path "$script:Source\two.txt" -DestinationPath $script:Destination -Update -ErrorAction Stop
             @(Get-ArchiveEntry -Path $script:Destination).Count | Should -Be 2
         }
 
@@ -74,8 +74,8 @@ Describe 'New-ADTZipFile' {
             # highly compressible content has to come out substantially larger.
             $bulky = "$script:Source\bulky.txt"
             [System.IO.File]::WriteAllText($bulky, [System.String]::new('A', 200kb))
-            New-ADTZipFile -Path $bulky -DestinationPath "$TestDrive\optimal.zip" -CompressionLevel Optimal
-            New-ADTZipFile -Path $bulky -DestinationPath "$TestDrive\none.zip" -CompressionLevel NoCompression
+            New-ADTZipFile -Path $bulky -DestinationPath "$TestDrive\optimal.zip" -CompressionLevel Optimal -ErrorAction Stop
+            New-ADTZipFile -Path $bulky -DestinationPath "$TestDrive\none.zip" -CompressionLevel NoCompression -ErrorAction Stop
             (Get-Item -LiteralPath "$TestDrive\none.zip").Length | Should -BeGreaterThan (Get-Item -LiteralPath "$TestDrive\optimal.zip").Length
         }
     }
@@ -90,18 +90,18 @@ Describe 'New-ADTZipFile' {
         }
 
         It 'Leaves the source alone by default' {
-            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination
+            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -ErrorAction Stop
             Test-Path -LiteralPath $script:Source | Should -BeTrue
         }
 
         It 'Deletes the source when asked to' {
             # Used when archiving a staging folder that has no reason to survive the archive.
-            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -RemoveSourceAfterArchiving
+            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -RemoveSourceAfterArchiving -ErrorAction Stop
             Test-Path -LiteralPath $script:Source | Should -BeFalse
         }
 
         It 'Keeps the archive it just wrote' {
-            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -RemoveSourceAfterArchiving
+            New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -RemoveSourceAfterArchiving -ErrorAction Stop
             Test-Path -LiteralPath $script:Destination -PathType Leaf | Should -BeTrue
         }
     }
@@ -111,7 +111,7 @@ Describe 'New-ADTZipFile' {
             $source = "$TestDrive\Untouched"
             $null = New-Item -Path $source -ItemType Directory -Force
             Set-Content -LiteralPath "$source\one.txt" -Value 'first'
-            New-ADTZipFile -LiteralPath $source -DestinationPath "$TestDrive\untouched.zip" -WhatIf
+            New-ADTZipFile -LiteralPath $source -DestinationPath "$TestDrive\untouched.zip" -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath "$TestDrive\untouched.zip" | Should -BeFalse
         }
 
@@ -119,7 +119,7 @@ Describe 'New-ADTZipFile' {
             $source = "$TestDrive\StillHere"
             $null = New-Item -Path $source -ItemType Directory -Force
             Set-Content -LiteralPath "$source\one.txt" -Value 'first'
-            New-ADTZipFile -LiteralPath $source -DestinationPath "$TestDrive\stillhere.zip" -RemoveSourceAfterArchiving -WhatIf
+            New-ADTZipFile -LiteralPath $source -DestinationPath "$TestDrive\stillhere.zip" -RemoveSourceAfterArchiving -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath $source | Should -BeTrue
         }
     }

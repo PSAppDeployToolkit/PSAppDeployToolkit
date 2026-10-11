@@ -18,6 +18,11 @@ Describe 'Get-ADTApplication' {
             $script:Sample | Should -Not -BeNullOrEmpty
         }
 
+        It 'Reads every entry on this machine without erroring' {
+            # The read above passes over an entry it fails on, as its callers want; asked to stop, this one fails on it.
+            { Get-ADTApplication -ErrorAction Stop } | Should -Not -Throw
+        }
+
         It 'Gives every result a display name and the key it came from' {
             foreach ($application in $script:Applications)
             {
@@ -43,17 +48,17 @@ Describe 'Get-ADTApplication' {
                 'Wildcard' { "*$name*" }
                 'Regex' { [System.Text.RegularExpressions.Regex]::Escape($name) }
             }
-            $found = @(Get-ADTApplication -Name $needle -NameMatch $NameMatch)
+            $found = @(Get-ADTApplication -Name $needle -NameMatch $NameMatch -ErrorAction Stop)
             $found.DisplayName | Should -Contain $name
         }
 
         It 'Returns nothing for a name nothing matches' {
-            Get-ADTApplication -Name 'ADTNoSuchApplicationIsInstalled12345' | Should -BeNullOrEmpty
+            Get-ADTApplication -Name 'ADTNoSuchApplicationIsInstalled12345' -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Applies a -FilterScript' {
             $script:WantedName = $script:Sample.DisplayName
-            $found = @(Get-ADTApplication -FilterScript { $_.DisplayName -eq $script:WantedName })
+            $found = @(Get-ADTApplication -FilterScript { $_.DisplayName -eq $script:WantedName } -ErrorAction Stop)
             $found.DisplayName | Should -Contain $script:WantedName
         }
 
@@ -63,7 +68,7 @@ Describe 'Get-ADTApplication' {
         ) {
             # An MSI entry is the one with a product code behind it, which is what decides whether the
             # toolkit uninstalls by code or by running the uninstall string.
-            foreach ($application in @(Get-ADTApplication -ApplicationType $ApplicationType))
+            foreach ($application in @(Get-ADTApplication -ApplicationType $ApplicationType -ErrorAction Stop))
             {
                 if ($ApplicationType -eq 'MSI')
                 {
@@ -91,8 +96,8 @@ Describe 'Get-ADTApplication' {
         It 'Leaves out an entry it reads as a Microsoft update' {
             $name = New-ADTTestApplicationName -Suffix 'Security Update'
             New-ADTTestApplicationEntry -Name $name
-            Get-ADTApplication -Name $name -NameMatch Exact | Should -BeNullOrEmpty
-            (Get-ADTApplication -Name $name -NameMatch Exact -IncludeUpdatesAndHotfixes).DisplayName | Should -BeExactly $name
+            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
+            (Get-ADTApplication -Name $name -NameMatch Exact -IncludeUpdatesAndHotfixes -ErrorAction Stop).DisplayName | Should -BeExactly $name
         }
 
         It 'Reads <Suffix> as a Microsoft update' -ForEach @(
@@ -105,7 +110,7 @@ Describe 'Get-ADTApplication' {
             # ceasing to match does not hide behind the others.
             $name = New-ADTTestApplicationName -Suffix $Suffix
             New-ADTTestApplicationEntry -Name $name
-            Get-ADTApplication -Name $name -NameMatch Exact | Should -BeNullOrEmpty
+            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Says how many entries it passed over as updates' -ForEach @(
@@ -118,7 +123,7 @@ Describe 'Get-ADTApplication' {
             {
                 New-ADTTestApplicationEntry -Name $name
             }
-            $null = Get-ADTApplication -Name $names -NameMatch Exact
+            $null = Get-ADTApplication -Name $names -NameMatch Exact -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains($Expected) } -Times 1 -Exactly
         }
 
@@ -127,7 +132,7 @@ Describe 'Get-ADTApplication' {
             # would have a caller try to run it.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ UninstallString = '""'; QuietUninstallString = '  ' }
-            $found = Get-ADTApplication -Name $name -NameMatch Exact
+            $found = Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             $found.UninstallString | Should -BeNullOrEmpty
             $found.QuietUninstallString | Should -BeNullOrEmpty
         }
@@ -135,8 +140,8 @@ Describe 'Get-ADTApplication' {
         It 'Hides an entry flagged SystemComponent unless forced' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ SystemComponent = 1 }
-            Get-ADTApplication -Name $name -NameMatch Exact | Should -BeNullOrEmpty
-            (Get-ADTApplication -Name $name -NameMatch Exact -Force).DisplayName | Should -BeExactly $name
+            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
+            (Get-ADTApplication -Name $name -NameMatch Exact -Force -ErrorAction Stop).DisplayName | Should -BeExactly $name
         }
 
         It 'Reports an entry under the user''s own hive as neither 32-bit nor 64-bit' {
@@ -144,20 +149,20 @@ Describe 'Get-ADTApplication' {
             # guess. The two machine hives are where that question has an answer.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name
-            (Get-ADTApplication -Name $name -NameMatch Exact).Is64BitApplication | Should -BeNullOrEmpty
+            (Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).Is64BitApplication | Should -BeNullOrEmpty
         }
 
         It 'Passes over an entry that does not carry the product code asked for' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ WindowsInstaller = 1 }
-            Get-ADTApplication -ProductCode ([System.Guid]::NewGuid()) | Should -BeNullOrEmpty
+            Get-ADTApplication -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Falls back to the key''s own timestamp for an entry with no install date' {
             # InstallDate is optional and often malformed, so the key's last write time stands in for it.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ InstallDate = 'not-a-date' }
-            (Get-ADTApplication -Name $name -NameMatch Exact).InstallDate | Should -Be ([System.DateTime]::Now.Date)
+            (Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).InstallDate | Should -Be ([System.DateTime]::Now.Date)
         }
     }
 }

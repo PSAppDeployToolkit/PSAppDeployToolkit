@@ -17,7 +17,7 @@ Describe 'Remove-ADTFolder' {
             Set-Content -LiteralPath "$rootPath\top.txt" -Value 'content'
             Set-Content -LiteralPath "$rootPath\Child\Grandchild\deep.txt" -Value 'content'
 
-            Remove-ADTFolder -LiteralPath $rootPath
+            Remove-ADTFolder -LiteralPath $rootPath -ErrorAction Stop
 
             $rootPath | Should -Not -Exist
         }
@@ -37,14 +37,14 @@ Describe 'Remove-ADTFolder' {
 
         It 'Does not object to a folder that is not there' {
             # Deployments remove folders a previous version may never have created.
-            { Remove-ADTFolder -LiteralPath "$TestDrive\NeverExisted" } | Should -Not -Throw
+            { Remove-ADTFolder -LiteralPath "$TestDrive\NeverExisted" -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Removes nothing with -WhatIf' {
             $rootPath = (New-Item -Path "$TestDrive\Untouched" -ItemType Directory -Force).FullName
             Set-Content -LiteralPath "$rootPath\top.txt" -Value 'content'
 
-            Remove-ADTFolder -LiteralPath $rootPath -WhatIf
+            Remove-ADTFolder -LiteralPath $rootPath -WhatIf -ErrorAction Stop
 
             "$rootPath\top.txt" | Should -Exist
         }
@@ -52,7 +52,7 @@ Describe 'Remove-ADTFolder' {
             $path = New-Item -Path "$TestDrive\OnlyEmpty\Child\Grandchild" -ItemType Directory -Force
             $rootPath = $path.Parent.Parent.FullName
 
-            Remove-ADTFolder -LiteralPath $rootPath -OnlyIfEmpty
+            Remove-ADTFolder -LiteralPath $rootPath -OnlyIfEmpty -ErrorAction Stop
 
             $rootPath | Should -Not -Exist
         }
@@ -70,7 +70,7 @@ Describe 'Remove-ADTFolder' {
         It 'Removes an empty folder when -OnlyIfEmpty has no child folders to evaluate' {
             $rootPath = (New-Item -Path "$TestDrive\EmptyRoot" -ItemType Directory -Force).FullName
 
-            Remove-ADTFolder -LiteralPath $rootPath -OnlyIfEmpty
+            Remove-ADTFolder -LiteralPath $rootPath -OnlyIfEmpty -ErrorAction Stop
 
             $rootPath | Should -Not -Exist
         }
