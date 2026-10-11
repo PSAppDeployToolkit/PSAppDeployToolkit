@@ -769,6 +769,109 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that ending one whose handle was closed without disposing of it, however that was done, is refused
+        /// too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void Kill_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(opened.Kill);
+        }
+
+        /// <summary>
+        /// Verifies that ending one that has been disposed of with an exit code of its own is refused too, as
+        /// <see cref="ValueProcess.Kill(int)"/> is a way of reaching the handle in its own right.
+        /// </summary>
+        [Fact]
+        public void Kill_RefusesADisposedProcessGivenAnExitCode()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.Kill(42));
+        }
+
+        /// <summary>
+        /// Verifies that ending one with an exit code of its own, whose handle was closed without disposing of it, however
+        /// that was done, is refused too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void Kill_RefusesAProcessWhoseHandleWasClosedOtherwiseGivenAnExitCode(string route)
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.Kill(42));
+        }
+
+        /// <summary>
+        /// Verifies that ending one with an exit code of its own through a handle without the right to end it is refused
+        /// rather than passed over, as the process is still running and has no exit code.
+        /// </summary>
+        [Fact]
+        public void Kill_RefusesWithoutTheRightToEndGivenAnExitCode()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert: refused, and the process left running
+            _ = Assert.Throws<Win32Exception>(() => opened.Kill(42));
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(subject.Handle, 1000));
+        }
+
+        /// <summary>
+        /// Verifies that ending one on its way out with an exit code of its own leaves it to finish with the exit code it
+        /// already has, rather than refusing, as Windows refuses to end it again.
+        /// </summary>
+        /// <remarks>Held there by debugging the process, whose events reach only the thread that started it, so this stays
+        /// synchronous.</remarks>
+        [Fact]
+        public void Kill_PassesOverAProcessOnItsWayOutGivenAnExitCode()
+        {
+            // Arrange: a process ended with an exit code of its own, which Windows refuses to end again
+            using ExitingProcess subject = ExitingProcess.Start(7);
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(subject.Handle, 0));
+
+            // Act
+            Exception? failure = Record.Exception(() => opened.Kill(9));
+
+            // Assert: nothing raised, and the exit code is still the one it was ended with
+            Assert.Null(failure);
+            _ = NativeMethods.GetExitCodeProcess(subject.Handle, out uint exitCode);
+            Assert.Equal(7u, exitCode);
+        }
+
+        /// <summary>
         /// Verifies that the path reported is the image the process is running.
         /// </summary>
         [Fact]
@@ -859,6 +962,29 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             _ = Assert.Throws<ObjectDisposedException>(() => opened.GetFilePath());
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not asked
+        /// for its path either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void GetFilePath_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.GetFilePath());
         }
 
         /// <summary>
@@ -984,6 +1110,29 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             _ = Assert.Throws<ObjectDisposedException>(opened.GetCommandLine);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not asked
+        /// for its command line either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void GetCommandLine_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => opened.GetCommandLine());
         }
 
         /// <summary>
@@ -1296,6 +1445,29 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not walked
+        /// up from either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void GetParents_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.GetParents().FirstOrDefault());
+        }
+
+        /// <summary>
         /// Verifies that disposing of one closes the handle it was given, so that nothing has to be closed twice or
         /// is left open by the caller.
         /// </summary>
@@ -1437,6 +1609,86 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process on its way out, which has its exit code but has not yet signalled, is not told to have
+        /// exited where it can be waited on, though the base, which goes by the exit code, says it has.
+        /// </summary>
+        /// <remarks>Held there by debugging the process, whose events reach only the thread that started it, so this stays
+        /// synchronous.</remarks>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "The base's answer is what this one is compared against.")]
+        [Fact]
+        public void HasExited_WaitsForAProcessOnItsWayOutToSignal()
+        {
+            // Arrange: a process ended with an exit code of its own that has not yet signalled
+            using ExitingProcess subject = ExitingProcess.Start(7);
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            Process asTheBase = opened;
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(subject.Handle, 0));
+
+            // Act
+            bool hasExited = opened.HasExited;
+
+            // Assert: not yet, where the base already says it has
+            Assert.False(hasExited);
+            Assert.True(asTheBase.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has exited raises <see cref="Process.Exited"/> once on being told so, as the base
+        /// raises it when it is the one asked.
+        /// </summary>
+        [Fact]
+        public void HasExited_RaisesExitedOnce()
+        {
+            // Arrange: a process that has ended and signalled, kept from going by the handle the framework holds to it
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 7") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            int raised = 0;
+            opened.Exited += (_, _) => raised++;
+
+            // Act
+            bool first = opened.HasExited;
+            bool second = opened.HasExited;
+
+            // Assert
+            Assert.True(first);
+            Assert.True(second);
+            Assert.Equal(1, raised);
+        }
+
+        /// <summary>
+        /// Verifies that the handle is held open while the base is asked, so that disposing of it meanwhile cannot leave
+        /// the base reading a value Windows has handed to something else.
+        /// </summary>
+        /// <remarks>Disposed of from <see cref="Process.Exited"/>, which the base raises while it is asked.</remarks>
+        [Fact]
+        public void HasExited_HoldsItsHandleOpenWhileTheBaseIsAsked()
+        {
+            // Arrange: a process that has ended and signalled, and a handler disposing of the handle while the base is asked
+            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 7") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            SafeProcessHandle handle = opened.SafeHandle;
+            bool? closedWhileAsked = null;
+            opened.Exited += (_, _) =>
+            {
+                handle.Dispose();
+                closedWhileAsked = handle.IsClosed;
+            };
+
+            // Act
+            bool hasExited = opened.HasExited;
+
+            // Assert: still open while asked, closed once done with, and refused from then on
+            Assert.True(hasExited);
+            Assert.False(closedWhileAsked);
+            Assert.True(handle.IsClosed);
+            AssertRefusedAsDisposed(() => _ = opened.HasExited);
+        }
+
+        /// <summary>
         /// Verifies that a process disposed of is not asked whether it has exited, since the handle that would
         /// answer has been closed.
         /// </summary>
@@ -1452,6 +1704,29 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.HasExited);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not asked
+        /// whether it has exited either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void HasExited_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.HasExited);
         }
 
         /// <summary>
@@ -1546,6 +1821,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not asked
+        /// for its owner either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void OwnerSid_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using ValueProcess opened = ValueProcess.GetCurrentProcess();
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.OwnerSid);
+        }
+
+        /// <summary>
         /// Verifies that the parent identifier a process reports agrees with the walk that finds it.
         /// </summary>
         [Fact]
@@ -1579,6 +1876,28 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             _ = Assert.Throws<ObjectDisposedException>(() => _ = opened.ParentId);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier whose handle was closed without disposing of it, however that
+        /// was done, is not asked for its parent either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void ParentId_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using ValueProcess opened = ValueProcess.GetCurrentProcess();
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ParentId);
         }
 
         /// <summary>
@@ -1642,6 +1961,58 @@ namespace PSADT.Tests.ProcessManagement
         private static uint GetCsrssProcessId()
         {
             return SystemProcessInformation.Get().First(static entry => entry.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase)).ProcessId;
+        }
+
+        /// <summary>
+        /// Closes the handle a process holds without disposing of the process: by <see cref="Process.Close()"/>, by
+        /// <see cref="Process.Start()"/>, which closes it before refusing for want of a file name, or by disposing of or
+        /// disowning <see cref="Process.SafeHandle"/>.
+        /// </summary>
+        /// <param name="process">The process whose handle to close.</param>
+        /// <param name="route">Which of those to do: "Close", "Start", "SafeHandle.Dispose" or "SafeHandle.SetHandleAsInvalid".</param>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown for any other route.</exception>
+        private static void CloseHandleOtherwise(ValueProcess process, string route)
+        {
+            SafeProcessHandle handle = process.SafeHandle;
+            switch (route)
+            {
+                case "Close":
+                    {
+                        process.Close();
+                        break;
+                    }
+                case "Start":
+                    {
+                        _ = Assert.Throws<InvalidOperationException>(() => process.Start());
+                        break;
+                    }
+                case "SafeHandle.Dispose":
+                    {
+                        handle.Dispose();
+                        break;
+                    }
+                case "SafeHandle.SetHandleAsInvalid":
+                    {
+                        // Disowned, which leaves the value open for whoever disowned it to close.
+                        using SafeProcessHandle owner = new(handle.DangerousGetHandle(), ownsHandle: true);
+                        handle.SetHandleAsInvalid();
+                        break;
+                    }
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(route), route, "Not a way of closing the handle.");
+            }
+            Assert.True(handle.IsClosed);
+        }
+
+        /// <summary>
+        /// Asserts that something is refused because the process was disposed of, as this refuses it, rather than by the
+        /// handle it would have used, as the marshaller refuses a closed one.
+        /// </summary>
+        /// <param name="action">What to try.</param>
+        private static void AssertRefusedAsDisposed(Action action)
+        {
+            ObjectDisposedException exception = Assert.Throws<ObjectDisposedException>(action);
+            Assert.Equal(typeof(ValueProcess).FullName, exception.ObjectName);
         }
 
         /// <summary>

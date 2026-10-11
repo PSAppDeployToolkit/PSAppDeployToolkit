@@ -432,19 +432,6 @@ namespace PSADT.ProcessManagement
             }
         }
 
-        /// <inheritdoc/>
-        protected override void Dispose(bool disposing)
-        {
-            try
-            {
-                base.Dispose(disposing);
-            }
-            finally
-            {
-                ProcessDisposed = true;
-            }
-        }
-
         /// <summary>
         /// Determines whether two of these are the same process.
         /// </summary>
@@ -652,6 +639,9 @@ namespace PSADT.ProcessManagement
         {
             ReflectionCache.ProcessIdField.SetValue(this, processId); ReflectionCache.HaveProcessIdField.SetValue(this, value: true);
             _ = ReflectionCache.SetProcessHandleMethod.Invoke(this, [hProcess]);
+#pragma warning disable CS0618 // Kept only for ProcessDisposed.
+            ProcessSafeHandle = hProcess;
+#pragma warning restore CS0618
             Id = processId;
         }
 
@@ -754,9 +744,12 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Gets whether this process has been disposed of, so that this still knows it once disposed of.
+        /// Gets whether the handle this was opened with has been closed, which disposing of this does, as do
+        /// <see cref="Process.Close()"/> and <see cref="Process.Start()"/>, and disposing of or disowning <see cref="Process.SafeHandle"/>.
         /// </summary>
-        private bool ProcessDisposed;
+#pragma warning disable CS0618 // The one reader it is kept for.
+        private bool ProcessDisposed => ProcessSafeHandle.IsClosed;
+#pragma warning restore CS0618
 
         /// <summary>
         /// Gets the access rights the process was opened with, so that this still knows them once disposed of.
@@ -775,6 +768,12 @@ namespace PSADT.ProcessManagement
         /// <remarks>Only what never changes for the life of a process is answered from it, leaving <see cref="Process.Refresh()"/>
         /// nothing to update.</remarks>
         private readonly SystemProcessInformation? ProcessInformation;
+
+        /// <summary>
+        /// Gets the handle this was opened with, which the base holds too, so that this can tell when it has been closed.
+        /// </summary>
+        [Obsolete("Only ProcessDisposed reads this; use SafeHandle, which is this same handle until it has been closed.")]
+        private readonly SafeProcessHandle ProcessSafeHandle;
 
         /// <summary>
         /// A cache of reflection information used to access private members of the <see cref="Process"/> class.
