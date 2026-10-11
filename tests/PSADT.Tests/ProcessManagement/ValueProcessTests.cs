@@ -1907,8 +1907,8 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             second.Dispose();
 
-            // Assert: the base class has stopped answering, and the comparison has not
-            _ = Assert.Throws<InvalidOperationException>(() => _ = second.ProcessName);
+            // Assert: the name is refused, and the comparison is not
+            AssertRefusedAsDisposed(() => _ = second.ProcessName);
             Assert.Equal(first, second);
             Assert.Equal(first.GetHashCode(), second.GetHashCode());
         }
@@ -2559,11 +2559,9 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process opened by its identifier refuses to give its name once disposed of, since that is
-        /// then asked of the base class, which has stopped answering.
+        /// Verifies that a process opened by its identifier refuses to give its name once disposed of, since that would
+        /// then be asked of the base class, which has stopped answering for it.
         /// </summary>
-        /// <remarks>The base class refuses with an <see cref="InvalidOperationException"/>, where the members declared
-        /// here refuse with an <see cref="ObjectDisposedException"/>.</remarks>
         [Fact]
         public void ProcessName_RefusesADisposedProcess()
         {
@@ -2575,15 +2573,56 @@ namespace PSADT.Tests.ProcessManagement
             opened.Dispose();
 
             // Assert
-            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.ProcessName);
+            AssertRefusedAsDisposed(() => _ = opened.ProcessName);
         }
 
         /// <summary>
-        /// Verifies that a process opened by its identifier refuses to give its session once disposed of, since that is
-        /// then asked of the base class, which has stopped answering.
+        /// Verifies that a process opened by its identifier whose handle was closed without disposing of it, however that
+        /// was done, refuses to give its name too.
         /// </summary>
-        /// <remarks>The base class refuses with an <see cref="InvalidOperationException"/>, where the members declared
-        /// here refuse with an <see cref="ObjectDisposedException"/>.</remarks>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void ProcessName_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.ProcessName);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier, then closed and started again, which points the base class at
+        /// another process, refuses to give its name rather than giving that other process's.
+        /// </summary>
+        [Fact]
+        public void ProcessName_RefusesAProcessClosedAndStartedAgain()
+        {
+            // Arrange: opened by identifier, then closed and started again as a short-lived process of its own
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+            opened.Close();
+            opened.StartInfo = new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true };
+            Assert.True(opened.Start());
+            Process asTheBase = opened;
+
+            // Act & Assert: refused here, where the base class answers for the process started
+            Assert.Equal("cmd", asTheBase.ProcessName);
+            AssertRefusedAsDisposed(() => _ = opened.ProcessName);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier refuses to give its session once disposed of, since that would
+        /// then be asked of the base class, which has stopped answering for it.
+        /// </summary>
         [Fact]
         public void SessionId_RefusesADisposedProcess()
         {
@@ -2595,7 +2634,50 @@ namespace PSADT.Tests.ProcessManagement
             opened.Dispose();
 
             // Assert
-            _ = Assert.Throws<InvalidOperationException>(() => _ = opened.SessionId);
+            AssertRefusedAsDisposed(() => _ = opened.SessionId);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier whose handle was closed without disposing of it, however that
+        /// was done, refuses to give its session too.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void SessionId_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.SessionId);
+        }
+
+        /// <summary>
+        /// Verifies that a process opened by its identifier, then closed and started again, which points the base class at
+        /// another process, refuses to give its session rather than giving that other process's.
+        /// </summary>
+        [Fact]
+        public void SessionId_RefusesAProcessClosedAndStartedAgain()
+        {
+            // Arrange: opened by identifier, then closed and started again as a short-lived process of its own
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+            opened.Close();
+            opened.StartInfo = new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true };
+            Assert.True(opened.Start());
+            Process asTheBase = opened;
+
+            // Act & Assert: refused here, where the base class answers for the process started
+            Assert.Equal(current.SessionId, asTheBase.SessionId);
+            AssertRefusedAsDisposed(() => _ = opened.SessionId);
         }
 
         /// <summary>

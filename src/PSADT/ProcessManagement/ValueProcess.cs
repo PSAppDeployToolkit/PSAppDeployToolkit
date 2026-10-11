@@ -844,12 +844,38 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Gets the name of this process, being its image's file name without the .exe extension.
         /// </summary>
-        public new string ProcessName => ProcessInformation?.ProcessName ?? base.ProcessName;
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of and was opened by identifier, as the
+        /// base would answer for whatever process it has been pointed at since; one opened from a snapshot entry answers from that.</exception>
+        public new string ProcessName
+        {
+            get
+            {
+                if (ProcessInformation is not null)
+                {
+                    return ProcessInformation.ProcessName;
+                }
+                ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+                return base.ProcessName;
+            }
+        }
 
         /// <summary>
         /// Gets the Terminal Services session this process belongs to.
         /// </summary>
-        public new int SessionId => (int?)ProcessInformation?.SessionId ?? base.SessionId;
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of and was opened by identifier, as the
+        /// base would answer for whatever process it has been pointed at since; one opened from a snapshot entry answers from that.</exception>
+        public new int SessionId
+        {
+            get
+            {
+                if (ProcessInformation is not null)
+                {
+                    return (int)ProcessInformation.SessionId;
+                }
+                ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+                return base.SessionId;
+            }
+        }
 
         /// <summary>
         /// Gets when this process started, in local time, from the creation time read while its identifier was pinned.
