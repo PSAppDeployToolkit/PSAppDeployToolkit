@@ -7,6 +7,9 @@
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+
+    # Mock the client too, as refreshing the desktop for real ends the user's StartMenuExperienceHost.
+    Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
 }
 
 AfterAll {
@@ -27,6 +30,11 @@ Describe 'Update-ADTDesktop' {
         It 'Says what it is doing' {
             Update-ADTDesktop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Refreshing*' }
+        }
+
+        It 'Asks the client to refresh the desktop for the active user' {
+            Update-ADTDesktop -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 1 -Exactly -ParameterFilter { $RefreshDesktopAndEnvironmentVariables -and ($null -ne $User) }
         }
 
         It 'Can be called repeatedly' {
