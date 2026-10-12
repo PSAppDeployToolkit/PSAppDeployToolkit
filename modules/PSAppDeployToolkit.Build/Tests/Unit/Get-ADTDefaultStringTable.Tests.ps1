@@ -106,7 +106,9 @@ Describe 'Get-ADTDefaultStringTable' {
             @{ Parameter = 'SessionState' }
         ) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Parameter = $Parameter } {
-                { Get-ADTDefaultStringTable @{ $Parameter = $null } } | Should -Throw
+                # Splatted from a variable: a hashtable written inline is one positional argument.
+                $splat = @{ $Parameter = $null }
+                { Get-ADTDefaultStringTable @splat } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTDefaultStringTable' -ExpectedMessage "Cannot validate argument on parameter '$Parameter'.*"
             }
         }
     }
