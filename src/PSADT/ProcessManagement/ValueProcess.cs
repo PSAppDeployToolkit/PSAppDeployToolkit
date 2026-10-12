@@ -241,6 +241,21 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Refuses to start a process, as this stands for one it opened.
+        /// </summary>
+        /// <remarks>Shadows the base's, which closes the handle this was opened with before starting another process, and
+        /// then answers for that one. The base is marked disposed of from the outset, so it refuses too when asked through a
+        /// <see cref="Process"/>, though only once it has closed that handle.</remarks>
+        /// <returns>Nothing, as this always throws.</returns>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown otherwise, as this was opened rather than started.</exception>
+        public new bool Start()
+        {
+            ObjectDisposedException.ThrowIf(ProcessDisposed, this);
+            throw new InvalidOperationException("This process was opened rather than started, so it cannot be started.");
+        }
+
+        /// <summary>
         /// Waits indefinitely for this process to exit, which is once it has gone, as <see cref="HasExited"/> reports it.
         /// </summary>
         /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
@@ -535,6 +550,23 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Releases the handle this was opened with, as the base does when disposed of.
+        /// </summary>
+        /// <remarks>The base is marked disposed of from the outset, so that <see cref="Process.Start()"/> refuses rather than
+        /// pointing it at another process, which would otherwise make its own disposal pass itself over.</remarks>
+        /// <param name="disposing"><see langword="true"/> if this is being disposed of; <see langword="false"/> if it is
+        /// being finalized.</param>
+        protected override void Dispose(bool disposing)
+        {
+            // Cleared the first time only, so that the base disposes of itself once, as it would unmarked.
+            if (Interlocked.Exchange(ref DisposeCalled, 1) is 0)
+            {
+                ReflectionCache.DisposedField.SetValue(this, value: false);
+            }
+            base.Dispose(disposing);
+        }
+
+        /// <summary>
         /// Determines whether two of these are the same process.
         /// </summary>
         /// <remarks>Defined so that the operator cannot quietly disagree with <see cref="Equals(ValueProcess)"/>,
@@ -751,8 +783,12 @@ namespace PSADT.ProcessManagement
         [SuppressMessage("Major Code Smell", "S3366:\"this\" should not be exposed from constructors", Justification = "Reflection is used only to initialize private Process state; the instance is not retained or exposed.")]
         private ValueProcess(int processId, SafeProcessHandle hProcess)
         {
+            // Update backing fields, marking disposed of from the outset so that Start() refuses rather than pointing the base at another process.
             ReflectionCache.ProcessIdField.SetValue(this, processId); ReflectionCache.HaveProcessIdField.SetValue(this, value: true);
             _ = ReflectionCache.SetProcessHandleMethod.Invoke(this, [hProcess]);
+            ReflectionCache.DisposedField.SetValue(this, value: true);
+
+            // Set remaining properties and fields.
 #pragma warning disable CS0618 // Kept only for ProcessDisposed.
             ProcessSafeHandle = hProcess;
 #pragma warning restore CS0618
@@ -959,6 +995,11 @@ namespace PSADT.ProcessManagement
 #pragma warning restore CS0618
 
         /// <summary>
+        /// Whether <see cref="Dispose(bool)"/> has run, which the base's own mark cannot say, as it is set from the outset.
+        /// </summary>
+        private int DisposeCalled;
+
+        /// <summary>
         /// Gets the access rights the process was opened with, so that this still knows them once disposed of.
         /// </summary>
         private readonly PROCESS_ACCESS_RIGHTS AccessRights;
@@ -1030,6 +1071,11 @@ namespace PSADT.ProcessManagement
             /// The method that gives a <see cref="Process"/> a handle to stand for.
             /// </summary>
             internal static readonly MethodInfo SetProcessHandleMethod = typeof(Process).GetMethod("SetProcessHandle", BindingFlags) ?? throw new InvalidOperationException("Failed to get the Process.SetProcessHandle method.");
+
+            /// <summary>
+            /// The field that marks a <see cref="Process"/> disposed of, which <see cref="Process.Start()"/> refuses to start.
+            /// </summary>
+            internal static readonly FieldInfo DisposedField = typeof(Process).GetField("disposed", BindingFlags) ?? typeof(Process).GetField("_disposed", BindingFlags) ?? throw new InvalidOperationException("Failed to get the Process.disposed field.");
         }
     }
 }
