@@ -266,10 +266,12 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// <param name="e">An object that contains the event data associated with the window closing event.</param>
         protected override void OnClosed(EventArgs e)
         {
-            _persistTimer?.Stop();
-            _expiryTimer?.Stop();
-            base.OnClosed(e);
-            Dispose();
+            using (this)
+            {
+                _persistTimer?.Stop();
+                _expiryTimer?.Stop();
+                base.OnClosed(e);
+            }
         }
 
         /// <inheritdoc />
