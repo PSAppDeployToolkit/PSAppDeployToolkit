@@ -58,9 +58,10 @@ Describe 'Get-ADTExecutableInfo' {
         }
 
         It 'Errors on a file that is not an executable' {
+            # Longer than a DOS header, so that it is the header's signature that is refused.
             $plain = "$TestDrive\plain.txt"
-            Set-Content -LiteralPath $plain -Value 'not an executable'
-            { Get-ADTExecutableInfo -LiteralPath $plain -ErrorAction Stop } | Should -Throw
+            Set-Content -LiteralPath $plain -Value ('not an executable' * 8)
+            { Get-ADTExecutableInfo -LiteralPath $plain -ErrorAction Stop } | Should -Throw -ErrorId 'BadImageFormatException,Get-ADTExecutableInfo'
         }
     }
 }
