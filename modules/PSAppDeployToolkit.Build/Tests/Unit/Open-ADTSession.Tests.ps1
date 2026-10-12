@@ -164,9 +164,9 @@ Describe 'Open-ADTSession' {
             }
         }
 
-        It 'Closes the session again when a PostOpen callback throws' {
+        It 'Closes the session again and stops when a PostOpen callback throws' {
             # The session is already open and registered by this point, so the failure has to unwind it as
-            # well as be reported, or the deployment carries on holding a session nothing will close.
+            # well as stop the caller, or the deployment carries on without the session it asked for.
             function Test-FailingPostOpenCallback
             {
                 throw 'The callback failed deliberately.'
@@ -174,12 +174,7 @@ Describe 'Open-ADTSession' {
             Add-ADTModuleCallback -Hookpoint PostOpen -Callback (Get-Command Test-FailingPostOpenCallback)
             try
             {
-                Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'FailedPostOpen' -DeployMode Silent -InformationAction SilentlyContinue -ErrorVariable openErrors 2>$null
-
-                # The error variable also collects the intermediate objects each record passes through on its
-                # way out, and those carry no exception of their own, so the records are picked out first.
-                $records = @($openErrors | & { process { if ($_ -is [System.Management.Automation.ErrorRecord]) { return $_ } } })
-                $records.Exception.Message | Should -Contain 'The callback failed deliberately.'
+                { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'FailedPostOpen' -DeployMode Silent -InformationAction SilentlyContinue } | Should -Throw -ExpectedMessage 'The callback failed deliberately.'
                 Test-ADTSessionActive | Should -BeFalse
             }
             finally
@@ -191,6 +186,32 @@ Describe 'Open-ADTSession' {
                 }
             }
         }
+
+        It 'Closes only the session it was opening when a PostOpen callback throws' {
+            # Only closing the last session exits, so a nested one failing would otherwise leave the caller
+            # carrying on in the session beneath it.
+            $outer = Open-Probe -Splat @{ AppName = 'Outer' }
+            function Test-FailingPostOpenCallback
+            {
+                throw 'The callback failed deliberately.'
+            }
+            Add-ADTModuleCallback -Hookpoint PostOpen -Callback (Get-Command Test-FailingPostOpenCallback) -ErrorAction Stop
+            try
+            {
+                { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'FailedNestedPostOpen' -DeployMode Silent -InformationAction SilentlyContinue } | Should -Throw -ExpectedMessage 'The callback failed deliberately.'
+                InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Count } | Should -Be 1
+                (Get-ADTSession -ErrorAction Stop).InstallName | Should -BeExactly $outer.InstallName
+            }
+            finally
+            {
+                Clear-ADTModuleCallback -Hookpoint PostOpen -ErrorAction Stop
+                while (Test-ADTSessionActive)
+                {
+                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+                }
+            }
+        }
+
         It 'Runs the callbacks registered for the start of a deployment' {
             # Extensions hook here to set themselves up once the session exists but before the deployment
             # gets going.

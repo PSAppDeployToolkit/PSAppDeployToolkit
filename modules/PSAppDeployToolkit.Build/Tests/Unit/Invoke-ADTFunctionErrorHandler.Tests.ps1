@@ -21,9 +21,17 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
                 param
                 (
                     [Parameter(Mandatory = $false)]
-                    [System.Collections.Hashtable]$HandlerSplat = @{}
+                    [System.Collections.Hashtable]$HandlerSplat = @{},
+
+                    [Parameter(Mandatory = $false)]
+                    [System.Management.Automation.SwitchParameter]$ForceStop
                 )
 
+                # Forced the way Open-ADTSession forces it, so that the caller cannot override it.
+                if ($ForceStop)
+                {
+                    $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
+                }
                 Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
                 try
                 {
@@ -39,6 +47,23 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
 
         It 'Rethrows when the caller asked to stop' {
             { Test-Probe -ErrorAction Stop } | Should -Throw -ExpectedMessage '*the deliberate failure*'
+        }
+
+        It 'Throws the failure rather than writing it when the caller asked to stop' {
+            # Writing it stops the caller too, but leaves an ActionPreferenceStopException in their error variable.
+            try
+            {
+                $null = Test-Probe -ErrorAction Stop -ErrorVariable probeErrors
+            }
+            catch
+            {
+                $null = $_
+            }
+            $probeErrors | & { process { if ($_ -is [System.Management.Automation.ActionPreferenceStopException]) { return $_ } } } | Should -BeNullOrEmpty
+        }
+
+        It 'Stops a function that forced it to, whatever the caller asked' {
+            { Test-Probe -ForceStop -ErrorAction SilentlyContinue } | Should -Throw -ExpectedMessage '*the deliberate failure*'
         }
 
         It 'Lets the caller carry on when they asked to continue' {
