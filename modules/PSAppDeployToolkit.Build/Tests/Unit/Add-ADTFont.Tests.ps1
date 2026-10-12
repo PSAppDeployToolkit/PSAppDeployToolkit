@@ -222,7 +222,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Set-Content -Path $unsupportedFile -Value 'not a font'
 
             # Should throw
-            { Add-ADTFont -Path $unsupportedFile } | Should -Throw
+            { Add-ADTFont -Path $unsupportedFile } | Should -Throw -ErrorId 'FontFileUnsupportedExtensionError,Add-ADTFont'
 
             # File should not be in Fonts directory
             Join-Path $script:FontsDir 'test.txt' | Should -Not -Exist
@@ -452,7 +452,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
 
     Context 'Error Handling' {
         It 'Should throw error for non-existent path' {
-            { Add-ADTFont -Path 'C:\NonExistent\Font.ttf' } | Should -Throw
+            { Add-ADTFont -Path 'C:\NonExistent\Font.ttf' } | Should -Throw -ErrorId 'PathNotFound,Add-ADTFont'
         }
 
         It 'Should continue with -ErrorAction SilentlyContinue when a file fails' {

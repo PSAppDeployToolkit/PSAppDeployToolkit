@@ -391,7 +391,7 @@ Describe 'Start-ADTProcess' {
         It 'Records a failing exit code against the deployment' {
             # This is how a deployment ends up reporting the installer's own code rather than a generic
             # failure, which is what the reporting on the other side keys off.
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 9' -CreateNoWindow } | Should -Throw
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 9' -CreateNoWindow } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
             $script:Session.GetExitCode() | Should -Be 9
         }
 
@@ -416,7 +416,7 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Reports a file path that is not there' {
-            { Start-ADTProcess -FilePath 'C:\ADTNoSuchDirectory\nothing.exe' -CreateNoWindow } | Should -Throw
+            { Start-ADTProcess -FilePath 'C:\ADTNoSuchDirectory\nothing.exe' -CreateNoWindow } | Should -Throw -ErrorId 'DirectoryNotFoundException,Start-ADTProcess'
         }
 
         It 'Reports a working directory that is not there' {

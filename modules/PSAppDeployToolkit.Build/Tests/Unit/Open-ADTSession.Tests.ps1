@@ -235,7 +235,7 @@ Describe 'Open-ADTSession' {
     }
     Context 'Input Validation' {
         It 'Rejects a script directory that does not exist' {
-            { Open-Probe -Splat @{ ScriptDirectory = "$TestDrive\NoSuchDirectory" } } | Should -Throw
+            { Open-Probe -Splat @{ ScriptDirectory = "$TestDrive\NoSuchDirectory" } } | Should -Throw -ErrorId 'InvalidScriptDirectoryParameterValue,Open-ADTSession'
         }
 
         It 'Rejects an empty application name' {

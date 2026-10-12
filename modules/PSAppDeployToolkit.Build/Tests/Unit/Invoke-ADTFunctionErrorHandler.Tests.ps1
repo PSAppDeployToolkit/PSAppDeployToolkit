@@ -78,7 +78,7 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
         }
 
         It 'Stays quiet with -Silent' {
-            { Test-Probe -HandlerSplat @{ Silent = $true } -ErrorAction Stop } | Should -Throw
+            { Test-Probe -HandlerSplat @{ Silent = $true } -ErrorAction Stop } | Should -Throw -ExpectedMessage '*the deliberate failure*'
         }
 
         It 'Rejects -Silent alongside a log message' {

@@ -50,7 +50,7 @@ Describe 'Convert-ADTValueType' {
 
         It 'Casts where PowerShell would throw' {
             # The same conversion written as a cast, to show the function is doing something a cast cannot.
-            { [System.SByte]256 } | Should -Throw
+            { [System.SByte]256 } | Should -Throw -ErrorId 'InvalidCastIConvertible'
             Convert-ADTValueType -Value 256 -To SByte | Should -Be 0
         }
 

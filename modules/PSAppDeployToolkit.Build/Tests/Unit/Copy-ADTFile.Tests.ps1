@@ -342,7 +342,7 @@ Describe 'Copy-ADTFile' -ForEach @(
     }
 
     It 'Quits copying files when encountering an error ($FileCopyMode = $<FileCopyMode>)' {
-        { Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder99\test99.txt", "$SourcePath\Subfolder2\test2.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode } | Should -Throw
+        { Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder99\test99.txt", "$SourcePath\Subfolder2\test2.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode } | Should -Throw -ErrorId 'PathNotFound,Copy-ADTFile'
 
         "$DestinationPath\test.txt" | Should -Exist
         "$DestinationPath\test2.txt" | Should -Not -Exist
@@ -357,7 +357,7 @@ Describe 'Copy-ADTFile' -ForEach @(
 
     It 'Handles -ErrorAction correctly when copying a file that does not exist ($FileCopyMode = $<FileCopyMode>)' {
         { Copy-ADTFile -Path "$SourcePath\doesNotExist.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction SilentlyContinue } | Should -Not -Throw
-        { Copy-ADTFile -Path "$SourcePath\doesNotExist.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop } | Should -Throw
+        { Copy-ADTFile -Path "$SourcePath\doesNotExist.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop } | Should -Throw -ErrorId 'PathNotFound,Copy-ADTFile'
     }
 
     Context 'NoClobber tests' {

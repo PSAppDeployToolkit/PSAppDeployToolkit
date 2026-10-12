@@ -141,7 +141,7 @@ Describe 'New-ADTShortcut' {
         It 'Should validate that -Hotkey is a valid hotkey' {
             # Named out in full rather than splatted, because the splat already carries a Hotkey and this
             # test is about the one it is given here.
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Hotkey 'NotARealHotkey' -Force } | Should -Throw
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Hotkey 'NotARealHotkey' -Force } | Should -Throw -ErrorId 'ExceptionWhenSetting,New-ADTShortcut'
             { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Hotkey 'Ctrl+Shift+0' -Force } | Should -Not -Throw
         }
         It 'Should validate that -LiteralPath is not null, empty, or whitespace' {

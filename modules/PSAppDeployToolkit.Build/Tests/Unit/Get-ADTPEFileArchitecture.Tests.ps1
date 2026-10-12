@@ -61,7 +61,7 @@ Describe 'Get-ADTPEFileArchitecture' {
         }
 
         It 'Errors on a file that does not exist' {
-            { Get-ADTPEFileArchitecture -LiteralPath "$TestDrive\missing.exe" -ErrorAction Stop } | Should -Throw
+            { Get-ADTPEFileArchitecture -LiteralPath "$TestDrive\missing.exe" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ItemNotFoundException])
         }
 
         It 'Rejects the same path twice' {

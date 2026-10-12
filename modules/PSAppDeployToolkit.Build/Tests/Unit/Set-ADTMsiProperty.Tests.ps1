@@ -119,7 +119,7 @@ Describe 'Set-ADTMsiProperty' {
             $notADatabase = [System.Activator]::CreateInstance([System.Type]::GetTypeFromProgID('WindowsInstaller.Installer'))
             try
             {
-                { Set-ADTMsiProperty -Database $notADatabase -PropertyName 'ADTTESTONLY' -PropertyValue 'a value' -ErrorAction Stop } | Should -Throw
+                { Set-ADTMsiProperty -Database $notADatabase -PropertyName 'ADTTESTONLY' -PropertyValue 'a value' -ErrorAction Stop } | Should -Throw -ErrorId 'COMException,Set-ADTMsiProperty'
                 { $installer.GetType().InvokeMember('CreateRecord', 'InvokeMethod', $null, $installer, @(1)) } | Should -Throw -ExceptionType ([System.Runtime.InteropServices.InvalidComObjectException])
             }
             finally

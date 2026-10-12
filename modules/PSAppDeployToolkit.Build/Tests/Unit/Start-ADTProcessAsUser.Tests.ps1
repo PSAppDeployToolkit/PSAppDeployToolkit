@@ -31,7 +31,7 @@ Describe 'Start-ADTProcessAsUser' {
         }
 
         It 'Fails on an exit code it was not told about' {
-            { Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow } | Should -Throw
+            { Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcessAsUser'
         }
 
         It 'Accepts an exit code nominated as success' {

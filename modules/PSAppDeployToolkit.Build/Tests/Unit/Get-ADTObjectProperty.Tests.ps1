@@ -27,7 +27,7 @@ Describe 'Get-ADTObjectProperty' {
         }
 
         It 'Errors when the property does not exist' {
-            { Get-ADTObjectProperty -InputObject 'abcdef' -PropertyName 'NoSuchProperty' -ErrorAction Stop } | Should -Throw
+            { Get-ADTObjectProperty -InputObject 'abcdef' -PropertyName 'NoSuchProperty' -ErrorAction Stop } | Should -Throw -ErrorId 'MissingMethodException,Get-ADTObjectProperty'
         }
 
         It 'Warns that it is deprecated' {

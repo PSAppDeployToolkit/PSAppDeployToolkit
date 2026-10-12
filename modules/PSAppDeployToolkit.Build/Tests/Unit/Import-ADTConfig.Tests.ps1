@@ -248,7 +248,7 @@ Describe 'Import-ADTConfig' {
             $null = New-Item -Path $dir -ItemType Directory -Force
             Set-Content -LiteralPath "$dir\config.psd1" -Value "@{ UI = @{ DialogStyle = 'Nonsense' } }"
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Dir = $dir } {
-                { Import-ADTConfig -Environment (Get-ADTEnvironmentTable) -BaseDirectory $Dir } | Should -Throw
+                { Import-ADTConfig -Environment (Get-ADTEnvironmentTable) -BaseDirectory $Dir } | Should -Throw -ErrorId 'SubstringDisambiguationEnumParseThrewAnException,Import-ADTConfig'
             }
         }
 
@@ -266,7 +266,7 @@ Describe 'Import-ADTConfig' {
 
         It 'Reports a directory holding no config at all' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Dir = "$TestDrive\Nothing" } {
-                { Import-ADTConfig -Environment (Get-ADTEnvironmentTable) -BaseDirectory $Dir } | Should -Throw
+                { Import-ADTConfig -Environment (Get-ADTEnvironmentTable) -BaseDirectory $Dir } | Should -Throw -ErrorId 'ImportLocalizedData,Microsoft.PowerShell.Commands.ImportLocalizedData'
             }
         }
     }

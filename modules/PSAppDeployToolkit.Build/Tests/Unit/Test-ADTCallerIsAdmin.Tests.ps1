@@ -35,7 +35,7 @@ Describe 'Test-ADTCallerIsAdmin' {
             }
             else
             {
-                $privilegedRead | Should -Throw
+                $privilegedRead | Should -Throw -ExceptionType ([System.UnauthorizedAccessException])
             }
         }
     }

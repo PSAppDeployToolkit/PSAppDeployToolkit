@@ -85,7 +85,7 @@ Describe 'Get-ADTStringLanguage' {
 
         It 'Refuses an override that is not a culture at all' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'not a culture' } } } | Should -Throw
+                { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'not a culture' } } } | Should -Throw -ErrorId 'InvalidCastConstructorException,Get-ADTStringLanguage'
             }
         }
 

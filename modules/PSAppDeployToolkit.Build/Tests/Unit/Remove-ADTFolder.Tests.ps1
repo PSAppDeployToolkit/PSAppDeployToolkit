@@ -29,7 +29,7 @@ Describe 'Remove-ADTFolder' {
             Set-Content -LiteralPath "$rootPath\top.txt" -Value 'content'
             Set-Content -LiteralPath "$rootPath\Child\deep.txt" -Value 'content'
 
-            { Remove-ADTFolder -LiteralPath $rootPath -DisableRecursion -ErrorAction Stop } | Should -Throw
+            { Remove-ADTFolder -LiteralPath $rootPath -DisableRecursion -ErrorAction Stop } | Should -Throw -ErrorId 'NonEmptySubfolderError,Remove-ADTFolder'
 
             "$rootPath\top.txt" | Should -Not -Exist
             "$rootPath\Child\deep.txt" | Should -Exist

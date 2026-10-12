@@ -82,7 +82,7 @@ Describe 'New-ADTDialogOptionsObject' {
     Context 'Input Validation' {
         It 'Refuses a type it has no idea how to construct' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { New-ADTDialogOptionsObject -Type ([System.String]) -Data @{ Anything = 1 } } | Should -Throw
+                { New-ADTDialogOptionsObject -Type ([System.String]) -Data @{ Anything = 1 } } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest,New-ADTDialogOptionsObject'
             }
         }
 

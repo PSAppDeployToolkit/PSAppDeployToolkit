@@ -74,7 +74,7 @@ Describe 'Get-ADTEdgeExtensions' {
                 Mock Test-ADTRegistryValue { return $true }
                 Mock Get-ADTRegistryKey { return 'not json at all' }
 
-                { Get-ADTEdgeExtensions -ErrorAction Stop } | Should -Throw
+                { Get-ADTEdgeExtensions -ErrorAction Stop } | Should -Throw -ErrorId 'System.ArgumentException,Microsoft.PowerShell.Commands.ConvertFromJsonCommand'
             }
         }
     }

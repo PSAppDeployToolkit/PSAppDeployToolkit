@@ -68,7 +68,7 @@ Describe 'Export-ADTScriptBlockToFile' {
         }
 
         It 'Rejects a scriptblock with nothing in it' {
-            { Export-Probe -ScriptBlock { } -LiteralPath "$TestDrive\empty.ps1" } | Should -Throw
+            { Export-Probe -ScriptBlock { } -LiteralPath "$TestDrive\empty.ps1" } | Should -Throw -ErrorId 'ParameterArgumentValidationError,*' -ExpectedMessage "Cannot validate argument on parameter 'ScriptBlock'.*"
         }
 
         It 'Refuses to write over an existing file without -Force' {

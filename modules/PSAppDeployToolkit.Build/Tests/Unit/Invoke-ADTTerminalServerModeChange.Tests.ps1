@@ -31,7 +31,7 @@ Describe 'Invoke-ADTTerminalServerModeChange' {
             # utility's own words have to reach the log.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(2, $null, [System.String[]]('User session is in use'), [System.String[]]('User session is in use')) }
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTTerminalServerModeChange -Mode Install } | Should -Throw
+                { Invoke-ADTTerminalServerModeChange -Mode Install } | Should -Throw -ErrorId 'RdsChangeUtilityFailure,Invoke-ADTTerminalServerModeChange'
             }
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*User session is in use*' }
         }

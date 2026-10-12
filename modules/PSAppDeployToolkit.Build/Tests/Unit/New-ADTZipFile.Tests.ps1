@@ -60,7 +60,7 @@ Describe 'New-ADTZipFile' {
         It 'Refuses to overwrite an existing archive otherwise' {
             # Silently replacing an archive would lose whatever a previous step had put in it.
             New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop
-            { New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination } | Should -Throw
+            { New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination } | Should -Throw -ErrorId 'ArchiveFileExists,New-ADTZipFile'
         }
 
         It 'Adds to an existing archive when updating' {

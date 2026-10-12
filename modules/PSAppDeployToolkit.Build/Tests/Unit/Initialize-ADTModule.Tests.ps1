@@ -16,9 +16,9 @@ Describe 'Initialize-ADTModule' {
         It 'Leaves the module unusable until it is called' {
             # The state is what holds all three, so an uninitialized module has none of them to be empty.
             InModuleScope PSAppDeployToolkit { $Module.State } | Should -BeNullOrEmpty
-            { Get-ADTConfig } | Should -Throw
-            { Get-ADTStringTable } | Should -Throw
-            { Get-ADTEnvironmentTable } | Should -Throw
+            { Get-ADTConfig } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTConfig'
+            { Get-ADTStringTable } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTStringTable'
+            { Get-ADTEnvironmentTable } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTEnvironmentTable'
         }
 
         It 'Populates the config, strings and environment' {

@@ -31,7 +31,7 @@ Describe 'Invoke-ADTObjectMethod' {
         }
 
         It 'Throws when the method does not exist' {
-            { Invoke-ADTObjectMethod -InputObject 'abcdef' -MethodName 'NoSuchMethod' } | Should -Throw
+            { Invoke-ADTObjectMethod -InputObject 'abcdef' -MethodName 'NoSuchMethod' } | Should -Throw -ErrorId 'MissingMethodException,Invoke-ADTObjectMethod'
         }
 
         It 'Rejects -ArgumentList and -Parameter together' {

@@ -25,7 +25,7 @@ Describe 'Invoke-ADTSCCMTask' {
         It 'Reports a client that is not there' -Skip:(!!(Get-CimInstance -Namespace 'ROOT\CCM' -ClassName SMS_Client -ErrorAction Ignore)) {
             # Skipped where a Configuration Manager client is installed, since triggering a real task is a
             # change to the machine rather than something to assert against.
-            { Invoke-ADTSCCMTask -ScheduleId HardwareInventory } | Should -Throw
+            { Invoke-ADTSCCMTask -ScheduleId HardwareInventory } | Should -Throw -ErrorId 'HRESULT 0x8004100e,Invoke-ADTSCCMTask'
         }
     }
 

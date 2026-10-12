@@ -86,7 +86,7 @@ Describe 'New-ADTMsiTransform' -Skip:(!$script:HasMsi) {
         It 'Reports a transform that would change nothing' {
             # Windows Installer refuses to generate an empty transform, which is what asking for a value
             # the package already carries amounts to.
-            { New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Empty$([System.Guid]::NewGuid().ToString('N')).mst" -TransformProperties @{ ALLUSERS = (Get-ADTMsiTableProperty -LiteralPath $script:Package).ALLUSERS } } | Should -Throw
+            { New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Empty$([System.Guid]::NewGuid().ToString('N')).mst" -TransformProperties @{ ALLUSERS = (Get-ADTMsiTableProperty -LiteralPath $script:Package).ALLUSERS } } | Should -Throw -ErrorId 'Win32Exception,New-ADTMsiTransform' -ExpectedMessage '*(ERROR_NO_DATA)*'
         }
 
         It 'Refuses a package that is not there' {
@@ -99,7 +99,7 @@ Describe 'New-ADTMsiTransform' -Skip:(!$script:HasMsi) {
 
         It 'Refuses an empty set of properties' {
             # A transform that changes nothing is a caller mistake rather than something to write out.
-            { New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Empty.mst" -TransformProperties @{} } | Should -Throw
+            { New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Empty.mst" -TransformProperties @{} } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTMsiTransform'
         }
 
         It 'Requires properties to transform' {

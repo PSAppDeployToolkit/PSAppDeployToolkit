@@ -208,7 +208,7 @@ Describe 'Uninstall-ADTApplication' {
         It 'Objects to an exit code nobody said was acceptable' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "$script:CmdPath /c exit 3" }
-            { Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop } | Should -Throw
+            { Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Uninstall-ADTApplication'
         }
 
         It 'Accepts an exit code the caller declared through -<Parameter>' -ForEach @(
@@ -230,7 +230,7 @@ Describe 'Uninstall-ADTApplication' {
             # half-removed application leaves the registry in.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "$([System.IO.Path]::Combine($TestDrive, 'no-such-uninstaller.exe')) /S" }
-            { Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop } | Should -Throw
+            { Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop } | Should -Throw -ErrorId 'FileNotFoundException,Uninstall-ADTApplication'
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
         }
 

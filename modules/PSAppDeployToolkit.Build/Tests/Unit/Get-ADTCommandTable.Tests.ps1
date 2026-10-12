@@ -8,7 +8,7 @@ Describe 'Get-ADTCommandTable' {
         It 'Returns a read-only dictionary of CommandInfo' {
             $table = Get-ADTCommandTable
             $table | Should -BeOfType ([System.Collections.Generic.IReadOnlyDictionary[System.String, System.Management.Automation.CommandInfo]])
-            { $table.Add('Anything', $null) } | Should -Throw
+            { $table.Add('Anything', $null) } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest'
         }
 
         It 'Holds every command the manifest exports' {

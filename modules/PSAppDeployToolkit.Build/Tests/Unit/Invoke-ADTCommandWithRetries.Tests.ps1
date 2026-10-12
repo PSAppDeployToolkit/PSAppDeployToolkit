@@ -63,7 +63,7 @@ Describe 'Invoke-ADTCommandWithRetries' {
 
         It 'Makes one more attempt than the retry count before giving up' {
             # -Retries counts the retries after the first attempt, so 2 means three attempts in all.
-            { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 2 -SleepDuration 0.01 -FailTimes 99 } | Should -Throw
+            { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 2 -SleepDuration 0.01 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure 3'
             $script:ProbeAttempts | Should -Be 3
         }
 
@@ -72,13 +72,13 @@ Describe 'Invoke-ADTCommandWithRetries' {
         }
 
         It 'Waits the requested duration between attempts' {
-            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.25 -FailTimes 99 } | Should -Throw }
+            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.25 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure 2' }
             $script:ProbeAttempts | Should -Be 2
             $elapsed.TotalMilliseconds | Should -BeGreaterThan 200
         }
 
         It 'Stops retrying once the maximum elapsed time has passed' {
-            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.2 -MaximumElapsedTime 0.5 -FailTimes 99 } | Should -Throw }
+            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.2 -MaximumElapsedTime 0.5 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure *' }
             # The clock is checked after sleeping, so it can overshoot by one sleep, but it must give up well
             # before the default three retries would have.
             $elapsed.TotalSeconds | Should -BeLessThan 2

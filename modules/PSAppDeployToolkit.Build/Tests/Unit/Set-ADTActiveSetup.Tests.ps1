@@ -138,7 +138,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Refuses a stub that is not there' {
-            { Set-ADTActiveSetup -StubExePath "$TestDrive\NeverExisted.vbs" -Key $script:Key -Description 'Test only' -NoExecute } | Should -Throw
+            { Set-ADTActiveSetup -StubExePath "$TestDrive\NeverExisted.vbs" -Key $script:Key -Description 'Test only' -NoExecute } | Should -Throw -ErrorId 'ActiveSetupFileNotFound,Set-ADTActiveSetup'
         }
 
         It 'Refuses an execution policy it does not know' {

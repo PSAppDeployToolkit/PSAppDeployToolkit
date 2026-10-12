@@ -38,7 +38,7 @@ Describe 'New-ADTEnvironmentTable' {
         It 'Presents its values as read-only' {
             # Callers get handed this table directly, so nothing they do can be allowed to rewrite the
             # module's view of the machine.
-            { $script:Environment.IsAdmin = !$script:Environment.IsAdmin } | Should -Throw
+            { $script:Environment.IsAdmin = !$script:Environment.IsAdmin } | Should -Throw -ErrorId 'PropertyAssignmentException'
         }
     }
 

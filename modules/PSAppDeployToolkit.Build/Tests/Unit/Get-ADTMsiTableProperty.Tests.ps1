@@ -21,7 +21,7 @@ Describe 'Get-ADTMsiTableProperty' {
             # to poke at PSObject.Properties.
             $script:Properties | Should -BeOfType ([System.Collections.Generic.IReadOnlyDictionary[System.String, System.Object]])
             $script:Properties.Count | Should -BeGreaterThan 0
-            { $script:Properties.Add('Anything', 'value') } | Should -Throw
+            { $script:Properties.Add('Anything', 'value') } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest'
         }
 
         It 'Carries the identifying properties every package has' {
@@ -52,11 +52,11 @@ Describe 'Get-ADTMsiTableProperty' {
         It 'Rejects a file that is not an MSI' {
             $plain = "$TestDrive\notanmsi.msi"
             Set-Content -LiteralPath $plain -Value 'not a windows installer database'
-            { Get-ADTMsiTableProperty -LiteralPath $plain -ErrorAction Stop } | Should -Throw
+            { Get-ADTMsiTableProperty -LiteralPath $plain -ErrorAction Stop } | Should -Throw -ErrorId 'FileLoadException,Get-ADTMsiTableProperty'
         }
 
         It 'Rejects a file that does not exist' {
-            { Get-ADTMsiTableProperty -LiteralPath "$TestDrive\missing.msi" } | Should -Throw
+            { Get-ADTMsiTableProperty -LiteralPath "$TestDrive\missing.msi" } | Should -Throw -ErrorId 'InvalidPathParameterValue,Get-ADTMsiTableProperty'
         }
 
         It 'Rejects -Table alongside -GetSummaryInformation' {
@@ -104,7 +104,7 @@ Describe 'Get-ADTMsiTableProperty' {
         }
 
         It 'Refuses the package with -NoClobber' {
-            { Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -NoClobber } | Should -Throw
+            { Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -NoClobber } | Should -Throw -ErrorId 'InvalidDataException,Get-ADTMsiTableProperty'
         }
 
         It 'Names what repeated when it refuses' {

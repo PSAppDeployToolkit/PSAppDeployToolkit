@@ -45,7 +45,7 @@ Describe 'Get-ADTModuleCallback' {
             $callbacks = Get-ADTModuleCallback -Hookpoint OnInit
             # Tested without a pipeline, because piping it is exactly what enumerates it away.
             $callbacks -is [System.Collections.ObjectModel.ReadOnlyCollection[System.Management.Automation.CommandInfo]] | Should -BeTrue
-            { $callbacks.Add($script:ProbeOne) } | Should -Throw
+            { $callbacks.Add($script:ProbeOne) } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest'
         }
 
         It 'Lists the most recent registration first' {

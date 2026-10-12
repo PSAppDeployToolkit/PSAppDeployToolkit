@@ -26,7 +26,7 @@ Describe 'Get-ADTFileVersion' {
         }
 
         It 'Errors on a file that does not exist' {
-            { Get-ADTFileVersion -File "$TestDrive\missing.exe" } | Should -Throw
+            { Get-ADTFileVersion -File "$TestDrive\missing.exe" } | Should -Throw -ErrorId 'InvalidFileParameterValue,Get-ADTFileVersion' -ExpectedMessage 'The specified file does not exist.*'
         }
 
         It 'Errors on a file with no version information' {
@@ -34,7 +34,7 @@ Describe 'Get-ADTFileVersion' {
             # empty string a caller might compare against.
             $plain = "$TestDrive\plain.txt"
             Set-Content -LiteralPath $plain -Value 'no version resource here'
-            { Get-ADTFileVersion -File $plain -ErrorAction Stop } | Should -Throw
+            { Get-ADTFileVersion -File $plain -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidFileParameterValue,Get-ADTFileVersion' -ExpectedMessage 'The specified file does not have any version info.*'
         }
     }
 }

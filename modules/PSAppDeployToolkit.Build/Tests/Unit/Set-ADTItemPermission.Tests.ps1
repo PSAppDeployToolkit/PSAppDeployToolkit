@@ -177,7 +177,7 @@ Describe 'Set-ADTItemPermission' {
             Set-Content -LiteralPath $sourceFile -Value 'source'
             Set-ADTItemPermission -LiteralPath $sourceFile -User "*$script:UsersSid" -Permission FullControl
             $acl = Get-Acl -LiteralPath $sourceFile
-            { Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl -ErrorAction Stop } | Should -Throw
+            { Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl -ErrorAction Stop } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest,Set-ADTItemPermission'
 
             $other = "$TestDrive\AclOther$([System.Guid]::NewGuid().ToString('N')).txt"
             Set-Content -LiteralPath $other -Value 'other'
