@@ -1,4 +1,12 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+
+    # LocalSystem has no profile of its own here, so it has no loaded hive to read shell folders from.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerIsLocalSystem', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:CallerIsLocalSystem = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -73,15 +81,16 @@ Describe 'Get-ADTUserProfiles' {
             $filtered.Count | Should -Be 1
         }
 
-        It 'Fills in the shell folder paths only with -LoadProfilePaths' {
-            # Reading each profile's shell folders means loading its registry hive, so it is opt-in and the
-            # paths are empty without it.
-            $script:Subject.DesktopPath | Should -BeNullOrEmpty
+        It 'Fills in the shell folder paths only with -LoadProfilePaths' -Skip:$script:CallerIsLocalSystem {
+            # Reading a profile's shell folders means reading its registry hive, so it is opt-in and the paths are
+            # empty without it. Asked of the caller's own profile alone, whose hive is loaded, so none is mounted.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
+            $script:Mine.DesktopPath | Should -BeNullOrEmpty
 
-            $wantedSid = $script:Subject.SID.Value
-            $loaded = @(Get-ADTUserProfiles -LoadProfilePaths -ErrorAction Stop) | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
+            $loaded = Get-ADTUserProfiles -SID $script:Mine.SID -LoadProfilePaths -ErrorAction Stop
             $loaded.AppDataPath | Should -Not -BeNullOrEmpty
             $loaded.DesktopPath | Should -Not -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 0 -Exactly
         }
 
         It 'Rejects a repeated SID' {
