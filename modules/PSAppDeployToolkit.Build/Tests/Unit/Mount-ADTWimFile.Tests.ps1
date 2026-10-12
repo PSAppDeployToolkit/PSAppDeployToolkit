@@ -27,7 +27,7 @@ Describe 'Mount-ADTWimFile' {
 
         It 'Requires the image to be chosen by index or by name' {
             # A WIM holds several images, so which one is wanted has to be said one way or the other.
-            { Mount-ADTWimFile -ImagePath "$TestDrive\NeverExisted.wim" -Path "$TestDrive\MountPoint" } | Should -Throw
+            Test-ADTParameterSetSatisfied -Command (Get-Command Mount-ADTWimFile) -Parameter ImagePath, Path | Should -BeFalse
         }
     }
 
