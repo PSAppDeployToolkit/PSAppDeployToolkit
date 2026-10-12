@@ -147,6 +147,65 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that the image the truncation cases cut down is read whole, so that each of them is
+        /// refused for where it ends rather than for anything else about it.
+        /// </summary>
+        [Fact]
+        public void Get_ReadsAnImageWhoseHeadersAreComplete()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = WriteImage(temp, "complete.bin", NewCompleteImage());
+
+            // Act
+            ExecutableInfo info = ExecutableInfo.Get(path);
+
+            // Assert
+            Assert.Equal(Interop.IMAGE_SUBSYSTEM.IMAGE_SUBSYSTEM_UNKNOWN, info.Subsystem);
+        }
+
+        /// <summary>
+        /// Verifies that a file ending anywhere within its headers is refused as a bad image, rather than with
+        /// whatever the read that ran past its end happened to throw.
+        /// </summary>
+        /// <param name="length">How many bytes of a complete image the file keeps.</param>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(DosHeaderSize - 1)]
+        [InlineData(DosHeaderSize + 2)]
+        [InlineData(DosHeaderSize + 4 + FileHeaderSize - 1)]
+        [InlineData(DosHeaderSize + 4 + FileHeaderSize + 1)]
+        [InlineData(DosHeaderSize + 4 + FileHeaderSize + OptionalHeader32Size - 1)]
+        public void Get_RejectsAFileThatEndsWithinItsHeaders(int length)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            byte[] image = NewCompleteImage();
+            Array.Resize(ref image, length);
+            string path = WriteImage(temp, "truncated.bin", image);
+
+            // Act & Assert
+            _ = Assert.Throws<BadImageFormatException>(() => ExecutableInfo.Get(path));
+        }
+
+        /// <summary>
+        /// Verifies that a DOS header pointing before the start of the file is refused as a bad image, rather
+        /// than failing the seek to where it points.
+        /// </summary>
+        [Fact]
+        public void Get_RejectsANegativeOffsetToThePortableExecutableHeader()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            byte[] image = NewDosHeader();
+            BitConverter.GetBytes(-1).CopyTo(image, LfanewOffset);
+            string path = WriteImage(temp, "negative.bin", image);
+
+            // Act & Assert
+            _ = Assert.Throws<BadImageFormatException>(() => ExecutableInfo.Get(path));
+        }
+
+        /// <summary>
         /// Verifies that a blank path is rejected as an absent argument rather than as a bad image.
         /// </summary>
         /// <param name="filePath">The blank path to reject.</param>
@@ -197,6 +256,11 @@ namespace PSADT.Tests.FileSystem
         private const int FileHeaderSize = 20;
 
         /// <summary>
+        /// The size of the optional header of a 32-bit image, which follows the file header.
+        /// </summary>
+        private const int OptionalHeader32Size = 224;
+
+        /// <summary>
         /// Builds a DOS header carrying the expected signature and pointing straight past itself.
         /// </summary>
         /// <returns>The header bytes.</returns>
@@ -224,6 +288,18 @@ namespace PSADT.Tests.FileSystem
             image[DosHeaderSize + 0] = (byte)'P';
             image[DosHeaderSize + 1] = (byte)'E';
             BitConverter.GetBytes(magic).CopyTo(image, DosHeaderSize + 4 + FileHeaderSize);
+            return image;
+        }
+
+        /// <summary>
+        /// Builds a 32-bit image whose headers are complete and otherwise zeroed, which is the smallest file the
+        /// reader accepts.
+        /// </summary>
+        /// <returns>The image bytes.</returns>
+        private static byte[] NewCompleteImage()
+        {
+            byte[] image = NewImageWithOptionalHeaderMagic(0x010B);
+            Array.Resize(ref image, DosHeaderSize + 4 + FileHeaderSize + OptionalHeader32Size);
             return image;
         }
 
