@@ -77,7 +77,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <exception cref="InvalidOperationException">Thrown if the method is called from outside the PSAppDeployToolkit module context.</exception>
         public static void Clear()
         {
-            if (!ScriptBlock.Create("Get-PSCallStack | & { process { if ($_.ScriptName -and ($_.ScriptName.EndsWith('PSAppDeployToolkit\\PSAppDeployToolkit.psm1') -or $_.ScriptName.EndsWith('PSAppDeployToolkit\\ImportsLast.ps1'))) { return $_ } } }").Invoke().Count.Equals(1))
+            if (!ScriptBlock.Create("Get-PSCallStack | & { process { if ($_.ScriptName -and ($_.ScriptName.EndsWith('\\PSAppDeployToolkit.psm1') -or $_.ScriptName.EndsWith('\\ImportsLast.ps1'))) { return $_ } } }").Invoke().Count.Equals(1))
             {
                 throw new InvalidOperationException("The ModuleDatabase class can only be cleared from within the PSAppDeployToolkit module.");
             }

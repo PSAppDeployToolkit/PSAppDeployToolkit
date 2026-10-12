@@ -751,6 +751,43 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the module clears the database as it is removed, whatever the folder it was loaded from is called.
+        /// </summary>
+        /// <remarks>The module clears it from its removal handler, written in <c language="text">ImportsLast.ps1</c> in the source and
+        /// compiled into <c language="text">PSAppDeployToolkit.psm1</c>. An installed module sits in a folder named for its version, and
+        /// a copy of the source can sit anywhere, so a stand-in module making the same call is removed from each.</remarks>
+        /// <param name="folder">The folder the stand-in module is loaded from, under a scratch directory.</param>
+        /// <param name="fromImportsLast">Whether the handler is written in a dot-sourced <c language="text">ImportsLast.ps1</c>, as in the
+        /// source, rather than in the module file itself.</param>
+        [Theory]
+        [InlineData("PSAppDeployToolkit", false)]
+        [InlineData(@"PSAppDeployToolkit\4.2.0", false)]
+        [InlineData("PSAppDeployToolkit.Source", true)]
+        public void Clear_IsAllowedFromTheModuleWhateverItsFolderIsCalled(string folder, bool fromImportsLast)
+        {
+            // Arrange: a stand-in module that clears the database as it is removed, as the real one does
+            using TempDirectory temp = new();
+            DirectoryInfo directory = Directory.CreateDirectory(temp.GetPath(folder));
+            const string onRemove = "$ExecutionContext.SessionState.Module.OnRemove = { [PSAppDeployToolkit.Foundation.ModuleDatabase]::Clear() }";
+            string modulePath = Path.Join(directory.FullName, "PSAppDeployToolkit.psm1");
+            File.WriteAllText(modulePath, fromImportsLast ? ". (Join-Path -Path $PSScriptRoot -ChildPath ImportsLast.ps1)" : onRemove);
+            if (fromImportsLast)
+            {
+                File.WriteAllText(Path.Join(directory.FullName, "ImportsLast.ps1"), onRemove);
+            }
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabaseWithoutState();
+
+            // Act
+            _ = powerShell.InvokeInRunspace($"Import-Module -Name '{modulePath.Replace("'", "''", StringComparison.Ordinal)}' -Force; Remove-Module -Name PSAppDeployToolkit -Force");
+
+            // Assert: cleared, so there is no database left for a reader to find
+            Assert.Contains(
+                "only supports loading via the PSAppDeployToolkit PowerShell module",
+                Assert.Throws<InvalidOperationException>(static () => ModuleDatabase.IsInitialized()).Message,
+                StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Builds a session against the seated database.
         /// </summary>
         /// <param name="appName">The application name, which is what tells two sessions apart in a log.</param>
