@@ -69,6 +69,15 @@ Describe 'Set-ADTActiveSetup' {
     }
 
     Context 'Purging a registration' {
+        BeforeAll {
+            # The caller's own profile alone, whose hive is loaded by definition. Any other user's would be
+            # mounted from their NTUSER.DAT, which is refused unelevated and must not happen elevated.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTUserProfiles {
+                $sid = Get-ADTCallerSid
+                return [PSADT.AccountManagement.UserProfileInfo]::new($sid.Translate([System.Security.Principal.NTAccount]), $sid, [System.IO.DirectoryInfo]::new($env:USERPROFILE))
+            }
+        }
+
         It 'Removes the machine registration' {
             Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute
             Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey
@@ -95,9 +104,21 @@ Describe 'Set-ADTActiveSetup' {
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
         }
 
+        It 'Removes the registration from each user''s hive' {
+            # Where Windows records the version it last ran the stub at for that user. The caller's own hive is
+            # addressed through HKEY_CURRENT_USER rather than HKEY_USERS.
+            $userKey = "TestRegistry:\HKEY_CURRENT_USER\Software\Microsoft\Active Setup\Installed Components\$script:Key"
+            $null = New-Item -Path $userKey -Force
+            $null = New-ItemProperty -LiteralPath $userKey -Name Version -Value '1,0,0,0'
+            Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey -ErrorAction Stop
+            Test-Path -LiteralPath $userKey | Should -BeFalse
+        }
+
         It 'Does not object when there is nothing registered' {
-            # Deployments purge a registration a previous version may never have created.
+            # Deployments purge a registration a previous version may never have created. A failure for one
+            # user is only logged, so the log is the only place it would show.
             { Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Removes nothing with -WhatIf' {
