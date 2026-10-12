@@ -170,4 +170,37 @@ Describe 'Close-ADTSession' {
             Test-ADTSessionActive | Should -BeFalse
         }
     }
+
+    Context 'A session that fails to close' {
+        BeforeAll {
+            # The failure is only logged, so the log is where it shows.
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+        }
+
+        BeforeEach {
+            # Closed underneath Close-ADTSession, so that its own call to Close() throws.
+            $null = (Open-Probe -AppName 'FailedClose').Close()
+        }
+
+        AfterEach {
+            # Taken off the stack rather than closed again, which would fail again, and forever if that
+            # failure were what left it there.
+            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Clear() }
+        }
+
+        It 'Reports it with exit code 60001' {
+            Close-ADTSession -ExitCode 0 -NoShellExit -PassThru -InformationAction SilentlyContinue -ErrorAction Stop | Should -Be 60001
+            Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -ParameterFilter { $ExitCode -eq 60001 } -Times 1 -Exactly
+        }
+
+        It 'Removes it all the same' {
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            Test-ADTSessionActive | Should -BeFalse
+        }
+
+        It 'Logs why it could not close it' {
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -like '*Failure occurred while closing ADTSession*' } -Times 1 -Exactly
+        }
+    }
 }
