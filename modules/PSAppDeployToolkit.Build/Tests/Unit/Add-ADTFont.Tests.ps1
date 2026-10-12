@@ -133,6 +133,11 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
     }
 
     Context 'Single File Installation' {
+        BeforeEach {
+            # Set before every test, so that the clean-up below can read it after one that installs nothing.
+            $script:InstalledFontFile = $null
+        }
+
         AfterEach {
             # Clean up any installed test fonts
             if ($script:InstalledFontFile)
@@ -475,6 +480,11 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
     }
 
     Context 'Font Registration' {
+        BeforeEach {
+            # Set before every test, so that the clean-up below can read it after one that installs nothing.
+            $script:InstalledFontFile = $null
+        }
+
         AfterEach {
             if ($script:InstalledFontFile)
             {
