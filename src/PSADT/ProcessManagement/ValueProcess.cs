@@ -35,8 +35,9 @@ namespace PSADT.ProcessManagement
     /// process identifier back out as soon as the process holding it has gone, so acting on one later is acting on
     /// whichever process holds it by then; and <see cref="Process.Kill()"/> uses a handle it already holds without
     /// asking whether that handle may do so, so a process opened without the right to end it cannot be ended. Opening
-    /// here answers both: the handle pins the identifier for as long as this is held, and it is opened with every right
-    /// its caller may have over it, unless the caller names the rights it wants.
+    /// here answers both: a handle of its own pins the identifier for as long as this is held, however the one it was
+    /// opened with is closed, and it is opened with every right its caller may have over it, unless the caller names the
+    /// rights it wants.
     /// <para>
     /// Equality is by the identifier and the creation time read when it was opened, which together are what identify
     /// a process. Both are kept, so two of these compare the same before and after either is disposed of, where every
@@ -614,7 +615,7 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Releases the handle this was opened with, as the base does when disposed of.
+        /// Releases the handle this was opened with, as the base does when disposed of, and then the one pinning its identifier.
         /// </summary>
         /// <remarks>The base is marked disposed of from the outset, so that <see cref="Process.Start()"/> refuses rather than
         /// pointing it at another process, which would otherwise make its own disposal pass itself over.</remarks>
@@ -628,6 +629,12 @@ namespace PSADT.ProcessManagement
                 ReflectionCache.DisposedField.SetValue(this, value: false);
             }
             base.Dispose(disposing);
+
+            // Released last, so that the identifier stays pinned until the handle this was opened with has gone too.
+            if (disposing)
+            {
+                IdentifierPin.Dispose();
+            }
         }
 
         /// <summary>
@@ -876,7 +883,11 @@ namespace PSADT.ProcessManagement
         {
             if (StartTimeUtc != processInfo.CreateTimeUtc)
             {
-                throw new ArgumentException($"The process with ID [{processInfo.ProcessId.ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));
+                // Not the process described, so what this holds of it is let go before refusing.
+                using (this)
+                {
+                    throw new ArgumentException($"The process with ID [{processInfo.ProcessId.ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));
+                }
             }
             ProcessInformation = processInfo;
         }
@@ -906,6 +917,12 @@ namespace PSADT.ProcessManagement
             ReflectionCache.ProcessIdField.SetValue(this, processId); ReflectionCache.HaveProcessIdField.SetValue(this, value: true);
             _ = ReflectionCache.SetProcessHandleMethod.Invoke(this, [hProcess]);
             ReflectionCache.DisposedField.SetValue(this, value: true);
+
+            // A copy without any rights, which pins the identifier however the handle above is closed.
+            using (SafeProcessHandle hCurrentProcess = NativeMethods.GetCurrentProcess())
+            {
+                _ = NativeMethods.DuplicateHandle(hCurrentProcess, hProcess, hCurrentProcess, out IdentifierPin, 0, bInheritHandle: false, 0);
+            }
 
             // Set remaining properties and fields.
 #pragma warning disable CS0618 // Kept only for ProcessDisposed.
@@ -1333,6 +1350,12 @@ namespace PSADT.ProcessManagement
         /// </summary>
         [Obsolete("Only ProcessDisposed reads this; use SafeHandle, which is this same handle until it has been closed.")]
         private readonly SafeProcessHandle ProcessSafeHandle;
+
+        /// <summary>
+        /// A second handle to the process, without any rights, which keeps its identifier from being given to another process
+        /// while this is held, however the handle this was opened with is closed.
+        /// </summary>
+        private readonly SafeFileHandle IdentifierPin;
 
         /// <summary>
         /// The rights a process is opened with by default, in the order they are asked for: every right this caller may have

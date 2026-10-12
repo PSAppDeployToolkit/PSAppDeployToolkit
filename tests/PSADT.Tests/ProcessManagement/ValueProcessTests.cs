@@ -2417,6 +2417,34 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that disposing of one lets the identifier of a process that has ended go, as nothing of it holds the
+        /// process then.
+        /// </summary>
+        /// <remarks>Shown against a control that nothing holds, whose identifier going shows that Windows would have freed
+        /// one by then.</remarks>
+        [Fact]
+        public void Dispose_ReleasesTheIdentifier()
+        {
+            // Arrange: two processes that have ended, one of them held by this alone
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using SuspendedProcess control = SuspendedProcess.Start();
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            _ = NativeMethods.TerminateProcess(control.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(control.Handle, 30_000));
+            ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+            subject.Dispose();
+            control.Dispose();
+
+            // Act
+            opened.Dispose();
+
+            // Assert: once the control's identifier has gone, this one's goes too
+            Assert.SkipUnless(SpinWait.SpinUntil(() => !CanOpen(control.Id), TimeSpan.FromSeconds(30)), "Something else held the exited control process throughout.");
+            Assert.True(SpinWait.SpinUntil(() => !CanOpen(subject.Id), TimeSpan.FromSeconds(5)), "The identifier was still held once this was disposed of.");
+        }
+
+        /// <summary>
         /// Verifies that closing and then disposing of this, twice over, raises <see cref="Component.Disposed"/> as often as
         /// it does for a <see cref="Process"/>, which differs between runtimes.
         /// </summary>
@@ -2443,6 +2471,37 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(plainRaised, openedRaised);
+        }
+
+        /// <summary>
+        /// Verifies that the identifier of a process that has ended stays its own while this is held, though the handle this
+        /// was opened with has been closed under it and nothing else holds the process.
+        /// </summary>
+        /// <remarks>Shown against a control that nothing holds, whose identifier going shows that Windows would have freed
+        /// one by then.</remarks>
+        [Fact]
+        public void SafeHandle_ClosedUnderItLeavesTheIdentifierPinned()
+        {
+            // Arrange: two processes that have ended, one of them held by this alone
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using SuspendedProcess control = SuspendedProcess.Start();
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            _ = NativeMethods.TerminateProcess(control.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(control.Handle, 30_000));
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+            subject.Dispose();
+            control.Dispose();
+
+            // Act
+            opened.SafeHandle.Dispose();
+
+            // Assert: once the control's identifier has gone, this one's stays, well past the moment an exited process
+            // lingers for, and still opens as the same process
+            Assert.SkipUnless(SpinWait.SpinUntil(() => !CanOpen(control.Id), TimeSpan.FromSeconds(30)), "Something else held the exited control process throughout.");
+            Assert.False(SpinWait.SpinUntil(() => !CanOpen(subject.Id), TimeSpan.FromSeconds(2)), "The identifier was let go while this was held.");
+            using ValueProcess reopened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            Assert.Equal(opened.StartTime, reopened.StartTime);
         }
 
         /// <summary>

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.IO;
 using PSADT.ClientServer.Server.Tests.TestHelpers;
 using PSADT.ProcessManagement;
@@ -58,9 +57,9 @@ namespace PSADT.ClientServer.Server.Tests
         public void ServerException_NamesTheClientItWasGiven()
         {
             // Arrange
-            using Process current = Process.GetCurrentProcess();
+            using ValueProcess current = ValueProcess.GetCurrentProcess();
             ProcessLaunchInfo launchInfo = new(Path.Join(Environment.SystemDirectory, "cmd.exe"), createNoWindow: true);
-            ProcessHandle client = new(launchInfo, current.SafeHandle, (uint)current.Id, launchInfo.MakeCommandLine(), static () => { });
+            ProcessHandle client = new(launchInfo, current, launchInfo.MakeCommandLine(), static () => { });
             IOException cause = new("the cause");
 
             // Act

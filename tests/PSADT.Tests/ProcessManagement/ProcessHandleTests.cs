@@ -7,6 +7,7 @@ using PSADT.Interop;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
 using Xunit;
 
@@ -24,7 +25,8 @@ namespace PSADT.Tests.ProcessManagement
     /// The subject is the command interpreter exiting immediately, in the caller's own account and with
     /// no window, so nothing is left behind. The timeout tests are the exceptions: one cancels a ping,
     /// which ends it, and the other debugs its process to hold it on its way out until the launch has
-    /// timed out, as nothing else makes a process end just before a timeout.
+    /// timed out, as nothing else makes a process end just before a timeout. The constructor's tests
+    /// hand it a command interpreter created suspended, which never runs, or no process at all.
     /// </para>
     /// </remarks>
     public sealed class ProcessHandleTests
@@ -54,6 +56,46 @@ namespace PSADT.Tests.ProcessManagement
             {
                 (await handle.Task.ConfigureAwait(true)).Dispose();
             }
+        }
+
+        /// <summary>
+        /// Verifies that a handle that fails to release its process leaves it to the launch, which ends a process it held
+        /// through what it gave and then disposes of it, so neither may have been done here.
+        /// </summary>
+        [Fact]
+        public void Constructor_LeavesTheProcessToTheLaunchWhenItFails()
+        {
+            // Arrange: a process held for the launch, and a resume that fails
+            using SuspendedProcess subject = SuspendedProcess.Start(CommandInterpreter);
+            using ValueProcess process = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter);
+            InvalidOperationException failure = new("The process could not be resumed.");
+
+            // Act
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() => new ProcessHandle(launchInfo, process, launchInfo.MakeCommandLine(), () => throw failure));
+
+            // Assert: the failure is the resume's own, the process is still held, and the launch can still end it
+            Assert.Same(failure, thrown);
+            Assert.Equal(WAIT_EVENT.WAIT_TIMEOUT, NativeMethods.WaitForSingleObject(subject.Handle, 1000));
+            process.Kill();
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+        }
+
+        /// <summary>
+        /// Verifies that a handle is refused a null process before it resumes anything, as it would otherwise release a process
+        /// it has nothing to track.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void Constructor_RefusesANullProcess()
+        {
+            // Arrange
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter);
+            bool resumed = false;
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => new ProcessHandle(launchInfo, null!, launchInfo.MakeCommandLine(), () => resumed = true));
+            Assert.False(resumed);
         }
 
         /// <summary>
@@ -185,15 +227,15 @@ namespace PSADT.Tests.ProcessManagement
             using (ExitingProcess subject = ExitingProcess.StartRunning())
             {
                 ProcessLaunchInfo launchInfo = new(ExitingProcess.ImagePath, cancellationToken: cancellation.Token);
-                SafeProcessHandle? hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE, bInheritHandle: false, subject.Id);
+                ValueProcess? process = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
                 try
                 {
-                    handle = new(launchInfo, hProcess, subject.Id, launchInfo.MakeCommandLine(), static () => { });
-                    hProcess = null;
+                    handle = new(launchInfo, process, launchInfo.MakeCommandLine(), static () => { });
+                    process = null;
                 }
                 finally
                 {
-                    hProcess?.Dispose();
+                    process?.Dispose();
                 }
 
                 // Act: it ends by itself, unseen while it is held, and the launch times out before it is let go

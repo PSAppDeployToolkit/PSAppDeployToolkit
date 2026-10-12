@@ -80,7 +80,7 @@ namespace PSADT.ProcessManagement
             // Launch the process using the CreateProcess API and return a handle to the caller.
             ReadOnlyCollection<SE_PRIVILEGE> callerPrivileges = PrivilegeManager.GetPrivileges();
             (SafeProcessHandle hProcess, SafeWaitHandle hThread, uint dwProcessId, string commandLine, bool ownsDebugObject) = CreateProcessApi.CreateProcess(launchInfo, callerPrivileges, out (ProcessReadStream StdOut, ProcessReadStream StdErr, IReadOnlyCollection<string> InterleavedBuffer)? stdOutErrHandles, out ProcessWriteStream? stdInHandle);
-            bool resumed = false;
+            ValueProcess? process = null; bool resumed = false;
             try
             {
                 // The debug flag has bypassed IFEO by now, and the process can't run while it remains a debuggee of this thread.
@@ -98,7 +98,10 @@ namespace PSADT.ProcessManagement
                         }
                     }
                 }
-                return new(launchInfo, hProcess, dwProcessId, commandLine, callerPrivileges, stdOutErrHandles, stdInHandle, () =>
+
+                // The handle owns the process once made, which nulling it out records; until then, a failure ends it and disposes of it here.
+                process = ValueProcess.GetProcessByIdAndHandle(dwProcessId, hProcess);
+                ProcessHandle handle = new(launchInfo, process, commandLine, callerPrivileges, stdOutErrHandles, stdInHandle, () =>
                 {
                     using (hThread)
                     {
@@ -106,6 +109,8 @@ namespace PSADT.ProcessManagement
                         resumed = true;
                     }
                 });
+                process = null;
+                return handle;
             }
             catch (Exception ex)
             {
@@ -122,6 +127,10 @@ namespace PSADT.ProcessManagement
                     ExceptionDispatchInfo.Capture(ex).Throw();
                     throw;
                 }
+            }
+            finally
+            {
+                process?.Dispose();
             }
         }
 
@@ -154,10 +163,12 @@ namespace PSADT.ProcessManagement
                 return null;
             }
 
-            // Finalise the process creation, ending the process if it can't be handed back.
+            // Finalise the process creation, ending the process if it can't be handed back. The handle owns it once made, which nulling it out records.
+            ValueProcess? process = null;
             try
             {
-                return new(launchInfo, hProcess, NativeMethods.GetProcessId(hProcess), launchInfo.MakeCommandLine(), () =>
+                process = ValueProcess.GetProcessByIdAndHandle(NativeMethods.GetProcessId(hProcess), hProcess);
+                ProcessHandle handle = new(launchInfo, process, launchInfo.MakeCommandLine(), () =>
                 {
                     if (suspended)
                     {
@@ -165,6 +176,8 @@ namespace PSADT.ProcessManagement
                         suspended = false;
                     }
                 });
+                process = null;
+                return handle;
             }
             catch (Exception ex)
             {
@@ -177,6 +190,10 @@ namespace PSADT.ProcessManagement
                     ExceptionDispatchInfo.Capture(ex).Throw();
                     throw;
                 }
+            }
+            finally
+            {
+                process?.Dispose();
             }
         }
 

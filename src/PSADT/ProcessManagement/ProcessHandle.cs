@@ -28,28 +28,26 @@ namespace PSADT.ProcessManagement
     public sealed class ProcessHandle
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessHandle"/> class with the specified process launch information, process handle and ID, command line, caller privileges, and optional standard stream handles and resume delegate.
+        /// Initializes a new instance of the <see cref="ProcessHandle"/> class with the specified process launch information, process, command line, caller privileges, and optional standard stream handles and resume delegate.
         /// </summary>
         /// <param name="launchInfo">The launch configuration and metadata used to start the process.</param>
-        /// <param name="hProcess">The handle to the running process.</param>
-        /// <param name="dwProcessId">The process ID of the running process.</param>
+        /// <param name="process">The launched process, which this owns once constructed. Until then, ending and disposing of it on failure is the caller's job.</param>
         /// <param name="commandLine">The full command line used to launch the process.</param>
         /// <param name="callerPrivileges">The caller's privileges as per the PrivilegeManager class.</param>
         /// <param name="stdOutErrHandles">A tuple containing the handles responsible for asynchronously reading the standard output and standard error streams of the process, along with a read-only collection containing the combined output from both streams.</param>
         /// <param name="stdInHandle">An optional handle for writing to the standard input stream of the process, if input is being provided.</param>
         /// <param name="resumeProcessDelegate">A delegate that can be invoked to resume the process if it was started in a suspended state.</param>
-        internal ProcessHandle(ProcessLaunchInfo launchInfo, SafeProcessHandle hProcess, uint dwProcessId, string commandLine, ReadOnlyCollection<SE_PRIVILEGE>? callerPrivileges, (ProcessReadStream StdOut, ProcessReadStream StdErr, IReadOnlyCollection<string> InterleavedBuffer)? stdOutErrHandles, ProcessWriteStream? stdInHandle, Action resumeProcessDelegate)
+        internal ProcessHandle(ProcessLaunchInfo launchInfo, ValueProcess process, string commandLine, ReadOnlyCollection<SE_PRIVILEGE>? callerPrivileges, (ProcessReadStream StdOut, ProcessReadStream StdErr, IReadOnlyCollection<string> InterleavedBuffer)? stdOutErrHandles, ProcessWriteStream? stdInHandle, Action resumeProcessDelegate)
         {
             // Confirm all inputs are valid and set up fields.
             ArgumentException.ThrowIfNullOrWhiteSpace(commandLine);
-            ArgumentException.ThrowIfNullOrInvalid(hProcess);
-            Process = ValueProcess.GetProcessByIdAndHandle(dwProcessId, hProcess);
-            LaunchInfo = launchInfo; CommandLine = commandLine;
+            ArgumentNullException.ThrowIfNull(process);
+            Process = process; LaunchInfo = launchInfo; CommandLine = commandLine;
 
             // Post-process the handle to ensure it is in the correct state for the requested launch configuration.
             if (launchInfo.DenyUserTermination)
             {
-                DenyProcessTermination(launchInfo, hProcess, callerPrivileges);
+                DenyProcessTermination(launchInfo, Process.SafeHandle, callerPrivileges);
             }
 
             // Create a job object and IO completion port if required by the launch configuration, then release the process into it.
@@ -58,7 +56,7 @@ namespace PSADT.ProcessManagement
             {
                 if (launchInfo.RequiresJobObject)
                 {
-                    job = CreateProcessJob(launchInfo, hProcess);
+                    job = CreateProcessJob(launchInfo, Process.SafeHandle);
                 }
                 resumeProcessDelegate?.Invoke();
             }
@@ -159,14 +157,13 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessHandle"/> class with the specified process launch information, process handle and ID, command line, and resume delegate.
+        /// Initializes a new instance of the <see cref="ProcessHandle"/> class with the specified process launch information, process, command line, and resume delegate.
         /// </summary>
         /// <param name="launchInfo">The launch configuration and metadata used to start the process.</param>
-        /// <param name="hProcess">The handle to the running process.</param>
-        /// <param name="dwProcessId">The process ID of the running process.</param>
+        /// <param name="process">The launched process, which this owns once constructed. Until then, ending and disposing of it on failure is the caller's job.</param>
         /// <param name="commandLine">The full command line used to launch the process.</param>
         /// <param name="resumeProcessDelegate">A delegate that can be invoked to resume the process if it was started in a suspended state.</param>
-        internal ProcessHandle(ProcessLaunchInfo launchInfo, SafeProcessHandle hProcess, uint dwProcessId, string commandLine, Action resumeProcessDelegate) : this(launchInfo, hProcess, dwProcessId, commandLine, callerPrivileges: null, stdOutErrHandles: null, stdInHandle: null, resumeProcessDelegate)
+        internal ProcessHandle(ProcessLaunchInfo launchInfo, ValueProcess process, string commandLine, Action resumeProcessDelegate) : this(launchInfo, process, commandLine, callerPrivileges: null, stdOutErrHandles: null, stdInHandle: null, resumeProcessDelegate)
         {
         }
 
