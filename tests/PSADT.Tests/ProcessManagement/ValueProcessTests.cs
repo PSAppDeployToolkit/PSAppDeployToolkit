@@ -60,6 +60,19 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the current process is opened with every right, as this caller has every right over it.
+        /// </summary>
+        [Fact]
+        public void GetCurrentProcess_OpensWithEveryRight()
+        {
+            // Act
+            using ValueProcess opened = ValueProcess.GetCurrentProcess();
+
+            // Assert
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
+        }
+
+        /// <summary>
         /// Verifies that opening a process by its identifier yields that process.
         /// </summary>
         [Fact]
@@ -92,13 +105,13 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process opened without naming any rights is opened to be queried and waited on, where the
-        /// process allows both.
+        /// Verifies that a process opened without naming any rights is opened with every right this caller has over it, by
+        /// either identifier.
         /// </summary>
         [Fact]
-        public void GetProcessById_OpensToQueryAndWaitUnlessAskedOtherwise()
+        public void GetProcessById_OpensWithEveryRightUnlessAskedOtherwise()
         {
-            // Arrange
+            // Arrange: this process, over which this caller has every right
             using Process current = Process.GetCurrentProcess();
 
             // Act
@@ -106,20 +119,20 @@ namespace PSADT.Tests.ProcessManagement
             using ValueProcess byUnsignedIdentifier = ValueProcess.GetProcessById((uint)current.Id);
 
             // Assert
-            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(bySignedIdentifier.SafeHandle));
-            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(byUnsignedIdentifier.SafeHandle));
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(bySignedIdentifier.SafeHandle));
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(byUnsignedIdentifier.SafeHandle));
         }
 
         /// <summary>
-        /// Verifies that a process refusing the right to wait on it is still opened, to be queried alone, where no rights
+        /// Verifies that a process refusing the right to wait on it is still opened, with only what it grants, where no rights
         /// are named, and that naming them asks for exactly those.
         /// </summary>
         [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetProcessById_FallsBackToQueryWhereWaitingIsRefused()
+        public void GetProcessById_OpensWithOnlyWhatAProcessGrants()
         {
             // Arrange: a process that lets this caller query it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
-            GrantOnlyQuery(subject.Handle);
+            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
@@ -127,6 +140,58 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
             _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
+        }
+
+        /// <summary>
+        /// Verifies that a process refusing the right to query it is refused where no rights are named, though it may be
+        /// waited on, as the query is the least that is asked for.
+        /// </summary>
+        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessById_RefusesAProcessThatRefusesTheQuery()
+        {
+            // Arrange: a process that lets this caller wait on it and nothing more
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(subject.Id));
+        }
+
+        /// <summary>
+        /// Verifies that a protected process, which refuses a request for every right where its access list grants more than
+        /// its protection allows, is opened to be queried and waited on instead where no rights are named.
+        /// </summary>
+        [Fact(Skip = WithDebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessById_OpensAProtectedProcessToQueryAndWait()
+        {
+            // Arrange: services is protected, and refuses this caller every right at once
+            uint servicesId = GetServicesProcessId();
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(servicesId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | (PROCESS_ACCESS_RIGHTS)PInvoke.MAXIMUM_ALLOWED));
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessById(servicesId);
+
+            // Assert
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
+        }
+
+        /// <summary>
+        /// Verifies that a process opened without naming any rights can be ended, where this caller may end it, without the
+        /// right to end it having been asked for.
+        /// </summary>
+        [Fact]
+        public void GetProcessById_YieldsAProcessThatCanBeEndedWithoutAsking()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+
+            // Act
+            opened.Kill();
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
         }
 
         /// <summary>
@@ -241,11 +306,12 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetProcesses_IncludesThisProcess()
         {
-            // Arrange
+            // Arrange: without the privilege, with which every process is opened with every right, an unprotected lsass's included
             using Process current = Process.GetCurrentProcess();
+            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
 
             // Act
-            using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(ValueProcess.GetProcesses());
+            using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(WindowsIdentity.RunImpersonated(token, ValueProcess.GetProcesses));
 
             // Assert
             ValueProcess host = Assert.Single(processes, process => process.Id == current.Id);
@@ -253,21 +319,22 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that every process is opened to be queried, and to be waited on where it allows that.
+        /// Verifies that every process is opened with every right this caller has over it, which is at least the right to
+        /// query it.
         /// </summary>
         [Fact]
-        public void GetProcesses_OpensEachProcessToQueryAndWaitWhereItMay()
+        public void GetProcesses_OpensEachProcessWithEveryRightItMay()
         {
-            // Arrange
-            const PROCESS_ACCESS_RIGHTS queryAndWait = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE;
+            // Arrange: without the privilege, with which every process is opened with every right, an unprotected lsass's included
             using Process current = Process.GetCurrentProcess();
+            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
 
             // Act
-            using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(ValueProcess.GetProcesses());
+            using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(WindowsIdentity.RunImpersonated(token, ValueProcess.GetProcesses));
 
-            // Assert: this process allows both, and none is opened for more
-            Assert.Equal(queryAndWait, ValueProcess.GetProcessAccessRights(Assert.Single(processes, process => process.Id == current.Id).SafeHandle));
-            Assert.All(processes, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle) is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION or queryAndWait, $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened for more than to query and wait on it."));
+            // Assert: every right over this process, and at least the query over each
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(Assert.Single(processes, process => process.Id == current.Id).SafeHandle));
+            Assert.All(processes, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle).HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened without the right to query it."));
         }
 
         /// <summary>
@@ -328,21 +395,21 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that every process found by name is opened to be queried, and to be waited on where it allows that.
+        /// Verifies that every process found by name is opened with every right this caller has over it, which is at least
+        /// the right to query it.
         /// </summary>
         [Fact]
-        public void GetProcessesByName_OpensEachProcessToQueryAndWaitWhereItMay()
+        public void GetProcessesByName_OpensEachProcessWithEveryRightItMay()
         {
             // Arrange
-            const PROCESS_ACCESS_RIGHTS queryAndWait = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE;
             using Process current = Process.GetCurrentProcess();
 
             // Act
             using DisposableList<ValueProcess> found = DisposableList<ValueProcess>.TakeOwnershipOf(ValueProcess.GetProcessesByName(current.ProcessName));
 
-            // Assert: this process allows both, and none is opened for more
-            Assert.Equal(queryAndWait, ValueProcess.GetProcessAccessRights(Assert.Single(found, process => process.Id == current.Id).SafeHandle));
-            Assert.All(found, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle) is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION or queryAndWait, $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened for more than to query and wait on it."));
+            // Assert: every right over this process, and at least the query over each
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(Assert.Single(found, process => process.Id == current.Id).SafeHandle));
+            Assert.All(found, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle).HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened without the right to query it."));
         }
 
         /// <summary>
@@ -503,13 +570,13 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that opening the process a snapshot entry describes, without naming any rights, opens it to be
-        /// queried and waited on, where the process allows both.
+        /// Verifies that opening the process a snapshot entry describes, without naming any rights, opens it with every
+        /// right this caller has over it.
         /// </summary>
         [Fact]
-        public void GetProcessBySystemProcessInformation_OpensToQueryAndWaitUnlessAskedOtherwise()
+        public void GetProcessBySystemProcessInformation_OpensWithEveryRightUnlessAskedOtherwise()
         {
-            // Arrange
+            // Arrange: a process this host started, over which it has every right
             using SuspendedProcess subject = SuspendedProcess.Start();
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
@@ -517,19 +584,19 @@ namespace PSADT.Tests.ProcessManagement
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Assert
-            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
         }
 
         /// <summary>
-        /// Verifies that the process a snapshot entry describes, refusing the right to wait on it, is still opened, to be
-        /// queried alone, where no rights are named, and that naming them asks for exactly those.
+        /// Verifies that the process a snapshot entry describes, refusing the right to wait on it, is still opened, with only
+        /// what it grants, where no rights are named, and that naming them asks for exactly those.
         /// </summary>
         [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetProcessBySystemProcessInformation_FallsBackToQueryWhereWaitingIsRefused()
+        public void GetProcessBySystemProcessInformation_OpensWithOnlyWhatAProcessGrants()
         {
             // Arrange: a process that lets this caller query it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
-            GrantOnlyQuery(subject.Handle);
+            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
             // Act
@@ -538,6 +605,43 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
             _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
+        }
+
+        /// <summary>
+        /// Verifies that the process a snapshot entry describes, refusing the right to query it, is refused where no rights
+        /// are named, though it may be waited on, as the query is the least that is asked for.
+        /// </summary>
+        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessBySystemProcessInformation_RefusesAProcessThatRefusesTheQuery()
+        {
+            // Arrange: a process that lets this caller wait on it and nothing more
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry));
+        }
+
+        /// <summary>
+        /// Verifies that the protected process a snapshot entry describes, which refuses a request for every right where its
+        /// access list grants more than its protection allows, is opened to be queried and waited on instead where no rights
+        /// are named.
+        /// </summary>
+        [Fact(Skip = WithDebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessBySystemProcessInformation_OpensAProtectedProcessToQueryAndWait()
+        {
+            // Arrange: services is protected, and refuses this caller every right at once
+            uint servicesId = GetServicesProcessId();
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == servicesId);
+            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | (PROCESS_ACCESS_RIGHTS)PInvoke.MAXIMUM_ALLOWED));
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+
+            // Assert
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
         }
 
         /// <summary>
@@ -4320,20 +4424,55 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Replaces a process's access list with one granting this caller nothing but the right to query it.
+        /// Replaces a process's access list with one granting this caller nothing but the given rights, not even those an
+        /// owner is given without asking.
         /// </summary>
         /// <param name="hProcess">A handle to the process, opened with the right to change its access list.</param>
-        private static void GrantOnlyQuery(SafeProcessHandle hProcess)
+        /// <param name="accessRights">The rights to grant.</param>
+        private static void GrantOnly(SafeProcessHandle hProcess, PROCESS_ACCESS_RIGHTS accessRights)
         {
+            // An owner may read and change the access list unless an entry for the owner's rights says otherwise.
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
             Assert.NotNull(identity.User);
-            RawAcl acl = new(GenericAcl.AclRevision, 1);
-            acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, (int)PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, identity.User, isCallback: false, opaque: null));
+            RawAcl acl = new(GenericAcl.AclRevision, 2);
+            acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, (int)accessRights, identity.User, isCallback: false, opaque: null));
+            acl.InsertAce(1, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0, new SecurityIdentifier("S-1-3-4"), isCallback: false, opaque: null));
             byte[] binaryForm = new byte[acl.BinaryLength];
             acl.GetBinaryForm(binaryForm, 0);
             using LocalFreeSafeHandle pAcl = new(Marshal.AllocHGlobal(binaryForm.Length));
             Marshal.Copy(binaryForm, 0, pAcl.DangerousGetHandle(), binaryForm.Length);
             _ = NativeMethods.SetSecurityInfo(hProcess, SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: null, psidGroup: null, pAcl, pSacl: null);
+        }
+
+        /// <summary>
+        /// Makes an impersonation token from this process's own with its privileges disabled, so that SeDebugPrivilege does not
+        /// open a process regardless of its access list.
+        /// </summary>
+        /// <returns>The token, which the caller must dispose of.</returns>
+        private static SafeAccessTokenHandle GetPrivilegeFreeImpersonationToken()
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
+            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle? token);
+            try
+            {
+                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
+                SafeAccessTokenHandle privilegeFree = token;
+                token = null;
+                return privilegeFree;
+            }
+            finally
+            {
+                token?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Finds the services process, which is protected, and which only an elevated caller can query.
+        /// </summary>
+        /// <returns>Its identifier.</returns>
+        private static uint GetServicesProcessId()
+        {
+            return SystemProcessInformation.Get().Single(static entry => entry.ProcessName.Equals("services", StringComparison.OrdinalIgnoreCase)).ProcessId;
         }
 
         /// <summary>
@@ -4415,6 +4554,11 @@ namespace PSADT.Tests.ProcessManagement
         /// The reason the tests needing an unprivileged caller are gated, spelled once.
         /// </summary>
         private const string WithoutDebugPrivilegeSkipReason = "Requires a caller without the privilege to open every process.";
+
+        /// <summary>
+        /// The reason the tests opening a protected process are gated, spelled once.
+        /// </summary>
+        private const string WithDebugPrivilegeSkipReason = "Requires an elevated caller, as only one may query a protected process.";
 
         /// <summary>
         /// The reason the tests run in 32-bit Windows PowerShell are gated, spelled once.

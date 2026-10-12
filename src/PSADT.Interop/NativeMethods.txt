@@ -195,6 +195,7 @@ LsaGetLogonSessionData
 LsaOpenPolicy
 LsaQueryInformationPolicy
 MAX_PATH
+MAXIMUM_ALLOWED
 MESSAGEBOX_RESULT
 MESSAGEBOX_STYLE
 MMDeviceEnumerator
