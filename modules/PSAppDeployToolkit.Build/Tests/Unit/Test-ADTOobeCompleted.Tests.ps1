@@ -8,17 +8,17 @@
 Describe 'Test-ADTOobeCompleted' {
     Context 'Functionality' {
         It 'Returns a boolean' {
-            Test-ADTOobeCompleted | Should -BeOfType ([System.Boolean])
+            Test-ADTOobeCompleted -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
         It 'Reports the out-of-box experience as finished on a machine in use' {
             # A machine running tests has been through setup, so anything else would mean the check is
             # reading the wrong thing. The toolkit uses this to hold deployments back during provisioning.
-            Test-ADTOobeCompleted | Should -BeTrue
+            Test-ADTOobeCompleted -ErrorAction Stop | Should -BeTrue
         }
 
         It 'Agrees with the native call it wraps' {
-            Test-ADTOobeCompleted | Should -Be ([PSADT.DeviceManagement.DeviceUtilities]::IsOOBEComplete())
+            Test-ADTOobeCompleted -ErrorAction Stop | Should -Be ([PSADT.DeviceManagement.DeviceUtilities]::IsOOBEComplete())
         }
     }
 }

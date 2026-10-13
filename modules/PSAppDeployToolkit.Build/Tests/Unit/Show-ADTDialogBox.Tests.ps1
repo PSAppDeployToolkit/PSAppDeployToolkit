@@ -17,26 +17,26 @@ Describe 'Show-ADTDialogBox' {
     # screen, is never used here.
     Context 'In a silent deployment' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'DialogBoxSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'DialogBoxSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Shows nothing' {
-            { Show-ADTDialogBox -Text 'Nothing should appear' } | Should -Not -Throw
+            { Show-ADTDialogBox -Text 'Nothing should appear' -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says why it showed nothing' {
-            Show-ADTDialogBox -Text 'Nothing should appear'
+            Show-ADTDialogBox -Text 'Nothing should appear' -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Bypassing*' }
         }
 
         It 'Returns nothing' {
             # Callers branch on which button came back, so the silent path giving them a button name would
             # have a silent deployment take whichever branch that name implied.
-            Show-ADTDialogBox -Text 'Nothing should appear' | Should -BeNullOrEmpty
+            Show-ADTDialogBox -Text 'Nothing should appear' -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 
@@ -47,11 +47,11 @@ Describe 'Show-ADTDialogBox' {
         }
 
         It 'Refuses an icon it cannot draw' {
-            { Show-ADTDialogBox -Text 'Anything' -Icon 'Confused' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTDialogBox -Text 'Anything' -Icon 'Confused' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a set of buttons it does not have' {
-            { Show-ADTDialogBox -Text 'Anything' -Buttons 'MaybeLater' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTDialogBox -Text 'Anything' -Buttons 'MaybeLater' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

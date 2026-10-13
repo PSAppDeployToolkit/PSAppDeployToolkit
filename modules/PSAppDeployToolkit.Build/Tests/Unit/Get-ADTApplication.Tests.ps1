@@ -9,7 +9,7 @@
 Describe 'Get-ADTApplication' {
     Context 'Functionality' {
         BeforeAll {
-            $script:Applications = @(Get-ADTApplication)
+            $script:Applications = @(Get-ADTApplication -ErrorAction Stop)
             $script:Sample = $script:Applications | & { process { if (![System.String]::IsNullOrWhiteSpace($_.DisplayName)) { return $_ } } } | Select-Object -First 1
         }
 
@@ -83,7 +83,7 @@ Describe 'Get-ADTApplication' {
         }
 
         It 'Rejects a match mode it does not know' {
-            { Get-ADTApplication -Name 'anything' -NameMatch 'NotAMatchMode' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Get-ADTApplication -Name 'anything' -NameMatch 'NotAMatchMode' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 

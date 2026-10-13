@@ -155,20 +155,20 @@ Describe 'Remove-ADTHashtableNullOrEmptyValues' {
 
     Context 'Functionality' {
         It 'Should remove null values' {
-            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData | Compare-ADTHashtable -Right $NoRecurse | Should -BeTrue
-            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -Recurse -Depth 1 | Compare-ADTHashtable -Right $NoRecurse | Should -BeTrue
+            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -ErrorAction Stop | Compare-ADTHashtable -Right $NoRecurse | Should -BeTrue
+            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -Recurse -Depth 1 -ErrorAction Stop | Compare-ADTHashtable -Right $NoRecurse | Should -BeTrue
         }
         It 'Should remove null values recursively' {
-            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -Recurse -Depth 5 | Compare-ADTHashtable -Right $Recurse5 | Should -BeTrue
-            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -Recurse -Depth 6 | Compare-ADTHashtable -Right $Recurse6 | Should -BeTrue
-            Remove-ADTHashtableNullOrEmptyValues -Hashtable $Empty -Recurse -Depth 6 | Compare-ADTHashtable -Right @{ } | Should -BeTrue
+            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -Recurse -Depth 5 -ErrorAction Stop | Compare-ADTHashtable -Right $Recurse5 | Should -BeTrue
+            Remove-ADTHashtableNullOrEmptyValues -Hashtable $TestData -Recurse -Depth 6 -ErrorAction Stop | Compare-ADTHashtable -Right $Recurse6 | Should -BeTrue
+            Remove-ADTHashtableNullOrEmptyValues -Hashtable $Empty -Recurse -Depth 6 -ErrorAction Stop | Compare-ADTHashtable -Right @{ } | Should -BeTrue
         }
     }
 
     Context 'Input Validation' {
         It 'Should verify that Depth is a positive UInt32' {
-            { Remove-ADTHashtableNullOrEmptyValues -Hashtable @{ } -Recurse -Depth -1 } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Remove-ADTHashtableNullOrEmptyValues'
-            { Remove-ADTHashtableNullOrEmptyValues -Hashtable @{ } -Recurse -Depth ([System.UInt32]::MaxValue + 1) } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Remove-ADTHashtableNullOrEmptyValues'
+            { Remove-ADTHashtableNullOrEmptyValues -Hashtable @{ } -Recurse -Depth -1 -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Remove-ADTHashtableNullOrEmptyValues'
+            { Remove-ADTHashtableNullOrEmptyValues -Hashtable @{ } -Recurse -Depth ([System.UInt32]::MaxValue + 1) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Remove-ADTHashtableNullOrEmptyValues'
         }
     }
 }

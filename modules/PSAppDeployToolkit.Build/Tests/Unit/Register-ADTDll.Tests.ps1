@@ -10,11 +10,11 @@ Describe 'Register-ADTDll' {
     # refused before regsvr32 is reached is covered.
     Context 'Input Validation' {
         It 'Refuses a library that is not there' {
-            { Register-ADTDll -FilePath "$TestDrive\NeverExisted.dll" } | Should -Throw -ErrorId 'InvalidFilePathParameterValue,Register-ADTDll'
+            { Register-ADTDll -FilePath "$TestDrive\NeverExisted.dll" -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidFilePathParameterValue,Register-ADTDll'
         }
 
         It 'Refuses a blank path' {
-            { Register-ADTDll -FilePath '   ' } | Should -Throw -ErrorId 'InvalidFilePathParameterValue,Register-ADTDll'
+            { Register-ADTDll -FilePath '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidFilePathParameterValue,Register-ADTDll'
         }
 
         It 'Requires a library to register' {

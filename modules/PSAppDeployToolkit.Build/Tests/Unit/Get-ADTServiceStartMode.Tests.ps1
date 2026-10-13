@@ -69,33 +69,33 @@ Describe 'Get-ADTServiceStartMode' {
             {
                 Set-ItResult -Skipped -Because "this machine has no service with a start mode of [$Mode]"
             }
-            Get-ADTServiceStartMode -Name $ServiceName | Should -Be $Mode
+            Get-ADTServiceStartMode -Name $ServiceName -ErrorAction Stop | Should -Be $Mode
         }
     }
 
     Context 'Naming the service' {
         It 'Accepts a service name' {
-            Get-ADTServiceStartMode -Name $script:AnyService.ServiceName | Should -Not -BeNullOrEmpty
+            Get-ADTServiceStartMode -Name $script:AnyService.ServiceName -ErrorAction Stop | Should -Not -BeNullOrEmpty
         }
 
         It 'Accepts a display name' {
             # The display name is handed to Get-Service, which treats it as a pattern, so it is escaped
             # rather than trusted to contain nothing that looks like one.
-            Get-ADTServiceStartMode -DisplayName ([System.Management.Automation.WildcardPattern]::Escape($script:AnyService.DisplayName)) | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName)
+            Get-ADTServiceStartMode -DisplayName ([System.Management.Automation.WildcardPattern]::Escape($script:AnyService.DisplayName)) -ErrorAction Stop | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName -ErrorAction Stop)
         }
 
         It 'Accepts a service object' {
-            Get-ADTServiceStartMode -InputObject $script:AnyService | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName)
+            Get-ADTServiceStartMode -InputObject $script:AnyService -ErrorAction Stop | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName -ErrorAction Stop)
         }
 
         It 'Accepts a service object from the pipeline' {
-            $script:AnyService | Get-ADTServiceStartMode | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName)
+            $script:AnyService | Get-ADTServiceStartMode -ErrorAction Stop | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName -ErrorAction Stop)
         }
 
         It 'Reports one mode per service when given several' {
             # Deployments pipe a filtered list of services in, so the results have to line up one for one.
             $services = Get-Service | Select-Object -First 3
-            @($services | Get-ADTServiceStartMode).Count | Should -Be 3
+            @($services | Get-ADTServiceStartMode -ErrorAction Stop).Count | Should -Be 3
         }
 
         It "Should thow when the name provided doesn't exist" {
@@ -103,8 +103,8 @@ Describe 'Get-ADTServiceStartMode' {
                 Throw = $true
                 Exception = [Microsoft.PowerShell.Commands.ServiceCommandException]
             }
-            { Get-ADTServiceStartMode -Name * } | Should @shouldParams -ErrorId 'NoServiceFoundForGivenName,Get-ADTServiceStartMode'
-            { Get-ADTServiceStartMode -DisplayName * } | Should @shouldParams -ErrorId 'NoServiceFoundForGivenDisplayName,Get-ADTServiceStartMode'
+            { Get-ADTServiceStartMode -Name * -ErrorAction Stop } | Should @shouldParams -ErrorId 'NoServiceFoundForGivenName,Get-ADTServiceStartMode'
+            { Get-ADTServiceStartMode -DisplayName * -ErrorAction Stop } | Should @shouldParams -ErrorId 'NoServiceFoundForGivenDisplayName,Get-ADTServiceStartMode'
         }
     }
 
@@ -115,9 +115,9 @@ Describe 'Get-ADTServiceStartMode' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Get-ADTServiceStartMode'
             }
-            { Get-ADTServiceStartMode -Name $null } | Should @shouldParams
-            { Get-ADTServiceStartMode -Name '' } | Should @shouldParams
-            { Get-ADTServiceStartMode -Name " `f`n`r`t`v" } | Should @shouldParams
+            { Get-ADTServiceStartMode -Name $null -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTServiceStartMode -Name '' -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTServiceStartMode -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -DisplayName is not null, empty or whitespace' {
             $shouldParams = @{
@@ -125,21 +125,21 @@ Describe 'Get-ADTServiceStartMode' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Get-ADTServiceStartMode'
             }
-            { Get-ADTServiceStartMode -DisplayName $null } | Should @shouldParams
-            { Get-ADTServiceStartMode -DisplayName '' } | Should @shouldParams
-            { Get-ADTServiceStartMode -DisplayName " `f`n`r`t`v" } | Should @shouldParams
+            { Get-ADTServiceStartMode -DisplayName $null -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTServiceStartMode -DisplayName '' -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTServiceStartMode -DisplayName " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -InputObject is not null, empty or whitespace' {
             $shouldParams = @{
                 Throw = $true
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
             }
-            { Get-ADTServiceStartMode -InputObject $null } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Get-ADTServiceStartMode'
-            { Get-ADTServiceStartMode -InputObject '' } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Get-ADTServiceStartMode'
+            { Get-ADTServiceStartMode -InputObject $null -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Get-ADTServiceStartMode'
+            { Get-ADTServiceStartMode -InputObject '' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Get-ADTServiceStartMode'
             # White space converts to a ServiceController with no ServiceName, so the parameter's own
             # ValidateScript reports it. It surfaced as a plain binding failure only while
             # New-ADTValidateScriptErrorRecord threw part way through building that error.
-            { Get-ADTServiceStartMode -InputObject " `f`n`r`t`v" } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidInputObjectParameterValue,Get-ADTServiceStartMode'
+            { Get-ADTServiceStartMode -InputObject " `f`n`r`t`v" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidInputObjectParameterValue,Get-ADTServiceStartMode'
         }
     }
 }

@@ -12,7 +12,7 @@ BeforeAll {
 Describe 'Test-ADTEspActive' {
     Context 'Functionality' {
         It 'Returns a boolean' {
-            Test-ADTEspActive | Should -BeOfType ([System.Boolean])
+            Test-ADTEspActive -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
         It 'Reports no enrolment status page when wwahost is not running' {
@@ -22,11 +22,11 @@ Describe 'Test-ADTEspActive' {
             {
                 Set-ItResult -Skipped -Because 'wwahost is running on this machine'
             }
-            Test-ADTEspActive | Should -BeFalse
+            Test-ADTEspActive -ErrorAction Stop | Should -BeFalse
         }
 
         It 'Cannot be active once the out-of-box experience has finished and no wwahost is running' {
-            if (!(Test-ADTOobeCompleted))
+            if (!(Test-ADTOobeCompleted -ErrorAction Stop))
             {
                 Set-ItResult -Skipped -Because 'the out-of-box experience has not finished on this machine'
             }
@@ -34,7 +34,7 @@ Describe 'Test-ADTEspActive' {
             {
                 Set-ItResult -Skipped -Because 'wwahost is running on this machine'
             }
-            Test-ADTEspActive | Should -BeFalse
+            Test-ADTEspActive -ErrorAction Stop | Should -BeFalse
         }
     }
 

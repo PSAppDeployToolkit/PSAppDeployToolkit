@@ -17,7 +17,7 @@ Describe 'New-ADTTemplate' {
             $Params.Destination = $TestDrive
             $Params.Force = $true
             $Params.PassThru = $true
-            $template = New-ADTTemplate @Params
+            $template = New-ADTTemplate @Params -ErrorAction Stop
             $launcherName = if ($Params.ContainsKey('LauncherName')) { $Params.LauncherName } else { 'Invoke-AppDeployToolkit' }
             $scriptPath = Join-Path -Path $template.FullName -ChildPath "$launcherName.ps1"
             $configPath = Join-Path -Path $template.FullName -ChildPath 'Config\config.psd1'
@@ -145,7 +145,7 @@ Describe 'New-ADTTemplate' {
                         Get-Date
                         Get-Location
                     }
-                })
+                }) -ErrorAction Stop
             $parseErrors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseInput([System.IO.File]::ReadAllText((Join-Path -Path $template.FullName -ChildPath 'Invoke-AppDeployToolkit.ps1')), [ref]$null, [ref]$parseErrors)
 
@@ -192,18 +192,18 @@ Describe 'New-ADTTemplate' {
 
         It 'Refuses a value it has no literal form for' {
             # Anything else would be written out as whatever ToString gives, which is rarely valid code.
-            { New-ADTTemplate -Destination "$TestDrive\Unsupported" -Force -SessionProperties @{ Unsupported = [System.Text.RegularExpressions.Regex]::new('a') } } | Should -Throw -ErrorId 'UnsupportedSessionPropertyValueType,New-ADTTemplate'
+            { New-ADTTemplate -Destination "$TestDrive\Unsupported" -Force -SessionProperties @{ Unsupported = [System.Text.RegularExpressions.Regex]::new('a') } -ErrorAction Stop } | Should -Throw -ErrorId 'UnsupportedSessionPropertyValueType,New-ADTTemplate'
         }
 
         It 'Refuses a property with no value at all' {
             # Nothing sensible could be written for it, and the generated script would not parse.
-            { New-ADTTemplate -Destination "$TestDrive\NullValue" -Force -SessionProperties @{ Nothing = $null } } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { New-ADTTemplate -Destination "$TestDrive\NullValue" -Force -SessionProperties @{ Nothing = $null } -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 
     Context 'A value carrying both a reference and a quote' {
         It 'Escapes the quote so that the generated script still parses' {
-            $template = New-ADTTemplate -Destination "$TestDrive\Quoted" -Force -PassThru -SessionProperties @{ Quoted = '$envProgramFiles\Vendor "quoted"' }
+            $template = New-ADTTemplate -Destination "$TestDrive\Quoted" -Force -PassThru -SessionProperties @{ Quoted = '$envProgramFiles\Vendor "quoted"' } -ErrorAction Stop
             $parseErrors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseInput([System.IO.File]::ReadAllText((Join-Path -Path $template.FullName -ChildPath 'Invoke-AppDeployToolkit.ps1')), [ref]$null, [ref]$parseErrors)
             $parseErrors | Should -BeNullOrEmpty
@@ -212,7 +212,7 @@ Describe 'New-ADTTemplate' {
         It 'Leaves the value able to evaluate back to what was handed in' {
             # Escaping it is only half the job: what the generated script evaluates has to come back as
             # the original text, quotes and all.
-            $template = New-ADTTemplate -Destination "$TestDrive\QuotedValue" -Force -PassThru -SessionProperties @{ Quoted = '$envProgramFiles\Vendor "quoted"' }
+            $template = New-ADTTemplate -Destination "$TestDrive\QuotedValue" -Force -PassThru -SessionProperties @{ Quoted = '$envProgramFiles\Vendor "quoted"' } -ErrorAction Stop
             $content = [System.IO.File]::ReadAllText((Join-Path -Path $template.FullName -ChildPath 'Invoke-AppDeployToolkit.ps1'))
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$null, [ref]$null)
             $literal = ($ast.Find({ param ($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true).KeyValuePairs | & {
@@ -239,13 +239,13 @@ Describe 'New-ADTTemplate' {
         It 'Refuses to write into a folder that already has something in it' {
             # Writing a template over the top of whatever is already there would mix a half-edited
             # deployment with a fresh one.
-            { New-ADTTemplate -Destination $script:Destination } | Should -Throw -ErrorId 'NonEmptySubfolderError,New-ADTTemplate'
+            { New-ADTTemplate -Destination $script:Destination -ErrorAction Stop } | Should -Throw -ErrorId 'NonEmptySubfolderError,New-ADTTemplate'
         }
 
         It 'Leaves what was already there alone when it refuses' {
             try
             {
-                New-ADTTemplate -Destination $script:Destination
+                New-ADTTemplate -Destination $script:Destination -ErrorAction Stop
             }
             catch
             {
@@ -255,7 +255,7 @@ Describe 'New-ADTTemplate' {
         }
 
         It 'Writes into it anyway when forced' {
-            { New-ADTTemplate -Destination $script:Destination -Force } | Should -Not -Throw
+            { New-ADTTemplate -Destination $script:Destination -Force -ErrorAction Stop } | Should -Not -Throw
         }
     }
     Context 'Default template without customization' {
@@ -357,7 +357,7 @@ Describe 'New-ADTTemplate' {
 
     Context 'Config error handling' {
         It 'Throws ConfigKeyTypeMismatch when providing hashtable for scalar key' {
-            { New-ADTTemplate -Destination $TestDrive -Force -Config @{ MSI = @{ InstallParams = @{ Nested = 'bad' } } } } | Should -Throw -ErrorId 'ConfigKeyTypeMismatch*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Config @{ MSI = @{ InstallParams = @{ Nested = 'bad' } } } -ErrorAction Stop } | Should -Throw -ErrorId 'ConfigKeyTypeMismatch*'
         }
 
         It 'Throws ConfigKeyDuplicate when a key is specified more than once with differing case' {
@@ -740,7 +740,7 @@ Describe 'New-ADTTemplate' {
         ) {
             $params = @{ Destination = $TestDrive; Force = $true; ExcludeContent = $Parameter }
             $params[$Parameter] = $Value
-            { New-ADTTemplate @params } | Should -Throw -ErrorId 'InvalidParameter*'
+            { New-ADTTemplate @params -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidParameter*'
         }
 
         It 'Rejects invalid filename characters in -<Parameter>' -ForEach @(
@@ -749,14 +749,14 @@ Describe 'New-ADTTemplate' {
         ) {
             $params = @{ Destination = $TestDrive; Force = $true }
             $params[$Parameter] = $Value
-            { New-ADTTemplate @params } | Should -Throw -ErrorId $ErrorId
+            { New-ADTTemplate @params -ErrorAction Stop } | Should -Throw -ErrorId $ErrorId
         }
 
         It 'Rejects relative directory aliases for Name' -ForEach @(
             @{ Value = '.' }
             @{ Value = '..' }
         ) {
-            { New-ADTTemplate -Destination $TestDrive -Name $Value -Force } | Should -Throw -ErrorId 'InvalidNameParameterValue*'
+            { New-ADTTemplate -Destination $TestDrive -Name $Value -Force -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidNameParameterValue*'
         }
 
         It 'Rejects a file extension in LauncherName' -ForEach @(
@@ -764,7 +764,7 @@ Describe 'New-ADTTemplate' {
             @{ Value = 'Deploy.ps1' }
             @{ Value = 'Deploy.pdb' }
         ) {
-            { New-ADTTemplate -Destination $TestDrive -LauncherName $Value -Force } | Should -Throw -ErrorId 'InvalidLauncherNameParameterValue*'
+            { New-ADTTemplate -Destination $TestDrive -LauncherName $Value -Force -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidLauncherNameParameterValue*'
         }
     }
 
@@ -800,11 +800,11 @@ Describe 'New-ADTTemplate' {
 
     Context 'Version 3 parameter validation' {
         It 'Throws when SessionProperties is used with -Version 3' {
-            { New-ADTTemplate -Destination $TestDrive -Version 3 -Force -SessionProperties @{ AppName = 'Test' } } | Should -Throw -ErrorId 'InvalidParameter*'
+            { New-ADTTemplate -Destination $TestDrive -Version 3 -Force -SessionProperties @{ AppName = 'Test' } -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidParameter*'
         }
 
         It 'Throws when a deployment script param is used with -Version 3' {
-            { New-ADTTemplate -Destination $TestDrive -Version 3 -Force -InstallScriptBlock { test } } | Should -Throw -ErrorId 'InvalidParameter*'
+            { New-ADTTemplate -Destination $TestDrive -Version 3 -Force -InstallScriptBlock { test } -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidParameter*'
         }
     }
 }

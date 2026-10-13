@@ -19,14 +19,14 @@ MyOtherKey=MyOtherValue
 
     Context 'Functionality' {
         It 'Should handle removing a non-existent section without changing the file' {
-            { Remove-ADTIniSection -FilePath $IniPath -Section 'SectionThatDoesNotExist' } | Should -Not -Throw
+            { Remove-ADTIniSection -FilePath $IniPath -Section 'SectionThatDoesNotExist' -ErrorAction Stop } | Should -Not -Throw
             $IniPath | Should -FileContentMatch '\[MySection\]'
             $IniPath | Should -FileContentMatch 'MyKey=MyValue'
             $IniPath | Should -FileContentMatch '\[MyOtherSection\]'
             $IniPath | Should -FileContentMatch 'MyOtherKey=MyOtherValue'
         }
         It 'Should remove an entire section, leaving other sections intact' {
-            Remove-ADTIniSection -FilePath $IniPath -Section 'MySection'
+            Remove-ADTIniSection -FilePath $IniPath -Section 'MySection' -ErrorAction Stop
             $IniPath | Should -Not -FileContentMatch '\[MySection\]'
             $IniPath | Should -Not -FileContentMatch 'MyKey=MyValue'
             $IniPath | Should -FileContentMatchMultiline '\[MyOtherSection\]\r\nMyOtherKey=MyOtherValue\r\n'
@@ -40,12 +40,12 @@ MyOtherKey=MyOtherValue
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Remove-ADTIniSection'
             }
-            { Remove-ADTIniSection -FilePath $null -Section 'Anything' } | Should @shouldParams
-            { Remove-ADTIniSection -FilePath '' -Section 'Anything' } | Should @shouldParams
-            { Remove-ADTIniSection -FilePath " `f`n`r`t`v" -Section 'Anything' } | Should @shouldParams
+            { Remove-ADTIniSection -FilePath $null -Section 'Anything' -ErrorAction Stop } | Should @shouldParams
+            { Remove-ADTIniSection -FilePath '' -Section 'Anything' -ErrorAction Stop } | Should @shouldParams
+            { Remove-ADTIniSection -FilePath " `f`n`r`t`v" -Section 'Anything' -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that FilePath exists' {
-            { Remove-ADTIniSection -FilePath "$TestDrive\DoesNotExist.ini" -Section 'Anything' } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Remove-ADTIniSection'
+            { Remove-ADTIniSection -FilePath "$TestDrive\DoesNotExist.ini" -Section 'Anything' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Remove-ADTIniSection'
         }
         It 'Should verify that Section is not null, empty or whitespace' {
             $shouldParams = @{
@@ -53,9 +53,9 @@ MyOtherKey=MyOtherValue
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Remove-ADTIniSection'
             }
-            { Remove-ADTIniSection -FilePath $IniPath -Section $null } | Should @shouldParams
-            { Remove-ADTIniSection -FilePath $IniPath -Section '' } | Should @shouldParams
-            { Remove-ADTIniSection -FilePath $IniPath -Section " `f`n`r`t`v" } | Should @shouldParams
+            { Remove-ADTIniSection -FilePath $IniPath -Section $null -ErrorAction Stop } | Should @shouldParams
+            { Remove-ADTIniSection -FilePath $IniPath -Section '' -ErrorAction Stop } | Should @shouldParams
+            { Remove-ADTIniSection -FilePath $IniPath -Section " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
     }
 }

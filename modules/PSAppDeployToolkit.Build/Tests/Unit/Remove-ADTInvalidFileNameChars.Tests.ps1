@@ -25,39 +25,39 @@ Describe 'Remove-ADTInvalidFileNameChars' {
         It 'Removes the character at <CodePoint>' -ForEach $script:InvalidCharacters {
             # Embedded between two letters: a character that is white space on its own would be rejected by
             # the parameter's validator before the function ever saw it.
-            Remove-ADTInvalidFileNameChars -Name "a$([System.Char]$Value)b" | Should -BeExactly 'ab'
+            Remove-ADTInvalidFileNameChars -Name "a$([System.Char]$Value)b" -ErrorAction Stop | Should -BeExactly 'ab'
         }
 
         It 'Leaves a name that is already valid alone' {
-            Remove-ADTInvalidFileNameChars -Name 'Already Valid Name.txt' | Should -BeExactly 'Already Valid Name.txt'
+            Remove-ADTInvalidFileNameChars -Name 'Already Valid Name.txt' -ErrorAction Stop | Should -BeExactly 'Already Valid Name.txt'
         }
 
         It 'Trims surrounding white space' {
-            Remove-ADTInvalidFileNameChars -Name '  padded  ' | Should -BeExactly 'padded'
+            Remove-ADTInvalidFileNameChars -Name '  padded  ' -ErrorAction Stop | Should -BeExactly 'padded'
         }
 
         It 'Returns an empty string when nothing survives' {
             # Documented in the function's notes, and worth pinning: callers have to handle an empty result.
             $allInvalid = [System.String]::Join([System.String]::Empty, [System.IO.Path]::GetInvalidFileNameChars())
-            Remove-ADTInvalidFileNameChars -Name $allInvalid | Should -BeExactly ([System.String]::Empty)
+            Remove-ADTInvalidFileNameChars -Name $allInvalid -ErrorAction Stop | Should -BeExactly ([System.String]::Empty)
         }
 
         It 'Returns a string' {
-            Remove-ADTInvalidFileNameChars -Name 'name' | Should -BeOfType ([System.String])
+            Remove-ADTInvalidFileNameChars -Name 'name' -ErrorAction Stop | Should -BeOfType ([System.String])
         }
 
         It 'Accepts pipeline input by value' {
-            'a<b', 'c>d' | Remove-ADTInvalidFileNameChars | Should -Be @('ab', 'cd')
+            'a<b', 'c>d' | Remove-ADTInvalidFileNameChars -ErrorAction Stop | Should -Be @('ab', 'cd')
         }
 
         It 'Accepts pipeline input by property name' {
-            [PSCustomObject]@{ Name = 'a|b' } | Remove-ADTInvalidFileNameChars | Should -BeExactly 'ab'
+            [PSCustomObject]@{ Name = 'a|b' } | Remove-ADTInvalidFileNameChars -ErrorAction Stop | Should -BeExactly 'ab'
         }
 
         It 'Strips directory separators, so it cannot be used on a whole path' {
             # Called out in the function's notes. Both separators and the drive colon are invalid file name
             # characters, so a path passed here silently comes back as something else entirely.
-            Remove-ADTInvalidFileNameChars -Name 'C:\Windows\Temp' | Should -BeExactly 'CWindowsTemp'
+            Remove-ADTInvalidFileNameChars -Name 'C:\Windows\Temp' -ErrorAction Stop | Should -BeExactly 'CWindowsTemp'
         }
     }
 }

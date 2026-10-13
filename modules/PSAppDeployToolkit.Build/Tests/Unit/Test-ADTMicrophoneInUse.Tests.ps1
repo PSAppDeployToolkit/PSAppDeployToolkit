@@ -8,11 +8,11 @@
 Describe 'Test-ADTMicrophoneInUse' {
     Context 'Functionality' {
         It 'Returns a boolean' {
-            Test-ADTMicrophoneInUse | Should -BeOfType ([System.Boolean])
+            Test-ADTMicrophoneInUse -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
         It 'Agrees with the native call it wraps' {
-            Test-ADTMicrophoneInUse | Should -Be ([PSADT.DeviceManagement.DeviceUtilities]::IsMicrophoneInUse())
+            Test-ADTMicrophoneInUse -ErrorAction Stop | Should -Be ([PSADT.DeviceManagement.DeviceUtilities]::IsMicrophoneInUse())
         }
 
         It 'Answers without needing a logged-on user' {

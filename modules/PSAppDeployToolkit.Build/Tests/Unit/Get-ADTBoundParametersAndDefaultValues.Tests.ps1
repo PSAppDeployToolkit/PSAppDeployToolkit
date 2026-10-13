@@ -45,7 +45,7 @@ Describe 'Get-ADTBoundParametersAndDefaultValues' {
                         [System.String]$NoDefault
                     )
 
-                    return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation @script:ProbeOptions
+                    return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation @script:ProbeOptions -ErrorAction Stop
                 }
                 return Get-Probed @Probe
             }
@@ -110,7 +110,7 @@ Describe 'Get-ADTBoundParametersAndDefaultValues' {
                 (
                 )
 
-                return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation
+                return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -ErrorAction Stop
             }
             { Get-NoParameters -ErrorAction Stop } | Should -Throw -ErrorId 'InvocationParametersNotFound,Get-ADTBoundParametersAndDefaultValues'
         }

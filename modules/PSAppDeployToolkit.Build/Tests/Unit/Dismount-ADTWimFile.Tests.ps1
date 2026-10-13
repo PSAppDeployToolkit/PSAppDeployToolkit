@@ -17,15 +17,15 @@ Describe 'Dismount-ADTWimFile' {
     # confined to a test. Only paths and images that are not mounted are asked about here.
     Context 'When nothing is mounted there' -Skip:(!$script:IsElevated) {
         It 'Does not object to a path with no image on it' {
-            { Dismount-ADTWimFile -Path "$TestDrive\NotAMountPoint" } | Should -Not -Throw
+            { Dismount-ADTWimFile -Path "$TestDrive\NotAMountPoint" -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Does not object to an image that is not mounted' {
-            { Dismount-ADTWimFile -ImagePath "$TestDrive\NotAnImage.wim" } | Should -Not -Throw
+            { Dismount-ADTWimFile -ImagePath "$TestDrive\NotAnImage.wim" -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Returns nothing' {
-            Dismount-ADTWimFile -Path "$TestDrive\NotAMountPoint" | Should -BeNullOrEmpty
+            Dismount-ADTWimFile -Path "$TestDrive\NotAMountPoint" -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 
@@ -36,7 +36,7 @@ Describe 'Dismount-ADTWimFile' {
 
         It 'Refuses a path and an image together' {
             # They are the two ways of naming the same mount, and one of them has to win.
-            { Dismount-ADTWimFile -Path "$TestDrive\A" -ImagePath "$TestDrive\B.wim" } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Dismount-ADTWimFile -Path "$TestDrive\A" -ImagePath "$TestDrive\B.wim" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

@@ -11,7 +11,7 @@ Describe 'Get-ADTLoggedOnUser' {
         BeforeAll {
             # Typed rather than wrapped, so that Count is the array's own and not an ETS member that
             # StrictMode withholds from a lone session.
-            [PSADT.TerminalServices.SessionInfo[]]$script:Sessions = Get-ADTLoggedOnUser
+            [PSADT.TerminalServices.SessionInfo[]]$script:Sessions = Get-ADTLoggedOnUser -ErrorAction Stop
         }
 
         It 'Returns session information' {

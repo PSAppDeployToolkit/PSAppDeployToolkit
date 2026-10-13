@@ -10,13 +10,13 @@ Describe 'Remove-ADTFile' {
         It 'Deletes the file it is given' {
             $file = "$TestDrive\single.txt"
             Set-Content -LiteralPath $file -Value 'content'
-            Remove-ADTFile -LiteralPath $file
+            Remove-ADTFile -LiteralPath $file -ErrorAction Stop
             Test-Path -LiteralPath $file | Should -BeFalse
         }
 
         It 'Deletes every file it is given' {
             $files = 1..3 | ForEach-Object { $p = "$TestDrive\many$_.txt"; Set-Content -LiteralPath $p -Value 'content'; $p }
-            Remove-ADTFile -LiteralPath $files
+            Remove-ADTFile -LiteralPath $files -ErrorAction Stop
             $files | ForEach-Object { Test-Path -LiteralPath $_ | Should -BeFalse }
         }
 
@@ -25,14 +25,14 @@ Describe 'Remove-ADTFile' {
             $null = New-Item -Path "$TestDrive\Wild" -ItemType Directory -Force
             1..3 | ForEach-Object { Set-Content -LiteralPath "$TestDrive\Wild\file$_.tmp" -Value 'content' }
             Set-Content -LiteralPath "$TestDrive\Wild\keep.txt" -Value 'content'
-            Remove-ADTFile -Path "$TestDrive\Wild\*.tmp"
+            Remove-ADTFile -Path "$TestDrive\Wild\*.tmp" -ErrorAction Stop
             @(Get-ChildItem -LiteralPath "$TestDrive\Wild" -File).Name | Should -Be 'keep.txt'
         }
 
         It 'Takes a file from the pipeline' {
             $file = "$TestDrive\piped.txt"
             Set-Content -LiteralPath $file -Value 'content'
-            Get-Item -LiteralPath $file | Remove-ADTFile
+            Get-Item -LiteralPath $file | Remove-ADTFile -ErrorAction Stop
             Test-Path -LiteralPath $file | Should -BeFalse
         }
     }
@@ -50,7 +50,7 @@ Describe 'Remove-ADTFile' {
         It 'Says why it skipped the folder' {
             $folder = "$TestDrive\Explained"
             $null = New-Item -Path $folder -ItemType Directory -Force
-            Remove-ADTFile -LiteralPath $folder
+            Remove-ADTFile -LiteralPath $folder -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Recurse switch was not specified*' }
         }
 
@@ -58,7 +58,7 @@ Describe 'Remove-ADTFile' {
             $folder = "$TestDrive\Recursed"
             $null = New-Item -Path "$folder\Nested" -ItemType Directory -Force
             Set-Content -LiteralPath "$folder\Nested\inside.txt" -Value 'content'
-            Remove-ADTFile -LiteralPath $folder -Recurse
+            Remove-ADTFile -LiteralPath $folder -Recurse -ErrorAction Stop
             Test-Path -LiteralPath $folder | Should -BeFalse
         }
     }
@@ -67,12 +67,12 @@ Describe 'Remove-ADTFile' {
         It 'Warns rather than failing when a path does not exist' {
             # This runs in the cleanup half of a deployment, where a file already being gone is the
             # outcome that was wanted anyway.
-            { Remove-ADTFile -LiteralPath "$TestDrive\never-existed.txt" } | Should -Not -Throw
+            { Remove-ADTFile -LiteralPath "$TestDrive\never-existed.txt" -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*does not exist*' }
         }
 
         It 'Warns when the drive does not exist' {
-            { Remove-ADTFile -LiteralPath 'NoSuchADTDrive:\somewhere\file.txt' } | Should -Not -Throw
+            { Remove-ADTFile -LiteralPath 'NoSuchADTDrive:\somewhere\file.txt' -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*drive does not exist*' }
         }
 
@@ -81,7 +81,7 @@ Describe 'Remove-ADTFile' {
             Set-Content -LiteralPath $file -Value 'content'
             $item = Get-Item -LiteralPath $file
             Remove-Item -LiteralPath $file -Force
-            { $item | Remove-ADTFile } | Should -Not -Throw
+            { $item | Remove-ADTFile -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*does not exist*' }
         }
     }
@@ -97,16 +97,16 @@ Describe 'Remove-ADTFile' {
 
     Context 'Input Validation' {
         It 'Refuses the same path twice' {
-            { Remove-ADTFile -LiteralPath "$TestDrive\a.txt", "$TestDrive\a.txt" } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTFile'
+            { Remove-ADTFile -LiteralPath "$TestDrive\a.txt", "$TestDrive\a.txt" -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTFile'
         }
 
         It 'Refuses a blank path' {
-            { Remove-ADTFile -LiteralPath '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTFile'
+            { Remove-ADTFile -LiteralPath '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTFile'
         }
 
         It 'Refuses a wildcard path and a literal one together' {
             # They are separate parameter sets, since one resolves wildcards and the other must not.
-            { Remove-ADTFile -Path "$TestDrive\a.txt" -LiteralPath "$TestDrive\b.txt" } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Remove-ADTFile -Path "$TestDrive\a.txt" -LiteralPath "$TestDrive\b.txt" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

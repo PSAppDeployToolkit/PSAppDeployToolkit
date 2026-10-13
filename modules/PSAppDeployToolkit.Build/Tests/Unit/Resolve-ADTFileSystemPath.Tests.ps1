@@ -11,7 +11,7 @@
         )
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ S = $Splat } {
-            Resolve-ADTFileSystemPath @S
+            Resolve-ADTFileSystemPath @S -ErrorAction Stop
         }
     }
 }
@@ -106,11 +106,11 @@ Describe 'Resolve-ADTFileSystemPath' {
             $null = New-Item -Path "$script:Deploy\Files" -ItemType Directory -Force
             $null = New-Item -Path "$script:Deploy\SupportFiles" -ItemType Directory -Force
             Set-Content -LiteralPath "$script:Deploy\SupportFiles\Helper.exe" -Value 'content'
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ResolvePaths' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ResolvePaths' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             Import-ADTModuleUnderTest -Force
         }
 

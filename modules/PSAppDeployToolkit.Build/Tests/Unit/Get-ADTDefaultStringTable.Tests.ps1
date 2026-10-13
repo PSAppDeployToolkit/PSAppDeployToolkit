@@ -12,7 +12,7 @@ Describe 'Get-ADTDefaultStringTable' {
     Context 'Without an initialized module' {
         It 'Returns a section for each dialog the toolkit can show' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $strings = Get-ADTDefaultStringTable
+                $strings = Get-ADTDefaultStringTable -ErrorAction Stop
                 $strings | Should -BeOfType ([System.Collections.Hashtable])
                 $strings.Keys | Should -Contain 'BalloonTip'
                 $strings.Keys | Should -Contain 'CloseAppsPrompt'
@@ -25,7 +25,7 @@ Describe 'Get-ADTDefaultStringTable' {
         It 'Leaves the module uninitialized' {
             # The dialogs reach for this precisely so they can render without seating the module first.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $null = Get-ADTDefaultStringTable
+                $null = Get-ADTDefaultStringTable -ErrorAction Stop
                 Test-ADTModuleInitialized | Should -BeFalse
             }
         }
@@ -34,7 +34,7 @@ Describe 'Get-ADTDefaultStringTable' {
             # The subtitles are authored as {Toolkit\CompanyName}, and a dialog showing that verbatim
             # would be worse than showing nothing.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $subtitle = (Get-ADTDefaultStringTable).InstallationPrompt.Subtitle.Install
+                $subtitle = (Get-ADTDefaultStringTable -ErrorAction Stop).InstallationPrompt.Subtitle.Install
                 $subtitle | Should -Not -Match '\{Toolkit'
                 $subtitle | Should -BeLike "$((Get-ADTDefaultConfig).Toolkit.CompanyName)*"
             }
@@ -44,7 +44,7 @@ Describe 'Get-ADTDefaultStringTable' {
             # DiskSpaceText is handed to [System.String]::Format at the call site, so {0} and friends
             # have to survive the config substitution.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable).DiskSpaceText.Message.Install | Should -Match '\{0\}'
+                (Get-ADTDefaultStringTable -ErrorAction Stop).DiskSpaceText.Message.Install | Should -Match '\{0\}'
             }
         }
     }
@@ -52,19 +52,19 @@ Describe 'Get-ADTDefaultStringTable' {
     Context 'Cultures' {
         It 'Returns the requested language' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('de-DE'))).BalloonTip.Start.Install | Should -BeExactly 'Installation wurde gestartet.'
+                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('de-DE')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly 'Installation wurde gestartet.'
             }
         }
 
         It 'Falls back to a parent culture for a regional variant it does not carry' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-NZ'))).BalloonTip.Start.Install | Should -BeExactly (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-US'))).BalloonTip.Start.Install
+                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-US')) -ErrorAction Stop).BalloonTip.Start.Install
             }
         }
 
         It 'Falls back to English for a language it does not ship' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ'))).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
+                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
             }
         }
 
@@ -73,7 +73,7 @@ Describe 'Get-ADTDefaultStringTable' {
             # that, the logged-on user's locale rather than the calling process's.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Get-ADTStringLanguage { [System.Globalization.CultureInfo]::new('de-DE') }
-                (Get-ADTDefaultStringTable).BalloonTip.Start.Install | Should -BeExactly 'Installation wurde gestartet.'
+                (Get-ADTDefaultStringTable -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly 'Installation wurde gestartet.'
                 Should -Invoke Get-ADTStringLanguage -Times 1 -Exactly
             }
         }
@@ -86,7 +86,7 @@ Describe 'Get-ADTDefaultStringTable' {
 
                 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'TestSubject', Justification = "Referenced from the string under expansion, which PSScriptAnalyzer has no visibility of.")]
                 $TestSubject = 'world'
-                (Get-ADTDefaultStringTable -SessionState $ExecutionContext.SessionState).Greeting | Should -BeExactly 'Hello world'
+                (Get-ADTDefaultStringTable -SessionState $ExecutionContext.SessionState -ErrorAction Stop).Greeting | Should -BeExactly 'Hello world'
             }
         }
 
@@ -95,7 +95,7 @@ Describe 'Get-ADTDefaultStringTable' {
             # put rather than being flattened to an empty string.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Import-ADTStringTable { @{ Greeting = 'Hello $TestSubject' } }
-                (Get-ADTDefaultStringTable).Greeting | Should -BeExactly 'Hello $TestSubject'
+                (Get-ADTDefaultStringTable -ErrorAction Stop).Greeting | Should -BeExactly 'Hello $TestSubject'
             }
         }
     }
@@ -108,7 +108,7 @@ Describe 'Get-ADTDefaultStringTable' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Parameter = $Parameter } {
                 # Splatted from a variable: a hashtable written inline is one positional argument.
                 $splat = @{ $Parameter = $null }
-                { Get-ADTDefaultStringTable @splat } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTDefaultStringTable' -ExpectedMessage "Cannot validate argument on parameter '$Parameter'.*"
+                { Get-ADTDefaultStringTable @splat -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTDefaultStringTable' -ExpectedMessage "Cannot validate argument on parameter '$Parameter'.*"
             }
         }
     }
@@ -118,9 +118,9 @@ Describe 'Get-ADTDefaultStringTable' {
             # This reads the default config, which answers only for an uninitialized module, so the default
             # table is taken first and compared with the seated one afterwards. Each resolves its own
             # language, which is part of what has to agree rather than something to arrange away.
-            $script:DefaultStrings = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTDefaultStringTable }
-            InModuleScope -ModuleName PSAppDeployToolkit { Initialize-ADTModule -InformationAction SilentlyContinue }
-            $script:SeatedStrings = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTStringTable }
+            $script:DefaultStrings = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTDefaultStringTable -ErrorAction Stop }
+            InModuleScope -ModuleName PSAppDeployToolkit { Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop }
+            $script:SeatedStrings = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTStringTable -ErrorAction Stop }
         }
 
         It 'Agrees with the initialized string table' {

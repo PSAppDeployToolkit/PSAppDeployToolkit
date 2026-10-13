@@ -72,7 +72,7 @@ Describe 'Get-ADTRegistryKey' {
 
     Context 'Functionality' {
         It 'Should return the same output as Get-ItemProperty' {
-            $left = Get-ADTRegistryKey -LiteralPath $TestRegistry
+            $left = Get-ADTRegistryKey -LiteralPath $TestRegistry -ErrorAction Stop
             $right = Get-ItemProperty -LiteralPath $TestRegistry
             Compare-ADTRegistry -Left $left -Right $right | Should -BeTrue
         }
@@ -81,8 +81,8 @@ Describe 'Get-ADTRegistryKey' {
             Get-ADTRegistryKey -LiteralPath "$TestRegistry\Empty" -ReturnEmptyKeyIfExists -ErrorAction Stop | Should -Not -BeNull
         }
         It 'Should not expand environment variables' {
-            Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'EnvironmentVariable' | Should -Be "$env:WinDir\System32\cmd.exe"
-            Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'EnvironmentVariable' -DoNotExpandEnvironmentNames | Should -Be '%WinDir%\System32\cmd.exe'
+            Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'EnvironmentVariable' -ErrorAction Stop | Should -Be "$env:WinDir\System32\cmd.exe"
+            Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'EnvironmentVariable' -DoNotExpandEnvironmentNames -ErrorAction Stop | Should -Be '%WinDir%\System32\cmd.exe'
         }
         It 'Should return $null when the property does not exist' {
             Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'DoesNotExist' -ErrorAction Stop | Should -BeNull
@@ -96,9 +96,9 @@ Describe 'Get-ADTRegistryKey' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Get-ADTRegistryKey'
             }
-            { Get-ADTRegistryKey -Path $null } | Should @shouldParams
-            { Get-ADTRegistryKey -Path '' } | Should @shouldParams
-            { Get-ADTRegistryKey -Path " `f`n`r`t`v" } | Should @shouldParams
+            { Get-ADTRegistryKey -Path $null -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTRegistryKey -Path '' -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTRegistryKey -Path " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that LiteralPath is not null, empty or whitespace' {
             $shouldParams = @{
@@ -106,9 +106,9 @@ Describe 'Get-ADTRegistryKey' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Get-ADTRegistryKey'
             }
-            { Get-ADTRegistryKey -LiteralPath $null } | Should @shouldParams
-            { Get-ADTRegistryKey -LiteralPath '' } | Should @shouldParams
-            { Get-ADTRegistryKey -LiteralPath " `f`n`r`t`v" } | Should @shouldParams
+            { Get-ADTRegistryKey -LiteralPath $null -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTRegistryKey -LiteralPath '' -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTRegistryKey -LiteralPath " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that Name is not null, empty or whitespace' {
             $shouldParams = @{
@@ -116,18 +116,18 @@ Describe 'Get-ADTRegistryKey' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Get-ADTRegistryKey'
             }
-            { Get-ADTRegistryKey -Path $TestRegistry -Name $null } | Should @shouldParams
-            { Get-ADTRegistryKey -Path $TestRegistry -Name '' } | Should @shouldParams
-            { Get-ADTRegistryKey -Path $TestRegistry -Name " `f`n`r`t`v" } | Should @shouldParams
+            { Get-ADTRegistryKey -Path $TestRegistry -Name $null -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTRegistryKey -Path $TestRegistry -Name '' -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTRegistryKey -Path $TestRegistry -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that SID is not null, empty or whitespace' {
             $shouldParams = @{
                 Throw = $true
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
             }
-            { Get-ADTRegistryKey -LiteralPath $TestRegistry -SID $null } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Get-ADTRegistryKey'
-            { Get-ADTRegistryKey -LiteralPath $TestRegistry -SID '' } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Get-ADTRegistryKey'
-            { Get-ADTRegistryKey -LiteralPath $TestRegistry -SID " `f`n`r`t`v" } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Get-ADTRegistryKey'
+            { Get-ADTRegistryKey -LiteralPath $TestRegistry -SID $null -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Get-ADTRegistryKey'
+            { Get-ADTRegistryKey -LiteralPath $TestRegistry -SID '' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Get-ADTRegistryKey'
+            { Get-ADTRegistryKey -LiteralPath $TestRegistry -SID " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Get-ADTRegistryKey'
         }
     }
 }

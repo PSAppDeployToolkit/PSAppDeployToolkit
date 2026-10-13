@@ -14,7 +14,7 @@ Describe 'Get-ADTModuleExitCode' {
     Context 'Before initialisation' {
         It 'Refuses rather than handing back nothing' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTModuleExitCode } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTModuleExitCode'
+                { Get-ADTModuleExitCode -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTModuleExitCode'
             }
         }
     }
@@ -28,16 +28,16 @@ Describe 'Get-ADTModuleExitCode' {
             # Deliberately absent rather than zero. A zero reads as a deployment that succeeded, and a
             # failure path handing one on was how an error came to be reported as success.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Get-ADTModuleExitCode | Should -BeNullOrEmpty
+                Get-ADTModuleExitCode -ErrorAction Stop | Should -BeNullOrEmpty
             }
         }
 
         It 'Reports what the last closed session exited with' {
-            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ExitCodeProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ExitCodeProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             $session.SetExitCode(1641)
-            Close-ADTSession -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Get-ADTModuleExitCode | Should -Be 1641
+                Get-ADTModuleExitCode -ErrorAction Stop | Should -Be 1641
             }
         }
     }

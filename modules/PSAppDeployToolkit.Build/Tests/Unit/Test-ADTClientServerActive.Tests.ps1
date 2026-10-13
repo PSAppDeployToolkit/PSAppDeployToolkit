@@ -43,7 +43,7 @@ Describe 'Test-ADTClientServerActive' {
             # mean the reach would have been refused.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Test-ADTClientServerActive | Should -BeFalse
-                { Get-ADTClientServerInstance } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Get-ADTClientServerInstance'
+                { Get-ADTClientServerInstance -ErrorAction Stop } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Get-ADTClientServerInstance'
             }
         }
     }

@@ -16,7 +16,7 @@ Describe 'Get-ADTModuleState' {
             # refusal would surface as a missing property somewhere unrelated rather than as a caller that
             # asked too early.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTModuleState } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTModuleState'
+                { Get-ADTModuleState -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTModuleState'
             }
         }
 
@@ -26,9 +26,9 @@ Describe 'Get-ADTModuleState' {
             # and the caller's script position on what the user finally sees - an error pointing at a line
             # inside this module tells them nothing about the line they wrote.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTConfig } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTConfig'
-                { Get-ADTEnvironmentTable } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTEnvironmentTable'
-                { Get-ADTStringTable } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTStringTable'
+                { Get-ADTConfig -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTConfig'
+                { Get-ADTEnvironmentTable -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTEnvironmentTable'
+                { Get-ADTStringTable -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTStringTable'
             }
         }
     }
@@ -40,8 +40,8 @@ Describe 'Get-ADTModuleState' {
 
         It 'Hands back the state the module is holding' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Get-ADTModuleState | Should -BeOfType ([PSAppDeployToolkit.Foundation.ModuleState])
-                Get-ADTModuleState | Should -Be $Module.State
+                Get-ADTModuleState -ErrorAction Stop | Should -BeOfType ([PSAppDeployToolkit.Foundation.ModuleState])
+                Get-ADTModuleState -ErrorAction Stop | Should -Be $Module.State
             }
         }
 
@@ -49,7 +49,7 @@ Describe 'Get-ADTModuleState' {
             # Callers mutate what they are given - the session list and the exit code both live here - so a
             # copy handed out per call would silently discard every write.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                [System.Object]::ReferenceEquals((Get-ADTModuleState), (Get-ADTModuleState)) | Should -BeTrue
+                [System.Object]::ReferenceEquals((Get-ADTModuleState -ErrorAction Stop), (Get-ADTModuleState -ErrorAction Stop)) | Should -BeTrue
             }
         }
     }

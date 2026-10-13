@@ -9,7 +9,7 @@
 Describe 'Get-ADTFreeDiskSpace' {
     Context 'Functionality' {
         It 'Returns an unsigned 64-bit integer' {
-            Get-ADTFreeDiskSpace | Should -BeOfType ([System.UInt64])
+            Get-ADTFreeDiskSpace -ErrorAction Stop | Should -BeOfType ([System.UInt64])
         }
 
         It 'Reports the free space in megabytes' {
@@ -17,8 +17,8 @@ Describe 'Get-ADTFreeDiskSpace' {
             # know it. Compared with a tolerance because the free space moves while the test runs.
             $drive = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot([System.Environment]::SystemDirectory))
             $expected = $drive.AvailableFreeSpace / 1MB
-            Get-ADTFreeDiskSpace | Should -BeGreaterThan ($expected - 512)
-            Get-ADTFreeDiskSpace | Should -BeLessThan ($expected + 512)
+            Get-ADTFreeDiskSpace -ErrorAction Stop | Should -BeGreaterThan ($expected - 512)
+            Get-ADTFreeDiskSpace -ErrorAction Stop | Should -BeLessThan ($expected + 512)
         }
 
         It 'Defaults to the drive Windows is installed on' {
@@ -35,13 +35,13 @@ Describe 'Get-ADTFreeDiskSpace' {
             @{ Case = 'a letter with a colon'; Value = 'C:' }
             @{ Case = 'a root path'; Value = 'C:\' }
         ) {
-            Get-ADTFreeDiskSpace -Drive $Value | Should -BeGreaterThan 0
+            Get-ADTFreeDiskSpace -Drive $Value -ErrorAction Stop | Should -BeGreaterThan 0
         }
 
         It 'Rejects a drive that does not exist' {
             # The parameter's ValidateScript looks at TotalSize, so a letter with no volume behind it is
             # refused rather than reported as zero free space.
-            { Get-ADTFreeDiskSpace -Drive 'Q:' } | Should -Throw -ErrorId 'InvalidDriveParameterValue,Get-ADTFreeDiskSpace'
+            { Get-ADTFreeDiskSpace -Drive 'Q:' -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidDriveParameterValue,Get-ADTFreeDiskSpace'
         }
     }
 }

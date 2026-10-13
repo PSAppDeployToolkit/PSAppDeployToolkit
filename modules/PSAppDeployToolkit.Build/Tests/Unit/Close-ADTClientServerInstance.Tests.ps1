@@ -18,24 +18,24 @@ Describe 'Close-ADTClientServerInstance' {
     # keep it there, which is left to the user interface effort.
     Context 'With no client running' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CloseClientProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CloseClientProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Reports that there is nothing to close' {
             # Callers guard on the module's own state before calling this, so being asked to close a
             # client that was never started is a caller mistake rather than something to shrug off.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Close-ADTClientServerInstance } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Close-ADTClientServerInstance'
+                { Close-ADTClientServerInstance -ErrorAction Stop } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Close-ADTClientServerInstance'
             }
         }
 
         It 'Leaves the module holding no client either way' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                try { Close-ADTClientServerInstance } catch { $null = $_ }
+                try { Close-ADTClientServerInstance -ErrorAction Stop } catch { $null = $_ }
                 Test-ADTClientServerActive | Should -BeFalse
             }
         }

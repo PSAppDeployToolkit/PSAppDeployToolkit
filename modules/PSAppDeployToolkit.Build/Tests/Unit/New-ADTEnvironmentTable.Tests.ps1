@@ -12,7 +12,7 @@ AfterAll {
 Describe 'New-ADTEnvironmentTable' {
     Context 'Functionality' {
         BeforeAll {
-            $script:Environment = InModuleScope -ModuleName PSAppDeployToolkit { New-ADTEnvironmentTable }
+            $script:Environment = InModuleScope -ModuleName PSAppDeployToolkit { New-ADTEnvironmentTable -ErrorAction Stop }
         }
 
         It 'Returns an environment table' {
@@ -31,8 +31,8 @@ Describe 'New-ADTEnvironmentTable' {
 
         It 'Agrees with the table the module is already holding' {
             # Open-ADTSession builds its own, so a second call has to describe the same machine.
-            $script:Environment.IsAdmin | Should -Be (Get-ADTEnvironmentTable).IsAdmin
-            $script:Environment.EnvComputerName | Should -BeExactly (Get-ADTEnvironmentTable).EnvComputerName
+            $script:Environment.IsAdmin | Should -Be (Get-ADTEnvironmentTable -ErrorAction Stop).IsAdmin
+            $script:Environment.EnvComputerName | Should -BeExactly (Get-ADTEnvironmentTable -ErrorAction Stop).EnvComputerName
         }
 
         It 'Presents its values as read-only' {
@@ -47,27 +47,27 @@ Describe 'New-ADTEnvironmentTable' {
             # Frontends pass their own values through so that deployment scripts can read them alongside
             # the toolkit's own.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{ TestOnlyValue = 'supplied' }).TestOnlyValue | Should -BeExactly 'supplied'
+                (New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{ TestOnlyValue = 'supplied' } -ErrorAction Stop).TestOnlyValue | Should -BeExactly 'supplied'
             }
         }
 
         It 'Leaves the built-in values in place' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{ TestOnlyValue = 'supplied' }).AppDeployToolkitName | Should -Not -BeNullOrEmpty
+                (New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{ TestOnlyValue = 'supplied' } -ErrorAction Stop).AppDeployToolkitName | Should -Not -BeNullOrEmpty
             }
         }
 
         It 'Does not leak the caller''s additions into the next table' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $null = New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{ TestOnlyValue = 'supplied' }
-                (New-ADTEnvironmentTable).PSObject.Properties.Name | Should -Not -Contain 'TestOnlyValue'
+                $null = New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{ TestOnlyValue = 'supplied' } -ErrorAction Stop
+                (New-ADTEnvironmentTable -ErrorAction Stop).PSObject.Properties.Name | Should -Not -Contain 'TestOnlyValue'
             }
         }
 
         It 'Refuses an empty dictionary' {
             # Supplying nothing is what omitting the parameter is for, so an empty one is a caller mistake.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{} } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTEnvironmentTable'
+                { New-ADTEnvironmentTable -AdditionalEnvironmentVariables @{} -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTEnvironmentTable'
             }
         }
     }

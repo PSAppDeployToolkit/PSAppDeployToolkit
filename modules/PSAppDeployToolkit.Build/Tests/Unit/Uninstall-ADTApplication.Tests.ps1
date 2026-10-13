@@ -32,7 +32,7 @@ BeforeAll {
 
     # Read from the package rather than written down, so that rebuilding it does not silently leave these
     # tests asserting against a product that no longer exists.
-    $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:Package -Table Property
+    $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:Package -Table Property -ErrorAction Stop
     $script:ProductCode = $script:Properties['ProductCode']
     $script:ProductName = $script:Properties['ProductName']
 
@@ -63,7 +63,7 @@ BeforeAll {
         # already removed the product themselves.
         if (Test-ProductInstalled)
         {
-            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue
+            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
         }
     }
 }
@@ -82,15 +82,15 @@ Describe 'Uninstall-ADTApplication' {
         It 'Runs the quiet uninstall string and the application is gone' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
-            Get-ADTApplication -Name $name -NameMatch Exact | Should -BeNullOrEmpty
+            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Hands back what the uninstall program did on request' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name }
-            $result = Uninstall-ADTApplication -Name $name -NameMatch Exact -PassThru
+            $result = Uninstall-ADTApplication -Name $name -NameMatch Exact -PassThru -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 0
         }
@@ -98,14 +98,14 @@ Describe 'Uninstall-ADTApplication' {
         It 'Leaves the application alone for -WhatIf' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -WhatIf
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -WhatIf -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
         }
 
         It 'Falls back to the uninstall string when there is no quiet one' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ UninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
@@ -114,21 +114,21 @@ Describe 'Uninstall-ADTApplication' {
             # entry surviving is what proves which of the two was taken.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = $script:NoOpCommand; UninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
         }
 
         It 'Takes the plain uninstall string on request' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = $script:NoOpCommand; UninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -ForceUninstallString
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ForceUninstallString -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
         It 'Leaves an application carrying no uninstall string alone' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains('No UninstallString found') } -Times 1 -Exactly
         }
@@ -140,7 +140,7 @@ Describe 'Uninstall-ADTApplication' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = 'sc query' }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -ParameterFilter { $FilePath.EndsWith('sc.exe', [System.StringComparison]::OrdinalIgnoreCase) } -Times 1 -Exactly
         }
 
@@ -150,14 +150,14 @@ Describe 'Uninstall-ADTApplication' {
             # which is what lets a portable install's uninstaller be found where a fixed directory would not.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name -Unqualified }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
         It 'Removes an application handed to it down the pipeline' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Get-ADTApplication -Name $name -NameMatch Exact | Uninstall-ADTApplication
+            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Uninstall-ADTApplication -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
@@ -166,7 +166,7 @@ Describe 'Uninstall-ADTApplication' {
             # away is what proves the supplied arguments were used in place of the ones on the entry.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = $script:NoOpCommand }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -ArgumentList '/c', 'reg.exe', 'delete', (Get-ADTTestApplicationKeyPath -Name $name -Native), '/f'
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ArgumentList '/c', 'reg.exe', 'delete', (Get-ADTTestApplicationKeyPath -Name $name -Native), '/f' -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
@@ -175,7 +175,7 @@ Describe 'Uninstall-ADTApplication' {
             # that it is parsed into arguments rather than handed over whole.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "$script:CmdPath /c reg.exe delete" }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -AdditionalArgumentList "`"$(Get-ADTTestApplicationKeyPath -Name $name -Native)`" /f"
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -AdditionalArgumentList "`"$(Get-ADTTestApplicationKeyPath -Name $name -Native)`" /f" -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
@@ -184,14 +184,14 @@ Describe 'Uninstall-ADTApplication' {
             # are separate paths through the same switch.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "$script:CmdPath /c reg.exe delete" }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -AdditionalArgumentList (Get-ADTTestApplicationKeyPath -Name $name -Native), '/f'
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -AdditionalArgumentList (Get-ADTTestApplicationKeyPath -Name $name -Native), '/f' -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
         It 'Supplies arguments for an uninstall string that carried none' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = $script:CmdPath }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -AdditionalArgumentList '/c', 'reg.exe', 'delete', (Get-ADTTestApplicationKeyPath -Name $name -Native), '/f'
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -AdditionalArgumentList '/c', 'reg.exe', 'delete', (Get-ADTTestApplicationKeyPath -Name $name -Native), '/f' -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
 
@@ -200,7 +200,7 @@ Describe 'Uninstall-ADTApplication' {
             # its own path. whoami reports and exits, so the entry is expected to survive its own removal.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = [System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'whoami.exe') }
-            $result = Uninstall-ADTApplication -Name $name -NameMatch Exact -PassThru
+            $result = Uninstall-ADTApplication -Name $name -NameMatch Exact -PassThru -ErrorAction Stop
             $result.ExitCode | Should -Be 0
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
         }
@@ -237,7 +237,7 @@ Describe 'Uninstall-ADTApplication' {
         It 'Leaves it alone when only Windows Installer products were asked for' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -ApplicationType MSI
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ApplicationType MSI -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
         }
 
@@ -246,7 +246,7 @@ Describe 'Uninstall-ADTApplication' {
             # name that is not a GUID leaves nothing to hand to msiexec.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ UninstallString = Get-ADTTestUninstallCommand -Name $name; WindowsInstaller = 1 }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains('No ProductCode found') } -Times 1 -Exactly
         }
@@ -266,7 +266,7 @@ Describe 'Uninstall-ADTApplication' {
             # by the search at all.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name; $Flag = 1 }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains($Expected) } -Times 1 -Exactly
         }
@@ -276,7 +276,7 @@ Describe 'Uninstall-ADTApplication' {
             # the search and then not the removal, which a caller filtering for itself would do.
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name; SystemComponent = 1 }
-            Get-ADTApplication -Name $name -NameMatch Exact -Force | Uninstall-ADTApplication
+            Get-ADTApplication -Name $name -NameMatch Exact -Force -ErrorAction Stop | Uninstall-ADTApplication -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains('flagged as [SystemComponent]') } -Times 1 -Exactly
         }
@@ -287,7 +287,7 @@ Describe 'Uninstall-ADTApplication' {
         ) {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = Get-ADTTestUninstallCommand -Name $name; $Flag = 1 }
-            Uninstall-ADTApplication -Name $name -NameMatch Exact -Force
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -Force -ErrorAction Stop
             Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
         }
     }
@@ -296,7 +296,7 @@ Describe 'Uninstall-ADTApplication' {
         BeforeEach {
             if (!(Test-ProductInstalled))
             {
-                Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
+                Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
             }
         }
 
@@ -312,28 +312,28 @@ Describe 'Uninstall-ADTApplication' {
         }
 
         It 'Removes the product it was asked for by name' {
-            Uninstall-ADTApplication -Name $script:ProductName -NameMatch Exact
+            Uninstall-ADTApplication -Name $script:ProductName -NameMatch Exact -ErrorAction Stop
             Test-ProductInstalled | Should -BeFalse
         }
 
         It 'Removes the product it was asked for by product code' {
-            Uninstall-ADTApplication -ProductCode $script:ProductCode
+            Uninstall-ADTApplication -ProductCode $script:ProductCode -ErrorAction Stop
             Test-ProductInstalled | Should -BeFalse
         }
 
         It 'Removes the product handed to it down the pipeline' {
-            Get-ADTApplication -ProductCode $script:ProductCode | Uninstall-ADTApplication
+            Get-ADTApplication -ProductCode $script:ProductCode -ErrorAction Stop | Uninstall-ADTApplication -ErrorAction Stop
             Test-ProductInstalled | Should -BeFalse
         }
 
         It 'Reports what Windows Installer did on request' {
-            $result = Uninstall-ADTApplication -ProductCode $script:ProductCode -PassThru
+            $result = Uninstall-ADTApplication -ProductCode $script:ProductCode -PassThru -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 0
         }
 
         It 'Leaves the product in place for -WhatIf' {
-            Uninstall-ADTApplication -ProductCode $script:ProductCode -WhatIf
+            Uninstall-ADTApplication -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop
             Test-ProductInstalled | Should -BeTrue
         }
     }
@@ -344,23 +344,23 @@ Describe 'Uninstall-ADTApplication' {
         }
 
         It 'Removes nothing and says nothing' {
-            Uninstall-ADTApplication -Name $script:Absent | Should -BeNullOrEmpty
+            Uninstall-ADTApplication -Name $script:Absent -ErrorAction Stop | Should -BeNullOrEmpty
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Does not object' {
             # A deployment uninstalls a previous version that may never have been there.
-            { Uninstall-ADTApplication -Name $script:Absent } | Should -Not -Throw
+            { Uninstall-ADTApplication -Name $script:Absent -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Finds nothing to remove for a product code nothing carries' {
-            { Uninstall-ADTApplication -ProductCode ([System.Guid]::NewGuid()) } | Should -Not -Throw
+            { Uninstall-ADTApplication -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Finds nothing to remove for a filter that matches nothing' {
-            { Uninstall-ADTApplication -FilterScript { $false } } | Should -Not -Throw
+            { Uninstall-ADTApplication -FilterScript { $false } -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
@@ -370,33 +370,33 @@ Describe 'Uninstall-ADTApplication' {
             @{ Mode = 'Wildcard' }
             @{ Mode = 'Regex' }
         ) {
-            { Uninstall-ADTApplication -Name $script:Absent -NameMatch $Mode } | Should -Not -Throw
+            { Uninstall-ADTApplication -Name $script:Absent -NameMatch $Mode -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
 
     Context 'Input Validation' {
         It 'Refuses a way of matching it does not know' {
-            { Uninstall-ADTApplication -Name 'Anything' -NameMatch 'Fuzzy' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Uninstall-ADTApplication -Name 'Anything' -NameMatch 'Fuzzy' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses an application type it does not know' {
-            { Uninstall-ADTApplication -Name 'Anything' -ApplicationType 'MSP' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Uninstall-ADTApplication -Name 'Anything' -ApplicationType 'MSP' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a product code that is not a GUID' {
-            { Uninstall-ADTApplication -ProductCode 'not-a-guid' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Uninstall-ADTApplication -ProductCode 'not-a-guid' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a search alongside an application it was handed' {
             # The two parameter sets are the two ways of naming what to remove, and mixing them would
             # leave it ambiguous which one won.
-            { Uninstall-ADTApplication -Name 'Anything' -InstalledApplication (New-Object -TypeName PSObject) } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Uninstall-ADTApplication -Name 'Anything' -InstalledApplication (New-Object -TypeName PSObject) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Insists on being told what to remove' {
             # Nothing named and nothing piped would otherwise mean every application on the machine.
-            { Uninstall-ADTApplication } | Should -Throw -ErrorId 'NullParameterValue,Uninstall-ADTApplication'
+            { Uninstall-ADTApplication -ErrorAction Stop } | Should -Throw -ErrorId 'NullParameterValue,Uninstall-ADTApplication'
         }
     }
 }

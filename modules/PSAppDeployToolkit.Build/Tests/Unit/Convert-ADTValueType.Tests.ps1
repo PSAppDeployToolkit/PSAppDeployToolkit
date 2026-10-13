@@ -23,7 +23,7 @@ Describe 'Convert-ADTValueType' {
         }
 
         It 'Returns a [<TypeName>] when converting to <To>' -ForEach $script:ValueTypes {
-            Convert-ADTValueType -Value 1 -To $To | Should -BeOfType ([System.Type]$TypeName)
+            Convert-ADTValueType -Value 1 -To $To -ErrorAction Stop | Should -BeOfType ([System.Type]$TypeName)
         }
 
         It 'Truncates <Value> to <Expected> when converting to <To>' -ForEach @(
@@ -45,13 +45,13 @@ Describe 'Convert-ADTValueType' {
             @{ To = 'UInt32'; Value = -1; Expected = 4294967295 }
             @{ To = 'UInt64'; Value = -1; Expected = 18446744073709551615 }
         ) {
-            Convert-ADTValueType -Value $Value -To $To | Should -Be $Expected
+            Convert-ADTValueType -Value $Value -To $To -ErrorAction Stop | Should -Be $Expected
         }
 
         It 'Casts where PowerShell would throw' {
             # The same conversion written as a cast, to show the function is doing something a cast cannot.
             { [System.SByte]256 } | Should -Throw -ErrorId 'InvalidCastIConvertible'
-            Convert-ADTValueType -Value 256 -To SByte | Should -Be 0
+            Convert-ADTValueType -Value 256 -To SByte -ErrorAction Stop | Should -Be 0
         }
 
         It 'Treats the aliased members as the same type' -ForEach @(
@@ -61,20 +61,20 @@ Describe 'Convert-ADTValueType' {
             @{ First = 'UInt'; Second = 'UInt32' }
             @{ First = 'ULong'; Second = 'UInt64' }
         ) {
-            $firstResult = Convert-ADTValueType -Value 300 -To $First
-            $secondResult = Convert-ADTValueType -Value 300 -To $Second
+            $firstResult = Convert-ADTValueType -Value 300 -To $First -ErrorAction Stop
+            $secondResult = Convert-ADTValueType -Value 300 -To $Second -ErrorAction Stop
             $firstResult.GetType() | Should -Be $secondResult.GetType()
             $firstResult | Should -Be $secondResult
         }
 
         It 'Accepts pipeline input' {
-            1, 2, 3 | Convert-ADTValueType -To Byte | Should -Be @(1, 2, 3)
+            1, 2, 3 | Convert-ADTValueType -To Byte -ErrorAction Stop | Should -Be @(1, 2, 3)
         }
     }
 
     Context 'Input Validation' {
         It 'Should reject a value type it does not know' {
-            { Convert-ADTValueType -Value 1 -To 'NotAValueType' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Convert-ADTValueType'
+            { Convert-ADTValueType -Value 1 -To 'NotAValueType' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Convert-ADTValueType'
         }
     }
 }

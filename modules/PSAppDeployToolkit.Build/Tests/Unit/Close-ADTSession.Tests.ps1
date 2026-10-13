@@ -16,7 +16,7 @@
             [System.String]$AppName = 'CloseProbe'
         )
 
-        return Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName $AppName -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+        return Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName $AppName -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
     }
 }
 
@@ -27,7 +27,7 @@ AfterAll {
 Describe 'Close-ADTSession' {
     Context 'With no session open' {
         It 'Tells the caller there is nothing to close' {
-            { Close-ADTSession -NoShellExit } | Should -Throw -ErrorId 'ADTSessionBufferEmpty,Close-ADTSession'
+            { Close-ADTSession -NoShellExit -ErrorAction Stop } | Should -Throw -ErrorId 'ADTSessionBufferEmpty,Close-ADTSession'
         }
     }
 
@@ -35,50 +35,50 @@ Describe 'Close-ADTSession' {
         AfterEach {
             while (Test-ADTSessionActive)
             {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
         }
 
         It 'Removes the session from the stack' {
             $null = Open-Probe
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
-            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions).Count } | Should -Be 0
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Count } | Should -Be 0
         }
 
         It 'Removes only the innermost session when several are nested' {
             $outer = Open-Probe -AppName 'Outer'
             $null = Open-Probe -AppName 'Inner'
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
-            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions).Count } | Should -Be 1
-            (Get-ADTSession).InstallName | Should -BeExactly $outer.InstallName
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Count } | Should -Be 1
+            (Get-ADTSession -ErrorAction Stop).InstallName | Should -BeExactly $outer.InstallName
         }
 
         It 'Moves the session into its finalisation phase' {
             $session = Open-Probe
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             $session.InstallPhase | Should -BeExactly 'Finalization'
         }
 
         It 'Returns the exit code with -PassThru' {
             $null = Open-Probe
-            Close-ADTSession -ExitCode 3010 -NoShellExit -PassThru -InformationAction SilentlyContinue | Should -Be 3010
+            Close-ADTSession -ExitCode 3010 -NoShellExit -PassThru -InformationAction SilentlyContinue -ErrorAction Stop | Should -Be 3010
         }
 
         It 'Returns nothing without -PassThru' {
             $null = Open-Probe
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue | Should -BeNullOrEmpty
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Records the exit code on the session' {
             $session = Open-Probe
-            Close-ADTSession -ExitCode 1618 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 1618 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             $session.GetExitCode() | Should -Be 1618
         }
 
         It 'Writes the outcome into the session log' {
             $null = Open-Probe -AppName 'LogClose'
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
-            $log = Get-ChildItem -LiteralPath (Get-ADTConfig).Toolkit.LogPath -Recurse -File -Filter '*LogClose*' | Select-Object -First 1
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            $log = Get-ChildItem -LiteralPath (Get-ADTConfig -ErrorAction Stop).Toolkit.LogPath -Recurse -File -Filter '*LogClose*' | Select-Object -First 1
             [System.IO.File]::ReadAllText($log.FullName) | Should -BeLike '*completed*exit code*'
         }
 
@@ -86,10 +86,10 @@ Describe 'Close-ADTSession' {
             # Exit-ADTInvocation is what ends the process, so a nested close must not reach it.
             $null = Open-Probe -AppName 'Outer'
             $null = Open-Probe -AppName 'Inner'
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -Times 0 -Exactly
 
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -Times 1 -Exactly
         }
     }
@@ -98,11 +98,11 @@ Describe 'Close-ADTSession' {
         AfterEach {
             while (Test-ADTSessionActive)
             {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
-            Clear-ADTModuleCallback -Hookpoint PreClose
-            Clear-ADTModuleCallback -Hookpoint OnFinish
-            Clear-ADTModuleCallback -Hookpoint PostClose
+            Clear-ADTModuleCallback -Hookpoint PreClose -ErrorAction Stop
+            Clear-ADTModuleCallback -Hookpoint OnFinish -ErrorAction Stop
+            Clear-ADTModuleCallback -Hookpoint PostClose -ErrorAction Stop
         }
 
         It 'Holds the OnFinish callbacks back until the last session closes' {
@@ -113,14 +113,14 @@ Describe 'Close-ADTSession' {
             {
                 $script:CallbackRan = $true
             }
-            Add-ADTModuleCallback -Hookpoint OnFinish -Callback (Get-Command Test-CloseCallback)
+            Add-ADTModuleCallback -Hookpoint OnFinish -Callback (Get-Command Test-CloseCallback) -ErrorAction Stop
 
             $null = Open-Probe -AppName 'Outer'
             $null = Open-Probe -AppName 'Inner'
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             $script:CallbackRan | Should -BeFalse
 
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             $script:CallbackRan | Should -BeTrue
         }
         It 'Invokes the <Hookpoint> callbacks' -ForEach @(
@@ -133,10 +133,10 @@ Describe 'Close-ADTSession' {
             {
                 $script:CallbackRan = $true
             }
-            Add-ADTModuleCallback -Hookpoint $Hookpoint -Callback (Get-Command Test-CloseCallback)
+            Add-ADTModuleCallback -Hookpoint $Hookpoint -Callback (Get-Command Test-CloseCallback) -ErrorAction Stop
 
             $null = Open-Probe
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             $script:CallbackRan | Should -BeTrue
         }
     }
@@ -145,11 +145,11 @@ Describe 'Close-ADTSession' {
         AfterEach {
             while (Test-ADTSessionActive)
             {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
-            Clear-ADTModuleCallback -Hookpoint PreClose
-            Clear-ADTModuleCallback -Hookpoint OnFinish
-            Clear-ADTModuleCallback -Hookpoint PostClose
+            Clear-ADTModuleCallback -Hookpoint PreClose -ErrorAction Stop
+            Clear-ADTModuleCallback -Hookpoint OnFinish -ErrorAction Stop
+            Clear-ADTModuleCallback -Hookpoint PostClose -ErrorAction Stop
         }
 
         It 'Closes the session anyway when a <Hookpoint> callback throws' -ForEach @(
@@ -163,10 +163,10 @@ Describe 'Close-ADTSession' {
             {
                 throw 'The callback failed deliberately.'
             }
-            Add-ADTModuleCallback -Hookpoint $Hookpoint -Callback (Get-Command Test-FailingCallback)
+            Add-ADTModuleCallback -Hookpoint $Hookpoint -Callback (Get-Command Test-FailingCallback) -ErrorAction Stop
 
             $null = Open-Probe
-            Close-ADTSession -ExitCode 42 -NoShellExit -PassThru -InformationAction SilentlyContinue | Should -Be 42
+            Close-ADTSession -ExitCode 42 -NoShellExit -PassThru -InformationAction SilentlyContinue -ErrorAction Stop | Should -Be 42
             Test-ADTSessionActive | Should -BeFalse
         }
     }

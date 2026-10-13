@@ -5,7 +5,7 @@
     # Dropping an elevated token back to the user's needs the caller to be that user, so a deployment
     # running as LocalSystem inside somebody else's session is refused outright rather than de-elevated.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerOwnsItsSession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
-    $script:CallerOwnsItsSession = (Get-ADTLoggedOnUser | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1 -ExpandProperty SID) -eq (Get-ADTCallerSid)
+    $script:CallerOwnsItsSession = (Get-ADTLoggedOnUser -ErrorAction Stop | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1 -ExpandProperty SID) -eq (Get-ADTCallerSid)
 }
 
 BeforeAll {
@@ -28,11 +28,11 @@ AfterAll {
 Describe 'Start-ADTProcess' {
     Context 'Running a process' {
         It 'Returns nothing unless asked' {
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow | Should -BeNullOrEmpty
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Returns a result with -PassThru' {
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 0
         }
@@ -40,68 +40,68 @@ Describe 'Start-ADTProcess' {
         It 'Records the command line it built' {
             # Deployments are diagnosed from the log long after the fact, so what was actually run has to
             # travel with the result rather than having to be reconstructed from the parameters.
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ErrorAction Stop
             $result.CommandLine | Should -BeLike '*cmd.exe*'
             $result.CommandLine | Should -BeLike '*exit 0*'
         }
 
         It 'Captures standard output' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo captured-out' -CreateNoWindow -PassThru).StdOut | Should -Contain 'captured-out'
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo captured-out' -CreateNoWindow -PassThru -ErrorAction Stop).StdOut | Should -Contain 'captured-out'
         }
 
         It 'Captures standard error' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo captured-err 1>&2' -CreateNoWindow -PassThru).StdErr | Should -Contain 'captured-err'
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo captured-err 1>&2' -CreateNoWindow -PassThru -ErrorAction Stop).StdErr | Should -Contain 'captured-err'
         }
 
         It 'Captures a last line that has no line break' {
             # Output ends this way whenever a process is stopped part-way through a line, as a timeout does.
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', '<nul set /p =no-line-break& exit 0' -CreateNoWindow -PassThru).StdOut | Should -Contain 'no-line-break'
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', '<nul set /p =no-line-break& exit 0' -CreateNoWindow -PassThru -ErrorAction Stop).StdOut | Should -Contain 'no-line-break'
         }
 
         It 'Keeps the two streams apart' {
             # An installer writing progress to stderr is common enough that conflating the two would have
             # every second deployment looking like it failed.
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo to-out & echo to-err 1>&2' -CreateNoWindow -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo to-out & echo to-err 1>&2' -CreateNoWindow -PassThru -ErrorAction Stop
             $result.StdOut | Should -Contain 'to-out'
             $result.StdOut | Should -Not -Contain 'to-err'
             $result.StdErr | Should -Contain 'to-err'
         }
 
         It 'Offers both streams together as well' {
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo to-out & echo to-err 1>&2' -CreateNoWindow -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo to-out & echo to-err 1>&2' -CreateNoWindow -PassThru -ErrorAction Stop
             $result.Interleaved | Should -Contain 'to-out'
             $result.Interleaved | Should -Contain 'to-err'
         }
 
         It 'Runs in the working directory it was given' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'cd' -CreateNoWindow -PassThru -WorkingDirectory $TestDrive).StdOut | Should -Contain "$TestDrive"
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'cd' -CreateNoWindow -PassThru -WorkingDirectory $TestDrive -ErrorAction Stop).StdOut | Should -Contain "$TestDrive"
         }
 
         It 'Expands environment variables in the file path when asked' {
             # Vendor documentation routinely gives paths as %ProgramFiles%\Thing\setup.exe.
-            (Start-ADTProcess -FilePath '%ComSpec%' -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ExpandEnvironmentVariables).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath '%ComSpec%' -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ExpandEnvironmentVariables -ErrorAction Stop).ExitCode | Should -Be 0
         }
     }
 
     Context 'Exit codes' {
         It 'Fails on an exit code it was not told about' {
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
         }
 
         It 'Reports the exit code rather than a binding failure when the arguments are secured' {
             # Securing the arguments means telling the error resolver which properties to print, and that
             # list belongs to a parameter set the silent handler is not in. A failing process is handled
             # silently, so the two together used to resolve to no parameter set at all.
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 1' -CreateNoWindow -SecureArgumentList } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 1' -CreateNoWindow -SecureArgumentList -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
         }
 
         It 'Accepts an exit code nominated as success' {
             # Installers signalling "already installed" with their own code are the norm, not the exception.
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -SuccessExitCodes 3).ExitCode | Should -Be 3
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -SuccessExitCodes 3 -ErrorAction Stop).ExitCode | Should -Be 3
         }
 
         It 'Still reports the real code when it was nominated as success' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -SuccessExitCodes 0, 3).ExitCode | Should -Be 3
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -SuccessExitCodes 0, 3 -ErrorAction Stop).ExitCode | Should -Be 3
         }
 
         It 'Hands back the result when the caller silences the failure' {
@@ -112,12 +112,12 @@ Describe 'Start-ADTProcess' {
 
     Context 'Not waiting' {
         It 'Returns a handle rather than a result' {
-            $handle = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -NoWait -PassThru
+            $handle = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -NoWait -PassThru -ErrorAction Stop
             $handle | Should -BeOfType ([PSADT.ProcessManagement.ProcessHandle])
         }
 
         It 'Carries something the caller can wait on' {
-            $handle = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -NoWait -PassThru
+            $handle = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -NoWait -PassThru -ErrorAction Stop
             $handle.Task | Should -Not -BeNullOrEmpty
             $null = $handle.Task.GetAwaiter().GetResult()
             $handle.IsCompleted | Should -BeTrue
@@ -126,7 +126,7 @@ Describe 'Start-ADTProcess' {
 
     Context 'Timing out' {
         It 'Terminates a process that takes too long' {
-            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
         }
 
         It 'Gives up rather than waiting the process out' {
@@ -141,11 +141,11 @@ Describe 'Start-ADTProcess' {
         It 'Reports a timeout rather than a cancellation when it left the process running' {
             # -NoTerminateOnTimeout is for GUI installers that are expected to outlive the wait, so the
             # distinction is what tells the caller whether anything was killed.
-            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -NoTerminateOnTimeout } | Should -Throw -ErrorId 'ProcessExecutionTimedOut,Start-ADTProcess'
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -NoTerminateOnTimeout -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExecutionTimedOut,Start-ADTProcess'
         }
 
         It 'Follows -TimeoutAction ahead of the default error action' {
-            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue } | Should -Not -Throw
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Follows -TimeoutAction ahead of an error action the caller passed' {
@@ -184,7 +184,7 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Reads a bare number as seconds' {
-            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout 1 } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout 1 -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
         }
     }
 
@@ -198,23 +198,23 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Reports a code nominated as needing a reboot' {
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3010' -CreateNoWindow -RebootExitCodes 3010
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3010' -CreateNoWindow -RebootExitCodes 3010 -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*A reboot is required*' }
         }
 
         It 'Reports a code it was told to ignore as ignored' {
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 5' -CreateNoWindow -IgnoreExitCodes 5 -WarningAction SilentlyContinue
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 5' -CreateNoWindow -IgnoreExitCodes 5 -WarningAction SilentlyContinue -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*is being ignored*' }
         }
 
         It 'Ignores every code when told to ignore all of them' {
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 7' -CreateNoWindow -IgnoreExitCodes '*' -WarningAction SilentlyContinue } | Should -Not -Throw
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 7' -CreateNoWindow -IgnoreExitCodes '*' -WarningAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says that ignoring exit codes is on its way out' {
             # Deprecated in favour of -SuccessExitCodes and -RebootExitCodes, so anyone still using it
             # needs to hear about it while it still works.
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 5' -CreateNoWindow -IgnoreExitCodes 5 -WarningAction SilentlyContinue
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 5' -CreateNoWindow -IgnoreExitCodes 5 -WarningAction SilentlyContinue -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*obsolete*' -and $Severity -eq 'Warning' }
         }
     }
@@ -223,46 +223,46 @@ Describe 'Start-ADTProcess' {
         It 'Keeps the arguments out of the execution log with -SecureArgumentList' {
             # Installers are handed credentials and licence keys on the command line, and the log is
             # written to disk and collected.
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0', 'a-secret-value' -CreateNoWindow -SecureArgumentList
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0', 'a-secret-value' -CreateNoWindow -SecureArgumentList -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Parameters Hidden*' }
         }
 
         It 'Keeps the argument values out of the log entirely with -SecureArgumentList' {
             # Not just out of the execution message: the debug dump of every bound parameter has to
             # withhold them too, since that is written on exactly the runs whose logs get collected.
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0', 'a-secret-value' -CreateNoWindow -SecureArgumentList
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0', 'a-secret-value' -CreateNoWindow -SecureArgumentList -ErrorAction Stop
             Should -Not -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*a-secret-value*' }
         }
 
         It 'Says the streams are unavailable when it was not asked for a hidden window' {
             # Redirecting the streams requires the process to be created without a window, so a caller who
             # wants a window has to be told the output will not be captured.
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -WindowStyle Hidden
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -WindowStyle Hidden -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*streams will not be available*' }
         }
 
         It 'Waits for the installer mutex when asked' {
             # Two installers at once is what the mutex exists to prevent, so a caller running one has to
             # be able to queue behind whatever else is going.
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec } | Should -Not -Throw
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Runs without capturing the streams when asked' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo nothing-captured' -CreateNoWindow -NoStreamLogging -PassThru).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo nothing-captured' -CreateNoWindow -NoStreamLogging -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Accepts a priority to run at' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PriorityClass BelowNormal -PassThru).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PriorityClass BelowNormal -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Accepts an encoding for the streams' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo encoded' -CreateNoWindow -StreamEncoding ([System.Text.Encoding]::UTF8) -PassThru).StdOut | Should -Contain 'encoded'
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'echo encoded' -CreateNoWindow -StreamEncoding ([System.Text.Encoding]::UTF8) -PassThru -ErrorAction Stop).StdOut | Should -Contain 'encoded'
         }
 
         It 'Runs with an unelevated token when asked' -Skip:(!$script:CallerOwnsItsSession) {
             # A process starting says nothing about which token it was started with, so the request that
             # was made is read back off the launch information the result carries.
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -UseUnelevatedToken -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -UseUnelevatedToken -PassThru -ErrorAction Stop
             $result.ExitCode | Should -Be 0
             $result.LaunchInfo.ElevatedTokenType | Should -Be ([PSADT.Security.ElevatedTokenType]::None)
         }
@@ -275,7 +275,7 @@ Describe 'Start-ADTProcess' {
             # Matched on the message rather than the type: the refusal is an InvalidOperationException
             # raised inside a .NET method, and PowerShell hands those to the caller wrapped in a
             # MethodInvocationException, so the type that arrives says nothing about which refusal it was.
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -UseUnelevatedToken } | Should -Throw -ExpectedMessage '*unelevated token*different user*session*'
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -UseUnelevatedToken -ErrorAction Stop } | Should -Throw -ExpectedMessage '*unelevated token*different user*session*'
         }
 
         It 'Reports the installer being busy rather than queueing forever' {
@@ -309,7 +309,7 @@ Describe 'Start-ADTProcess' {
                 {
                     Set-ItResult -Skipped -Because 'the installer mutex could not be taken to test against'
                 }
-                { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -MsiExecWaitTime ([System.TimeSpan]::FromSeconds(1)) } | Should -Throw -ErrorId 'MsiExecUnavailable,Start-ADTProcess'
+                { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -MsiExecWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop } | Should -Throw -ErrorId 'MsiExecUnavailable,Start-ADTProcess'
             }
             finally
             {
@@ -327,27 +327,27 @@ Describe 'Start-ADTProcess' {
             @{ Switch = 'WaitForChildProcesses' }
         ) {
             $splat = @{ $Switch = $true }
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru @splat).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru @splat -ErrorAction Stop).ExitCode | Should -Be 0
         }
     }
 
     Context 'Running as the active user' {
         BeforeAll {
-            $script:ActiveUser = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser }
+            $script:ActiveUser = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
         }
 
         It 'Runs the process in the user''s session' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Hands the process to the shell when asked' {
             # ShellExecute is how a document or a registered file type gets opened as the user would, and
             # it gives up the output streams in exchange.
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -UseShellExecute -PassThru).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -UseShellExecute -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Accepts a verb for the shell to use' {
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -UseShellExecute -Verb 'open' -PassThru).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -UseShellExecute -Verb 'open' -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Accepts <Switch> when choosing the token' -ForEach @(
@@ -358,7 +358,7 @@ Describe 'Start-ADTProcess' {
         ) {
             # Which token the process gets decides what it can do, and each of these picks a different one.
             $splat = @{ $Switch = $true }
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru @splat).ExitCode | Should -Be 0
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru @splat -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Asks for the <Expected> token with -<Switch>' -ForEach @(
@@ -368,14 +368,14 @@ Describe 'Start-ADTProcess' {
             # The switch above only covers that the process ran. Which of the two elevated tokens was asked
             # for is the whole of what these do, and the two differ only in whether they may fall back.
             $splat = @{ $Switch = $true }
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru @splat
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru @splat -ErrorAction Stop
             $result.LaunchInfo.ElevatedTokenType | Should -Be ([PSADT.Security.ElevatedTokenType]$Expected)
         }
 
         It 'Drops to the caller''s own token when the caller is the one signed in' -Skip:(!$script:CallerOwnsItsSession) {
             # Naming the caller as the user to run as asks for nothing out of the ordinary, so the process
             # is started with the plain token of the account already running.
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser ([PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser) -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser ([PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser) -PassThru -ErrorAction Stop
             $result.ExitCode | Should -Be 0
             $result.LaunchInfo.ElevatedTokenType | Should -Be ([PSADT.Security.ElevatedTokenType]::None)
         }
@@ -384,7 +384,7 @@ Describe 'Start-ADTProcess' {
             # The same request from LocalSystem, or from an administrator testing through runas, has no
             # caller token to drop to. Asking for one anyway is read further down as a de-elevation into
             # somebody else's session and refused outright, so nothing may be asked for here.
-            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser ([PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser) -PassThru
+            $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser ([PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser) -PassThru -ErrorAction Stop
             $result.ExitCode | Should -Be 0
             $result.LaunchInfo.ElevatedTokenType | Should -BeNullOrEmpty
         }
@@ -394,11 +394,11 @@ Describe 'Start-ADTProcess' {
         BeforeEach {
             $script:Deploy = "$TestDrive\Deploy$([System.Guid]::NewGuid().ToString('N'))"
             $null = New-Item -Path "$script:Deploy\Files" -ItemType Directory -Force
-            $script:Session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProcessSession' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue
+            $script:Session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProcessSession' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterEach {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Runs an installer from the deployment''s own Files folder' {
@@ -412,21 +412,21 @@ Describe 'Start-ADTProcess' {
         It 'Records a successful exit code against the deployment' {
             # A deployment's exit code is set from every process it runs, not only the ones that fail, so
             # that a run which succeeds throughout reports as much.
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop
             $script:Session.GetExitCode() | Should -Be 0
         }
 
         It 'Runs in the user''s session from within a deployment' {
             # Reaching the user's session from a deployment is the case that has to make the deployment's
             # own content readable to them first.
-            $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser }
-            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $user -PassThru).ExitCode | Should -Be 0
+            $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $user -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
 
         It 'Records a failing exit code against the deployment' {
             # This is how a deployment ends up reporting the installer's own code rather than a generic
             # failure, which is what the reporting on the other side keys off.
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 9' -CreateNoWindow } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 9' -CreateNoWindow -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
             $script:Session.GetExitCode() | Should -Be 9
         }
 
@@ -445,7 +445,7 @@ Describe 'Start-ADTProcess' {
             # The session carries the codes the package is known to return, so a caller does not have to
             # repeat them at every call.
             $script:Session.AppRebootExitCodes | Should -Contain 3010
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3010' -CreateNoWindow
+            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3010' -CreateNoWindow -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*A reboot is required*' }
         }
     }
@@ -473,27 +473,27 @@ Describe 'Start-ADTProcess' {
 
     Context 'Input Validation' {
         It 'Refuses a blank file path' {
-            { Start-ADTProcess -FilePath '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTProcess'
+            { Start-ADTProcess -FilePath '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTProcess'
         }
 
         It 'Reports a file path that is not there' {
-            { Start-ADTProcess -FilePath 'C:\ADTNoSuchDirectory\nothing.exe' -CreateNoWindow } | Should -Throw -ErrorId 'DirectoryNotFoundException,Start-ADTProcess'
+            { Start-ADTProcess -FilePath 'C:\ADTNoSuchDirectory\nothing.exe' -CreateNoWindow -ErrorAction Stop } | Should -Throw -ErrorId 'DirectoryNotFoundException,Start-ADTProcess'
         }
 
         It 'Reports a working directory that is not there' {
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WorkingDirectory 'C:\ADTNoSuchDirectory' } | Should -Throw -ErrorId 'LiteralPathNotFound,Start-ADTProcess'
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WorkingDirectory 'C:\ADTNoSuchDirectory' -ErrorAction Stop } | Should -Throw -ErrorId 'LiteralPathNotFound,Start-ADTProcess'
         }
 
         It 'Refuses to both wait and not wait' {
-            { Start-ADTProcess -FilePath cmd.exe -NoWait -Timeout ([System.TimeSpan]::FromSeconds(1)) } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTProcess'
+            { Start-ADTProcess -FilePath cmd.exe -NoWait -Timeout ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTProcess'
         }
 
         It 'Refuses a window style alongside no window at all' {
-            { Start-ADTProcess -FilePath cmd.exe -CreateNoWindow -WindowStyle Hidden } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTProcess'
+            { Start-ADTProcess -FilePath cmd.exe -CreateNoWindow -WindowStyle Hidden -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTProcess'
         }
 
         It 'Refuses a priority class it does not know' {
-            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PriorityClass 'Urgent' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PriorityClass 'Urgent' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

@@ -14,7 +14,7 @@ Describe 'ConvertTo-ADTNTAccountOrSID' {
             @{ AccountName = 'BUILTIN\Users'; Sid = 'S-1-5-32-545' }
         ) {
             # Well-known accounts, so the expected values hold on any Windows install regardless of locale.
-            $result = ConvertTo-ADTNTAccountOrSID -AccountName $AccountName
+            $result = ConvertTo-ADTNTAccountOrSID -AccountName $AccountName -ErrorAction Stop
             $result | Should -BeOfType ([System.Security.Principal.SecurityIdentifier])
             $result.Value | Should -BeExactly $Sid
         }
@@ -24,9 +24,9 @@ Describe 'ConvertTo-ADTNTAccountOrSID' {
             @{ Sid = 'S-1-5-18' }
         ) {
             # Round-tripped rather than compared against a literal, because the account names are localised.
-            $account = ConvertTo-ADTNTAccountOrSID -SID $Sid
+            $account = ConvertTo-ADTNTAccountOrSID -SID $Sid -ErrorAction Stop
             $account | Should -BeOfType ([System.Security.Principal.NTAccount])
-            (ConvertTo-ADTNTAccountOrSID -AccountName $account.Value).Value | Should -BeExactly $Sid
+            (ConvertTo-ADTNTAccountOrSID -AccountName $account.Value -ErrorAction Stop).Value | Should -BeExactly $Sid
         }
 
         It 'Resolves the well-known name <WellKnownSIDName> to <Sid>' -ForEach @(
@@ -34,15 +34,15 @@ Describe 'ConvertTo-ADTNTAccountOrSID' {
             @{ WellKnownSIDName = 'LocalSystemSid'; Sid = 'S-1-5-18' }
             @{ WellKnownSIDName = 'BuiltinUsersSid'; Sid = 'S-1-5-32-545' }
         ) {
-            (ConvertTo-ADTNTAccountOrSID -WellKnownSIDName $WellKnownSIDName).Value | Should -BeExactly $Sid
+            (ConvertTo-ADTNTAccountOrSID -WellKnownSIDName $WellKnownSIDName -ErrorAction Stop).Value | Should -BeExactly $Sid
         }
 
         It 'Returns the account rather than the SID with -WellKnownToNTAccount' {
-            ConvertTo-ADTNTAccountOrSID -WellKnownSIDName 'LocalSystemSid' -WellKnownToNTAccount | Should -BeOfType ([System.Security.Principal.NTAccount])
+            ConvertTo-ADTNTAccountOrSID -WellKnownSIDName 'LocalSystemSid' -WellKnownToNTAccount -ErrorAction Stop | Should -BeOfType ([System.Security.Principal.NTAccount])
         }
 
         It 'Rejects a SID that is not one' {
-            { ConvertTo-ADTNTAccountOrSID -SID 'not-a-sid' } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,ConvertTo-ADTNTAccountOrSID'
+            { ConvertTo-ADTNTAccountOrSID -SID 'not-a-sid' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,ConvertTo-ADTNTAccountOrSID'
         }
 
         It 'Reports an account it cannot resolve' {

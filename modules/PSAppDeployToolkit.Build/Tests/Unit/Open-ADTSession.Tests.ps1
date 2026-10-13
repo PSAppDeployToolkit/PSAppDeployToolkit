@@ -24,7 +24,7 @@
         {
             $defaults[$pair.Key] = $pair.Value
         }
-        return Open-ADTSession @defaults
+        return Open-ADTSession @defaults -ErrorAction Stop
     }
 }
 
@@ -38,7 +38,7 @@ Describe 'Open-ADTSession' {
             # Whatever a test opened, unwind it so the next one starts from nothing.
             while (Test-ADTSessionActive)
             {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
         }
 
@@ -59,7 +59,7 @@ Describe 'Open-ADTSession' {
 
         It 'Writes its log where the config points' {
             $null = Open-Probe -Splat @{ AppName = 'LogProbe' }
-            @(Get-ChildItem -LiteralPath (Get-ADTConfig).Toolkit.LogPath -Recurse -File -Filter '*LogProbe*').Count | Should -BeGreaterThan 0
+            @(Get-ChildItem -LiteralPath (Get-ADTConfig -ErrorAction Stop).Toolkit.LogPath -Recurse -File -Filter '*LogProbe*').Count | Should -BeGreaterThan 0
         }
 
         It 'Records the deployment type it was told' {
@@ -77,8 +77,8 @@ Describe 'Open-ADTSession' {
         It 'Stacks a nested session on top rather than replacing it' {
             $outer = Open-Probe -Splat @{ AppName = 'Outer' }
             $inner = Open-Probe -Splat @{ AppName = 'Inner' }
-            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions).Count } | Should -Be 2
-            (Get-ADTSession).InstallName | Should -BeExactly $inner.InstallName
+            InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Count } | Should -Be 2
+            (Get-ADTSession -ErrorAction Stop).InstallName | Should -BeExactly $inner.InstallName
             $outer.InstallName | Should -Not -BeExactly $inner.InstallName
         }
 
@@ -91,25 +91,25 @@ Describe 'Open-ADTSession' {
 
     Context 'Carrying extra values onto the session' {
         AfterEach {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Puts an argument it does not recognise onto the session' {
             # This is how a deployment script declares its own values once and reads them back off the
             # session everywhere else, rather than threading them through by hand.
-            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ExtraValues' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -SomethingOfMyOwn 'a value of my own'
+            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ExtraValues' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -SomethingOfMyOwn 'a value of my own' -ErrorAction Stop
             $session.SomethingOfMyOwn | Should -BeExactly 'a value of my own'
         }
 
         It 'Leaves the values it does recognise where they belong' {
-            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ExtraValues' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -SomethingOfMyOwn 'a value of my own'
+            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ExtraValues' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -SomethingOfMyOwn 'a value of my own' -ErrorAction Stop
             $session.AppName | Should -BeExactly 'ExtraValues'
         }
 
         It 'Opens against a process of the other architecture when allowed to' {
             # Refused by default, because a 32-bit PowerShell on a 64-bit machine sees a different
             # registry and a different Program Files, which is rarely what a deployment wanted.
-            { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WowAllowed' -DeployMode Silent -AllowWowProcess -InformationAction SilentlyContinue } | Should -Not -Throw
+            { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WowAllowed' -DeployMode Silent -AllowWowProcess -InformationAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -120,24 +120,24 @@ Describe 'Open-ADTSession' {
             $script:Order = [System.Collections.Generic.List[System.String]]::new()
             function Test-PreOpenCallback
             {
-                $script:Order.Add("pre:$(InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions).Count })")
+                $script:Order.Add("pre:$(InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Count })")
             }
             function Test-PostOpenCallback
             {
-                $script:Order.Add("post:$(InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions).Count })")
+                $script:Order.Add("post:$(InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Count })")
             }
-            Add-ADTModuleCallback -Hookpoint PreOpen -Callback (Get-Command Test-PreOpenCallback)
-            Add-ADTModuleCallback -Hookpoint PostOpen -Callback (Get-Command Test-PostOpenCallback)
+            Add-ADTModuleCallback -Hookpoint PreOpen -Callback (Get-Command Test-PreOpenCallback) -ErrorAction Stop
+            Add-ADTModuleCallback -Hookpoint PostOpen -Callback (Get-Command Test-PostOpenCallback) -ErrorAction Stop
             try
             {
-                $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'OpenCallbacks' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'OpenCallbacks' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
                 $script:Order | Should -Be @('pre:0', 'post:1')
             }
             finally
             {
-                Clear-ADTModuleCallback -Hookpoint PreOpen
-                Clear-ADTModuleCallback -Hookpoint PostOpen
+                Clear-ADTModuleCallback -Hookpoint PreOpen -ErrorAction Stop
+                Clear-ADTModuleCallback -Hookpoint PostOpen -ErrorAction Stop
             }
         }
 
@@ -148,18 +148,18 @@ Describe 'Open-ADTSession' {
             {
                 throw 'The callback failed deliberately.'
             }
-            Add-ADTModuleCallback -Hookpoint PreOpen -Callback (Get-Command Test-FailingPreOpenCallback)
+            Add-ADTModuleCallback -Hookpoint PreOpen -Callback (Get-Command Test-FailingPreOpenCallback) -ErrorAction Stop
             try
             {
-                { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'FailedPreOpen' -DeployMode Silent -InformationAction SilentlyContinue } | Should -Throw -ExpectedMessage 'The callback failed deliberately.'
+                { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'FailedPreOpen' -DeployMode Silent -InformationAction SilentlyContinue -ErrorAction Stop } | Should -Throw -ExpectedMessage 'The callback failed deliberately.'
                 Test-ADTSessionActive | Should -BeFalse
             }
             finally
             {
-                Clear-ADTModuleCallback -Hookpoint PreOpen
+                Clear-ADTModuleCallback -Hookpoint PreOpen -ErrorAction Stop
                 while (Test-ADTSessionActive)
                 {
-                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
                 }
             }
         }
@@ -171,7 +171,7 @@ Describe 'Open-ADTSession' {
             {
                 throw 'The callback failed deliberately.'
             }
-            Add-ADTModuleCallback -Hookpoint PostOpen -Callback (Get-Command Test-FailingPostOpenCallback)
+            Add-ADTModuleCallback -Hookpoint PostOpen -Callback (Get-Command Test-FailingPostOpenCallback) -ErrorAction Stop
             try
             {
                 { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'FailedPostOpen' -DeployMode Silent -InformationAction SilentlyContinue } | Should -Throw -ExpectedMessage 'The callback failed deliberately.'
@@ -179,10 +179,10 @@ Describe 'Open-ADTSession' {
             }
             finally
             {
-                Clear-ADTModuleCallback -Hookpoint PostOpen
+                Clear-ADTModuleCallback -Hookpoint PostOpen -ErrorAction Stop
                 while (Test-ADTSessionActive)
                 {
-                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
                 }
             }
         }
@@ -220,16 +220,16 @@ Describe 'Open-ADTSession' {
             {
                 $script:Started++
             }
-            Add-ADTModuleCallback -Hookpoint OnStart -Callback (Get-Command Test-OnStartCallback)
+            Add-ADTModuleCallback -Hookpoint OnStart -Callback (Get-Command Test-OnStartCallback) -ErrorAction Stop
             try
             {
-                $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'StartCallback' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'StartCallback' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
                 $script:Started | Should -Be 1
             }
             finally
             {
-                Clear-ADTModuleCallback -Hookpoint OnStart
+                Clear-ADTModuleCallback -Hookpoint OnStart -ErrorAction Stop
             }
         }
     }
@@ -281,7 +281,7 @@ Describe 'Open-ADTSession' {
         It 'Rejects a null session class' {
             # Called directly rather than through the helper, so that the refusal is reported against the
             # function under test rather than against the helper doing the splatting.
-            { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'NullClass' -DeployMode Silent -SessionClass $null -InformationAction SilentlyContinue } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Open-ADTSession'
+            { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'NullClass' -DeployMode Silent -SessionClass $null -InformationAction SilentlyContinue -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Open-ADTSession'
         }
     }
 
@@ -289,14 +289,14 @@ Describe 'Open-ADTSession' {
         AfterEach {
             while (Test-ADTSessionActive)
             {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
         }
 
         It 'Falls back to the calling scope' {
             # A deployment script calls this without naming a session state, and the environment variables
             # have to land somewhere for the rest of the script to read them.
-            $session = Open-ADTSession -AppName 'NoSessionState' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $session = Open-ADTSession -AppName 'NoSessionState' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             $session | Should -BeOfType ([PSAppDeployToolkit.Foundation.DeploymentSession])
         }
     }

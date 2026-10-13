@@ -136,7 +136,7 @@ Describe 'Invoke-ADTClientServerOperation' {
 
         It 'Refuses two operations at once' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTClientServerOperation -ProgressDialogOpen -NotifyIconOpen -User (Get-ADTClientServerUser) } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Invoke-ADTClientServerOperation -ProgressDialogOpen -NotifyIconOpen -User (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
 
@@ -148,7 +148,7 @@ Describe 'Invoke-ADTClientServerOperation' {
 
         It 'Refuses something that is not a user' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTClientServerOperation -ProgressDialogOpen -User 'not a user' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Invoke-ADTClientServerOperation -ProgressDialogOpen -User 'not a user' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
 

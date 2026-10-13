@@ -17,33 +17,33 @@ Describe 'Show-ADTNotifyIcon' {
     # used, since it is what overrides the bypass being tested.
     Context 'In a silent deployment' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'NotifyIconSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'NotifyIconSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Shows nothing' {
-            { Show-ADTNotifyIcon } | Should -Not -Throw
+            { Show-ADTNotifyIcon -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says why it showed nothing' {
-            Show-ADTNotifyIcon
+            Show-ADTNotifyIcon -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Bypassing*' }
         }
 
         It 'Leaves no icon behind' {
             # An icon left in the tray outlives the deployment that put it there, so the bypass has to
             # mean nothing was created rather than something created and hidden.
-            Show-ADTNotifyIcon
+            Show-ADTNotifyIcon -ErrorAction Stop
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTNotifyIconOpen -RunAsActiveUser (Get-ADTClientServerUser) | Should -BeFalse
+                Test-ADTNotifyIconOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeFalse
             }
         }
 
         It 'Returns nothing' {
-            Show-ADTNotifyIcon | Should -BeNullOrEmpty
+            Show-ADTNotifyIcon -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 }

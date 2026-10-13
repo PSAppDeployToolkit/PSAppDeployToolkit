@@ -10,14 +10,14 @@ AfterAll {
 Describe 'Get-ADTEnvironmentTable' {
     Context 'Before initialisation' {
         It 'Refuses to hand back an environment that was never built' {
-            { Get-ADTEnvironmentTable } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTEnvironmentTable'
+            { Get-ADTEnvironmentTable -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTEnvironmentTable'
         }
     }
 
     Context 'After initialisation' {
         BeforeAll {
             Initialize-ADTTestModule -Path $TestDrive
-            $script:Environment = Get-ADTEnvironmentTable
+            $script:Environment = Get-ADTEnvironmentTable -ErrorAction Stop
         }
 
         It 'Returns an environment table' {

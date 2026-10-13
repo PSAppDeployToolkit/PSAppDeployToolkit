@@ -11,14 +11,14 @@ Describe 'Unblock-ADTAppExecutionInternal' {
     Context 'Input Validation' {
         It 'Refuses a blank task name' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Unblock-ADTAppExecutionInternal -TaskName '   ' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Unblock-ADTAppExecutionInternal -TaskName '   ' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
 
         It 'Refuses a name and a set of tasks together' {
             # They are the two ways of naming what to clean up, and one of them has to win.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Unblock-ADTAppExecutionInternal -TaskName 'anything' -Tasks @() } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Unblock-ADTAppExecutionInternal -TaskName 'anything' -Tasks @() -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
     }
@@ -91,7 +91,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
                     PSChildName = 'MyFilter'
                 }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 0 -Exactly
         }
@@ -105,7 +105,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
                     PSChildName = 'app.exe'
                 }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 0 -Exactly
         }
@@ -119,7 +119,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
                     PSChildName = 'app.exe'
                 }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Debugger' }
         }
 
@@ -134,7 +134,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
                     PSChildName = 'app.exe'
                 }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Debugger' }
         }
 
@@ -148,7 +148,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
                     PSChildName = 'MyFilter'
                 }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'UseFilter' }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq 'TestRegistry:\Ours\MyFilter' }
         }

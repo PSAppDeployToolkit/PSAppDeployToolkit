@@ -23,32 +23,32 @@ Describe 'Remove-ADTModuleCallback' {
         AfterEach {
             foreach ($name in [System.Enum]::GetNames([PSAppDeployToolkit.Foundation.CallbackType]))
             {
-                Clear-ADTModuleCallback -Hookpoint $name
+                Clear-ADTModuleCallback -Hookpoint $name -ErrorAction Stop
             }
         }
 
         It 'Removes the callback it is given' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            Get-ADTModuleCallback -Hookpoint OnInit | Should -BeNullOrEmpty
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Leaves the others in place' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo
-            Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            (Get-ADTModuleCallback -Hookpoint OnInit).Name | Should -Be @('Test-ProbeCallbackTwo')
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo -ErrorAction Stop
+            Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            (Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop).Name | Should -Be @('Test-ProbeCallbackTwo')
         }
 
         It 'Leaves the other hookpoints alone' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            Add-ADTModuleCallback -Hookpoint PreClose -Callback $script:ProbeOne
-            Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            (Get-ADTModuleCallback -Hookpoint PreClose).Contains($script:ProbeOne) | Should -BeTrue
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            Add-ADTModuleCallback -Hookpoint PreClose -Callback $script:ProbeOne -ErrorAction Stop
+            Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            (Get-ADTModuleCallback -Hookpoint PreClose -ErrorAction Stop).Contains($script:ProbeOne) | Should -BeTrue
         }
 
         It 'Says nothing when the callback was never registered' {
             # Removing on the way out is normal even where registration failed, so this has to be safe.
-            { Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne } | Should -Not -Throw
+            { Remove-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop } | Should -Not -Throw
         }
     }
 }

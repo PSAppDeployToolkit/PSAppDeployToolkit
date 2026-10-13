@@ -21,7 +21,7 @@ Describe 'Get-ADTStringLanguage' {
             # Whatever this resolves to is handed straight to Import-ADTStringTable, so it has to be
             # something that resolves rather than throwing.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Import-ADTStringTable -BaseDirectory $null -UICulture (Get-ADTStringLanguage) -Config (Get-ADTConfig)).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
+                (Import-ADTStringTable -BaseDirectory $null -UICulture (Get-ADTStringLanguage) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
             }
         }
 
@@ -29,12 +29,12 @@ Describe 'Get-ADTStringLanguage' {
             # The language is worked out once, during initialization, and held on the state from then on.
             # A config edited afterwards is not consulted again, so this is a read rather than a decision.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $config = Get-ADTConfig
+                $config = Get-ADTConfig -ErrorAction Stop
                 $original = $config.UI.LanguageOverride
                 try
                 {
                     $config.UI.LanguageOverride = 'de-DE'
-                    Get-ADTStringLanguage | Should -Be (Get-ADTModuleState).Language
+                    Get-ADTStringLanguage | Should -Be (Get-ADTModuleState -ErrorAction Stop).Language
                 }
                 finally
                 {
@@ -47,13 +47,13 @@ Describe 'Get-ADTStringLanguage' {
             # There is nothing for a parameter to change once the answer is seated,
             # so being handed onemeans the caller believes it is still deciding.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'de-DE' } } } | Should -Throw -ErrorId 'GetStringLanguageInvalidOperation,Get-ADTStringLanguage'
+                { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'de-DE' } } -ErrorAction Stop } | Should -Throw -ErrorId 'GetStringLanguageInvalidOperation,Get-ADTStringLanguage'
             }
         }
 
         It 'Refuses an environment table once the module is initialized' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTStringLanguage -Environment (Get-ADTEnvironmentTable) } | Should -Throw -ErrorId 'GetStringLanguageInvalidOperation,Get-ADTStringLanguage'
+                { Get-ADTStringLanguage -Environment (Get-ADTEnvironmentTable -ErrorAction Stop) -ErrorAction Stop } | Should -Throw -ErrorId 'GetStringLanguageInvalidOperation,Get-ADTStringLanguage'
             }
         }
     }
@@ -68,7 +68,7 @@ Describe 'Get-ADTStringLanguage' {
         It 'Reads the override from the config it was given' {
             # Get-ADTDefaultStringTable hands it the module defaults, so the seated config must not win.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'de-DE' } }).Name | Should -BeExactly 'de-DE'
+                (Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'de-DE' } } -ErrorAction Stop).Name | Should -BeExactly 'de-DE'
             }
         }
 
@@ -79,13 +79,13 @@ Describe 'Get-ADTStringLanguage' {
             # The shipped config carries an empty LanguageOverride, so an unset value has to mean
             # "work it out from the logged-on user" rather than being treated as a culture name.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Value = $Value } {
-                (Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = $Value } }).Name | Should -Not -BeNullOrEmpty
+                (Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = $Value } } -ErrorAction Stop).Name | Should -Not -BeNullOrEmpty
             }
         }
 
         It 'Refuses an override that is not a culture at all' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'not a culture' } } } | Should -Throw -ErrorId 'InvalidCastConstructorException,Get-ADTStringLanguage'
+                { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'not a culture' } } -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidCastConstructorException,Get-ADTStringLanguage'
             }
         }
 
@@ -93,13 +93,13 @@ Describe 'Get-ADTStringLanguage' {
             # The uninitialized path has none, so the caller SID and logged-on user have to come
             # from the account utilities rather than from an environment table it was handed.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTStringLanguage -Config (Get-ADTDefaultConfig)).Name | Should -Not -BeNullOrEmpty
+                (Get-ADTStringLanguage -Config (Get-ADTDefaultConfig) -ErrorAction Stop).Name | Should -Not -BeNullOrEmpty
             }
         }
 
         It 'Refuses an empty config' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTStringLanguage -Config @{} } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTStringLanguage'
+                { Get-ADTStringLanguage -Config @{} -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTStringLanguage'
             }
         }
     }

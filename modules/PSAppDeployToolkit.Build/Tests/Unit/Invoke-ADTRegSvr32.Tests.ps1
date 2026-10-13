@@ -8,7 +8,7 @@
 Describe 'Invoke-ADTRegSvr32' {
     Context 'Input Validation' {
         It 'Refuses a library that is not there' {
-            { Invoke-ADTRegSvr32 -FilePath "$TestDrive\NeverExisted.dll" -Action Register } | Should -Throw -ErrorId 'InvalidFilePathParameterValue,Invoke-ADTRegSvr32'
+            { Invoke-ADTRegSvr32 -FilePath "$TestDrive\NeverExisted.dll" -Action Register -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidFilePathParameterValue,Invoke-ADTRegSvr32'
         }
 
         It 'Requires a library to work on' {
@@ -19,7 +19,7 @@ Describe 'Invoke-ADTRegSvr32' {
             # Register and Unregister are opposites, so anything else would have to guess which was meant.
             $library = "$TestDrive\Library.dll"
             Set-Content -LiteralPath $library -Value 'not a library'
-            { Invoke-ADTRegSvr32 -FilePath $library -Action 'Frobnicate' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Invoke-ADTRegSvr32 -FilePath $library -Action 'Frobnicate' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Requires an action' {

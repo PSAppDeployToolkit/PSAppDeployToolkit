@@ -23,30 +23,30 @@ Describe 'Clear-ADTModuleCallback' {
         AfterEach {
             foreach ($name in [System.Enum]::GetNames([PSAppDeployToolkit.Foundation.CallbackType]))
             {
-                Clear-ADTModuleCallback -Hookpoint $name
+                Clear-ADTModuleCallback -Hookpoint $name -ErrorAction Stop
             }
         }
 
         It 'Empties the hookpoint' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo
-            Clear-ADTModuleCallback -Hookpoint OnInit
-            Get-ADTModuleCallback -Hookpoint OnInit | Should -BeNullOrEmpty
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo -ErrorAction Stop
+            Clear-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop
+            Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Leaves the other hookpoints alone' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            Add-ADTModuleCallback -Hookpoint PostClose -Callback $script:ProbeOne
-            Clear-ADTModuleCallback -Hookpoint OnInit
-            (Get-ADTModuleCallback -Hookpoint PostClose).Contains($script:ProbeOne) | Should -BeTrue
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            Add-ADTModuleCallback -Hookpoint PostClose -Callback $script:ProbeOne -ErrorAction Stop
+            Clear-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop
+            (Get-ADTModuleCallback -Hookpoint PostClose -ErrorAction Stop).Contains($script:ProbeOne) | Should -BeTrue
         }
 
         It 'Says nothing when the hookpoint is already empty' {
-            { Clear-ADTModuleCallback -Hookpoint OnInit } | Should -Not -Throw
+            { Clear-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Can be called for <Hookpoint>' -ForEach $script:Hookpoints {
             # Every declared hookpoint has a table entry behind it, so none of them may fail to clear.
-            { Clear-ADTModuleCallback -Hookpoint $Hookpoint } | Should -Not -Throw
+            { Clear-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop } | Should -Not -Throw
         }
     }
 }

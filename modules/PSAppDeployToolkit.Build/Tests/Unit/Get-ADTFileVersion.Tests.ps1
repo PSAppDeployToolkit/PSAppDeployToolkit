@@ -11,22 +11,22 @@
 Describe 'Get-ADTFileVersion' {
     Context 'Functionality' {
         It 'Returns the file version as a string' {
-            $version = Get-ADTFileVersion -File $script:Notepad
+            $version = Get-ADTFileVersion -File $script:Notepad -ErrorAction Stop
             $version | Should -BeOfType ([System.String])
             $version | Should -BeExactly ([System.Diagnostics.FileVersionInfo]::GetVersionInfo($script:Notepad).FileVersion)
         }
 
         It 'Returns the product version with -ProductVersion' {
             # The two differ on plenty of Windows binaries, which is why the switch exists.
-            Get-ADTFileVersion -File $script:Notepad -ProductVersion | Should -BeExactly ([System.Diagnostics.FileVersionInfo]::GetVersionInfo($script:Notepad).ProductVersion)
+            Get-ADTFileVersion -File $script:Notepad -ProductVersion -ErrorAction Stop | Should -BeExactly ([System.Diagnostics.FileVersionInfo]::GetVersionInfo($script:Notepad).ProductVersion)
         }
 
         It 'Accepts a file from the pipeline' {
-            Get-Item -LiteralPath $script:Notepad | Get-ADTFileVersion | Should -Not -BeNullOrEmpty
+            Get-Item -LiteralPath $script:Notepad | Get-ADTFileVersion -ErrorAction Stop | Should -Not -BeNullOrEmpty
         }
 
         It 'Errors on a file that does not exist' {
-            { Get-ADTFileVersion -File "$TestDrive\missing.exe" } | Should -Throw -ErrorId 'InvalidFileParameterValue,Get-ADTFileVersion' -ExpectedMessage 'The specified file does not exist.*'
+            { Get-ADTFileVersion -File "$TestDrive\missing.exe" -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidFileParameterValue,Get-ADTFileVersion' -ExpectedMessage 'The specified file does not exist.*'
         }
 
         It 'Errors on a file with no version information' {

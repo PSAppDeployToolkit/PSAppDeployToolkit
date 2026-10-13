@@ -51,7 +51,7 @@ Describe 'Get-ADTShortcut' {
 
     Context 'Functionality' {
         It 'Should return a ShellLinkInfo' {
-            $returnedShortcut = Get-ADTShortcut -LiteralPath $shellLinkProperties.FilePath
+            $returnedShortcut = Get-ADTShortcut -LiteralPath $shellLinkProperties.FilePath -ErrorAction Stop
             $returnedShortcut | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])
             $returnedShortcut.FilePath | Should -Be $shellLinkProperties.FilePath
             $returnedShortcut.Arguments | Should -Be $shellLinkProperties.Arguments
@@ -82,31 +82,31 @@ Describe 'Get-ADTShortcut' {
         }
 
         It 'Should return an InternetShortcutInfo' {
-            Get-ADTShortcut -LiteralPath $script:UrlPath | Should -BeOfType ([PSADT.ShortcutManagement.InternetShortcutInfo])
+            Get-ADTShortcut -LiteralPath $script:UrlPath -ErrorAction Stop | Should -BeOfType ([PSADT.ShortcutManagement.InternetShortcutInfo])
         }
 
         It 'Should report the address it points at' {
-            (Get-ADTShortcut -LiteralPath $script:UrlPath).Url | Should -BeExactly 'https://psappdeploytoolkit.com/'
+            (Get-ADTShortcut -LiteralPath $script:UrlPath -ErrorAction Stop).Url | Should -BeExactly 'https://psappdeploytoolkit.com/'
         }
 
         It 'Should report the icon' {
-            $shortcut = Get-ADTShortcut -LiteralPath $script:UrlPath
+            $shortcut = Get-ADTShortcut -LiteralPath $script:UrlPath -ErrorAction Stop
             $shortcut.IconFile | Should -BeExactly "$([System.Environment]::SystemDirectory)\shell32.dll"
             $shortcut.IconIndex | Should -Be 7
         }
 
         It 'Should report the description' {
             # Held as Desc in the file rather than as Description, so the mapping is worth pinning.
-            (Get-ADTShortcut -LiteralPath $script:UrlPath).Description | Should -BeExactly 'The toolkit'
+            (Get-ADTShortcut -LiteralPath $script:UrlPath -ErrorAction Stop).Description | Should -BeExactly 'The toolkit'
         }
     }
 
     Context 'Input Validation' {
         It 'Should validate that the path provided to -LiteralPath exists' {
-            { Get-ADTShortcut -LiteralPath "$TestDrive\DoesNotExist.lnk" } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Get-ADTShortcut'
+            { Get-ADTShortcut -LiteralPath "$TestDrive\DoesNotExist.lnk" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Get-ADTShortcut'
         }
         It 'Should validate that the path provided to -LiteralPath has a valid shortcut extension' {
-            { Get-ADTShortcut -LiteralPath "$TestDrive\WrongExtension.txt" } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Get-ADTShortcut'
+            { Get-ADTShortcut -LiteralPath "$TestDrive\WrongExtension.txt" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Get-ADTShortcut'
         }
         It 'Should validate that -LiteralPath is not null, empty, or whitespace' {
             $shouldParams = @{
@@ -114,9 +114,9 @@ Describe 'Get-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Get-ADTShortcut'
             }
-            { Get-ADTShortcut -LiteralPath $null } | Should @shouldParams
-            { Get-ADTShortcut -LiteralPath '' } | Should @shouldParams
-            { Get-ADTShortcut -LiteralPath " `f`n`r`t`v" } | Should @shouldParams
+            { Get-ADTShortcut -LiteralPath $null -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTShortcut -LiteralPath '' -ErrorAction Stop } | Should @shouldParams
+            { Get-ADTShortcut -LiteralPath " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
     }
 }

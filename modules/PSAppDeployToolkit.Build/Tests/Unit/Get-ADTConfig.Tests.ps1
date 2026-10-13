@@ -12,14 +12,14 @@ Describe 'Get-ADTConfig' {
         It 'Refuses to hand back a config that was never loaded' {
             # The message names Initialize-ADTModule, which is the whole point: a caller reaching for config
             # too early should be told what to do rather than given an empty table.
-            { Get-ADTConfig } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTConfig'
+            { Get-ADTConfig -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTConfig'
         }
     }
 
     Context 'After initialisation' {
         BeforeAll {
             Initialize-ADTTestModule -Path $TestDrive
-            $script:Config = Get-ADTConfig
+            $script:Config = Get-ADTConfig -ErrorAction Stop
         }
 
         It 'Returns a hashtable' {

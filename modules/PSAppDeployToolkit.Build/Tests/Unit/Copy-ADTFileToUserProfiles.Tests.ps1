@@ -79,7 +79,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
 
     Context 'Functionality' {
         It 'Calls Copy-ADTFile for each user profile' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination "AppData\Local\Test"
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination "AppData\Local\Test" -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Copy-ADTFile' -Times 1 -Exactly -ParameterFilter {
                 $Path -eq "$SourcePath\test.txt" -and $Destination -eq "C:\Users\User1\AppData\Local\Test"
@@ -90,7 +90,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Calls Copy-ADTFile for each user profile with a non-default BasePath' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination "Test" -BasePath LocalAppData
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination "Test" -BasePath LocalAppData -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Copy-ADTFile' -Times 1 -Exactly -ParameterFilter {
                 $Path -eq "$SourcePath\test.txt" -and $Destination -eq "C:\Users\User1\AppData\Local\Test"
@@ -101,7 +101,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Passes through parameters to Copy-ADTFile' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination "AppData\Local\Test" -FileCopyMode 'Robocopy' -RobocopyParams '/Z' -RobocopyAdditionalParams '/B'
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination "AppData\Local\Test" -FileCopyMode 'Robocopy' -RobocopyParams '/Z' -RobocopyAdditionalParams '/B' -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Copy-ADTFile' -ParameterFilter {
                 $FileCopyMode -eq 'Robocopy' -and $RobocopyParams -eq '/Z' -and $RobocopyAdditionalParams -eq '/B'
@@ -143,7 +143,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Copies to the profiles supplied via -Path and -UserProfiles' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -UserProfiles $script:SpecifiedProfiles
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -UserProfiles $script:SpecifiedProfiles -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 0 -Exactly
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Copy-ADTFile' -Times 1 -Exactly -ParameterFilter {
@@ -155,7 +155,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Copies to the profiles supplied via -LiteralPath and -UserProfiles' {
-            Copy-ADTFileToUserProfiles -LiteralPath "$SourcePath\test.txt" -Destination 'Test' -BasePath LocalAppData -UserProfiles $script:SpecifiedProfiles
+            Copy-ADTFileToUserProfiles -LiteralPath "$SourcePath\test.txt" -Destination 'Test' -BasePath LocalAppData -UserProfiles $script:SpecifiedProfiles -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 0 -Exactly
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Copy-ADTFile' -Times 1 -Exactly -ParameterFilter {
@@ -164,7 +164,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Forwards the calculated profile filters given with -Path to Get-ADTUserProfiles' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -ExcludeNTAccount 'CONTOSO\User1' -IncludeSystemProfiles -IncludeServiceProfiles -ExcludeDefaultUser
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -ExcludeNTAccount 'CONTOSO\User1' -IncludeSystemProfiles -IncludeServiceProfiles -ExcludeDefaultUser -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 1 -Exactly -ParameterFilter {
                 ($ExcludeNTAccount.Count -eq 1) -and $ExcludeNTAccount[0].Value.Equals('CONTOSO\User1') -and $IncludeSystemProfiles -and $IncludeServiceProfiles -and $ExcludeDefaultUser
@@ -172,7 +172,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Forwards the calculated profile filters given with -LiteralPath to Get-ADTUserProfiles' {
-            Copy-ADTFileToUserProfiles -LiteralPath "$SourcePath\test.txt" -Destination 'Test' -ExcludeDefaultUser
+            Copy-ADTFileToUserProfiles -LiteralPath "$SourcePath\test.txt" -Destination 'Test' -ExcludeDefaultUser -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 1 -Exactly -ParameterFilter {
                 $ExcludeDefaultUser -and !$IncludeSystemProfiles -and !$IncludeServiceProfiles
@@ -183,7 +183,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Collects every path piped in to -LiteralPath' {
-            "$SourcePath\test.txt", "$SourcePath\test2.txt" | Copy-ADTFileToUserProfiles -Destination 'Test' -UserProfiles $script:SpecifiedProfiles
+            "$SourcePath\test.txt", "$SourcePath\test2.txt" | Copy-ADTFileToUserProfiles -Destination 'Test' -UserProfiles $script:SpecifiedProfiles -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Copy-ADTFile' -Times 1 -Exactly -ParameterFilter {
                 ($Path.Count -eq 2) -and ($Path -contains "$SourcePath\test.txt") -and ($Path -contains "$SourcePath\test2.txt") -and $Destination -eq 'C:\Users\User3\Test'
@@ -192,13 +192,13 @@ Describe 'Copy-ADTFileToUserProfiles' {
 
         It 'Rejects -UserProfiles together with a calculated profile filter' {
             {
-                Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -UserProfiles $script:SpecifiedProfiles -ExcludeDefaultUser
+                Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -UserProfiles $script:SpecifiedProfiles -ExcludeDefaultUser -ErrorAction Stop
             } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Rejects -Path together with -LiteralPath' {
             {
-                Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -LiteralPath "$SourcePath\test2.txt" -Destination 'Test'
+                Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -LiteralPath "$SourcePath\test2.txt" -Destination 'Test' -ErrorAction Stop
             } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
@@ -207,7 +207,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         # Loading the shell folder paths mounts the registry hive of every logged off user, so it must
         # only happen for a base path that actually needs one of them.
         It 'Does not load the shell folder paths for the default base path' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test'
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 1 -Exactly -ParameterFilter {
                 !$PesterBoundParameters.ContainsKey('LoadProfilePaths')
@@ -218,7 +218,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Does not load the shell folder paths for an explicit -BasePath of Profile' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -BasePath Profile
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -BasePath Profile -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 1 -Exactly -ParameterFilter {
                 !$PesterBoundParameters.ContainsKey('LoadProfilePaths')
@@ -226,7 +226,7 @@ Describe 'Copy-ADTFileToUserProfiles' {
         }
 
         It 'Loads the shell folder paths for a non-default base path' {
-            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -BasePath Documents
+            Copy-ADTFileToUserProfiles -Path "$SourcePath\test.txt" -Destination 'Test' -BasePath Documents -ErrorAction Stop
 
             Should -Invoke -ModuleName 'PSAppDeployToolkit' -CommandName 'Get-ADTUserProfiles' -Times 1 -Exactly -ParameterFilter {
                 $LoadProfilePaths

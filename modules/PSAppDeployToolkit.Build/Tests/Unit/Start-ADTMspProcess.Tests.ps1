@@ -9,7 +9,7 @@ Describe 'Start-ADTMspProcess' {
     # Contract only. Applying a patch changes installed software on the machine running the tests.
     Context 'Input Validation' {
         It 'Refuses a patch that is not there' {
-            { Start-ADTMspProcess -FilePath "$TestDrive\NeverExisted.msp" } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMspProcess'
+            { Start-ADTMspProcess -FilePath "$TestDrive\NeverExisted.msp" -ErrorAction Stop } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMspProcess'
         }
 
         It 'Requires a patch to apply' {
@@ -17,7 +17,7 @@ Describe 'Start-ADTMspProcess' {
         }
 
         It 'Refuses a blank path' {
-            { Start-ADTMspProcess -FilePath '   ' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Start-ADTMspProcess -FilePath '   ' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

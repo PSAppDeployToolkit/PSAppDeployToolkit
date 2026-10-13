@@ -80,7 +80,7 @@ Describe 'Remove-ADTFolder' {
         It 'Does not allow -DisableRecursion and -OnlyIfEmpty together' {
             $rootPath = (New-Item -Path "$TestDrive\InvalidCombination" -ItemType Directory -Force).FullName
 
-            { Remove-ADTFolder -LiteralPath $rootPath -DisableRecursion -OnlyIfEmpty } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'AmbiguousParameterSet,Remove-ADTFolder'
+            { Remove-ADTFolder -LiteralPath $rootPath -DisableRecursion -OnlyIfEmpty -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'AmbiguousParameterSet,Remove-ADTFolder'
         }
     }
 }

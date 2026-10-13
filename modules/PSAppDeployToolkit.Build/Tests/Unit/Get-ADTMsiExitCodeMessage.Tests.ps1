@@ -9,7 +9,7 @@
 Describe 'Get-ADTMsiExitCodeMessage' {
     Context 'Functionality' {
         It 'Returns a string' {
-            Get-ADTMsiExitCodeMessage -MsiExitCode 1618 | Should -BeOfType ([System.String])
+            Get-ADTMsiExitCodeMessage -MsiExitCode 1618 -ErrorAction Stop | Should -BeOfType ([System.String])
         }
 
         It 'Describes exit code <MsiExitCode> as <Symbol>' -ForEach @(
@@ -21,17 +21,17 @@ Describe 'Get-ADTMsiExitCodeMessage' {
         ) {
             # The wording is Windows' own and is localised, so the oracle is the same message Win32 gives
             # for the code, which the function then qualifies with the symbolic name.
-            $message = Get-ADTMsiExitCodeMessage -MsiExitCode $MsiExitCode
+            $message = Get-ADTMsiExitCodeMessage -MsiExitCode $MsiExitCode -ErrorAction Stop
             $message | Should -BeLike "$([System.ComponentModel.Win32Exception]::new($MsiExitCode).Message.TrimEnd('.'))*"
             $message | Should -BeLike "*($Symbol)."
         }
 
         It 'Gives different codes different messages' {
-            Get-ADTMsiExitCodeMessage -MsiExitCode 1618 | Should -Not -BeExactly (Get-ADTMsiExitCodeMessage -MsiExitCode 1603)
+            Get-ADTMsiExitCodeMessage -MsiExitCode 1618 -ErrorAction Stop | Should -Not -BeExactly (Get-ADTMsiExitCodeMessage -MsiExitCode 1603 -ErrorAction Stop)
         }
 
         It 'Still returns something for a code Windows does not know' {
-            Get-ADTMsiExitCodeMessage -MsiExitCode 16180339 | Should -Not -BeNullOrEmpty
+            Get-ADTMsiExitCodeMessage -MsiExitCode 16180339 -ErrorAction Stop | Should -Not -BeNullOrEmpty
         }
 
         It 'Accepts <Case>, which is above the signed range' -ForEach @(
@@ -42,7 +42,7 @@ Describe 'Get-ADTMsiExitCodeMessage' {
             # -MsiExitCode is declared as a UInt32, so the whole of that range has to work. The underlying
             # method took an Int32, so anything past Int32.MaxValue used to fail with a MethodException.
             # A process can genuinely exit with a code such as 0xC0000005.
-            Get-ADTMsiExitCodeMessage -MsiExitCode $MsiExitCode | Should -Not -BeNullOrEmpty
+            Get-ADTMsiExitCodeMessage -MsiExitCode $MsiExitCode -ErrorAction Stop | Should -Not -BeNullOrEmpty
         }
     }
 }

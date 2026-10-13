@@ -20,7 +20,7 @@
         # function neither of them can resolve, and each keeps undoing the other.
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Sb = $ScriptBlock; Path = $LiteralPath; UseForce = $Force } {
             $splat = @{ ScriptBlock = $Sb; LiteralPath = $Path; Force = $UseForce }
-            Export-ADTScriptBlockToFile @splat
+            Export-ADTScriptBlockToFile @splat -ErrorAction Stop
         }
     }
 }

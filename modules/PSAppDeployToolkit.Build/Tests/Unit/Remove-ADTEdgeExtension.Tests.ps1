@@ -31,35 +31,35 @@ Describe 'Remove-ADTEdgeExtension' {
         }
 
         It 'Removes the extension it was given' {
-            Remove-ADTEdgeExtension -ExtensionID 'removeme'
+            Remove-ADTEdgeExtension -ExtensionID 'removeme' -ErrorAction Stop
             (Get-ItemPropertyValue -Path $RedirectedEdgeKey -Name 'ExtensionSettings' | ConvertFrom-Json).PSObject.Properties.Name | Should -Not -Contain 'removeme'
         }
 
         It 'Leaves the other extensions configured' {
             # The policy value holds every extension the machine is told about, so removing one must not
             # take the rest of them with it.
-            Remove-ADTEdgeExtension -ExtensionID 'removeme'
+            Remove-ADTEdgeExtension -ExtensionID 'removeme' -ErrorAction Stop
             (Get-ItemPropertyValue -Path $RedirectedEdgeKey -Name 'ExtensionSettings' | ConvertFrom-Json).keepme.installation_mode | Should -BeExactly 'force_installed'
         }
 
         It 'Leaves the policy alone when the extension was never configured' {
-            Remove-ADTEdgeExtension -ExtensionID 'nevertherea'
+            Remove-ADTEdgeExtension -ExtensionID 'nevertherea' -ErrorAction Stop
             @((Get-ItemPropertyValue -Path $RedirectedEdgeKey -Name 'ExtensionSettings' | ConvertFrom-Json).PSObject.Properties).Count | Should -Be 2
         }
 
         It 'Says the removal was not required' {
-            Remove-ADTEdgeExtension -ExtensionID 'nevertherea'
+            Remove-ADTEdgeExtension -ExtensionID 'nevertherea' -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Removal not required*' }
         }
 
         It 'Removes nothing with -WhatIf' {
-            Remove-ADTEdgeExtension -ExtensionID 'removeme' -WhatIf
+            Remove-ADTEdgeExtension -ExtensionID 'removeme' -WhatIf -ErrorAction Stop
             (Get-ItemPropertyValue -Path $RedirectedEdgeKey -Name 'ExtensionSettings' | ConvertFrom-Json).PSObject.Properties.Name | Should -Contain 'removeme'
         }
 
         It 'Leaves an empty object behind when the last one goes' {
-            Remove-ADTEdgeExtension -ExtensionID 'keepme'
-            Remove-ADTEdgeExtension -ExtensionID 'removeme'
+            Remove-ADTEdgeExtension -ExtensionID 'keepme' -ErrorAction Stop
+            Remove-ADTEdgeExtension -ExtensionID 'removeme' -ErrorAction Stop
             Get-ItemPropertyValue -Path $RedirectedEdgeKey -Name 'ExtensionSettings' | Should -BeExactly '{}'
         }
     }
@@ -67,14 +67,14 @@ Describe 'Remove-ADTEdgeExtension' {
     Context 'With no extension policy configured' {
         It 'Does not object' {
             # Nothing configured means nothing to remove, which is a result rather than a failure.
-            { Remove-ADTEdgeExtension -ExtensionID 'anything' } | Should -Not -Throw
+            { Remove-ADTEdgeExtension -ExtensionID 'anything' -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Keeps working once the policy value has been seeded' {
             # The first call through here seeds the policy value, so a second one reads back whatever the
             # first wrote. That round trip is where this used to come apart.
-            Remove-ADTEdgeExtension -ExtensionID 'anything'
-            { Remove-ADTEdgeExtension -ExtensionID 'anything' } | Should -Not -Throw
+            Remove-ADTEdgeExtension -ExtensionID 'anything' -ErrorAction Stop
+            { Remove-ADTEdgeExtension -ExtensionID 'anything' -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -84,7 +84,7 @@ Describe 'Remove-ADTEdgeExtension' {
         }
 
         It 'Refuses a blank extension' {
-            { Remove-ADTEdgeExtension -ExtensionID '   ' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Remove-ADTEdgeExtension -ExtensionID '   ' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

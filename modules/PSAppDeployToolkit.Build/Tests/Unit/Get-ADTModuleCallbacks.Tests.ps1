@@ -34,7 +34,7 @@ Describe 'Get-ADTModuleCallbacks' {
             # to be invoked on the next initialization.
             Initialize-ADTTestModule -Path $TestDrive
             $before = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTModuleCallbacks }
-            InModuleScope -ModuleName PSAppDeployToolkit { Reset-ADTModuleState }
+            InModuleScope -ModuleName PSAppDeployToolkit { Reset-ADTModuleState -ErrorAction Stop }
             $after = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTModuleCallbacks }
             [System.Object]::ReferenceEquals($before, $after) | Should -BeTrue
         }

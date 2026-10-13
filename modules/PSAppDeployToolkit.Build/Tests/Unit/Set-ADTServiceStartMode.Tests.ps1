@@ -30,28 +30,28 @@ Describe 'Set-ADTServiceStartMode' {
         }
 
         It 'Returns without reconfiguring anything' {
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString()
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop
             (Get-Service -Name $script:Subject.ServiceName).StartType | Should -Be $script:Subject.StartType
         }
 
         It 'Says the mode was already set' {
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString()
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*is already set to*' }
         }
 
         It 'Returns the service with -PassThru' {
-            $return = Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -PassThru
+            $return = Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -PassThru -ErrorAction Stop
             $return | Should -HaveCount 1
             $return.ServiceName | Should -BeExactly $script:Subject.ServiceName
         }
 
         It 'Returns nothing without -PassThru' {
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() | Should -BeNullOrEmpty
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Reconfigures nothing with -WhatIf' {
             # The only guard between this function and sc.exe, so it is worth knowing it holds.
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode Automatic -WhatIf
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode Automatic -WhatIf -ErrorAction Stop
             (Get-Service -Name $script:Subject.ServiceName).StartType | Should -Be $script:Subject.StartType
         }
     }
@@ -115,9 +115,9 @@ Describe 'Set-ADTServiceStartMode' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Set-ADTServiceStartMode'
             }
-            { Set-ADTServiceStartMode -Name $null -StartMode 'Automatic' } | Should @shouldParams
-            { Set-ADTServiceStartMode -Name '' -StartMode 'Automatic' } | Should @shouldParams
-            { Set-ADTServiceStartMode -Name " `f`n`r`t`v" -StartMode 'Automatic' } | Should @shouldParams
+            { Set-ADTServiceStartMode -Name $null -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTServiceStartMode -Name '' -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTServiceStartMode -Name " `f`n`r`t`v" -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -DisplayName is not null, empty or whitespace' {
             $shouldParams = @{
@@ -125,21 +125,21 @@ Describe 'Set-ADTServiceStartMode' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Set-ADTServiceStartMode'
             }
-            { Set-ADTServiceStartMode -DisplayName $null -StartMode 'Automatic' } | Should @shouldParams
-            { Set-ADTServiceStartMode -DisplayName '' -StartMode 'Automatic' } | Should @shouldParams
-            { Set-ADTServiceStartMode -DisplayName " `f`n`r`t`v" -StartMode 'Automatic' } | Should @shouldParams
+            { Set-ADTServiceStartMode -DisplayName $null -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTServiceStartMode -DisplayName '' -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTServiceStartMode -DisplayName " `f`n`r`t`v" -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -InputObject is not null, empty or whitespace' {
             $shouldParams = @{
                 Throw = $true
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
             }
-            { Set-ADTServiceStartMode -InputObject $null -StartMode 'Automatic' } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Set-ADTServiceStartMode'
-            { Set-ADTServiceStartMode -InputObject '' -StartMode 'Automatic' } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Set-ADTServiceStartMode'
+            { Set-ADTServiceStartMode -InputObject $null -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Set-ADTServiceStartMode'
+            { Set-ADTServiceStartMode -InputObject '' -StartMode 'Automatic' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Set-ADTServiceStartMode'
             # White space converts to a ServiceController with no ServiceName, so the parameter's own
             # ValidateScript reports it. It surfaced as a plain binding failure only while
             # New-ADTValidateScriptErrorRecord threw part way through building that error.
-            { Set-ADTServiceStartMode -InputObject " `f`n`r`t`v" -StartMode 'Automatic' } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidInputObjectParameterValue,Set-ADTServiceStartMode'
+            { Set-ADTServiceStartMode -InputObject " `f`n`r`t`v" -StartMode 'Automatic' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidInputObjectParameterValue,Set-ADTServiceStartMode'
         }
     }
 }

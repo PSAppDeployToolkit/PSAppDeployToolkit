@@ -15,14 +15,14 @@ Describe 'Invoke-ADTTerminalServerModeChange' {
             # them a failure and refuse to install anything on a terminal server.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(1, $null, $null, $null) }
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTTerminalServerModeChange -Mode Install } | Should -Not -Throw
+                { Invoke-ADTTerminalServerModeChange -Mode Install -ErrorAction Stop } | Should -Not -Throw
             }
         }
 
         It 'Refuses any other exit code, zero included' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTTerminalServerModeChange -Mode Install } | Should -Throw -ErrorId 'RdsChangeUtilityFailure,Invoke-ADTTerminalServerModeChange'
+                { Invoke-ADTTerminalServerModeChange -Mode Install -ErrorAction Stop } | Should -Throw -ErrorId 'RdsChangeUtilityFailure,Invoke-ADTTerminalServerModeChange'
             }
         }
 
@@ -31,7 +31,7 @@ Describe 'Invoke-ADTTerminalServerModeChange' {
             # utility's own words have to reach the log.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(2, $null, [System.String[]]('User session is in use'), [System.String[]]('User session is in use')) }
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTTerminalServerModeChange -Mode Install } | Should -Throw -ErrorId 'RdsChangeUtilityFailure,Invoke-ADTTerminalServerModeChange'
+                { Invoke-ADTTerminalServerModeChange -Mode Install -ErrorAction Stop } | Should -Throw -ErrorId 'RdsChangeUtilityFailure,Invoke-ADTTerminalServerModeChange'
             }
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*User session is in use*' }
         }
@@ -39,7 +39,7 @@ Describe 'Invoke-ADTTerminalServerModeChange' {
         It 'Carries what change.exe reported on the error it throws' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(2, $null, [System.String[]]('User session is in use'), [System.String[]]('User session is in use')) }
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $thrown = { Invoke-ADTTerminalServerModeChange -Mode Install } | Should -Throw -PassThru
+                $thrown = { Invoke-ADTTerminalServerModeChange -Mode Install -ErrorAction Stop } | Should -Throw -PassThru
                 $thrown.Exception | Should -BeOfType ([PSADT.ProcessManagement.ProcessException])
                 $thrown.Exception.Result.ExitCode | Should -Be 2
                 $thrown.Exception.Result.Interleaved | Should -Be 'User session is in use'
@@ -51,7 +51,7 @@ Describe 'Invoke-ADTTerminalServerModeChange' {
         It 'Refuses a mode it does not know' {
             # Install and Execute are the only two states, so anything else would have to guess.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTTerminalServerModeChange -Mode 'Frobnicate' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Invoke-ADTTerminalServerModeChange -Mode 'Frobnicate' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
 

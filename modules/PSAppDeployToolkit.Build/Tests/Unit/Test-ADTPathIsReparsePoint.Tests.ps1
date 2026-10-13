@@ -37,39 +37,39 @@ Describe 'Test-ADTPathIsReparsePoint' {
     Context 'Functionality' {
         It 'Reports a junction' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:Junction } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeTrue
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeTrue
             }
         }
 
         It 'Reports a junction whose target has gone' {
             # Test-Path still calls this a container, which is what makes it worth asserting separately.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:DanglingJunction } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeTrue
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeTrue
             }
         }
 
         It 'Does not report a real directory' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:RealDirectory } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeFalse
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
         It 'Does not report the directory a junction points at' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:LinkTarget } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeFalse
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
         It 'Does not report a file' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:RealFile } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeFalse
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
         It 'Does not report a path that is not there' {
             # Nothing to redirect through, and the caller deals with the absence on its own terms.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = "$TestDrive\NeverExisted" } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeFalse
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
@@ -77,20 +77,20 @@ Describe 'Test-ADTPathIsReparsePoint' {
             # The directory itself carries no reparse point, so testing only the path named would let an
             # elevated write through to wherever the junction above it points.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:BeneathJunction } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeTrue
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeTrue
             }
         }
 
         It 'Reports a path that is not there yet beneath a junction' {
             # What the mount path looks like before anything creates it, which is when it is first checked.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = "$script:Junction\NotCreatedYet" } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeTrue
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeTrue
             }
         }
 
         It 'Reports a path beneath a junction whose target has gone' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = "$script:DanglingJunction\Beneath" } {
-                Test-ADTPathIsReparsePoint -LiteralPath $Path | Should -BeTrue
+                Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeTrue
             }
         }
     }
@@ -98,7 +98,7 @@ Describe 'Test-ADTPathIsReparsePoint' {
     Context 'Input Validation' {
         It 'Refuses a <Name> path' -ForEach @(@{ Name = 'empty'; Value = '' }, @{ Name = 'whitespace'; Value = '   ' }) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Value = $Value } {
-                { Test-ADTPathIsReparsePoint -LiteralPath $Value } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Test-ADTPathIsReparsePoint -LiteralPath $Value -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
 

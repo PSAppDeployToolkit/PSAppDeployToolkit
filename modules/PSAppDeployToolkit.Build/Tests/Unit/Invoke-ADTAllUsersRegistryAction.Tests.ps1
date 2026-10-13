@@ -24,7 +24,7 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
     Context 'Functionality' {
         It 'Runs the action for the profile it was given' {
             $seen = [System.Collections.Generic.List[System.String]]::new()
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.SID.Value) }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.SID.Value) } -ErrorAction Stop
             $seen | Should -Be $script:CallerSid.Value
         }
 
@@ -32,13 +32,13 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
             # The whole point is that the action knows whose registry it is writing to, since it has to
             # build the HKEY_USERS path from the SID itself.
             $seen = [System.Collections.Generic.List[System.String]]::new()
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.NTAccount.Value) }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.NTAccount.Value) } -ErrorAction Stop
             $seen | Should -Be $script:CallerSid.Translate([System.Security.Principal.NTAccount]).Value
         }
 
         It 'Runs every action it was given' {
             $seen = [System.Collections.Generic.List[System.String]]::new()
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add('first') }, { $seen.Add('second') }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add('first') }, { $seen.Add('second') } -ErrorAction Stop
             $seen | Should -Be 'first', 'second'
         }
 
@@ -46,31 +46,31 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
             # This is what the function exists for, so the action has to be able to do the work rather
             # than merely be told which profile it would have been for.
             $key = (New-Item -Path "TestRegistry:\AllUsers$([System.Guid]::NewGuid().ToString('N'))" -ItemType Directory).PSPath
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { Set-ADTRegistryKey -LiteralPath $key -Name 'WrittenFor' -Value $_.SID.Value }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { Set-ADTRegistryKey -LiteralPath $key -Name 'WrittenFor' -Value $_.SID.Value -ErrorAction Stop } -ErrorAction Stop
             (Get-ItemProperty -LiteralPath $key).WrittenFor | Should -BeExactly $script:CallerSid.Value
         }
 
         It 'Returns whatever the action produced' {
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { 'produced' } | Should -Be 'produced'
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { 'produced' } -ErrorAction Stop | Should -Be 'produced'
         }
     }
 
     Context 'Profiles whose hive is not loaded' {
         It 'Skips them when asked to' {
             $seen = [System.Collections.Generic.List[System.String]]::new()
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:AbsentProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.SID.Value) }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:AbsentProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.SID.Value) } -ErrorAction Stop
             $seen | Should -BeNullOrEmpty
         }
 
         It 'Says which profile it skipped' {
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:AbsentProfile -SkipUnloadedProfiles -ScriptBlock { }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:AbsentProfile -SkipUnloadedProfiles -ScriptBlock { } -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*registry hive is not loaded*' }
         }
 
         It 'Carries on with the profiles it can act on' {
             # One unreachable profile must not stop a deployment applying a setting for everyone else.
             $seen = [System.Collections.Generic.List[System.String]]::new()
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:AbsentProfile, $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.SID.Value) }
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:AbsentProfile, $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { $seen.Add($_.SID.Value) } -ErrorAction Stop
             $seen | Should -Be $script:CallerSid.Value
         }
     }
@@ -130,7 +130,7 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
         It 'Previews the change rather than making it' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
             $seen = [System.Collections.Generic.List[System.String]]::new()
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:PreviewProfile -ScriptBlock { $seen.Add($_.SID.Value) } -WhatIf
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:PreviewProfile -ScriptBlock { $seen.Add($_.SID.Value) } -WhatIf -ErrorAction Stop
             $seen | Should -BeNullOrEmpty
         }
 
@@ -138,7 +138,7 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
             # Mounting is this function's own business rather than the change being previewed, and -WhatIf
             # reaching reg.exe would leave nothing to preview against and no exit code to read.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
-            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:PreviewProfile -ScriptBlock { } -WhatIf
+            Invoke-ADTAllUsersRegistryAction -UserProfiles $script:PreviewProfile -ScriptBlock { } -WhatIf -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 2 -Exactly
         }
     }
@@ -151,11 +151,11 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
         It 'Refuses the same profile twice' {
             # Acting on one user's hive twice in a run is a caller mistake, and mounting it twice would
             # leave it mounted after the first unload.
-            { Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile, $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { } } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Invoke-ADTAllUsersRegistryAction'
+            { Invoke-ADTAllUsersRegistryAction -UserProfiles $script:CallerProfile, $script:CallerProfile -SkipUnloadedProfiles -ScriptBlock { } -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Invoke-ADTAllUsersRegistryAction'
         }
 
         It 'Refuses something that is not a profile' {
-            { Invoke-ADTAllUsersRegistryAction -UserProfiles 'not a profile' -SkipUnloadedProfiles -ScriptBlock { } } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Invoke-ADTAllUsersRegistryAction -UserProfiles 'not a profile' -SkipUnloadedProfiles -ScriptBlock { } -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

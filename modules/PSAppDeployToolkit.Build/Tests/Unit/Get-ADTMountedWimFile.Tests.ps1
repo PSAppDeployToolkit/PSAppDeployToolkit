@@ -16,25 +16,25 @@ Describe 'Get-ADTMountedWimFile' {
     Context 'Functionality' {
         It 'Returns nothing for an image that is not mounted' -Skip:(!$script:IsElevated) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Drive = $TestDrive } {
-                Get-ADTMountedWimFile -ImagePath "$Drive\notmounted.wim" | Should -BeNullOrEmpty
+                Get-ADTMountedWimFile -ImagePath "$Drive\notmounted.wim" -ErrorAction Stop | Should -BeNullOrEmpty
             }
         }
 
         It 'Returns nothing for a path nothing is mounted at' -Skip:(!$script:IsElevated) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Drive = $TestDrive } {
-                Get-ADTMountedWimFile -Path $Drive | Should -BeNullOrEmpty
+                Get-ADTMountedWimFile -Path $Drive -ErrorAction Stop | Should -BeNullOrEmpty
             }
         }
 
         It 'Requires either an image or a path' {
             {
-                InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile }
+                InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -ErrorAction Stop }
             } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Rejects the image and the path together' {
             {
-                InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Drive = $TestDrive } { Get-ADTMountedWimFile -ImagePath "$Drive\a.wim" -Path $Drive }
+                InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Drive = $TestDrive } { Get-ADTMountedWimFile -ImagePath "$Drive\a.wim" -Path $Drive -ErrorAction Stop }
             } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
@@ -50,42 +50,42 @@ Describe 'Get-ADTMountedWimFile' {
         }
 
         It 'Finds the image mounted at a path' {
-            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -Path 'C:\Mount').ImagePath | Should -BeExactly 'C:\Images\install.wim' }
+            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -Path 'C:\Mount' -ErrorAction Stop).ImagePath | Should -BeExactly 'C:\Images\install.wim' }
         }
 
         It 'Finds it whatever the case of the path' {
             # Windows does not distinguish them, so neither can a lookup that decides whether a path is free.
-            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -Path 'c:\MOUNT').ImagePath | Should -BeExactly 'C:\Images\install.wim' }
+            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -Path 'c:\MOUNT' -ErrorAction Stop).ImagePath | Should -BeExactly 'C:\Images\install.wim' }
         }
 
         It 'Finds it whether or not the path was given a trailing separator' {
-            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -Path 'C:\Mount\').ImagePath | Should -BeExactly 'C:\Images\install.wim' }
+            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -Path 'C:\Mount\' -ErrorAction Stop).ImagePath | Should -BeExactly 'C:\Images\install.wim' }
         }
 
         It 'Does not match a path that merely starts with a mounted one' {
             # The reason this is not a substring test: a mount at C:\Mount would otherwise answer for
             # C:\MountPoint, and Mount-ADTWimFile refuses a path this says is taken.
-            InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -Path 'C:\MountPoint' | Should -BeNullOrEmpty }
+            InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -Path 'C:\MountPoint' -ErrorAction Stop | Should -BeNullOrEmpty }
         }
 
         It 'Finds every path it was given, in any case' {
             # Several paths compared as an array rather than one compared as a string, which is the other
             # half of the same defect: that comparison was ordinal and missed a path spelt differently.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTMountedWimFile -Path 'c:\mount', 'C:\OTHER MOUNT').ImagePath | Should -Be @('C:\Images\install.wim', 'C:\Images\other.wim')
+                (Get-ADTMountedWimFile -Path 'c:\mount', 'C:\OTHER MOUNT' -ErrorAction Stop).ImagePath | Should -Be @('C:\Images\install.wim', 'C:\Images\other.wim')
             }
         }
 
         It 'Finds the path an image is mounted at' {
-            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -ImagePath 'C:\Images\other.wim').Path | Should -BeExactly 'C:\Other Mount' }
+            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -ImagePath 'C:\Images\other.wim' -ErrorAction Stop).Path | Should -BeExactly 'C:\Other Mount' }
         }
 
         It 'Finds an image whatever the case of its path' {
-            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -ImagePath 'c:\images\OTHER.wim').Path | Should -BeExactly 'C:\Other Mount' }
+            InModuleScope -ModuleName PSAppDeployToolkit { (Get-ADTMountedWimFile -ImagePath 'c:\images\OTHER.wim' -ErrorAction Stop).Path | Should -BeExactly 'C:\Other Mount' }
         }
 
         It 'Returns nothing when neither is mounted' {
-            InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -Path 'C:\Nowhere' | Should -BeNullOrEmpty }
+            InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -Path 'C:\Nowhere' -ErrorAction Stop | Should -BeNullOrEmpty }
         }
     }
 }

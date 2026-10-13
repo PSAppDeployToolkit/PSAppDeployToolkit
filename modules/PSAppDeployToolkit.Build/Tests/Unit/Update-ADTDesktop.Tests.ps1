@@ -20,15 +20,15 @@ Describe 'Update-ADTDesktop' {
         It 'Returns nothing' {
             # It asks Explorer to re-read its environment and redraw, which is a request rather than
             # something with a result, and deployments call it for effect alone.
-            Update-ADTDesktop | Should -BeNullOrEmpty
+            Update-ADTDesktop -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Does not object' {
-            { Update-ADTDesktop } | Should -Not -Throw
+            { Update-ADTDesktop -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says what it is doing' {
-            Update-ADTDesktop
+            Update-ADTDesktop -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Refreshing*' }
         }
 
@@ -40,7 +40,7 @@ Describe 'Update-ADTDesktop' {
         It 'Can be called repeatedly' {
             # Deployments call it after each installer that changes file associations, so it has to stay
             # a request rather than accumulating anything.
-            { 1..3 | ForEach-Object { Update-ADTDesktop } } | Should -Not -Throw
+            { 1..3 | ForEach-Object { Update-ADTDesktop -ErrorAction Stop } } | Should -Not -Throw
         }
     }
 }

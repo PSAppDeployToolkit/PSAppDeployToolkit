@@ -66,7 +66,7 @@ Describe 'Get-ADTDefaultConfig' {
             # Asserted as an equivalence rather than for one case, so it holds whatever account the tests run under.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $config = Get-ADTDefaultConfig
-                if (!(Test-ADTCallerOwnsConfiguredPaths -Config $config))
+                if (!(Test-ADTCallerOwnsConfiguredPaths -Config $config -ErrorAction Stop))
                 {
                     $config.Toolkit.LogPath | Should -BeExactly $config.Toolkit.LogPathNoAdminRights
                     $config.Toolkit.CachePath | Should -BeExactly $config.Toolkit.CachePathNoAdminRights
@@ -117,7 +117,7 @@ Describe 'Get-ADTDefaultConfig' {
                 # Both forms carry the same value, so the answer is the same whether or not the account
                 # running the tests owns the configured path and gets redirected to the other one.
                 Mock Convert-ADTRegistryKeyToHashtable { @{ Toolkit = @{ LogPath = '$envWinDir\ADTProbeLogs'; LogPathNoAdminRights = '$envWinDir\ADTProbeLogs' } } }
-                (Get-ADTDefaultConfig).Toolkit.LogPath | Should -BeExactly "$((New-ADTEnvironmentTable).envWinDir.FullName)\ADTProbeLogs"
+                (Get-ADTDefaultConfig).Toolkit.LogPath | Should -BeExactly "$((New-ADTEnvironmentTable -ErrorAction Stop).envWinDir.FullName)\ADTProbeLogs"
             }
         }
 
@@ -159,8 +159,8 @@ Describe 'Get-ADTDefaultConfig' {
             {
                 $env:TEMP = 'C:\ADTNotTheHardenedTemp'
                 $script:DefaultConfig = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTDefaultConfig }
-                InModuleScope -ModuleName PSAppDeployToolkit { Initialize-ADTModule -InformationAction SilentlyContinue }
-                $script:SeatedConfig = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTConfig }
+                InModuleScope -ModuleName PSAppDeployToolkit { Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop }
+                $script:SeatedConfig = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTConfig -ErrorAction Stop }
             }
             finally
             {

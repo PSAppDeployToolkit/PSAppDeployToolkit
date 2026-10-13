@@ -14,7 +14,7 @@
         )
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ S = $Splat } {
-            Get-ADTClientServerUser @S
+            Get-ADTClientServerUser @S -ErrorAction Stop
         }
     }
 }
@@ -33,7 +33,7 @@ Describe 'Get-ADTClientServerUser' {
 
         It 'Agrees with Get-ADTLoggedOnUser about who that is' {
             $wantedSid = $script:User.SID.Value
-            $session = Get-ADTLoggedOnUser | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
+            $session = Get-ADTLoggedOnUser -ErrorAction Stop | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
             $session | Should -Not -BeNullOrEmpty
             $session.NTAccount.Value | Should -BeExactly $script:User.NTAccount.Value
             $session.SessionId | Should -Be $script:User.SessionId

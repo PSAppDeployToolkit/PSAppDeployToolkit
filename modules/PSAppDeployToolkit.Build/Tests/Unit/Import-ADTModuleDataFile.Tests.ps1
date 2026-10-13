@@ -11,7 +11,7 @@
         )
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ S = $Splat } {
-            Import-ADTModuleDataFile @S
+            Import-ADTModuleDataFile @S -ErrorAction Stop
         }
     }
 }

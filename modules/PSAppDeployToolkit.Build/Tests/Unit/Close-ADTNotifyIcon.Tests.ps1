@@ -15,24 +15,24 @@ AfterAll {
 Describe 'Close-ADTNotifyIcon' {
     Context 'With nothing open' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CloseNotifyIconProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CloseNotifyIconProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Does not object' {
-            { Close-ADTNotifyIcon } | Should -Not -Throw
+            { Close-ADTNotifyIcon -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says why it did nothing' {
-            Close-ADTNotifyIcon
+            Close-ADTNotifyIcon -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*no notification icon open*' }
         }
 
         It 'Returns nothing' {
-            Close-ADTNotifyIcon | Should -BeNullOrEmpty
+            Close-ADTNotifyIcon -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 }

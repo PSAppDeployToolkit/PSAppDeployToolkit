@@ -6,13 +6,13 @@
 Describe 'Select-ADTUniqueObject' {
     Context 'Functionality' {
         It 'Removes duplicates from a homogeneous set' {
-            1, 2, 2, 3 | Select-ADTUniqueObject | Should -Be @(1, 2, 3)
+            1, 2, 2, 3 | Select-ADTUniqueObject -ErrorAction Stop | Should -Be @(1, 2, 3)
         }
 
         It 'Ignores case by default' {
             # The reason the function exists: Windows PowerShell and PowerShell 7 disagree on the comparer
             # Select-Object -Unique uses, so this pins the behaviour rather than inheriting it.
-            'string1', 'string2', 'String2', 'string3' | Select-ADTUniqueObject | Should -Be @('string1', 'string2', 'string3')
+            'string1', 'string2', 'String2', 'string3' | Select-ADTUniqueObject -ErrorAction Stop | Should -Be @('string1', 'string2', 'string3')
         }
 
         It 'Honours <CaseSensitivity>' -ForEach @(
@@ -21,15 +21,15 @@ Describe 'Select-ADTUniqueObject' {
             @{ CaseSensitivity = 'InvariantCulture'; Expected = @('a', 'A') }
             @{ CaseSensitivity = 'InvariantCultureIgnoreCase'; Expected = @('a') }
         ) {
-            'a', 'A' | Select-ADTUniqueObject -CaseSensitivity $CaseSensitivity | Should -Be $Expected
+            'a', 'A' | Select-ADTUniqueObject -CaseSensitivity $CaseSensitivity -ErrorAction Stop | Should -Be $Expected
         }
 
         It 'Keeps the first occurrence rather than the last' {
-            'aa', 'AA' | Select-ADTUniqueObject | Should -BeExactly @('aa')
+            'aa', 'AA' | Select-ADTUniqueObject -ErrorAction Stop | Should -BeExactly @('aa')
         }
 
         It 'Accepts an array as an argument as well as from the pipeline' {
-            Select-ADTUniqueObject -InputObject @(1, 1, 2) | Should -Be @(1, 2)
+            Select-ADTUniqueObject -InputObject @(1, 1, 2) -ErrorAction Stop | Should -Be @(1, 2)
         }
 
         It 'Returns nothing for <Case>' -ForEach @(
@@ -39,16 +39,16 @@ Describe 'Select-ADTUniqueObject' {
         ) {
             # Entries that render as empty are dropped before uniqueness is considered, so an input made
             # only of those yields nothing at all rather than an empty string.
-            Select-ADTUniqueObject -InputObject $Value | Should -BeNullOrEmpty
+            Select-ADTUniqueObject -InputObject $Value -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Handles a mixture of types' {
-            $result = Select-ADTUniqueObject -InputObject @(1, 'one', 1, 'one')
+            $result = Select-ADTUniqueObject -InputObject @(1, 'one', 1, 'one') -ErrorAction Stop
             ($result | Measure-Object).Count | Should -Be 2
         }
 
         It 'Preserves the element type for a homogeneous set' {
-            $result = Select-ADTUniqueObject -InputObject @(1, 2, 2)
+            $result = Select-ADTUniqueObject -InputObject @(1, 2, 2) -ErrorAction Stop
             $result[0] | Should -BeOfType ([System.Int32])
         }
     }

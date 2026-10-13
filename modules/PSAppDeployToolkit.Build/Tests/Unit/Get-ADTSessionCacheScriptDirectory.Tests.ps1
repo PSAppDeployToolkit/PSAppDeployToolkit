@@ -26,11 +26,11 @@ Describe 'Get-ADTSessionCacheScriptDirectory' {
         BeforeAll {
             $script:Deploy = "$TestDrive\Deploy"
             $null = New-Item -Path "$script:Deploy\Files" -ItemType Directory -Force
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CacheDirProbe' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CacheDirProbe' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Returns the directory holding the deployment content' {
@@ -48,11 +48,11 @@ Describe 'Get-ADTSessionCacheScriptDirectory' {
         BeforeAll {
             $script:Bare = "$TestDrive\Bare"
             $null = New-Item -Path $script:Bare -ItemType Directory -Force
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'BareProbe' -DeployMode Silent -ScriptDirectory $script:Bare -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'BareProbe' -DeployMode Silent -ScriptDirectory $script:Bare -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Refuses rather than caching a directory with nothing to cache' {

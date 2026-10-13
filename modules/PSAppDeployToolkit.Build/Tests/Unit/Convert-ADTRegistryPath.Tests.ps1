@@ -15,27 +15,27 @@ Describe 'Convert-ADTRegistryPath' {
 
     Context 'Functionality' {
         It 'Should return Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE' {
-            Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE'
-            Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE'
-            Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE'
+            Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE'
+            Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE'
+            Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE'
         }
         It 'Should rewrite a user key to the HKEY_USERS hive of the SID it was given' {
             $expected = "Microsoft.PowerShell.Core\Registry::HKEY_USERS\$script:OtherUserSid\SOFTWARE"
-            Convert-ADTRegistryPath -Key 'HKCU\SOFTWARE' -SID $script:OtherUserSid | Should -Be $expected
-            Convert-ADTRegistryPath -Key 'HKCU:\SOFTWARE' -SID $script:OtherUserSid | Should -Be $expected
-            Convert-ADTRegistryPath -Key 'HKEY_CURRENT_USER\SOFTWARE' -SID $script:OtherUserSid | Should -Be $expected
+            Convert-ADTRegistryPath -Key 'HKCU\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop | Should -Be $expected
+            Convert-ADTRegistryPath -Key 'HKCU:\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop | Should -Be $expected
+            Convert-ADTRegistryPath -Key 'HKEY_CURRENT_USER\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop | Should -Be $expected
         }
 
         It 'Should leave a user key alone for the SID already behind it' {
             # HKEY_CURRENT_USER is that account's hive already, so there is nothing to rewrite. This is the
             # case the tests above used to hit by accident whenever the suite ran as the named account.
             $caller = (Get-ADTCallerSid).Value
-            Convert-ADTRegistryPath -Key 'HKCU\SOFTWARE' -SID $caller | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE'
+            Convert-ADTRegistryPath -Key 'HKCU\SOFTWARE' -SID $caller -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE'
         }
         It 'Should return Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node' {
-            Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' -Wow6432Node | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
-            Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' -Wow6432Node | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
-            Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -Wow6432Node | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
+            Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
+            Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
+            Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
         }
     }
 
@@ -46,18 +46,18 @@ Describe 'Convert-ADTRegistryPath' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Convert-ADTRegistryPath'
             }
-            { Convert-ADTRegistryPath -Key $null } | Should @shouldParams
-            { Convert-ADTRegistryPath -Key '' } | Should @shouldParams
-            { Convert-ADTRegistryPath -Key " `f`n`r`t`v" } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key $null -ErrorAction Stop } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key '' -ErrorAction Stop } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that SID is not null, empty or whitespace' {
             $shouldParams = @{
                 Throw = $true
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
             }
-            { Convert-ADTRegistryPath -Key 'Anything' -SID $null } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Convert-ADTRegistryPath'
-            { Convert-ADTRegistryPath -Key 'Anything' -SID '' } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Convert-ADTRegistryPath'
-            { Convert-ADTRegistryPath -Key 'Anything' -SID " `f`n`r`t`v" } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Convert-ADTRegistryPath'
+            { Convert-ADTRegistryPath -Key 'Anything' -SID $null -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Convert-ADTRegistryPath'
+            { Convert-ADTRegistryPath -Key 'Anything' -SID '' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Convert-ADTRegistryPath'
+            { Convert-ADTRegistryPath -Key 'Anything' -SID " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Convert-ADTRegistryPath'
         }
         It 'Should verify that the registry hive is HKEY_CURRENT_USER when the -SID parameter is provided' {
             $shouldParams = @{
@@ -65,20 +65,20 @@ Describe 'Convert-ADTRegistryPath' {
                 ExceptionType = [System.InvalidOperationException]
                 ErrorId = 'SidSpecifiedForNonUserRegistryHive,Convert-ADTRegistryPath'
             }
-            { Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' -SID $script:OtherUserSid } | Should @shouldParams
-            { Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' -SID $script:OtherUserSid } | Should @shouldParams
-            { Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -SID $script:OtherUserSid } | Should @shouldParams
-            { Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE:\SOFTWARE' -SID $script:OtherUserSid } | Should @shouldParams
-            { Convert-ADTRegistryPath -Key 'HKEY_CURRENT_USER:\SOFTWARE' -SID $script:OtherUserSid } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE:\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop } | Should @shouldParams
+            { Convert-ADTRegistryPath -Key 'HKEY_CURRENT_USER:\SOFTWARE' -SID $script:OtherUserSid -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that the registry hive provided is a valid registry hive' {
-            { Convert-ADTRegistryPath -Key 'HKCC:\TestLocation' } | Should -Not -Throw
-            { Convert-ADTRegistryPath -Key 'HKCU:\TestLocation' } | Should -Not -Throw
-            { Convert-ADTRegistryPath -Key 'HKCR:\TestLocation' } | Should -Not -Throw
-            { Convert-ADTRegistryPath -Key 'HKLM:\TestLocation' } | Should -Not -Throw
-            { Convert-ADTRegistryPath -Key 'HKPD:\TestLocation' } | Should -Not -Throw
-            { Convert-ADTRegistryPath -Key 'HKU:\TestLocation' } | Should -Not -Throw
-            { Convert-ADTRegistryPath -Key 'TestRegistry:\TestLocation' } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'RegistryKeyValueInvalid,Convert-ADTRegistryPath'
+            { Convert-ADTRegistryPath -Key 'HKCC:\TestLocation' -ErrorAction Stop } | Should -Not -Throw
+            { Convert-ADTRegistryPath -Key 'HKCU:\TestLocation' -ErrorAction Stop } | Should -Not -Throw
+            { Convert-ADTRegistryPath -Key 'HKCR:\TestLocation' -ErrorAction Stop } | Should -Not -Throw
+            { Convert-ADTRegistryPath -Key 'HKLM:\TestLocation' -ErrorAction Stop } | Should -Not -Throw
+            { Convert-ADTRegistryPath -Key 'HKPD:\TestLocation' -ErrorAction Stop } | Should -Not -Throw
+            { Convert-ADTRegistryPath -Key 'HKU:\TestLocation' -ErrorAction Stop } | Should -Not -Throw
+            { Convert-ADTRegistryPath -Key 'TestRegistry:\TestLocation' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'RegistryKeyValueInvalid,Convert-ADTRegistryPath'
         }
     }
 }

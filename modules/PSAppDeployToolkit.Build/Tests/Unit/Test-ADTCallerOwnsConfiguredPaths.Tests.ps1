@@ -9,7 +9,7 @@
 Describe 'Test-ADTCallerOwnsConfiguredPaths' {
     Context 'Functionality' {
         It 'Returns a boolean' {
-            InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTCallerOwnsConfiguredPaths } | Should -BeOfType ([System.Boolean])
+            InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTCallerOwnsConfiguredPaths -ErrorAction Stop } | Should -BeOfType ([System.Boolean])
         }
 
         It 'Follows <Decider> when PathsBasedOnSystemContext is <Mode>' -ForEach @(
@@ -19,21 +19,21 @@ Describe 'Test-ADTCallerOwnsConfiguredPaths' {
             # Asserted as an equivalence rather than for one case, so it holds whatever account the tests run under.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Mode = $Mode; Decider = $Decider } {
                 $config = @{ Toolkit = @{ PathsBasedOnSystemContext = $Mode } }
-                Test-ADTCallerOwnsConfiguredPaths -Config $config | Should -Be (Get-ADTEnvironmentTable).$Decider
+                Test-ADTCallerOwnsConfiguredPaths -Config $config -ErrorAction Stop | Should -Be (Get-ADTEnvironmentTable -ErrorAction Stop).$Decider
             }
         }
 
         It 'Reads the seated config when none is supplied' {
             # Every caller but Import-ADTConfig relies on this, since the config is established by then.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTConfig).Toolkit.PathsBasedOnSystemContext | Should -BeFalse
-                Test-ADTCallerOwnsConfiguredPaths | Should -Be (Get-ADTEnvironmentTable).IsAdmin
+                (Get-ADTConfig -ErrorAction Stop).Toolkit.PathsBasedOnSystemContext | Should -BeFalse
+                Test-ADTCallerOwnsConfiguredPaths -ErrorAction Stop | Should -Be (Get-ADTEnvironmentTable -ErrorAction Stop).IsAdmin
             }
         }
 
         It 'Refuses an empty config' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Test-ADTCallerOwnsConfiguredPaths -Config @{} } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Test-ADTCallerOwnsConfiguredPaths'
+                { Test-ADTCallerOwnsConfiguredPaths -Config @{} -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Test-ADTCallerOwnsConfiguredPaths'
             }
         }
     }

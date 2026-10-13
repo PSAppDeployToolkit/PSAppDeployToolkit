@@ -17,26 +17,26 @@ Describe 'Show-ADTBalloonTip' {
     # the user interface effort, so -Force, which overrides the silent bypass, is never used here.
     Context 'In a silent deployment' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'BalloonTipSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'BalloonTipSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Shows nothing' {
             # A silent deployment is one nobody is watching, so anything on screen is a defect rather than
             # a nicety.
-            { Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' } | Should -Not -Throw
+            { Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says why it showed nothing' {
-            Show-ADTBalloonTip -BalloonTipText 'Nothing should appear'
+            Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Bypassing*' }
         }
 
         It 'Returns nothing' {
-            Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' | Should -BeNullOrEmpty
+            Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 
@@ -47,7 +47,7 @@ Describe 'Show-ADTBalloonTip' {
         }
 
         It 'Refuses an icon it cannot draw' {
-            { Show-ADTBalloonTip -BalloonTipText 'Anything' -BalloonTipIcon 'Exclamation' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTBalloonTip -BalloonTipText 'Anything' -BalloonTipIcon 'Exclamation' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

@@ -13,7 +13,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
         It 'Replaces a placeholder with the value the config carries' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Subtitle = '{Toolkit\CompanyName} - App Installation' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop
                 $table.Subtitle | Should -BeExactly 'Contoso - App Installation'
             }
         }
@@ -23,7 +23,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
             # most of the placeholders standing.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Prompt = @{ Subtitle = @{ Install = '{Toolkit\CompanyName} installing' } } }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop
                 $table.Prompt.Subtitle.Install | Should -BeExactly 'Contoso installing'
             }
         }
@@ -31,7 +31,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
         It 'Replaces every placeholder in the one string' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Line = '{Toolkit\CompanyName} logs to {Toolkit\LogPath}' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop
                 $table.Line | Should -BeExactly 'Contoso logs to C:\Logs'
             }
         }
@@ -41,7 +41,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
             # survive this pass intact.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Message = 'Space required: {1}MB for {0} from {Toolkit\CompanyName}' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop
                 $table.Message | Should -BeExactly 'Space required: {1}MB for {0} from Contoso'
             }
         }
@@ -49,7 +49,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
         It 'Leaves a string carrying no placeholder untouched' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Plain = 'Installation started.' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop
                 $table.Plain | Should -BeExactly 'Installation started.'
             }
         }
@@ -57,7 +57,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
         It 'Leaves a non-string value as the type it was' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Timeout = 120; Enabled = $true }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop
                 $table.Timeout | Should -BeOfType ([System.Int32])
                 $table.Enabled | Should -BeOfType ([System.Boolean])
             }
@@ -69,7 +69,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
             # This is what lets the uninitialized path build a string table against the module defaults.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $table = @{ Subtitle = '{Toolkit\CompanyName}' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config @{ Toolkit = @{ CompanyName = 'Somewhere Else' } }
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config @{ Toolkit = @{ CompanyName = 'Somewhere Else' } } -ErrorAction Stop
                 $table.Subtitle | Should -BeExactly 'Somewhere Else'
             }
         }
@@ -77,7 +77,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
         It 'Updates the supplied table in place and returns nothing' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Subtitle = '{Toolkit\CompanyName}' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config | Should -BeNullOrEmpty
+                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop | Should -BeNullOrEmpty
                 $table.Subtitle | Should -BeExactly 'Contoso'
             }
         }
@@ -98,7 +98,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Parameter = $Parameter } {
                 $splat = @{ Hashtable = @{ Any = 'thing' }; Config = @{ Any = 'thing' } }
                 $splat.$Parameter = @{}
-                { Expand-ADTConfigValuesInStringTable @splat } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Expand-ADTConfigValuesInStringTable'
+                { Expand-ADTConfigValuesInStringTable @splat -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Expand-ADTConfigValuesInStringTable'
             }
         }
     }

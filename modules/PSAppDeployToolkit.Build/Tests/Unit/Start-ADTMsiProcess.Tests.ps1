@@ -24,7 +24,7 @@ BeforeAll {
 
     # Read from the package rather than written down, so that rebuilding it does not silently leave these
     # tests asserting against a product that no longer exists.
-    $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:Package -Table Property
+    $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:Package -Table Property -ErrorAction Stop
     $script:ProductCode = $script:Properties['ProductCode']
     $script:ProductName = $script:Properties['ProductName']
 
@@ -57,7 +57,7 @@ BeforeAll {
         # quietly, since it runs as cleanup after tests that have already removed the product themselves.
         if (Test-ProductInstalled)
         {
-            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue
+            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
         }
     }
 
@@ -86,7 +86,7 @@ BeforeAll {
         $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($Destination, 1))
         try
         {
-            Set-ADTMsiProperty -Database $database -PropertyName 'ProductCode' -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}"
+            Set-ADTMsiProperty -Database $database -PropertyName 'ProductCode' -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}" -ErrorAction Stop
             $null = $database.GetType().InvokeMember('Commit', 'InvokeMethod', $null, $database, $null)
         }
         finally
@@ -112,31 +112,31 @@ AfterAll {
 Describe 'Start-ADTMsiProcess' {
     Context 'Input Validation' {
         It 'Refuses a package that is not there' {
-            { Start-ADTMsiProcess -Action Install -FilePath "$TestDrive\NeverExisted.msi" } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMsiProcess'
+            { Start-ADTMsiProcess -Action Install -FilePath "$TestDrive\NeverExisted.msi" -ErrorAction Stop } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMsiProcess'
         }
 
         It 'Refuses an action it does not know' {
-            { Start-ADTMsiProcess -Action 'Frobnicate' -FilePath "$TestDrive\NeverExisted.msi" } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTMsiProcess'
+            { Start-ADTMsiProcess -Action 'Frobnicate' -FilePath "$TestDrive\NeverExisted.msi" -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTMsiProcess'
         }
 
         It 'Requires something to work on' {
             # A package can be named by path or by product code, and neither has a default.
-            { Start-ADTMsiProcess -Action Install } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMsiProcess'
+            { Start-ADTMsiProcess -Action Install -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMsiProcess'
         }
 
         It 'Refuses a product code that is not a GUID' {
-            { Start-ADTMsiProcess -Action Uninstall -ProductCode 'not-a-guid' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Start-ADTMsiProcess -Action Uninstall -ProductCode 'not-a-guid' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a product code for an install' {
             # There is nothing to install from a product code: it names something already registered, so it
             # only makes sense for removing, repairing or patching.
-            { Start-ADTMsiProcess -Action Install -ProductCode $script:ProductCode -WhatIf } | Should -Throw -ErrorId 'ProductCodeInstallActionNotSupported,Start-ADTMsiProcess'
+            { Start-ADTMsiProcess -Action Install -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'ProductCodeInstallActionNotSupported,Start-ADTMsiProcess'
         }
 
         It 'Refuses a transform that is not there' {
             # Windows Installer would fail the install anyway, but only after the package had begun.
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -Transforms "$TestDrive\NeverExisted.mst" -WhatIf } | Should -Throw -ErrorId 'InvalidTransformPathParameterValue,Start-ADTMsiProcess'
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -Transforms "$TestDrive\NeverExisted.mst" -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidTransformPathParameterValue,Start-ADTMsiProcess'
         }
     }
 
@@ -147,14 +147,14 @@ Describe 'Start-ADTMsiProcess' {
         It 'Reports nothing to do for a product that is not installed' {
             # 1605 is Windows Installer's own code for a product it does not know, so a caller checking
             # exit codes gets the same answer they would from msiexec.
-            $result = Start-ADTMsiProcess -Action Uninstall -ProductCode "{$([System.Guid]::NewGuid().ToString())}" -PassThru -WhatIf
+            $result = Start-ADTMsiProcess -Action Uninstall -ProductCode "{$([System.Guid]::NewGuid().ToString())}" -PassThru -WhatIf -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 1605
         }
 
         It 'Carries on with an install of a package that is not present' {
             $stranger = Copy-TestPackage -Destination "$TestDrive\Stranger.msi" -NewProductCode
-            { Start-ADTMsiProcess -Action Install -FilePath $stranger -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $stranger -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Recognises the package it already has installed' -Skip:(!$script:IsElevated) {
@@ -162,8 +162,8 @@ Describe 'Start-ADTMsiProcess' {
             # it has to recognise the product from the package file alone.
             try
             {
-                $null = Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-                { Start-ADTMsiProcess -Action Install -FilePath $script:Package -WhatIf } | Should -Not -Throw
+                $null = Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+                { Start-ADTMsiProcess -Action Install -FilePath $script:Package -WhatIf -ErrorAction Stop } | Should -Not -Throw
                 Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*already installed*' }
             }
             finally
@@ -183,39 +183,39 @@ Describe 'Start-ADTMsiProcess' {
 
         It 'Takes a relative transform alongside the package' {
             # A deployment keeps its transform next to its package, and refers to it by name.
-            $null = New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Relative.mst" -TransformProperties @{ ADTTESTONLY = 'a value' }
+            $null = New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Relative.mst" -TransformProperties @{ ADTTESTONLY = 'a value' } -ErrorAction Stop
             $package = Copy-TestPackage -Destination "$TestDrive\Relative.msi"
-            { Start-ADTMsiProcess -Action Install -FilePath $package -Transforms 'Relative.mst' -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $package -Transforms 'Relative.mst' -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Takes arguments as one string or as several' {
             # Both forms turn up in deployment scripts, and a single string has to be split the way a
             # command line would be rather than passed through as one argument.
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -ArgumentList '/qn /norestart' -WhatIf } | Should -Not -Throw
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -ArgumentList '/qn', '/norestart' -WhatIf } | Should -Not -Throw
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -AdditionalArgumentList 'A=1 B=2' -WhatIf } | Should -Not -Throw
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -AdditionalArgumentList 'A=1', 'B=2' -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -ArgumentList '/qn /norestart' -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -ArgumentList '/qn', '/norestart' -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -AdditionalArgumentList 'A=1 B=2' -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -AdditionalArgumentList 'A=1', 'B=2' -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Takes a log file name with or without an extension' {
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnly' -WhatIf } | Should -Not -Throw
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnly.log' -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnly' -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnly.log' -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Leaves a log file name that is already a full path where it is' {
             # A caller who named a path meant that path, so no log directory is chosen on their behalf.
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName "$TestDrive\Named\ADTTestOnly.log" -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName "$TestDrive\Named\ADTTestOnly.log" -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Logs to the MSI log path when the config names one' {
             # An MSI log path in the config overrides both the session's and the toolkit's, and is created
             # if it is not there, since a deployment cannot be expected to make it first.
-            $config = Get-ADTConfig
+            $config = Get-ADTConfig -ErrorAction Stop
             $original = $config.MSI.LogPath
             try
             {
                 $config.MSI.LogPath = "$TestDrive\MsiLogs"
-                { Start-ADTMsiProcess -Action Install -FilePath $script:Package -WhatIf } | Should -Not -Throw
+                { Start-ADTMsiProcess -Action Install -FilePath $script:Package -WhatIf -ErrorAction Stop } | Should -Not -Throw
                 Test-Path -LiteralPath $config.MSI.LogPath -PathType Container | Should -BeTrue
             }
             finally
@@ -225,15 +225,15 @@ Describe 'Start-ADTMsiProcess' {
         }
 
         It 'Accepts the logging options it is given' {
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LoggingOptions '/l*v' -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -LoggingOptions '/l*v' -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Prepares it for the logged-on user' {
             # A package run in the user's own session logs under their name, so that two users installing
             # the same thing do not write over each other's log.
-            $user = InModuleScope PSAppDeployToolkit { Get-ADTClientServerUser }
+            $user = InModuleScope PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $user | Should -Not -BeNullOrEmpty
-            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -RunAsActiveUser $user -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath $script:Package -RunAsActiveUser $user -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -243,7 +243,7 @@ Describe 'Start-ADTMsiProcess' {
         # for the whole context, and every test within it stops short of running anything.
         BeforeAll {
             Remove-TestProduct
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
@@ -256,7 +256,7 @@ Describe 'Start-ADTMsiProcess' {
             @{ Action = 'ActiveSetup' }
             @{ Action = 'Patch' }
         ) {
-            { Start-ADTMsiProcess -Action $Action -FilePath $script:Package -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action $Action -FilePath $script:Package -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Prepares a repair in <RepairMode> mode' -ForEach @(
@@ -265,34 +265,34 @@ Describe 'Start-ADTMsiProcess' {
         ) {
             # Reinstall goes back through an install with REINSTALL set, where Repair uses msiexec's own
             # repair switch, so the two produce entirely different command lines.
-            { Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode $RepairMode -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode $RepairMode -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Prepares a repair from source' {
-            { Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode Repair -RepairFromSource -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode Repair -RepairFromSource -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Takes patches to apply' {
             Set-Content -LiteralPath "$TestDrive\Dummy.msp" -Value 'not a patch'
-            { Start-ADTMsiProcess -Action Uninstall -FilePath $script:Package -Patches "$TestDrive\Dummy.msp" -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Uninstall -FilePath $script:Package -Patches "$TestDrive\Dummy.msp" -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Takes a relative patch alongside the package' {
             $package = Copy-TestPackage -Destination "$TestDrive\WithPatch.msi"
             Set-Content -LiteralPath "$TestDrive\Relative.msp" -Value 'not a patch'
-            { Start-ADTMsiProcess -Action Uninstall -FilePath $package -Patches 'Relative.msp' -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Uninstall -FilePath $package -Patches 'Relative.msp' -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Names the log after an application it was handed' {
             # Handed an installed application rather than a package, the name has to come off that object,
             # since there is no package file to read a product name out of.
-            $application = Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue
+            $application = Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
             $application | Should -Not -BeNullOrEmpty
-            { $application | Start-ADTMsiProcess -Action Uninstall -WhatIf } | Should -Not -Throw
+            { $application | Start-ADTMsiProcess -Action Uninstall -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Prepares a removal by product code' {
-            { Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -301,21 +301,21 @@ Describe 'Start-ADTMsiProcess' {
             $script:Deploy = "$TestDrive\Deploy"
             $null = New-Item -Path "$script:Deploy\Files" -ItemType Directory -Force
             Copy-Item -LiteralPath $script:Package -Destination "$script:Deploy\Files\Deployed.msi"
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'MsiSession' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'MsiSession' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Finds a package named by its file name alone' {
             # A deployment refers to its package by name, and it sits in the deployment's own Files folder
             # rather than anywhere on the path.
-            { Start-ADTMsiProcess -Action Install -FilePath 'Deployed.msi' -WhatIf } | Should -Not -Throw
+            { Start-ADTMsiProcess -Action Install -FilePath 'Deployed.msi' -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Still reports a name that is nowhere' {
-            { Start-ADTMsiProcess -Action Install -FilePath 'NeverExisted.msi' -WhatIf } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMsiProcess'
+            { Start-ADTMsiProcess -Action Install -FilePath 'NeverExisted.msi' -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMsiProcess'
         }
     }
 
@@ -332,13 +332,13 @@ Describe 'Start-ADTMsiProcess' {
         }
 
         It 'Installs the package' {
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
             Test-ProductInstalled | Should -BeTrue
             Test-Path -LiteralPath $script:ProductKey | Should -BeTrue
         }
 
         It 'Reports the exit code with -PassThru' {
-            $result = Start-ADTMsiProcess -Action Install -FilePath $script:Package -PassThru -InformationAction SilentlyContinue
+            $result = Start-ADTMsiProcess -Action Install -FilePath $script:Package -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 0
         }
@@ -346,35 +346,35 @@ Describe 'Start-ADTMsiProcess' {
         It 'Writes a log where the config points' {
             # The MSI log path is empty by default and there is no session here, so this is the toolkit's
             # own log path, which the test module has already pointed under TestDrive.
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnlyInstall.log' -InformationAction SilentlyContinue
-            @(Get-ChildItem -LiteralPath (Get-ADTConfig).Toolkit.LogPath -Recurse -File -Filter 'ADTTestOnlyInstall*').Count | Should -BeGreaterThan 0
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnlyInstall.log' -InformationAction SilentlyContinue -ErrorAction Stop
+            @(Get-ChildItem -LiteralPath (Get-ADTConfig -ErrorAction Stop).Toolkit.LogPath -Recurse -File -Filter 'ADTTestOnlyInstall*').Count | Should -BeGreaterThan 0
         }
 
         It 'Names the log after the product and the action' {
             # Two deployments logging to the same folder must not write over one another, so the name is
             # taken from the product rather than being fixed.
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            @(Get-ChildItem -LiteralPath (Get-ADTConfig).Toolkit.LogPath -Recurse -File -Filter "*$($script:ProductName -replace '\s+')*Install*").Count | Should -BeGreaterThan 0
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            @(Get-ChildItem -LiteralPath (Get-ADTConfig -ErrorAction Stop).Toolkit.LogPath -Recurse -File -Filter "*$($script:ProductName -replace '\s+')*Install*").Count | Should -BeGreaterThan 0
         }
 
         It 'Reports an install of what is already there' {
             # 1638 is Windows Installer's own code for a product already present at this version, so a
             # caller checking exit codes gets the same answer msiexec would have given.
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            $result = Start-ADTMsiProcess -Action Install -FilePath $script:Package -PassThru -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            $result = Start-ADTMsiProcess -Action Install -FilePath $script:Package -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             $result.ExitCode | Should -Be 1638
         }
 
         It 'Installs it again anyway when told to skip the check' {
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            $result = Start-ADTMsiProcess -Action Install -FilePath $script:Package -SkipMSIAlreadyInstalledCheck -PassThru -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            $result = Start-ADTMsiProcess -Action Install -FilePath $script:Package -SkipMSIAlreadyInstalledCheck -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             $result.ExitCode | Should -Be 0
             Test-ProductInstalled | Should -BeTrue
         }
 
         It 'Repairs what is installed' {
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            $result = Start-ADTMsiProcess -Action Repair -FilePath $script:Package -SkipMSIAlreadyInstalledCheck -PassThru -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            $result = Start-ADTMsiProcess -Action Repair -FilePath $script:Package -SkipMSIAlreadyInstalledCheck -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             $result.ExitCode | Should -Be 0
             Test-ProductInstalled | Should -BeTrue
         }
@@ -383,23 +383,23 @@ Describe 'Start-ADTMsiProcess' {
             # Only the registration is checked. The package authors its key with a Registry row of '+',
             # which creates the key on install and leaves it in place on removal, so its absence afterwards
             # is not something this function can be held to.
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            Start-ADTMsiProcess -Action Uninstall -FilePath $script:Package -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            Start-ADTMsiProcess -Action Uninstall -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
             Test-ProductInstalled | Should -BeFalse
         }
 
         It 'Removes it by product code' {
             # A deployment removing an earlier version has the code but not the package it came from.
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
             Test-ProductInstalled | Should -BeFalse
         }
 
         It 'Removes what it was handed' {
             # Reading what is installed, deciding from it, and passing it straight back is the ordinary way
             # round for an uninstall, and saves the caller taking the code back out of the object.
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue
-            Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue | Start-ADTMsiProcess -Action Uninstall -InformationAction SilentlyContinue
+            Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
+            Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop | Start-ADTMsiProcess -Action Uninstall -InformationAction SilentlyContinue -ErrorAction Stop
             Test-ProductInstalled | Should -BeFalse
         }
     }

@@ -15,22 +15,22 @@ Describe 'Out-ADTPowerShellEncodedCommand' {
         ) {
             # -EncodedCommand is specified as base64 of the UTF-16LE bytes, so decoding that way is the
             # oracle rather than a restatement of the implementation.
-            $encoded = Out-ADTPowerShellEncodedCommand -Command $Command
+            $encoded = Out-ADTPowerShellEncodedCommand -Command $Command -ErrorAction Stop
             [System.Text.Encoding]::Unicode.GetString([System.Convert]::FromBase64String($encoded)) | Should -BeExactly $Command
         }
 
         It 'Returns a string' {
-            Out-ADTPowerShellEncodedCommand -Command 'Get-Process' | Should -BeOfType ([System.String])
+            Out-ADTPowerShellEncodedCommand -Command 'Get-Process' -ErrorAction Stop | Should -BeOfType ([System.String])
         }
 
         It 'Produces valid base64' {
-            { [System.Convert]::FromBase64String((Out-ADTPowerShellEncodedCommand -Command 'Get-Process')) } | Should -Not -Throw
+            { [System.Convert]::FromBase64String((Out-ADTPowerShellEncodedCommand -Command 'Get-Process' -ErrorAction Stop)) } | Should -Not -Throw
         }
 
         It 'Produces something PowerShell itself will run' {
             # The end use of the output: proving the encoding is the one -EncodedCommand expects, not merely
             # one this module can decode again.
-            $encoded = Out-ADTPowerShellEncodedCommand -Command 'Write-Output "round-tripped"'
+            $encoded = Out-ADTPowerShellEncodedCommand -Command 'Write-Output "round-tripped"' -ErrorAction Stop
             & (Get-ADTPowerShellProcessPath) -NoProfile -NonInteractive -EncodedCommand $encoded | Should -BeExactly 'round-tripped'
         }
     }

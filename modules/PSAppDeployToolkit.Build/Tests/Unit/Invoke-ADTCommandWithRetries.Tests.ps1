@@ -38,47 +38,47 @@ Describe 'Invoke-ADTCommandWithRetries' {
         It 'Runs the command once when it succeeds' {
             # Deliberately passes nothing through to the target. That leaves $Parameters null, which used to
             # throw out of Convert-ADTValuesFromRemainingArguments and broke every argument-free call.
-            Invoke-ADTCommandWithRetries -Command $script:Probe | Should -BeExactly 'succeeded'
+            Invoke-ADTCommandWithRetries -Command $script:Probe -ErrorAction Stop | Should -BeExactly 'succeeded'
             $script:ProbeAttempts | Should -Be 1
         }
 
         It 'Resolves a command given by name, with no arguments of its own' {
-            Invoke-ADTCommandWithRetries -Command Get-ADTPowerShellProcessPath | Should -Not -BeNullOrEmpty
+            Invoke-ADTCommandWithRetries -Command Get-ADTPowerShellProcessPath -ErrorAction Stop | Should -Not -BeNullOrEmpty
         }
 
         It 'Resolves a command given by name, with arguments' {
             # The name path goes through the module's own command table rather than the CommandInfo branch
             # the rest of these use.
-            Invoke-ADTCommandWithRetries -Command Get-ADTFreeDiskSpace -Drive $env:SystemDrive | Should -BeOfType ([System.UInt64])
+            Invoke-ADTCommandWithRetries -Command Get-ADTFreeDiskSpace -Drive $env:SystemDrive -ErrorAction Stop | Should -BeOfType ([System.UInt64])
         }
 
         It 'Retries until the command succeeds' {
-            Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -FailTimes 2 | Should -BeExactly 'succeeded'
+            Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -FailTimes 2 -ErrorAction Stop | Should -BeExactly 'succeeded'
             $script:ProbeAttempts | Should -Be 3
         }
 
         It 'Passes remaining arguments through to the command' {
-            Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -Return 'passed-through' | Should -BeExactly 'passed-through'
+            Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -Return 'passed-through' -ErrorAction Stop | Should -BeExactly 'passed-through'
         }
 
         It 'Makes one more attempt than the retry count before giving up' {
             # -Retries counts the retries after the first attempt, so 2 means three attempts in all.
-            { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 2 -SleepDuration 0.01 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure 3'
+            { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 2 -SleepDuration 0.01 -FailTimes 99 -ErrorAction Stop } | Should -Throw -ExpectedMessage 'deliberate failure 3'
             $script:ProbeAttempts | Should -Be 3
         }
 
         It 'Surfaces the failure from the final attempt' {
-            { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.01 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure 2'
+            { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.01 -FailTimes 99 -ErrorAction Stop } | Should -Throw -ExpectedMessage 'deliberate failure 2'
         }
 
         It 'Waits the requested duration between attempts' {
-            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.25 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure 2' }
+            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.25 -FailTimes 99 -ErrorAction Stop } | Should -Throw -ExpectedMessage 'deliberate failure 2' }
             $script:ProbeAttempts | Should -Be 2
             $elapsed.TotalMilliseconds | Should -BeGreaterThan 200
         }
 
         It 'Stops retrying once the maximum elapsed time has passed' {
-            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.2 -MaximumElapsedTime 0.5 -FailTimes 99 } | Should -Throw -ExpectedMessage 'deliberate failure *' }
+            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.2 -MaximumElapsedTime 0.5 -FailTimes 99 -ErrorAction Stop } | Should -Throw -ExpectedMessage 'deliberate failure *' }
             # The clock is checked after sleeping, so it can overshoot by one sleep, but it must give up well
             # before the default three retries would have.
             $elapsed.TotalSeconds | Should -BeLessThan 2
@@ -93,7 +93,7 @@ Describe 'Invoke-ADTCommandWithRetries' {
             @{ Parameter = 'MaximumElapsedTime' }
         ) {
             $splat = @{ Command = $script:Probe; $Parameter = 0 }
-            { Invoke-ADTCommandWithRetries @splat } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Invoke-ADTCommandWithRetries'
+            { Invoke-ADTCommandWithRetries @splat -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Invoke-ADTCommandWithRetries'
         }
 
         It 'Should accept a bare number as seconds for -<Parameter>' -ForEach @(
@@ -102,7 +102,7 @@ Describe 'Invoke-ADTCommandWithRetries' {
         ) {
             # TimeSpanTransformation reads a bare number as seconds, which is what the help's examples use.
             $splat = @{ Command = $script:Probe; Return = 'ok'; $Parameter = 90 }
-            Invoke-ADTCommandWithRetries @splat | Should -BeExactly 'ok'
+            Invoke-ADTCommandWithRetries @splat -ErrorAction Stop | Should -BeExactly 'ok'
         }
     }
 }

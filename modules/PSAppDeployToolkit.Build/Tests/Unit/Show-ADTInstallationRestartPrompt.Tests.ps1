@@ -20,11 +20,11 @@ Describe 'Show-ADTInstallationRestartPrompt' {
     # gets to do to the machine it is running on. Exit-ADTInvocation is mocked above, so none ever goes ahead.
     Context 'In a silent deployment' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RestartPromptSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RestartPromptSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterEach {
@@ -36,25 +36,25 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         }
 
         It 'Shows nothing and restarts nothing' {
-            { Show-ADTInstallationRestartPrompt } | Should -Not -Throw
+            { Show-ADTInstallationRestartPrompt -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says it skipped the restart' {
             # Silence alone is not enough here: a deployment that expected a restart needs the log to say
             # plainly that it did not happen and why.
-            Show-ADTInstallationRestartPrompt
+            Show-ADTInstallationRestartPrompt -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Skipping restart*' }
         }
 
         It 'Arms nothing for the end of the deployment' {
-            Show-ADTInstallationRestartPrompt
+            Show-ADTInstallationRestartPrompt -ErrorAction Stop
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $Module.State.RestartOnExitOptions | Should -BeNullOrEmpty
             }
         }
 
         It 'Returns nothing' {
-            Show-ADTInstallationRestartPrompt | Should -BeNullOrEmpty
+            Show-ADTInstallationRestartPrompt -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         # -Force is the way past the silence, and the dialog it reaches is mocked out because showing a
@@ -62,7 +62,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         It 'Shows the prompt anyway when forced' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
-            Show-ADTInstallationRestartPrompt -Force
+            Show-ADTInstallationRestartPrompt -Force -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter { $ShowModalDialog -and ($DialogType -eq 'RestartDialog') }
         }
 
@@ -104,7 +104,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         It 'Prefers the forced prompt over arming a silent restart' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
-            Show-ADTInstallationRestartPrompt -AllowSilentRestart -Force
+            Show-ADTInstallationRestartPrompt -AllowSilentRestart -Force -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter { $ShowModalDialog -and ($DialogType -eq 'RestartDialog') }
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $Module.State.RestartOnExitOptions | Should -BeNullOrEmpty
@@ -116,7 +116,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         It 'Restarts nothing when forced with no user logged on' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
-            Show-ADTInstallationRestartPrompt -Force
+            Show-ADTInstallationRestartPrompt -Force -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 0 -Exactly
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $Module.State.RestartOnExitOptions | Should -BeNullOrEmpty
@@ -125,7 +125,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
 
         It 'Arms the restart when allowed with no user logged on' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { }
-            Show-ADTInstallationRestartPrompt -AllowSilentRestart -Force
+            Show-ADTInstallationRestartPrompt -AllowSilentRestart -Force -ErrorAction Stop
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $Module.State.RestartOnExitOptions | Should -Not -BeNullOrEmpty
             }
@@ -192,7 +192,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
 
     Context 'Input Validation' {
         It 'Refuses a countdown that is not a duration' {
-            { Show-ADTInstallationRestartPrompt -InteractiveCountdown 'soon' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationRestartPrompt -InteractiveCountdown 'soon' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a silent countdown without a silent restart' {

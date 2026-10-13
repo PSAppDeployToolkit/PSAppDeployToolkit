@@ -29,7 +29,7 @@ Describe 'Complete-ADTFunction' {
         It 'Writes its debug entry only when debug messages are being logged' {
             # The entry is a debug message, so it is suppressed unless the caller asked for them, which is
             # what keeps an ordinary deployment log readable.
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CompleteProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CompleteProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             try
             {
                 function Test-Probe
@@ -43,12 +43,12 @@ Describe 'Complete-ADTFunction' {
                 }
                 Test-Probe
 
-                $log = Get-ChildItem -LiteralPath (Get-ADTConfig).Toolkit.LogPath -Recurse -File -Filter '*CompleteProbe*' | Select-Object -First 1
+                $log = Get-ChildItem -LiteralPath (Get-ADTConfig -ErrorAction Stop).Toolkit.LogPath -Recurse -File -Filter '*CompleteProbe*' | Select-Object -First 1
                 [System.IO.File]::ReadAllText($log.FullName) | Should -Not -BeLike '*Function End*'
             }
             finally
             {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
         }
 

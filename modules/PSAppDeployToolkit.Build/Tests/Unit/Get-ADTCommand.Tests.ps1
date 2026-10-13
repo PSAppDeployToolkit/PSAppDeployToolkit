@@ -39,7 +39,7 @@ Describe 'Get-ADTCommand' {
             # Get-Command builds a fresh CmdletInfo each time, where the table holds the one it captured as
             # the module imported. A function would prove nothing, being the same instance either way.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $command = Get-ADTCommand -Name Remove-Item
+                $command = Get-ADTCommand -Name Remove-Item -ErrorAction Stop
                 $command | Should -BeOfType ([System.Management.Automation.CommandInfo])
                 [System.Object]::ReferenceEquals($command, $Script:CommandTable['Remove-Item']) | Should -BeTrue
             }
@@ -50,7 +50,7 @@ Describe 'Get-ADTCommand' {
             # private functions stripped; this is the module's own view, and carries everything it can call.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 (Get-ADTCommandTable).ContainsKey('Get-ADTModuleState') | Should -BeFalse
-                (Get-ADTCommand -Name Get-ADTModuleState).CommandType | Should -Be ([System.Management.Automation.CommandTypes]::Function)
+                (Get-ADTCommand -Name Get-ADTModuleState -ErrorAction Stop).CommandType | Should -Be ([System.Management.Automation.CommandTypes]::Function)
             }
         }
 
@@ -61,7 +61,7 @@ Describe 'Get-ADTCommand' {
         ) {
             # All three are asked for by name at a call site, and none of them is a PSADT function.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Name = $Name; Source = $Source } {
-                $command = Get-ADTCommand -Name $Name
+                $command = Get-ADTCommand -Name $Name -ErrorAction Stop
                 $command.CommandType | Should -Be ([System.Management.Automation.CommandTypes]::Cmdlet)
                 $command.Source | Should -BeExactly $Source
             }
@@ -71,7 +71,7 @@ Describe 'Get-ADTCommand' {
             # A CommandInfo that cannot be called through is no use to the call sites, every one of which
             # either invokes it or passes it to something that will.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                & (Get-ADTCommand -Name Out-ADTPowerShellEncodedCommand) -Command 'Get-Process' | Should -BeExactly 'RwBlAHQALQBQAHIAbwBjAGUAcwBzAA=='
+                & (Get-ADTCommand -Name Out-ADTPowerShellEncodedCommand -ErrorAction Stop) -Command 'Get-Process' | Should -BeExactly 'RwBlAHQALQBQAHIAbwBjAGUAcwBzAA=='
             }
         }
 
@@ -84,7 +84,7 @@ Describe 'Get-ADTCommand' {
             {
                 InModuleScope -ModuleName PSAppDeployToolkit {
                     (Get-Command -Name Dismount-WindowsImage).CommandType | Should -Be ([System.Management.Automation.CommandTypes]::Function)
-                    (Get-ADTCommand -Name Dismount-WindowsImage).CommandType | Should -Be ([System.Management.Automation.CommandTypes]::Cmdlet)
+                    (Get-ADTCommand -Name Dismount-WindowsImage -ErrorAction Stop).CommandType | Should -Be ([System.Management.Automation.CommandTypes]::Cmdlet)
                 }
             }
             finally
@@ -99,13 +99,13 @@ Describe 'Get-ADTCommand' {
             # A miss is a defect in the module rather than bad input from a user, which is why it terminates
             # instead of returning nothing.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTCommand -Name Get-NotARealCommand } | Should -Throw -ExceptionType ([System.Management.Automation.CommandNotFoundException]) -ErrorId 'CommandNotFoundException,Get-ADTCommand' -ExpectedMessage "The term 'Get-NotARealCommand' is not recognized*"
+                { Get-ADTCommand -Name Get-NotARealCommand -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.CommandNotFoundException]) -ErrorId 'CommandNotFoundException,Get-ADTCommand' -ExpectedMessage "The term 'Get-NotARealCommand' is not recognized*"
             }
         }
 
         It 'Names the command it could not find as the target' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $record = { Get-ADTCommand -Name Get-NotARealCommand } | Should -Throw -PassThru
+                $record = { Get-ADTCommand -Name Get-NotARealCommand -ErrorAction Stop } | Should -Throw -PassThru
                 $record.TargetObject | Should -BeExactly 'Get-NotARealCommand'
             }
         }
@@ -123,7 +123,7 @@ Describe 'Get-ADTCommand' {
             # The table is an ordinal dictionary, so a lookup is an exact match. Every caller names its
             # command as declared, and one that does not is told so rather than quietly missing.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTCommand -Name get-adtcommandtable } | Should -Throw -ErrorId 'CommandNotFoundException,Get-ADTCommand'
+                { Get-ADTCommand -Name get-adtcommandtable -ErrorAction Stop } | Should -Throw -ErrorId 'CommandNotFoundException,Get-ADTCommand'
             }
         }
     }
@@ -139,7 +139,7 @@ Describe 'Get-ADTCommand' {
             @{ Description = 'only a tab'; Name = "`t" }
         ) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Name = $Name } {
-                { Get-ADTCommand -Name $Name } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Get-ADTCommand'
+                { Get-ADTCommand -Name $Name -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Get-ADTCommand'
             }
         }
     }
@@ -149,7 +149,7 @@ Describe 'Get-ADTCommand' {
             # Each name here is a literal in the module's source. A typo in one would otherwise surface only
             # when that code path runs on somebody's machine.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Name = $Name } {
-                (Get-ADTCommand -Name $Name).Name | Should -BeExactly $Name
+                (Get-ADTCommand -Name $Name -ErrorAction Stop).Name | Should -BeExactly $Name
             }
         }
     }

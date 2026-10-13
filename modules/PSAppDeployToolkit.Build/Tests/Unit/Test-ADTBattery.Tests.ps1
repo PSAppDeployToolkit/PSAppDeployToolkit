@@ -12,11 +12,11 @@
 Describe 'Test-ADTBattery' {
     Context 'Functionality' {
         BeforeAll {
-            $script:Battery = Test-ADTBattery -PassThru
+            $script:Battery = Test-ADTBattery -PassThru -ErrorAction Stop
         }
 
         It 'Returns a boolean by default' {
-            Test-ADTBattery | Should -BeOfType ([System.Boolean])
+            Test-ADTBattery -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
         It 'Returns the detail with -PassThru' {
@@ -34,7 +34,7 @@ Describe 'Test-ADTBattery' {
         It 'Answers the question the boolean form is asked' {
             # The bare call answers "is this machine on AC power", per its synopsis, so it tracks
             # IsUsingACPower rather than inverting it.
-            Test-ADTBattery | Should -Be $script:Battery.IsUsingACPower
+            Test-ADTBattery -ErrorAction Stop | Should -Be $script:Battery.IsUsingACPower
         }
 
         It 'Reports a charge percentage as a whole number out of a hundred' {

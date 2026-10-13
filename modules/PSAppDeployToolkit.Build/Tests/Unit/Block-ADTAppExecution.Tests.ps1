@@ -17,11 +17,11 @@ Describe 'Block-ADTAppExecution' {
         It 'Requires a session to block them for' {
             # The scheduled task it registers is named after the deployment, and unblocking finds it again
             # by that name, so there is nothing to key the block to without one.
-            { Block-ADTAppExecution -Processes @{ Name = 'anything' } } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Block-ADTAppExecution'
+            { Block-ADTAppExecution -Processes @{ Name = 'anything' } -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Block-ADTAppExecution'
         }
 
         It 'Refuses a window position it does not know' {
-            { Block-ADTAppExecution -Processes @{ Name = 'anything' } -WindowLocation 'Nowhere' } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Block-ADTAppExecution'
+            { Block-ADTAppExecution -Processes @{ Name = 'anything' } -WindowLocation 'Nowhere' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Block-ADTAppExecution'
         }
     }
 }

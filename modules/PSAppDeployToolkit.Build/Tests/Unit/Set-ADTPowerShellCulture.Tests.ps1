@@ -27,12 +27,12 @@ Describe 'Set-ADTPowerShellCulture' {
             # This is the whole point of the function: Import-LocalizedData and the string tables read
             # PowerShell's resolved culture, not the thread's, so the change has to reach that far.
             $target = [System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)
-            Set-ADTPowerShellCulture -CultureInfo $target
+            Set-ADTPowerShellCulture -CultureInfo $target -ErrorAction Stop
             (Get-UICulture).Name | Should -BeExactly $target.Name
         }
 
         It 'Returns nothing' {
-            Set-ADTPowerShellCulture -CultureInfo ([System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)) | Should -BeNullOrEmpty
+            Set-ADTPowerShellCulture -CultureInfo ([System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)) -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 
@@ -42,22 +42,22 @@ Describe 'Set-ADTPowerShellCulture' {
             # refused rather than half-applied.
             $installed = (Get-WinUserLanguageList).LanguageTag
             $absent = 'kl-GL', 'haw-US', 'gn-PY' | Where-Object { $installed -notcontains $_ } | Select-Object -First 1
-            { Set-ADTPowerShellCulture -CultureInfo $absent } | Should -Throw -ErrorId 'CultureNotInstalled,Set-ADTPowerShellCulture'
+            { Set-ADTPowerShellCulture -CultureInfo $absent -ErrorAction Stop } | Should -Throw -ErrorId 'CultureNotInstalled,Set-ADTPowerShellCulture'
         }
 
         It 'Lists the cultures that are installed when it refuses one' {
             $installed = (Get-WinUserLanguageList).LanguageTag
             $absent = 'kl-GL', 'haw-US', 'gn-PY' | Where-Object { $installed -notcontains $_ } | Select-Object -First 1
-            $record = { Set-ADTPowerShellCulture -CultureInfo $absent } | Should -Throw -ErrorId 'CultureNotInstalled,Set-ADTPowerShellCulture' -PassThru
+            $record = { Set-ADTPowerShellCulture -CultureInfo $absent -ErrorAction Stop } | Should -Throw -ErrorId 'CultureNotInstalled,Set-ADTPowerShellCulture' -PassThru
             $record.TargetObject | Should -Not -BeNullOrEmpty
         }
 
         It 'Refuses something that is not a culture' {
-            { Set-ADTPowerShellCulture -CultureInfo 'not a culture' } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Set-ADTPowerShellCulture'
+            { Set-ADTPowerShellCulture -CultureInfo 'not a culture' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Set-ADTPowerShellCulture'
         }
 
         It 'Refuses a null culture' {
-            { Set-ADTPowerShellCulture -CultureInfo $null } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Set-ADTPowerShellCulture'
+            { Set-ADTPowerShellCulture -CultureInfo $null -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Set-ADTPowerShellCulture'
         }
     }
 }

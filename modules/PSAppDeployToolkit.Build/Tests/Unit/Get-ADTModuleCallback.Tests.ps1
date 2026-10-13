@@ -23,17 +23,17 @@ Describe 'Get-ADTModuleCallback' {
         AfterEach {
             foreach ($name in [System.Enum]::GetNames([PSAppDeployToolkit.Foundation.CallbackType]))
             {
-                Clear-ADTModuleCallback -Hookpoint $name
+                Clear-ADTModuleCallback -Hookpoint $name -ErrorAction Stop
             }
         }
 
         It 'Returns nothing for <Hookpoint> when none are registered' -ForEach $script:Hookpoints {
-            Get-ADTModuleCallback -Hookpoint $Hookpoint | Should -BeNullOrEmpty
+            Get-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Returns what was registered' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            $callbacks = Get-ADTModuleCallback -Hookpoint OnInit
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            $callbacks = Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop
             $callbacks.Count | Should -Be 1
             $callbacks[0] | Should -BeOfType ([System.Management.Automation.CommandInfo])
         }
@@ -41,21 +41,21 @@ Describe 'Get-ADTModuleCallback' {
         It 'Returns the collection whole rather than one item at a time' {
             # Written with WriteObject($false) deliberately, so the caller receives a single read-only
             # collection. Wrapping the call in @() would otherwise yield one element, not the callbacks.
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo
-            $callbacks = Get-ADTModuleCallback -Hookpoint OnInit
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo -ErrorAction Stop
+            $callbacks = Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop
             # Tested without a pipeline, because piping it is exactly what enumerates it away.
             $callbacks -is [System.Collections.ObjectModel.ReadOnlyCollection[System.Management.Automation.CommandInfo]] | Should -BeTrue
             { $callbacks.Add($script:ProbeOne) } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest'
         }
 
         It 'Lists the most recent registration first' {
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne
-            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeTwo
-            (Get-ADTModuleCallback -Hookpoint OnInit).Name | Should -Be @('Test-ProbeCallbackTwo', 'Test-ProbeCallbackOne')
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeTwo -ErrorAction Stop
+            (Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop).Name | Should -Be @('Test-ProbeCallbackTwo', 'Test-ProbeCallbackOne')
         }
 
         It 'Rejects a hookpoint it does not know' {
-            { Get-ADTModuleCallback -Hookpoint 'NotAHookpoint' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Get-ADTModuleCallback -Hookpoint 'NotAHookpoint' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

@@ -5,7 +5,7 @@
     # Every assertion below enumerates the windows of the logged-on session, and the context stands one of its
     # own up to assert against. A run with nobody logged on, or one from session zero, has neither available.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerOwnsItsSession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
-    $script:CallerOwnsItsSession = (Get-ADTLoggedOnUser | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1 -ExpandProperty SID) -eq (Get-ADTCallerSid)
+    $script:CallerOwnsItsSession = (Get-ADTLoggedOnUser -ErrorAction Stop | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1 -ExpandProperty SID) -eq (Get-ADTCallerSid)
 }
 
 BeforeAll {
@@ -36,7 +36,7 @@ Describe 'Get-ADTWindowTitle' {
             $deadline = [System.DateTime]::UtcNow.AddSeconds(30)
             while ([System.DateTime]::UtcNow -lt $deadline)
             {
-                if (($script:Sample = @(Get-ADTWindowTitle -WindowTitle $script:SampleTitle) | Select-Object -First 1))
+                if (($script:Sample = @(Get-ADTWindowTitle -WindowTitle $script:SampleTitle -ErrorAction Stop) | Select-Object -First 1))
                 {
                     break
                 }
@@ -46,7 +46,7 @@ Describe 'Get-ADTWindowTitle' {
             {
                 throw "The test window [$script:SampleTitle] did not appear within 30 seconds."
             }
-            $script:Windows = @(Get-ADTWindowTitle)
+            $script:Windows = @(Get-ADTWindowTitle -ErrorAction Stop)
         }
 
         AfterAll {
@@ -75,13 +75,13 @@ Describe 'Get-ADTWindowTitle' {
             # Documented as regex matching, and worth pinning: the same intent written as a wildcard is an
             # invalid pattern rather than a broader match.
             $needle = [System.Text.RegularExpressions.Regex]::Escape($script:Sample.WindowTitle)
-            @(Get-ADTWindowTitle -WindowTitle $needle).WindowTitle | Should -Contain $script:Sample.WindowTitle
-            @(Get-ADTWindowTitle -WindowTitle ".*$needle.*").WindowTitle | Should -Contain $script:Sample.WindowTitle
+            @(Get-ADTWindowTitle -WindowTitle $needle -ErrorAction Stop).WindowTitle | Should -Contain $script:Sample.WindowTitle
+            @(Get-ADTWindowTitle -WindowTitle ".*$needle.*" -ErrorAction Stop).WindowTitle | Should -Contain $script:Sample.WindowTitle
         }
 
         It 'Anchors like a regular expression' {
             $needle = [System.Text.RegularExpressions.Regex]::Escape($script:Sample.WindowTitle)
-            @(Get-ADTWindowTitle -WindowTitle "^$needle$").WindowTitle | Should -Contain $script:Sample.WindowTitle
+            @(Get-ADTWindowTitle -WindowTitle "^$needle$" -ErrorAction Stop).WindowTitle | Should -Contain $script:Sample.WindowTitle
         }
 
         It 'Filters by <Parameter>' -ForEach @(
@@ -90,17 +90,17 @@ Describe 'Get-ADTWindowTitle' {
             @{ Parameter = 'WindowHandle' }
         ) {
             $splat = @{ $Parameter = $script:Sample.$Parameter }
-            $found = @(Get-ADTWindowTitle @splat)
+            $found = @(Get-ADTWindowTitle @splat -ErrorAction Stop)
             $found.Count | Should -BeGreaterThan 0
             $found.WindowHandle | Should -Contain $script:Sample.WindowHandle
         }
 
         It 'Returns nothing when the title matches no window' {
-            Get-ADTWindowTitle -WindowTitle 'ADTNoSuchWindowTitleExists12345' | Should -BeNullOrEmpty
+            Get-ADTWindowTitle -WindowTitle 'ADTNoSuchWindowTitleExists12345' -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Returns nothing for a process id that owns no window' {
-            Get-ADTWindowTitle -ParentProcessId 4 | Should -BeNullOrEmpty
+            Get-ADTWindowTitle -ParentProcessId 4 -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 }

@@ -14,10 +14,10 @@ Describe 'Test-ADTRegistryValue' {
 
     Context 'Functionality' {
         It 'Should return $true' {
-            Test-ADTRegistryValue -Key $TestRegistry -Name 'Test' | Should -BeTrue
+            Test-ADTRegistryValue -Key $TestRegistry -Name 'Test' -ErrorAction Stop | Should -BeTrue
         }
         It 'Should return $false' {
-            Test-ADTRegistryValue -Key $TestRegistry -Name 'DoesNotExist' | Should -BeFalse
+            Test-ADTRegistryValue -Key $TestRegistry -Name 'DoesNotExist' -ErrorAction Stop | Should -BeFalse
         }
     }
 
@@ -26,7 +26,7 @@ Describe 'Test-ADTRegistryValue' {
             # Stored under the empty name rather than under '(Default)', so the two have to be mapped.
             $key = (New-Item -Path "TestRegistry:\Default$([System.Guid]::NewGuid().ToString('N'))" -ItemType Directory).PSPath
             $null = New-ItemProperty -LiteralPath $key -Name '(Default)' -Value 'content' -PropertyType String
-            Test-ADTRegistryValue -Key $key -Name '(Default)' | Should -BeTrue
+            Test-ADTRegistryValue -Key $key -Name '(Default)' -ErrorAction Stop | Should -BeTrue
         }
 
         It 'Should return $false for a key that does not exist' {
@@ -34,14 +34,14 @@ Describe 'Test-ADTRegistryValue' {
             # Named below a key that does exist, because the path has to name a hive the function can
             # resolve before it can report the key beneath it as absent.
             $key = (New-Item -Path "TestRegistry:\Absent$([System.Guid]::NewGuid().ToString('N'))" -ItemType Directory).PSPath
-            Test-ADTRegistryValue -Key "$key\NeverExisted" -Name 'Anything' | Should -BeFalse
+            Test-ADTRegistryValue -Key "$key\NeverExisted" -Name 'Anything' -ErrorAction Stop | Should -BeFalse
         }
 
         It 'Should look under the user a SID names' {
             # The SID rewrites HKEY_CURRENT_USER to that user's hive under HKEY_USERS, so the caller's own
             # SID has to give the same answer as asking without one.
             $sid = (Get-ADTCallerSid).Value
-            Test-ADTRegistryValue -Key 'HKEY_CURRENT_USER\Software' -Name "ADTNeverExists$([System.Guid]::NewGuid().ToString('N'))" -SID $sid | Should -BeFalse
+            Test-ADTRegistryValue -Key 'HKEY_CURRENT_USER\Software' -Name "ADTNeverExists$([System.Guid]::NewGuid().ToString('N'))" -SID $sid -ErrorAction Stop | Should -BeFalse
         }
     }
 
@@ -52,9 +52,9 @@ Describe 'Test-ADTRegistryValue' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Test-ADTRegistryValue'
             }
-            { Test-ADTRegistryValue -Key $null -Name 'Anything' } | Should @shouldParams
-            { Test-ADTRegistryValue -Key '' -Name 'Anything' } | Should @shouldParams
-            { Test-ADTRegistryValue -Key " `f`n`r`t`v" -Name 'Anything' } | Should @shouldParams
+            { Test-ADTRegistryValue -Key $null -Name 'Anything' -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTRegistryValue -Key '' -Name 'Anything' -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTRegistryValue -Key " `f`n`r`t`v" -Name 'Anything' -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that Name is not null, empty or whitespace' {
             $shouldParams = @{
@@ -62,18 +62,18 @@ Describe 'Test-ADTRegistryValue' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Test-ADTRegistryValue'
             }
-            { Test-ADTRegistryValue -Key 'Anything' -Name $null } | Should @shouldParams
-            { Test-ADTRegistryValue -Key 'Anything' -Name '' } | Should @shouldParams
-            { Test-ADTRegistryValue -Key 'Anything' -Name " `f`n`r`t`v" } | Should @shouldParams
+            { Test-ADTRegistryValue -Key 'Anything' -Name $null -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTRegistryValue -Key 'Anything' -Name '' -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTRegistryValue -Key 'Anything' -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that SID is not null, empty or whitespace' {
             $shouldParams = @{
                 Throw = $true
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
             }
-            { Test-ADTRegistryValue -Key 'Anything' -Name 'Test' -SID $null } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Test-ADTRegistryValue'
-            { Test-ADTRegistryValue -Key 'Anything' -Name 'Test' -SID '' } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Test-ADTRegistryValue'
-            { Test-ADTRegistryValue -Key 'Anything' -Name 'Test' -SID " `f`n`r`t`v" } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Test-ADTRegistryValue'
+            { Test-ADTRegistryValue -Key 'Anything' -Name 'Test' -SID $null -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Test-ADTRegistryValue'
+            { Test-ADTRegistryValue -Key 'Anything' -Name 'Test' -SID '' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Test-ADTRegistryValue'
+            { Test-ADTRegistryValue -Key 'Anything' -Name 'Test' -SID " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Test-ADTRegistryValue'
         }
     }
 }

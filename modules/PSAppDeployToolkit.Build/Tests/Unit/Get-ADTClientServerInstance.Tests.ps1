@@ -17,7 +17,7 @@ Describe 'Get-ADTClientServerInstance' {
             # Callers guard on Test-ADTClientServerActive first, so arriving here with no instance is a
             # caller that skipped the guard rather than an ordinary state to report.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTClientServerInstance } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Get-ADTClientServerInstance'
+                { Get-ADTClientServerInstance -ErrorAction Stop } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Get-ADTClientServerInstance'
             }
         }
 
@@ -25,7 +25,7 @@ Describe 'Get-ADTClientServerInstance' {
             # It is unreachable from outside the module, so anyone seeing it has found a bug rather than
             # made a mistake of their own.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $record = try { Get-ADTClientServerInstance } catch { $_ }
+                $record = try { Get-ADTClientServerInstance -ErrorAction Stop } catch { $_ }
                 $record.Exception.Message | Should -BeLike '*no active client/server instance*'
             }
         }
@@ -35,7 +35,7 @@ Describe 'Get-ADTClientServerInstance' {
             # produce one and tearing down does not remove one.
             Initialize-ADTTestModule -Path $TestDrive
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTClientServerInstance } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Get-ADTClientServerInstance'
+                { Get-ADTClientServerInstance -ErrorAction Stop } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Get-ADTClientServerInstance'
             }
         }
     }

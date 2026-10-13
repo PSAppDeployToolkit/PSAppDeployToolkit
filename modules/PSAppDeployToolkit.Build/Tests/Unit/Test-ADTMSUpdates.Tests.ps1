@@ -8,11 +8,11 @@
 Describe 'Test-ADTMSUpdates' {
     Context 'Functionality' {
         It 'Returns a boolean' {
-            Test-ADTMSUpdates -KbNumber 'KB0000000' | Should -BeOfType ([System.Boolean])
+            Test-ADTMSUpdates -KbNumber 'KB0000000' -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
         It 'Reports an update that was never issued as absent' {
-            Test-ADTMSUpdates -KbNumber 'KB0000000' | Should -BeFalse
+            Test-ADTMSUpdates -KbNumber 'KB0000000' -ErrorAction Stop | Should -BeFalse
         }
 
         It 'Finds an update this machine actually has' {
@@ -21,12 +21,12 @@ Describe 'Test-ADTMSUpdates' {
             $installed = Get-HotFix -ErrorAction Ignore | Select-Object -First 1 -ExpandProperty HotFixID
             if ($installed)
             {
-                Test-ADTMSUpdates -KbNumber $installed | Should -BeTrue
+                Test-ADTMSUpdates -KbNumber $installed -ErrorAction Stop | Should -BeTrue
             }
         }
 
         It 'Takes the KB number positionally' {
-            Test-ADTMSUpdates 'KB0000000' | Should -BeFalse
+            Test-ADTMSUpdates 'KB0000000' -ErrorAction Stop | Should -BeFalse
         }
     }
 }

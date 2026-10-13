@@ -67,26 +67,26 @@ Describe 'Copy-ADTFile' -ForEach @(
         }
 
         It 'Copies a single file ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
 
         It 'Copies a single file via -LiteralPath ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -LiteralPath "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode
+            Copy-ADTFile -LiteralPath "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
 
         It 'Copies a single file with a new filename ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination "$DestinationPath\new.txt" -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination "$DestinationPath\new.txt" -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\new.txt" | Should -Exist
         }
 
         It 'Copies a file where only filename is supplied ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
             Push-Location $SourcePath
-            Copy-ADTFile -Path 'test.txt' -Destination $DestinationPath -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path 'test.txt' -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
             Pop-Location
 
             "$DestinationPath\test.txt" | Should -Exist
@@ -94,7 +94,7 @@ Describe 'Copy-ADTFile' -ForEach @(
 
         It 'Copies a file where only filename is supplied prefixed with .\ ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
             Push-Location $SourcePath
-            Copy-ADTFile -Path '.\test.txt' -Destination $DestinationPath -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path '.\test.txt' -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
             Pop-Location
 
             "$DestinationPath\test.txt" | Should -Exist
@@ -102,7 +102,7 @@ Describe 'Copy-ADTFile' -ForEach @(
 
         It 'Copies a file via LiteralPath where only filename is supplied prefixed with .\ ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
             Push-Location $SourcePath
-            Copy-ADTFile -LiteralPath '.\test.txt' -Destination $DestinationPath -FileCopyMode $FileCopyMode
+            Copy-ADTFile -LiteralPath '.\test.txt' -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
             Pop-Location
 
             "$DestinationPath\test.txt" | Should -Exist
@@ -110,7 +110,7 @@ Describe 'Copy-ADTFile' -ForEach @(
 
         It 'Copies a file where both source and destination folders are prefixed with .\ ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
             Push-Location $TestDrive
-            Copy-ADTFile -Path '.\Source\test.txt' -Destination '.\Destination' -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path '.\Source\test.txt' -Destination '.\Destination' -FileCopyMode $FileCopyMode -ErrorAction Stop
             Pop-Location
 
             "$DestinationPath\test.txt" | Should -Exist
@@ -118,20 +118,20 @@ Describe 'Copy-ADTFile' -ForEach @(
 
         It 'Copies a file where both source and destination folders are prefixed with ..\ ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
             Push-Location "$SourcePath\Subfolder1"
-            Copy-ADTFile -Path '..\test.txt' -Destination '..\..\Destination' -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path '..\test.txt' -Destination '..\..\Destination' -FileCopyMode $FileCopyMode -ErrorAction Stop
             Pop-Location
 
             "$DestinationPath\test.txt" | Should -Exist
         }
 
         It 'Copies a file to and from a UNC path ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -Path "$($SourcePath.Replace('C:\', '\\localhost\c$\'))\test.txt" -Destination $DestinationPath.Replace('C:\', '\\localhost\c$\') -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path "$($SourcePath.Replace('C:\', '\\localhost\c$\'))\test.txt" -Destination $DestinationPath.Replace('C:\', '\\localhost\c$\') -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
 
         It 'Copies a file to and from a UNC path via LiteralPath ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -LiteralPath "$($SourcePath.Replace('C:\', '\\localhost\c$\'))\test.txt" -Destination $DestinationPath.Replace('C:\', '\\localhost\c$\') -FileCopyMode $FileCopyMode
+            Copy-ADTFile -LiteralPath "$($SourcePath.Replace('C:\', '\\localhost\c$\'))\test.txt" -Destination $DestinationPath.Replace('C:\', '\\localhost\c$\') -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
@@ -142,7 +142,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             @{ Recurse = $false; Flatten = $true }
         ) {
             It 'Copies a folder ($PreCreateDestination = $<PreCreateDestination>; $Recurse = $<Recurse>; $Flatten = $<Flatten>; $FileCopyMode = $<FileCopyMode>)' {
-                Copy-ADTFile -Path $SourcePath -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode
+                Copy-ADTFile -Path $SourcePath -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode -ErrorAction Stop
 
                 if ($Flatten)
                 {
@@ -170,7 +170,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             }
 
             It 'Copies a folder via -LiteralPath ($PreCreateDestination = $<PreCreateDestination>; $Recurse = $<Recurse>; $Flatten = $<Flatten>; $FileCopyMode = $<FileCopyMode>)' {
-                Copy-ADTFile -LiteralPath $SourcePath -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode
+                Copy-ADTFile -LiteralPath $SourcePath -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode -ErrorAction Stop
 
                 if ($Flatten)
                 {
@@ -198,7 +198,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             }
 
             It 'Copies files with a * as the source filename ($PreCreateDestination = $<PreCreateDestination>; $Recurse = $<Recurse>; $Flatten = $<Flatten>; $FileCopyMode = $<FileCopyMode>)' {
-                Copy-ADTFile -Path "$SourcePath\*" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode
+                Copy-ADTFile -Path "$SourcePath\*" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode -ErrorAction Stop
 
                 "$DestinationPath\test.txt" | Should -Exist
                 "$DestinationPath\test3.txt" | Should -Exist
@@ -225,7 +225,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             }
 
             It 'Copies files with a wildcard in the source filename ($PreCreateDestination = $<PreCreateDestination>; $Recurse = $<Recurse>; $Flatten = $<Flatten>; $FileCopyMode = $<FileCopyMode>)' {
-                Copy-ADTFile -Path "$SourcePath\test*.txt" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode
+                Copy-ADTFile -Path "$SourcePath\test*.txt" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode -ErrorAction Stop
 
                 "$DestinationPath\test.txt" | Should -Exist
                 "$DestinationPath\test3.txt" | Should -Exist
@@ -251,7 +251,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             }
 
             It 'Copies files with a wildcard in the source folder path ($PreCreateDestination = $<PreCreateDestination>; $Recurse = $<Recurse>; $Flatten = $<Flatten>; $FileCopyMode = $<FileCopyMode>)' {
-                Copy-ADTFile -Path "$SourcePath*\test.txt" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode
+                Copy-ADTFile -Path "$SourcePath*\test.txt" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode -ErrorAction Stop
 
                 if ($Flatten)
                 {
@@ -272,7 +272,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             }
 
             It 'Copies files with wildcards in the source folder path and filenames ($PreCreateDestination = $<PreCreateDestination>; $Recurse = $<Recurse>; $Flatten = $<Flatten>; $FileCopyMode = $<FileCopyMode>)' {
-                Copy-ADTFile -Path "$SourcePath*\test*.txt" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode
+                Copy-ADTFile -Path "$SourcePath*\test*.txt" -Destination $DestinationPath -Recurse:$Recurse -Flatten:$Flatten -FileCopyMode $FileCopyMode -ErrorAction Stop
 
                 if ($Flatten)
                 {
@@ -303,15 +303,15 @@ Describe 'Copy-ADTFile' -ForEach @(
         New-Item -Path "$DestinationPath\old.txt" -ItemType File -Force | Out-Null
         Set-Content -Path "$DestinationPath\old.txt" -Value 'new file'
 
-        Copy-ADTFile -Path "$SourcePath\Subfolder3\old.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode
+        Copy-ADTFile -Path "$SourcePath\Subfolder3\old.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
 
         "$DestinationPath\old.txt" | Should -FileContentMatch 'old file'
     }
 
 
     It 'Maintains attributes on copied items ($FileCopyMode = $<FileCopyMode>)' {
-        Copy-ADTFile -Path "$SourcePath\Subfolder3\*.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode
-        Copy-ADTFile -Path "$SourcePath\SubfolderHidden\test.txt" -Destination "$DestinationPath\NewFolder" -FileCopyMode $FileCopyMode
+        Copy-ADTFile -Path "$SourcePath\Subfolder3\*.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
+        Copy-ADTFile -Path "$SourcePath\SubfolderHidden\test.txt" -Destination "$DestinationPath\NewFolder" -FileCopyMode $FileCopyMode -ErrorAction Stop
 
         "$DestinationPath\hidden.txt" | Should -Exist
         "$DestinationPath\system.txt" | Should -Exist
@@ -326,15 +326,15 @@ Describe 'Copy-ADTFile' -ForEach @(
     }
 
     It 'Copies hidden files and folders ($FileCopyMode = $<FileCopyMode>)' {
-        Copy-ADTFile -Path "$SourcePath\Subfolder3\hidden.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode
-        Copy-ADTFile -Path "$SourcePath\SubfolderHidden" -Destination $DestinationPath -FileCopyMode $FileCopyMode -Recurse
+        Copy-ADTFile -Path "$SourcePath\Subfolder3\hidden.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
+        Copy-ADTFile -Path "$SourcePath\SubfolderHidden" -Destination $DestinationPath -FileCopyMode $FileCopyMode -Recurse -ErrorAction Stop
 
         "$DestinationPath\hidden.txt" | Should -Exist
         "$DestinationPath\SubfolderHidden" | Should -Exist
     }
 
     It 'Copies an array of items ($FileCopyMode = $<FileCopyMode>)' {
-        Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder1\test1.txt", "$SourcePath\Subfolder2\test2.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode
+        Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder1\test1.txt", "$SourcePath\Subfolder2\test2.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
 
         "$DestinationPath\test.txt" | Should -Exist
         "$DestinationPath\test1.txt" | Should -Exist
@@ -342,7 +342,7 @@ Describe 'Copy-ADTFile' -ForEach @(
     }
 
     It 'Quits copying files when encountering an error ($FileCopyMode = $<FileCopyMode>)' {
-        { Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder99\test99.txt", "$SourcePath\Subfolder2\test2.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode } | Should -Throw -ErrorId 'PathNotFound,Copy-ADTFile'
+        { Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder99\test99.txt", "$SourcePath\Subfolder2\test2.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop } | Should -Throw -ErrorId 'PathNotFound,Copy-ADTFile'
 
         "$DestinationPath\test.txt" | Should -Exist
         "$DestinationPath\test2.txt" | Should -Not -Exist
@@ -365,13 +365,13 @@ Describe 'Copy-ADTFile' -ForEach @(
             New-Item -Path "$DestinationPath\test.txt" -ItemType File -Force | Out-Null
             Set-Content -Path "$DestinationPath\test.txt" -Value 'original content'
 
-            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber
+            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -FileContentMatchExactly '^original content$'
         }
 
         It 'Copies a file when destination does not exist with -NoClobber ($FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber
+            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
@@ -380,7 +380,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             New-Item -Path "$DestinationPath\test.txt" -ItemType File -Force | Out-Null
             Set-Content -Path "$DestinationPath\test.txt" -Value 'original content'
 
-            Copy-ADTFile -Path "$SourcePath\test*.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber
+            Copy-ADTFile -Path "$SourcePath\test*.txt" -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -FileContentMatchExactly '^original content$'
             "$DestinationPath\test3.txt" | Should -Exist
@@ -390,7 +390,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             New-Item -Path "$DestinationPath\Source\Subfolder1\test1.txt" -ItemType File -Force | Out-Null
             Set-Content -Path "$DestinationPath\Source\Subfolder1\test1.txt" -Value 'original content'
 
-            Copy-ADTFile -Path $SourcePath -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -Recurse
+            Copy-ADTFile -Path $SourcePath -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -Recurse -ErrorAction Stop
 
             "$DestinationPath\Source\Subfolder1\test1.txt" | Should -FileContentMatchExactly '^original content$'
             "$DestinationPath\Source\Subfolder2\test2.txt" | Should -Exist
@@ -400,7 +400,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             New-Item -Path "$DestinationPath\test.txt" -ItemType File -Force | Out-Null
             Set-Content -Path "$DestinationPath\test.txt" -Value 'original content'
 
-            Copy-ADTFile -Path $SourcePath -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -Flatten
+            Copy-ADTFile -Path $SourcePath -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -Flatten -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -FileContentMatchExactly '^original content$'
             "$DestinationPath\test1.txt" | Should -Exist
@@ -412,7 +412,7 @@ Describe 'Copy-ADTFile' -ForEach @(
             New-Item -Path "$DestinationPath\test.txt" -ItemType File -Force | Out-Null
             Set-Content -Path "$DestinationPath\test.txt" -Value 'original content'
 
-            Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder1\test1.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber
+            Copy-ADTFile -Path @("$SourcePath\test.txt", "$SourcePath\Subfolder1\test1.txt") -Destination $DestinationPath -FileCopyMode $FileCopyMode -NoClobber -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -FileContentMatchExactly '^original content$'
             "$DestinationPath\test1.txt" | Should -Exist
@@ -428,8 +428,8 @@ Describe 'Copy-ADTFile' -ForEach @(
 
             Write-Debug "Destination path length: $($LongDestinationPath.Length)"
 
-            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $LongDestinationPath -FileCopyMode $FileCopyMode
-            Copy-ADTFile -Path "$LongDestinationPath\test.txt" -Destination "$LongDestinationPath\test2.txt" -FileCopyMode $FileCopyMode
+            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $LongDestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
+            Copy-ADTFile -Path "$LongDestinationPath\test.txt" -Destination "$LongDestinationPath\test2.txt" -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$LongDestinationPath\test.txt" | Should -Exist
             "$LongDestinationPath\test2.txt" | Should -Exist
@@ -464,7 +464,7 @@ Describe 'Copy-ADTFile' {
             @{ ExitCode = 8 }
         ) {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess ([System.Management.Automation.ScriptBlock]::Create("[PSADT.ProcessManagement.ProcessResult]::new($ExitCode)")) -ParameterFilter { $FilePath -match 'Robocopy\.exe$' }
-            { Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Warned$ExitCode" -FileCopyMode Robocopy } | Should -Not -Throw
+            { Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Warned$ExitCode" -FileCopyMode Robocopy -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Warning') -and $Message.StartsWith('Robocopy completed.') } -Times 1 -Exactly
         }
 
@@ -472,7 +472,7 @@ Describe 'Copy-ADTFile' {
             # Files were copied and files were mismatched, but nothing failed, so there is nothing to warn
             # about and a warning here would have every caller chasing a non-problem.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(5) } -ParameterFilter { $FilePath -match 'Robocopy\.exe$' }
-            Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Warned5" -FileCopyMode Robocopy
+            Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Warned5" -FileCopyMode Robocopy -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Warning') -and $Message.StartsWith('Robocopy completed.') } -Times 0 -Exactly
         }
 
@@ -483,7 +483,7 @@ Describe 'Copy-ADTFile' {
             # 16 is Robocopy's own serious-error code and anything past it is undocumented, so neither is
             # logged and passed over the way a partial copy is.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess ([System.Management.Automation.ScriptBlock]::Create("[PSADT.ProcessManagement.ProcessResult]::new($ExitCode)")) -ParameterFilter { $FilePath -match 'Robocopy\.exe$' }
-            { Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Failed$ExitCode" -FileCopyMode Robocopy } | Should -Throw -ErrorId 'RobocopyError,Copy-ADTFile'
+            { Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Failed$ExitCode" -FileCopyMode Robocopy -ErrorAction Stop } | Should -Throw -ErrorId 'RobocopyError,Copy-ADTFile'
         }
 
         It 'Carries on past exit code <ExitCode> when told to' -ForEach @(
@@ -491,7 +491,7 @@ Describe 'Copy-ADTFile' {
             @{ ExitCode = 99 }
         ) {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess ([System.Management.Automation.ScriptBlock]::Create("[PSADT.ProcessManagement.ProcessResult]::new($ExitCode)")) -ParameterFilter { $FilePath -match 'Robocopy\.exe$' }
-            { Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Continued$ExitCode" -FileCopyMode Robocopy -ContinueFileCopyOnError } | Should -Not -Throw
+            { Copy-ADTFile -Path "$ExitCodeSource\file.txt" -Destination "$TestDrive\Continued$ExitCode" -FileCopyMode Robocopy -ContinueFileCopyOnError -ErrorAction Stop } | Should -Not -Throw
         }
     }
 }

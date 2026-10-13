@@ -15,7 +15,7 @@ Describe 'Set-ADTClientServerFilePermissions' {
 
         It 'Refuses something that is not a user' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Set-ADTClientServerFilePermissions -User 'not a user' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Set-ADTClientServerFilePermissions -User 'not a user' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
     }

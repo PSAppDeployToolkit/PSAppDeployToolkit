@@ -17,7 +17,7 @@ BeforeAll {
 Describe 'Get-ADTUserProfiles' {
     Context 'Functionality' {
         BeforeAll {
-            $script:Profiles = @(Get-ADTUserProfiles)
+            $script:Profiles = @(Get-ADTUserProfiles -ErrorAction Stop)
             $callerSid = (Get-ADTCallerSid).Value
             $script:Mine = $script:Profiles | & { process { if ($_.SID.Value.Equals($callerSid)) { return $_ } } } | Select-Object -First 1
 
@@ -94,7 +94,7 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Rejects a repeated SID' {
-            { Get-ADTUserProfiles -SID $script:Subject.SID, $script:Subject.SID } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Get-ADTUserProfiles -SID $script:Subject.SID, $script:Subject.SID -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Completes without erroring by default' {
@@ -121,7 +121,7 @@ Describe 'Get-ADTUserProfiles' {
             # Skipping itself is covered above by the real service and app pool profiles. This pins that
             # it is decided by which failure came back, asserted on the call as the other needs a live DC.
             Mock -ModuleName PSAppDeployToolkit ConvertTo-ADTNTAccountOrSID { [System.Security.Principal.NTAccount]::new('CONTOSO\someone') }
-            $null = Get-ADTUserProfiles
+            $null = Get-ADTUserProfiles -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit ConvertTo-ADTNTAccountOrSID -ParameterFilter { $ErrorAction -eq 'Stop' }
             Should -Invoke -ModuleName PSAppDeployToolkit ConvertTo-ADTNTAccountOrSID -ParameterFilter { $ErrorAction -eq 'Ignore' } -Times 0
         }

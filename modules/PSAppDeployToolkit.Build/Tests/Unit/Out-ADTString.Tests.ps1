@@ -17,7 +17,7 @@
         )
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Value = $Value; Stream = $Stream } {
-            Out-ADTString -InputObject $Value -Stream:$Stream
+            Out-ADTString -InputObject $Value -Stream:$Stream -ErrorAction Stop
         }
     }
 
@@ -34,7 +34,7 @@
         )
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Value = $Value; Stream = $Stream } {
-            $Value | Out-ADTString -Stream:$Stream
+            $Value | Out-ADTString -Stream:$Stream -ErrorAction Stop
         }
     }
 
@@ -107,20 +107,20 @@ Describe 'Out-ADTString' {
         It 'Renders a Format-List piped in' {
             # Format-* emits a stream of records that only renders as a set. Handing them to Out-String one
             # at a time throws a NullReferenceException from inside the formatter.
-            $result = InModuleScope -ModuleName PSAppDeployToolkit { [pscustomobject]@{ A = 'x'; B = 'y' } | Format-List | Out-ADTString }
+            $result = InModuleScope -ModuleName PSAppDeployToolkit { [pscustomobject]@{ A = 'x'; B = 'y' } | Format-List | Out-ADTString -ErrorAction Stop }
             $result | Should -Match 'A : x'
             $result | Should -Match 'B : y'
         }
 
         It 'Renders a Format-Table piped in' {
-            $result = InModuleScope -ModuleName PSAppDeployToolkit { [pscustomobject]@{ A = 'x'; B = 'y' } | Format-Table | Out-ADTString }
+            $result = InModuleScope -ModuleName PSAppDeployToolkit { [pscustomobject]@{ A = 'x'; B = 'y' } | Format-Table | Out-ADTString -ErrorAction Stop }
             $result | Should -Match 'A\s+B'
             $result | Should -Match 'x\s+y'
         }
 
         It 'Renders a Format-List handed over as a single value' {
             # Resolve-ADTErrorRecord passes the whole record set as one -InputObject rather than piping it.
-            $result = InModuleScope -ModuleName PSAppDeployToolkit { Out-ADTString -InputObject (Format-List -InputObject ([pscustomobject]@{ A = 'x' })) }
+            $result = InModuleScope -ModuleName PSAppDeployToolkit { Out-ADTString -InputObject (Format-List -InputObject ([pscustomobject]@{ A = 'x' })) -ErrorAction Stop }
             $result | Should -Match 'A : x'
         }
     }
@@ -193,7 +193,7 @@ Describe 'Out-ADTString' {
             # to the Out-String buried inside it. Nothing a caller can pass reaches it, hence the mock.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Out-String { throw 'render failed' }
-                { Out-ADTString -InputObject 'anything' } | Should -Throw -ExceptionType ([System.Management.Automation.RuntimeException])
+                { Out-ADTString -InputObject 'anything' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.RuntimeException])
             }
         }
     }

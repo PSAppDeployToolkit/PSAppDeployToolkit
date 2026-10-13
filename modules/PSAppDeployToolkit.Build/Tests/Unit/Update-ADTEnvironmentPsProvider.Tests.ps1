@@ -35,13 +35,13 @@ Describe 'Update-ADTEnvironmentPsProvider' {
             # Installers routinely change the machine path, and a deployment carrying on in the same
             # session would otherwise never see the new entries.
             $env:PATH = 'C:\Nothing\Useful'
-            Update-ADTEnvironmentPsProvider
+            Update-ADTEnvironmentPsProvider -ErrorAction Stop
             $env:PATH | Should -Not -BeExactly 'C:\Nothing\Useful'
         }
 
         It 'Rebuilds the path from both the machine and the user' {
             $env:PATH = 'C:\Nothing\Useful'
-            Update-ADTEnvironmentPsProvider
+            Update-ADTEnvironmentPsProvider -ErrorAction Stop
             foreach ($entry in ([PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable('PATH', 'Machine')).Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries))
             {
                 $env:PATH.Split([System.IO.Path]::PathSeparator) | Should -Contain $entry.Trim()
@@ -50,14 +50,14 @@ Describe 'Update-ADTEnvironmentPsProvider' {
 
         It 'Does not repeat an entry that both the machine and the user carry' {
             $env:PATH = 'C:\Nothing\Useful'
-            Update-ADTEnvironmentPsProvider
+            Update-ADTEnvironmentPsProvider -ErrorAction Stop
             $entries = $env:PATH.Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries)
             @($entries).Count | Should -Be @($entries | Select-Object -Unique).Count
         }
 
         It 'Keeps the module directories PowerShell added for itself' {
             $before = $env:PSModulePath.Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries)
-            Update-ADTEnvironmentPsProvider
+            Update-ADTEnvironmentPsProvider -ErrorAction Stop
             foreach ($entry in $before)
             {
                 $env:PSModulePath.Split([System.IO.Path]::PathSeparator) | Should -Contain $entry
@@ -66,12 +66,12 @@ Describe 'Update-ADTEnvironmentPsProvider' {
 
         It 'Brings a machine variable back into the session' {
             $env:windir = 'nonsense'
-            Update-ADTEnvironmentPsProvider
+            Update-ADTEnvironmentPsProvider -ErrorAction Stop
             $env:windir | Should -Not -BeExactly 'nonsense'
         }
 
         It 'Returns nothing' {
-            Update-ADTEnvironmentPsProvider | Should -BeNullOrEmpty
+            Update-ADTEnvironmentPsProvider -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 }

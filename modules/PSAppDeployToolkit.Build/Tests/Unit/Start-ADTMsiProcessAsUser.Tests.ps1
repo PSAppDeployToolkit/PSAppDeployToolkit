@@ -10,15 +10,15 @@ Describe 'Start-ADTMsiProcessAsUser' {
     # here in the logged-on user's session.
     Context 'Input Validation' {
         It 'Refuses a package that is not there' {
-            { Start-ADTMsiProcessAsUser -Action Install -FilePath "$TestDrive\NeverExisted.msi" } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMsiProcessAsUser'
+            { Start-ADTMsiProcessAsUser -Action Install -FilePath "$TestDrive\NeverExisted.msi" -ErrorAction Stop } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMsiProcessAsUser'
         }
 
         It 'Refuses an action it does not know' {
-            { Start-ADTMsiProcessAsUser -Action 'Frobnicate' -FilePath "$TestDrive\NeverExisted.msi" } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTMsiProcessAsUser'
+            { Start-ADTMsiProcessAsUser -Action 'Frobnicate' -FilePath "$TestDrive\NeverExisted.msi" -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTMsiProcessAsUser'
         }
 
         It 'Requires something to work on' {
-            { Start-ADTMsiProcessAsUser -Action Install } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMsiProcessAsUser'
+            { Start-ADTMsiProcessAsUser -Action Install -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMsiProcessAsUser'
         }
     }
 }

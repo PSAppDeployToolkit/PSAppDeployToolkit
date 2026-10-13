@@ -22,7 +22,7 @@ MyKey2=MyValue2
             $IniSection = [ordered]@{
                 'MyKey' = 'MyNewValue'
             }
-            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyNewValue\r\nMyKey2=MyValue2\r\n'
         }
         It 'Should overwrite a section when required' {
@@ -30,31 +30,31 @@ MyKey2=MyValue2
                 'MyKey' = 'MyNewValue'
                 'MyOtherKey' = 'MyOtherValue'
             }
-            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -Overwrite
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -Overwrite -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyNewValue\r\nMyOtherKey=MyOtherValue\r\n'
             $IniPath | Should -Not -FileContentMatch 'MyKey2=MyValue2'
         }
         It 'Should leave a section untouched with empty hashtable input by default' {
-            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{}
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{} -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyValue\r\nMyKey2=MyValue2\r\n'
         }
         It 'Should leave a section untouched with null input by default' {
-            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $null
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $null -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyValue\r\nMyKey2=MyValue2\r\n'
         }
         It 'Should overwrite a section to be empty with empty hashtable input when required' {
-            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{} -Overwrite
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{} -Overwrite -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\n$'
             $IniPath | Should -Not -FileContentMatch 'MyKey=MyValue'
         }
         It 'Should overwrite a section to be empty with null input when required' {
-            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $null -Overwrite
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $null -Overwrite -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\n$'
             $IniPath | Should -Not -FileContentMatch 'MyKey=MyValue'
         }
         It 'Should create a new file if it does not exist when Force is specified' {
             $newIniPath = "$TestDrive\NewIniFile.ini"
-            Set-ADTIniSection -FilePath $newIniPath -Section 'NewSection' -Content @{'NewKey' = 'NewValue' } -Force
+            Set-ADTIniSection -FilePath $newIniPath -Section 'NewSection' -Content @{'NewKey' = 'NewValue' } -Force -ErrorAction Stop
             $newIniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nNewKey=NewValue'
             Remove-Item -Path $newIniPath -Force
         }
@@ -67,7 +67,7 @@ MyKey2=MyValue2
                 'BoolKey' = $true
                 'NullKey' = $null
             }
-            Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection
+            Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nStringKey=StringValue\r\nEmptyKey=\r\nIntKey=123\r\nDoubleKey=1.23\r\nBoolKey=True\r\nNullKey=\r\n'
         }
     }
@@ -79,12 +79,12 @@ MyKey2=MyValue2
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Set-ADTIniSection'
             }
-            { Set-ADTIniSection -FilePath $null -Section 'Anything' -Content @{} } | Should @shouldParams
-            { Set-ADTIniSection -FilePath '' -Section 'Anything' -Content @{} } | Should @shouldParams
-            { Set-ADTIniSection -FilePath " `f`n`r`t`v" -Section 'Anything' -Content @{} } | Should @shouldParams
+            { Set-ADTIniSection -FilePath $null -Section 'Anything' -Content @{} -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTIniSection -FilePath '' -Section 'Anything' -Content @{} -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTIniSection -FilePath " `f`n`r`t`v" -Section 'Anything' -Content @{} -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that FilePath exists if Force is not specified' {
-            { Set-ADTIniSection -FilePath "$TestDrive\DoesNotExist.ini" -Section 'Anything' -Content @{} } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Set-ADTIniSection'
+            { Set-ADTIniSection -FilePath "$TestDrive\DoesNotExist.ini" -Section 'Anything' -Content @{} -ErrorAction Stop } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Set-ADTIniSection'
         }
         It 'Should verify that Section is not null, empty or whitespace' {
             $shouldParams = @{
@@ -92,41 +92,41 @@ MyKey2=MyValue2
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Set-ADTIniSection'
             }
-            { Set-ADTIniSection -FilePath $IniPath -Section $null -Content @{} } | Should @shouldParams
-            { Set-ADTIniSection -FilePath $IniPath -Section '' -Content @{} } | Should @shouldParams
-            { Set-ADTIniSection -FilePath $IniPath -Section " `f`n`r`t`v" -Content @{} } | Should @shouldParams
+            { Set-ADTIniSection -FilePath $IniPath -Section $null -Content @{} -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTIniSection -FilePath $IniPath -Section '' -Content @{} -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTIniSection -FilePath $IniPath -Section " `f`n`r`t`v" -Content @{} -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should accept hashtable input' {
             $IniSection = @{
                 'MyKey' = 'MyValue'
             }
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection } | Should -Not -Throw
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop } | Should -Not -Throw
         }
         It 'Should accept ordered dictionary input' {
             $IniSection = [ordered]@{
                 'MyKey' = 'MyValue'
             }
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection } | Should -Not -Throw
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop } | Should -Not -Throw
         }
         It 'Should accept typed Dictionary input' {
             $IniSection = New-Object 'System.Collections.Generic.Dictionary[string,string]'
             $IniSection.Add('MyKey', 'MyValue')
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection } | Should -Not -Throw
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop } | Should -Not -Throw
         }
         It 'Should accept empty hashtable as Content' {
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{} } | Should -Not -Throw
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{} -ErrorAction Stop } | Should -Not -Throw
         }
         It 'Should throw if Content is not IDictionary' {
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @('Dude', "Where's", 'My', 'Dictionary') } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Set-ADTIniSection'
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @('Dude', "Where's", 'My', 'Dictionary') -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Set-ADTIniSection'
         }
         It 'Should accept null Content' {
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $null } | Should -Not -Throw
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $null -ErrorAction Stop } | Should -Not -Throw
         }
         It 'Should throw with unexpected dictionary value type System.Array' {
             $IniContent = @{
                 'ArrayKey' = @(1..10)
             }
-            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniContent } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -ErrorId 'ArgumentException,Set-ADTIniSection'
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniContent -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -ErrorId 'ArgumentException,Set-ADTIniSection'
         }
     }
 }

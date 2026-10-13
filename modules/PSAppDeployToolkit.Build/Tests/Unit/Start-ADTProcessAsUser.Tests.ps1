@@ -17,29 +17,29 @@ Describe 'Start-ADTProcessAsUser' {
         It 'Returns a result with -PassThru' {
             # The process is started in the logged-on user's session through the client, so this covers
             # that round trip as well as the function itself.
-            $result = Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru
+            $result = Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 0
         }
 
         It 'Returns nothing unless asked' {
-            Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow | Should -BeNullOrEmpty
+            Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Captures standard output' {
-            (Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'echo captured-out' -CreateNoWindow -PassThru).StdOut | Should -Contain 'captured-out'
+            (Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'echo captured-out' -CreateNoWindow -PassThru -ErrorAction Stop).StdOut | Should -Contain 'captured-out'
         }
 
         It 'Fails on an exit code it was not told about' {
-            { Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcessAsUser'
+            { Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcessAsUser'
         }
 
         It 'Accepts an exit code nominated as success' {
-            (Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -SuccessExitCodes 3).ExitCode | Should -Be 3
+            (Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -SuccessExitCodes 3 -ErrorAction Stop).ExitCode | Should -Be 3
         }
 
         It 'Starts nothing with -WhatIf' {
-            Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -WhatIf | Should -BeNullOrEmpty
+            Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -WhatIf -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 
@@ -49,15 +49,15 @@ Describe 'Start-ADTProcessAsUser' {
         }
 
         It 'Refuses a blank file path' {
-            { Start-ADTProcessAsUser -FilePath '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTProcessAsUser'
+            { Start-ADTProcessAsUser -FilePath '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTProcessAsUser'
         }
 
         It 'Refuses a user that is not an account' {
-            { Start-ADTProcessAsUser -Username '' -FilePath cmd.exe } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Start-ADTProcessAsUser -Username '' -FilePath cmd.exe -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a window style alongside no window at all' {
-            { Start-ADTProcessAsUser -FilePath cmd.exe -CreateNoWindow -WindowStyle Hidden } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTProcessAsUser'
+            { Start-ADTProcessAsUser -FilePath cmd.exe -CreateNoWindow -WindowStyle Hidden -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTProcessAsUser'
         }
     }
 }

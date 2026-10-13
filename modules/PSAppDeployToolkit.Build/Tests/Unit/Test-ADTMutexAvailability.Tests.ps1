@@ -42,7 +42,7 @@ Describe 'Test-ADTMutexAvailability' {
             }
 
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
-            Test-ADTMutexAvailability -MutexName $mutexName | Should -BeTrue
+            Test-ADTMutexAvailability -MutexName $mutexName -ErrorAction Stop | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
         }
         It 'Should return $false when the mutex is locked' {
@@ -84,7 +84,7 @@ Describe 'Test-ADTMutexAvailability' {
             }
             try
             {
-                Test-ADTMutexAvailability -MutexName $mutexName | Should -BeFalse
+                Test-ADTMutexAvailability -MutexName $mutexName -ErrorAction Stop | Should -BeFalse
             }
             finally
             {
@@ -195,21 +195,21 @@ Describe 'Test-ADTMutexAvailability' {
             }
 
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
-            Test-ADTMutexAvailability -MutexName $mutexName | Should -BeTrue
+            Test-ADTMutexAvailability -MutexName $mutexName -ErrorAction Stop | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
         }
     }
 
     Context 'Input validation' {
         It 'Should validate that MutexName is between 1 and 260 characters long' {
-            { Test-ADTMutexAvailability -MutexName 'A' } | Should -Not -Throw
-            { Test-ADTMutexAvailability -MutexName '' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Test-ADTMutexAvailability'
+            { Test-ADTMutexAvailability -MutexName 'A' -ErrorAction Stop } | Should -Not -Throw
+            { Test-ADTMutexAvailability -MutexName '' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Test-ADTMutexAvailability'
 
-            { Test-ADTMutexAvailability -MutexName ('A' * 260) } | Should -Not -Throw
-            { Test-ADTMutexAvailability -MutexName ('A' * 261) } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Test-ADTMutexAvailability'
+            { Test-ADTMutexAvailability -MutexName ('A' * 260) -ErrorAction Stop } | Should -Not -Throw
+            { Test-ADTMutexAvailability -MutexName ('A' * 261) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Test-ADTMutexAvailability'
         }
         It 'Should validate that MutexWaitTime is not null' {
-            { Test-ADTMutexAvailability -MutexName 'test' -MutexWaitTime $null } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Test-ADTMutexAvailability'
+            { Test-ADTMutexAvailability -MutexName 'test' -MutexWaitTime $null -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Test-ADTMutexAvailability'
         }
     }
 }

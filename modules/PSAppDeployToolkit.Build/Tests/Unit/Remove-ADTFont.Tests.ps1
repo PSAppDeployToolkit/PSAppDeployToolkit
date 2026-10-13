@@ -47,7 +47,7 @@ BeforeAll {
         Copy-Item -Path $sourceFont -Destination $testDrivePath -Force
 
         # Install using Add-ADTFont
-        Add-ADTFont -Path $testDrivePath
+        Add-ADTFont -Path $testDrivePath -ErrorAction Stop
 
         # Get the registry name that was created
         $regKey = Get-Item -LiteralPath $script:FontRegKey
@@ -194,7 +194,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             # Verify font is installed before removal
             $script:TestFont.FilePath | Should -Exist
 
-            Remove-ADTFont -Name $script:TestFont.FileName
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
             # Verify font is completely removed
             $result = Test-FontRemoved -FileName $script:TestFont.FileName -RegistryName $script:TestFont.RegistryName
@@ -208,7 +208,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
 
             $script:TestFont.FilePath | Should -Exist
 
-            Remove-ADTFont -Name $script:TestFont.FileName
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
             # If sequence was correct, file should be gone and no errors
             $script:TestFont.FilePath | Should -Not -Exist
@@ -222,7 +222,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             }
             $matchingEntry | Should -Not -BeNullOrEmpty
 
-            Remove-ADTFont -Name $script:TestFont.FileName
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
             # Registry entry should be removed
             $regKey = Get-Item -LiteralPath $script:FontRegKey
@@ -256,7 +256,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
 
             $script:TestFont.FilePath | Should -Exist
 
-            Remove-ADTFont -Name $script:TestFont.RegistryName
+            Remove-ADTFont -Name $script:TestFont.RegistryName -ErrorAction Stop
 
             # Verify font is completely removed
             $result = Test-FontRemoved -FileName $script:TestFont.FileName -RegistryName $script:TestFont.RegistryName
@@ -277,7 +277,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
 
             $fileName | Should -Be $script:TestFont.FileName
 
-            Remove-ADTFont -Name $script:TestFont.RegistryName
+            Remove-ADTFont -Name $script:TestFont.RegistryName -ErrorAction Stop
 
             $script:TestFont.FilePath | Should -Not -Exist
         }
@@ -288,14 +288,14 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $nonExistentFont = "NonExistent_$([guid]::NewGuid().ToString('N')).ttf"
 
             # Should not throw, just log warning
-            { Remove-ADTFont -Name $nonExistentFont } | Should -Not -Throw
+            { Remove-ADTFont -Name $nonExistentFont -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Should handle non-existent registry name gracefully' {
             $nonExistentRegName = "NonExistent Font $([guid]::NewGuid().ToString('N')) (TrueType)"
 
             # Should not throw, just log warning
-            { Remove-ADTFont -Name $nonExistentRegName } | Should -Not -Throw
+            { Remove-ADTFont -Name $nonExistentRegName -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -319,7 +319,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $script:TestFonts[0].FilePath | Should -Exist
             $script:TestFonts[1].FilePath | Should -Exist
 
-            Remove-ADTFont -Name @($script:TestFonts[0].FileName, $script:TestFonts[1].FileName)
+            Remove-ADTFont -Name @($script:TestFonts[0].FileName, $script:TestFonts[1].FileName) -ErrorAction Stop
 
             # Both should be removed
             $script:TestFonts[0].FilePath | Should -Not -Exist
@@ -331,7 +331,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $script:TestFonts[0].FilePath | Should -Exist
             $script:TestFonts[1].FilePath | Should -Exist
 
-            @($script:TestFonts[0].FileName, $script:TestFonts[1].FileName) | Remove-ADTFont
+            @($script:TestFonts[0].FileName, $script:TestFonts[1].FileName) | Remove-ADTFont -ErrorAction Stop
 
             # Both should be removed
             $script:TestFonts[0].FilePath | Should -Not -Exist
@@ -388,7 +388,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         It 'Should unregister font from system successfully' {
             $script:TestFont.FilePath | Should -Exist
 
-            Remove-ADTFont -Name $script:TestFont.FileName
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
             # Font should be completely removed
             $script:TestFont.FilePath | Should -Not -Exist
@@ -400,7 +400,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             Remove-Item -LiteralPath $script:TestFont.FilePath -Force -ErrorAction SilentlyContinue
 
             # This should not throw even if the file is already gone
-            { Remove-ADTFont -Name $script:TestFont.FileName } | Should -Not -Throw
+            { Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -423,7 +423,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $script:TestFont.FilePath | Should -Exist
             $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty
 
-            Remove-ADTFont -Name $script:TestFont.FileName
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
             # All three should be cleaned up
             $script:TestFont.FilePath | Should -Not -Exist

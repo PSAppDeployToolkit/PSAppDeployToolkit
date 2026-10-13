@@ -12,7 +12,7 @@
         )
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Value = $InputString } {
-            Test-ADTStringHasUnsafeExpansion -InputString $Value
+            Test-ADTStringHasUnsafeExpansion -InputString $Value -ErrorAction Stop
         }
     }
 }

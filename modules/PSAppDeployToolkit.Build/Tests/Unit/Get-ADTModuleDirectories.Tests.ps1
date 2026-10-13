@@ -15,7 +15,7 @@ Describe 'Get-ADTModuleDirectories' {
             # The directories are settled during initialization, so empty ones would read as a deployment
             # that ships no config or strings of its own rather than as a module that has not started.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Get-ADTModuleDirectories } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTModuleDirectories'
+                { Get-ADTModuleDirectories -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTModuleDirectories'
             }
         }
     }
@@ -27,7 +27,7 @@ Describe 'Get-ADTModuleDirectories' {
 
         It 'Hands back the three lists a seated module keeps' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Get-ADTModuleDirectories | Should -BeOfType ([PSAppDeployToolkit.Foundation.ModuleDirectories])
+                Get-ADTModuleDirectories -ErrorAction Stop | Should -BeOfType ([PSAppDeployToolkit.Foundation.ModuleDirectories])
             }
         }
 
@@ -35,7 +35,7 @@ Describe 'Get-ADTModuleDirectories' {
             # Initialize-ADTModule defaults the script directory to Get-ADTModuleDirectory, which is how an
             # uninitialized module finds the config and strings it ships with.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTModuleDirectories).Script.FullName | Should -Contain (Get-ADTModuleDirectory)
+                (Get-ADTModuleDirectories -ErrorAction Stop).Script.FullName | Should -Contain (Get-ADTModuleDirectory)
             }
         }
 
@@ -43,9 +43,9 @@ Describe 'Get-ADTModuleDirectories' {
             # This is what Copy-ADTContentToCache and the zero-config MSI detection read to find a
             # deployment's Files and SupportFiles, so a caller naming one has to see it land here rather
             # than the module's own directory.
-            Initialize-ADTModule -ScriptDirectory $TestDrive -InformationAction SilentlyContinue
+            Initialize-ADTModule -ScriptDirectory $TestDrive -InformationAction SilentlyContinue -ErrorAction Stop
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Expected = "$TestDrive" } {
-                (Get-ADTModuleDirectories).Script.FullName | Should -Contain $Expected
+                (Get-ADTModuleDirectories -ErrorAction Stop).Script.FullName | Should -Contain $Expected
             }
         }
 
@@ -53,7 +53,7 @@ Describe 'Get-ADTModuleDirectories' {
             # The ordinary case, and the one that has to arrive as an empty list rather than as nothing at
             # all, because every caller enumerates it without checking.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $directories = Get-ADTModuleDirectories
+                $directories = Get-ADTModuleDirectories -ErrorAction Stop
                 $directories.Config | Should -BeNullOrEmpty
                 $directories.Strings | Should -BeNullOrEmpty
                 { $directories.Config.Count } | Should -Not -Throw

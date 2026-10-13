@@ -12,14 +12,14 @@ Describe 'Get-ADTStringTable' {
         It 'Refuses to hand back strings that were never loaded' {
             # The state holds the strings now, so the refusal comes from there rather
             # than from a check of its own, and names the module rather than the table.
-            { Get-ADTStringTable } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTStringTable'
+            { Get-ADTStringTable -ErrorAction Stop } | Should -Throw -ErrorId 'ADTModuleNotInitialized,Get-ADTStringTable'
         }
     }
 
     Context 'After initialisation' {
         BeforeAll {
             Initialize-ADTTestModule -Path $TestDrive
-            $script:Strings = Get-ADTStringTable
+            $script:Strings = Get-ADTStringTable -ErrorAction Stop
         }
 
         It 'Returns a hashtable' {
@@ -44,14 +44,14 @@ Describe 'Get-ADTStringTable' {
         It 'Returns a separate copy when given a session state' {
             # The copy is expanded against the caller's variables, so handing back the shared table would
             # bake one caller's values into every later caller's strings.
-            $expanded = Get-ADTStringTable -SessionState $ExecutionContext.SessionState
+            $expanded = Get-ADTStringTable -SessionState $ExecutionContext.SessionState -ErrorAction Stop
             $expanded | Should -Not -Be $script:Strings
             $expanded.Keys.Count | Should -Be $script:Strings.Keys.Count
         }
 
         It 'Leaves the shared table unexpanded when a copy is taken' {
-            $null = Get-ADTStringTable -SessionState $ExecutionContext.SessionState
-            Get-ADTStringTable | Should -Be (InModuleScope PSAppDeployToolkit { $Module.State.StringTable })
+            $null = Get-ADTStringTable -SessionState $ExecutionContext.SessionState -ErrorAction Stop
+            Get-ADTStringTable -ErrorAction Stop | Should -Be (InModuleScope PSAppDeployToolkit { $Module.State.StringTable })
         }
     }
 }

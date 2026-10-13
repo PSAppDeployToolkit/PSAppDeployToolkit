@@ -43,19 +43,19 @@ Describe 'Test-ADTServiceExists' {
 
     Context 'Functionality' {
         It 'Should return $true' {
-            Test-ADTServiceExists -Name $realServiceName | Should -BeTrue
-            Test-ADTServiceExists -Name $realServiceName -UseCIM | Should -BeTrue
+            Test-ADTServiceExists -Name $realServiceName -ErrorAction Stop | Should -BeTrue
+            Test-ADTServiceExists -Name $realServiceName -UseCIM -ErrorAction Stop | Should -BeTrue
         }
         It 'Should return $false' {
-            Test-ADTServiceExists -Name $fakeServiceName | Should -BeFalse
-            Test-ADTServiceExists -Name $fakeServiceName -UseCIM | Should -BeFalse
-            Test-ADTServiceExists -Name $fakeServiceName -PassThru | Should -BeFalse
-            Test-ADTServiceExists -Name $fakeServiceName -UseCIM -PassThru | Should -BeFalse
+            Test-ADTServiceExists -Name $fakeServiceName -ErrorAction Stop | Should -BeFalse
+            Test-ADTServiceExists -Name $fakeServiceName -UseCIM -ErrorAction Stop | Should -BeFalse
+            Test-ADTServiceExists -Name $fakeServiceName -PassThru -ErrorAction Stop | Should -BeFalse
+            Test-ADTServiceExists -Name $fakeServiceName -UseCIM -PassThru -ErrorAction Stop | Should -BeFalse
         }
         It 'Should pass through the service object' {
-            Test-ADTServiceExists -Name $realServiceName -PassThru | Should -BeOfType ([System.ServiceProcess.ServiceController])
+            Test-ADTServiceExists -Name $realServiceName -PassThru -ErrorAction Stop | Should -BeOfType ([System.ServiceProcess.ServiceController])
 
-            $service = Test-ADTServiceExists -Name $realServiceName -UseCIM -PassThru
+            $service = Test-ADTServiceExists -Name $realServiceName -UseCIM -PassThru -ErrorAction Stop
             $service | Should -BeOfType ([Microsoft.Management.Infrastructure.CimInstance])
             $service.PSObject.TypeNames | Should -Contain 'Microsoft.Management.Infrastructure.CimInstance#ROOT/cimv2/Win32_BaseService'
         }
@@ -75,19 +75,19 @@ Describe 'Test-ADTServiceExists' {
         It 'Refuses a pattern in CIM mode' {
             # CIM matches on equality, so a pattern there would quietly report the service as missing rather
             # than finding it, which is worse than being told the pattern cannot be used.
-            { Test-ADTServiceExists -Name $namePattern -UseCIM } | Should -Throw -ErrorId 'UseCimModeNoWildcardSupport,Test-ADTServiceExists'
+            { Test-ADTServiceExists -Name $namePattern -UseCIM -ErrorAction Stop } | Should -Throw -ErrorId 'UseCimModeNoWildcardSupport,Test-ADTServiceExists'
         }
 
         It 'Matches a service by a display name pattern' {
-            Test-ADTServiceExists -DisplayName $displayNamePattern | Should -BeTrue
+            Test-ADTServiceExists -DisplayName $displayNamePattern -ErrorAction Stop | Should -BeTrue
         }
 
         It 'Matches a service by a name pattern' {
-            Test-ADTServiceExists -Name $namePattern | Should -BeTrue
+            Test-ADTServiceExists -Name $namePattern -ErrorAction Stop | Should -BeTrue
         }
 
         It 'Reports no match for a name pattern nothing answers' {
-            Test-ADTServiceExists -Name "$fakeServiceName*" | Should -BeFalse
+            Test-ADTServiceExists -Name "$fakeServiceName*" -ErrorAction Stop | Should -BeFalse
         }
     }
     Context 'Input Validation' {
@@ -97,9 +97,9 @@ Describe 'Test-ADTServiceExists' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Test-ADTServiceExists'
             }
-            { Test-ADTServiceExists -Name $null } | Should @shouldParams
-            { Test-ADTServiceExists -Name '' } | Should @shouldParams
-            { Test-ADTServiceExists -Name " `f`n`r`t`v" } | Should @shouldParams
+            { Test-ADTServiceExists -Name $null -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTServiceExists -Name '' -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTServiceExists -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -DisplayName is not null, empty or whitespace' {
             $shouldParams = @{
@@ -107,9 +107,9 @@ Describe 'Test-ADTServiceExists' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Test-ADTServiceExists'
             }
-            { Test-ADTServiceExists -DisplayName $null } | Should @shouldParams
-            { Test-ADTServiceExists -DisplayName '' } | Should @shouldParams
-            { Test-ADTServiceExists -DisplayName " `f`n`r`t`v" } | Should @shouldParams
+            { Test-ADTServiceExists -DisplayName $null -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTServiceExists -DisplayName '' -ErrorAction Stop } | Should @shouldParams
+            { Test-ADTServiceExists -DisplayName " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
     }
 }

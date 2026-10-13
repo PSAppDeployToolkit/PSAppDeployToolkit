@@ -86,9 +86,9 @@ Describe 'Start-ADTServiceAndDependencies' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Start-ADTServiceAndDependencies'
             }
-            { Start-ADTServiceAndDependencies -Name $null } | Should @shouldParams
-            { Start-ADTServiceAndDependencies -Name '' } | Should @shouldParams
-            { Start-ADTServiceAndDependencies -Name " `f`n`r`t`v" } | Should @shouldParams
+            { Start-ADTServiceAndDependencies -Name $null -ErrorAction Stop } | Should @shouldParams
+            { Start-ADTServiceAndDependencies -Name '' -ErrorAction Stop } | Should @shouldParams
+            { Start-ADTServiceAndDependencies -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -DisplayName is not null, empty or whitespace' {
             $shouldParams = @{
@@ -96,21 +96,21 @@ Describe 'Start-ADTServiceAndDependencies' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Start-ADTServiceAndDependencies'
             }
-            { Start-ADTServiceAndDependencies -DisplayName $null } | Should @shouldParams
-            { Start-ADTServiceAndDependencies -DisplayName '' } | Should @shouldParams
-            { Start-ADTServiceAndDependencies -DisplayName " `f`n`r`t`v" } | Should @shouldParams
+            { Start-ADTServiceAndDependencies -DisplayName $null -ErrorAction Stop } | Should @shouldParams
+            { Start-ADTServiceAndDependencies -DisplayName '' -ErrorAction Stop } | Should @shouldParams
+            { Start-ADTServiceAndDependencies -DisplayName " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that -InputObject is not null, empty or whitespace' {
             $shouldParams = @{
                 Throw = $true
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
             }
-            { Start-ADTServiceAndDependencies -InputObject $null } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Start-ADTServiceAndDependencies'
-            { Start-ADTServiceAndDependencies -InputObject '' } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Start-ADTServiceAndDependencies'
+            { Start-ADTServiceAndDependencies -InputObject $null -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentValidationError,Start-ADTServiceAndDependencies'
+            { Start-ADTServiceAndDependencies -InputObject '' -ErrorAction Stop } | Should @shouldParams -ErrorId 'ParameterArgumentTransformationError,Start-ADTServiceAndDependencies'
             # White space converts to a ServiceController with no ServiceName, so the parameter's own
             # ValidateScript reports it. It surfaced as a plain binding failure only while
             # New-ADTValidateScriptErrorRecord threw part way through building that error.
-            { Start-ADTServiceAndDependencies -InputObject " `f`n`r`t`v" } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidInputObjectParameterValue,Start-ADTServiceAndDependencies'
+            { Start-ADTServiceAndDependencies -InputObject " `f`n`r`t`v" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidInputObjectParameterValue,Start-ADTServiceAndDependencies'
         }
     }
 }

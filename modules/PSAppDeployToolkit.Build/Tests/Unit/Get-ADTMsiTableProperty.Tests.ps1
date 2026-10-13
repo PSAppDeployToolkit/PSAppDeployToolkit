@@ -13,7 +13,7 @@ Describe 'Get-ADTMsiTableProperty' {
             # happens to hold. That one differs from machine to machine and needs elevation to read, so what
             # was actually under test varied by host and skipped silently where it could not be reached.
             $script:MsiPath = "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi"
-            $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:MsiPath
+            $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -ErrorAction Stop
         }
 
         It 'Reads the Property table into a read-only dictionary' {
@@ -39,14 +39,14 @@ Describe 'Get-ADTMsiTableProperty' {
             # A different stream entirely, so the switch has to change what comes back rather than adding to
             # it: a table read hands over a dictionary, where this hands over the summary object itself.
             # Revision number is where the summary stream keeps the package code.
-            $summary = Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -GetSummaryInformation
+            $summary = Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -GetSummaryInformation -ErrorAction Stop
             $summary | Should -BeOfType ([PSADT.WindowsInstaller.MsiSummaryInfo])
             $summary.RevisionNumber | Should -Not -BeNullOrEmpty
             ($summary | Get-Member -MemberType Property).Name | Should -Not -Contain 'ProductCode'
         }
 
         It 'Reads a named table' {
-            (Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -Table 'Property').ProductCode | Should -BeExactly $script:Properties.ProductCode
+            (Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -Table 'Property' -ErrorAction Stop).ProductCode | Should -BeExactly $script:Properties.ProductCode
         }
 
         It 'Rejects a file that is not an MSI' {
@@ -56,11 +56,11 @@ Describe 'Get-ADTMsiTableProperty' {
         }
 
         It 'Rejects a file that does not exist' {
-            { Get-ADTMsiTableProperty -LiteralPath "$TestDrive\missing.msi" } | Should -Throw -ErrorId 'InvalidPathParameterValue,Get-ADTMsiTableProperty'
+            { Get-ADTMsiTableProperty -LiteralPath "$TestDrive\missing.msi" -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidPathParameterValue,Get-ADTMsiTableProperty'
         }
 
         It 'Rejects -Table alongside -GetSummaryInformation' {
-            { Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -Table 'Property' -GetSummaryInformation } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -Table 'Property' -GetSummaryInformation -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 
@@ -98,30 +98,30 @@ Describe 'Get-ADTMsiTableProperty' {
         It 'Reads the package anyway, keeping the last row read' {
             # The repeat used to take the whole table with it, so nothing at all could be read from a package
             # like this - not the name that repeated, and not any of the other properties either.
-            $properties = Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath
+            $properties = Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -ErrorAction Stop
             $properties.ProductName | Should -BeExactly 'A repeated name'
             $properties.ProductCode | Should -BeExactly $script:Properties.ProductCode
         }
 
         It 'Refuses the package with -NoClobber' {
-            { Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -NoClobber } | Should -Throw -ErrorId 'InvalidDataException,Get-ADTMsiTableProperty'
+            { Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -NoClobber -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidDataException,Get-ADTMsiTableProperty'
         }
 
         It 'Names what repeated when it refuses' {
             # A caller who asked to be told needs to know which property it was, the refusal otherwise being
             # no more use than the one it replaced.
-            { Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -NoClobber } | Should -Throw -ExpectedMessage '*ProductName*'
+            { Get-ADTMsiTableProperty -LiteralPath $script:DuplicateMsiPath -NoClobber -ErrorAction Stop } | Should -Throw -ExpectedMessage '*ProductName*'
         }
 
         It 'Reads a package whose names are unique with -NoClobber' {
             # The switch has to be free to leave on, or a caller wanting it has to know in advance which
             # packages can stand it.
-            (Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -NoClobber).ProductCode | Should -BeExactly $script:Properties.ProductCode
+            (Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -NoClobber -ErrorAction Stop).ProductCode | Should -BeExactly $script:Properties.ProductCode
         }
 
         It 'Rejects -NoClobber alongside -GetSummaryInformation' {
             # Summary information is a different stream with no table to key on, so the two cannot go together.
-            { Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -GetSummaryInformation -NoClobber } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -GetSummaryInformation -NoClobber -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

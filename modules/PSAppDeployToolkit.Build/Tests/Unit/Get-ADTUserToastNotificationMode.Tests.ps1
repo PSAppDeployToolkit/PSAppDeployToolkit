@@ -8,11 +8,11 @@
 Describe 'Get-ADTUserToastNotificationMode' {
     Context 'Functionality' {
         It 'Returns a toast notification mode' {
-            Get-ADTUserToastNotificationMode | Should -BeOfType ([Windows.UI.Notifications.ToastNotificationMode])
+            Get-ADTUserToastNotificationMode -ErrorAction Stop | Should -BeOfType ([Windows.UI.Notifications.ToastNotificationMode])
         }
 
         It 'Returns a mode the enumeration declares' {
-            [System.Enum]::IsDefined([Windows.UI.Notifications.ToastNotificationMode], (Get-ADTUserToastNotificationMode)) | Should -BeTrue
+            [System.Enum]::IsDefined([Windows.UI.Notifications.ToastNotificationMode], (Get-ADTUserToastNotificationMode -ErrorAction Stop)) | Should -BeTrue
         }
     }
 }

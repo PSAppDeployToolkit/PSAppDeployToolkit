@@ -17,47 +17,47 @@ Describe 'Show-ADTInstallationProgress' {
     # effort rather than here.
     Context 'In a silent deployment' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProgressSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProgressSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Shows nothing' {
-            { Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' } | Should -Not -Throw
+            { Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says why it showed nothing' {
-            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear'
+            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Bypassing*' }
         }
 
         It 'Leaves no dialog behind' {
             # Deployments call this repeatedly to update the message, and every one of those calls must
             # stay a no-op rather than the first one opening something.
-            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear'
+            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser) | Should -BeFalse
+                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeFalse
             }
         }
 
         It 'Does not object to being called without a message' {
-            { Show-ADTInstallationProgress } | Should -Not -Throw
+            { Show-ADTInstallationProgress -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Returns nothing' {
-            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' | Should -BeNullOrEmpty
+            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
 
     Context 'Input Validation' {
         It 'Refuses a window position it does not know' {
-            { Show-ADTInstallationProgress -WindowLocation 'Nowhere' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationProgress -WindowLocation 'Nowhere' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a message alignment it does not know' {
-            { Show-ADTInstallationProgress -MessageAlignment 'Sideways' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationProgress -MessageAlignment 'Sideways' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

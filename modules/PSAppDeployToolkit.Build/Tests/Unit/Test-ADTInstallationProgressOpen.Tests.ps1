@@ -15,24 +15,24 @@ AfterAll {
 Describe 'Test-ADTInstallationProgressOpen' {
     Context 'Functionality' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProgressOpenProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProgressOpenProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Reports no dialog when none was shown' {
             # Show-ADTInstallationProgress asks this before deciding whether to open a dialog or update the
             # one already up, so a wrong answer either stacks dialogs or updates one that is not there.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser) | Should -BeFalse
+                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeFalse
             }
         }
 
         It 'Answers with a boolean' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser) | Should -BeOfType ([System.Boolean])
+                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeOfType ([System.Boolean])
             }
         }
     }
@@ -45,7 +45,7 @@ Describe 'Test-ADTInstallationProgressOpen' {
 
         It 'Refuses something that is not a user' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Test-ADTInstallationProgressOpen -RunAsActiveUser 'not a user' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                { Test-ADTInstallationProgressOpen -RunAsActiveUser 'not a user' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             }
         }
     }

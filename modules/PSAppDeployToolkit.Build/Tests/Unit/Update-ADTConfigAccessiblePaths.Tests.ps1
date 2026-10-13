@@ -29,7 +29,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
         It 'Swaps every path over to its no-admin-rights counterpart' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig } {
                 Mock Test-ADTCallerOwnsConfiguredPaths { $false }
-                Update-ADTConfigAccessiblePaths -Config $Config
+                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop
                 $Config.Toolkit.TempPath | Should -BeExactly "C:\User\Temp\$($ExecutionContext.SessionState.Module.Name)"
                 $Config.Toolkit.RegPath | Should -BeExactly 'HKCU:\SOFTWARE'
                 $Config.Toolkit.LogPath | Should -BeExactly 'C:\User\Logs'
@@ -48,7 +48,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig; Section = $Section; Name = $Name; Value = $Value; Expected = $Expected } {
                 Mock Test-ADTCallerOwnsConfiguredPaths { $false }
                 $Config.$Section."$($Name)NoAdminRights" = $Value
-                Update-ADTConfigAccessiblePaths -Config $Config
+                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop
                 $Config.$Section.$Name | Should -BeExactly $Expected
             }
         }
@@ -58,7 +58,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
         It 'Leaves every path as configured' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig } {
                 Mock Test-ADTCallerOwnsConfiguredPaths { $true }
-                Update-ADTConfigAccessiblePaths -Config $Config
+                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop
                 $Config.Toolkit.TempPath | Should -BeExactly "C:\Owned\Temp\$($ExecutionContext.SessionState.Module.Name)"
                 $Config.Toolkit.RegPath | Should -BeExactly 'HKLM:\SOFTWARE'
                 $Config.Toolkit.LogPath | Should -BeExactly 'C:\Owned\Logs'
@@ -75,7 +75,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
             # temp root is shared with everything else on the machine.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig } {
                 Mock Test-ADTCallerOwnsConfiguredPaths { $false }
-                Update-ADTConfigAccessiblePaths -Config $Config
+                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop
                 [System.IO.Path]::GetFileName($Config.Toolkit.TempPath) | Should -BeExactly $ExecutionContext.SessionState.Module.Name
             }
         }
@@ -87,7 +87,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
             # would land in their output instead.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig } {
                 Mock Test-ADTCallerOwnsConfiguredPaths { $false }
-                Update-ADTConfigAccessiblePaths -Config $Config | Should -BeNullOrEmpty
+                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop | Should -BeNullOrEmpty
                 $Config.Toolkit.LogPath | Should -BeExactly 'C:\User\Logs'
             }
         }
@@ -96,8 +96,8 @@ Describe 'Update-ADTConfigAccessiblePaths' {
             # Not the seated one, which is the whole reason this is callable before the module is initialized.
             # Asserted as an equivalence rather than for one case, so it holds whatever account the tests run under.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig } {
-                $owned = Test-ADTCallerOwnsConfiguredPaths -Config $Config
-                Update-ADTConfigAccessiblePaths -Config $Config
+                $owned = Test-ADTCallerOwnsConfiguredPaths -Config $Config -ErrorAction Stop
+                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop
                 $Config.Toolkit.LogPath | Should -BeExactly ('C:\User\Logs', 'C:\Owned\Logs')[$owned]
             }
         }
@@ -110,7 +110,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
 
         It 'Refuses an empty config' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Update-ADTConfigAccessiblePaths -Config @{} } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Update-ADTConfigAccessiblePaths'
+                { Update-ADTConfigAccessiblePaths -Config @{} -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Update-ADTConfigAccessiblePaths'
             }
         }
     }

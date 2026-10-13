@@ -9,7 +9,7 @@
 Describe 'Get-ADTPendingReboot' {
     Context 'Functionality' {
         BeforeAll {
-            $script:Reboot = Get-ADTPendingReboot
+            $script:Reboot = Get-ADTPendingReboot -ErrorAction Stop
         }
 
         It 'Returns a RebootInfo' {

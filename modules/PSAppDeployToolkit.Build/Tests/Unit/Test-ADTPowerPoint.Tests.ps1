@@ -8,7 +8,7 @@
 Describe 'Test-ADTPowerPoint' {
     Context 'Functionality' {
         It 'Returns a boolean' {
-            Test-ADTPowerPoint | Should -BeOfType ([System.Boolean])
+            Test-ADTPowerPoint -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
         It 'Reports no presentation when PowerPoint is not running' {
@@ -18,7 +18,7 @@ Describe 'Test-ADTPowerPoint' {
             {
                 Set-ItResult -Skipped -Because 'PowerPoint is running on this machine'
             }
-            Test-ADTPowerPoint | Should -BeFalse
+            Test-ADTPowerPoint -ErrorAction Stop | Should -BeFalse
         }
     }
 }

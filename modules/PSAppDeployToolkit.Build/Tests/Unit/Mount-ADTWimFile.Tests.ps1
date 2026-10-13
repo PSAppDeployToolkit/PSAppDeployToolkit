@@ -10,7 +10,7 @@ Describe 'Mount-ADTWimFile' {
     # image to mount, so only what is refused before anything is mounted is covered.
     Context 'Input Validation' {
         It 'Refuses an image that is not there' {
-            { Mount-ADTWimFile -ImagePath "$TestDrive\NeverExisted.wim" -Path "$TestDrive\MountPoint" -Index 1 } | Should -Throw -ErrorId 'InvalidImagePathParameterValue,Mount-ADTWimFile'
+            { Mount-ADTWimFile -ImagePath "$TestDrive\NeverExisted.wim" -Path "$TestDrive\MountPoint" -Index 1 -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidImagePathParameterValue,Mount-ADTWimFile'
         }
 
         It 'Requires an image to mount' {
@@ -54,19 +54,19 @@ Describe 'Mount-ADTWimFile' {
         It 'Refuses a mount path that is a junction' {
             # Test-Path calls a junction a container and Get-ChildItem reads through it to an empty
             # target, so neither the emptiness check nor the create-if-absent check notices one.
-            { Mount-ADTWimFile -ImagePath $script:DummyImage -Path $script:JunctionMountPath -Index 1 } | Should -Throw -ErrorId 'InvalidPathParameterValue,Mount-ADTWimFile'
+            { Mount-ADTWimFile -ImagePath $script:DummyImage -Path $script:JunctionMountPath -Index 1 -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidPathParameterValue,Mount-ADTWimFile'
         }
 
         It 'Refuses a mount path reached through a junction' {
             # The redirection is the same whether the junction stands at the mount point or above it, and
             # a mount point that does not exist yet is the state this is first checked in.
-            { Mount-ADTWimFile -ImagePath $script:DummyImage -Path "$script:JunctionMountPath\Beneath" -Index 1 } | Should -Throw -ErrorId 'InvalidPathParameterValue,Mount-ADTWimFile'
+            { Mount-ADTWimFile -ImagePath $script:DummyImage -Path "$script:JunctionMountPath\Beneath" -Index 1 -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidPathParameterValue,Mount-ADTWimFile'
         }
 
         It 'Accepts the directory the junction points at' {
             # The refusal has to be about the redirection rather than about the target being unusable,
             # so the same directory named directly must get past the mount path validation.
-            $thrown = { Mount-ADTWimFile -ImagePath $script:DummyImage -Path $script:JunctionTarget -Index 1 } | Should -Throw -PassThru
+            $thrown = { Mount-ADTWimFile -ImagePath $script:DummyImage -Path $script:JunctionTarget -Index 1 -ErrorAction Stop } | Should -Throw -PassThru
             $thrown.FullyQualifiedErrorId | Should -Not -BeLike 'InvalidPathParameterValue*'
         }
     }

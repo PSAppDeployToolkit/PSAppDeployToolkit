@@ -15,7 +15,7 @@ Describe 'Remove-ADTRegistryKey' {
         It 'Deletes the value it is given' {
             Set-ItemProperty -LiteralPath $TestKey -Name 'Wanted' -Value 'gone'
             Set-ItemProperty -LiteralPath $TestKey -Name 'Kept' -Value 'here'
-            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Wanted'
+            Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'Wanted' -ErrorAction Stop
             Get-ItemProperty -LiteralPath $TestKey -Name 'Wanted' -ErrorAction Ignore | Should -BeNullOrEmpty
         }
 
@@ -29,7 +29,7 @@ Describe 'Remove-ADTRegistryKey' {
         It 'Deletes the default value' {
             # Remove-ItemProperty cannot touch the default value, so the function opens the key itself.
             Set-ItemProperty -LiteralPath $TestKey -Name '(Default)' -Value 'default content'
-            Remove-ADTRegistryKey -LiteralPath $TestKey -Name '(Default)'
+            Remove-ADTRegistryKey -LiteralPath $TestKey -Name '(Default)' -ErrorAction Stop
             (Get-Item -LiteralPath $TestKey).GetValue([System.String]::Empty) | Should -BeNullOrEmpty
         }
 
@@ -42,7 +42,7 @@ Describe 'Remove-ADTRegistryKey' {
 
     Context 'Deleting keys' {
         It 'Deletes a key with nothing under it' {
-            Remove-ADTRegistryKey -LiteralPath $TestKey
+            Remove-ADTRegistryKey -LiteralPath $TestKey -ErrorAction Stop
             Test-Path -LiteralPath $TestKey | Should -BeFalse
         }
 
@@ -61,14 +61,14 @@ Describe 'Remove-ADTRegistryKey' {
 
         It 'Deletes a key with subkeys when asked to recurse' {
             $null = New-Item -Path "$TestKey\Child\Grandchild" -ItemType Directory -Force
-            Remove-ADTRegistryKey -LiteralPath $TestKey -Recurse
+            Remove-ADTRegistryKey -LiteralPath $TestKey -Recurse -ErrorAction Stop
             Test-Path -LiteralPath $TestKey | Should -BeFalse
         }
 
         It 'Resolves a wildcard' {
             $null = New-Item -Path "$TestKey\MatchOne" -ItemType Directory -Force
             $null = New-Item -Path "$TestKey\Ignored" -ItemType Directory -Force
-            Remove-ADTRegistryKey -Path "$TestKey\Match*"
+            Remove-ADTRegistryKey -Path "$TestKey\Match*" -ErrorAction Stop
             Test-Path -LiteralPath "$TestKey\MatchOne" | Should -BeFalse
             Test-Path -LiteralPath "$TestKey\Ignored" | Should -BeTrue
         }
@@ -77,17 +77,17 @@ Describe 'Remove-ADTRegistryKey' {
     Context 'Keys and values that are not there' {
         It 'Warns rather than failing for a key that does not exist' {
             # Like the file removal functions, this runs during cleanup where already-gone is the goal.
-            { Remove-ADTRegistryKey -LiteralPath "$TestKey\NeverExisted" } | Should -Not -Throw
+            { Remove-ADTRegistryKey -LiteralPath "$TestKey\NeverExisted" -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*does not exist*' }
         }
 
         It 'Warns for a value whose key does not exist' {
-            { Remove-ADTRegistryKey -LiteralPath "$TestKey\NeverExisted" -Name 'Anything' } | Should -Not -Throw
+            { Remove-ADTRegistryKey -LiteralPath "$TestKey\NeverExisted" -Name 'Anything' -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*registry key does not exist*' }
         }
 
         It 'Warns for a value that does not exist' {
-            { Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'NeverExisted' } | Should -Not -Throw
+            { Remove-ADTRegistryKey -LiteralPath $TestKey -Name 'NeverExisted' -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*does not exist*' }
         }
     }
@@ -107,19 +107,19 @@ Describe 'Remove-ADTRegistryKey' {
 
     Context 'Input Validation' {
         It 'Refuses a blank path' {
-            { Remove-ADTRegistryKey -LiteralPath '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTRegistryKey'
+            { Remove-ADTRegistryKey -LiteralPath '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTRegistryKey'
         }
 
         It 'Refuses a blank value name' {
-            { Remove-ADTRegistryKey -LiteralPath $TestKey -Name '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTRegistryKey'
+            { Remove-ADTRegistryKey -LiteralPath $TestKey -Name '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-ADTRegistryKey'
         }
 
         It 'Refuses a wildcard path and a literal one together' {
-            { Remove-ADTRegistryKey -Path $TestKey -LiteralPath $TestKey } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Remove-ADTRegistryKey -Path $TestKey -LiteralPath $TestKey -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a SID that is not one' {
-            { Remove-ADTRegistryKey -LiteralPath $TestKey -SID 'not-a-sid' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Remove-ADTRegistryKey -LiteralPath $TestKey -SID 'not-a-sid' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

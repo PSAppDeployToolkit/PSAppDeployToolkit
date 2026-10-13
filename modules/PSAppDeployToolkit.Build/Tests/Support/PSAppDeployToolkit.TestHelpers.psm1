@@ -76,7 +76,7 @@ function Import-ADTModuleUnderTest
         # A test that mocks Exit-ADTInvocation never reaches the Close-ADTClientServerInstance inside it, so
         # the client is left running and holds a handle on the module's own binaries. Closed here, because a
         # forced reload is where module state is meant to be discarded.
-        & $loaded { if (Test-ADTClientServerActive) { Close-ADTClientServerInstance -InformationAction SilentlyContinue } }
+        & $loaded { if (Test-ADTClientServerActive) { Close-ADTClientServerInstance -InformationAction SilentlyContinue -ErrorAction Stop } }
         Remove-Module -ModuleInfo $loaded -Force
     }
 
@@ -537,10 +537,10 @@ function Initialize-ADTTestModule
         [System.String]$RegistryPath
     )
 
-    Initialize-ADTModule -InformationAction SilentlyContinue
+    Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop
 
     & (Get-Module -Name PSAppDeployToolkit) {
-        $toolkit = (Get-ADTConfig).Toolkit
+        $toolkit = (Get-ADTConfig -ErrorAction Stop).Toolkit
         foreach ($setting in 'LogPath', 'LogPathNoAdminRights', 'TempPath', 'TempPathNoAdminRights', 'CachePath', 'CachePathNoAdminRights')
         {
             $toolkit.$setting = [System.IO.Path]::Combine($args[0], $setting.Replace('NoAdminRights', [System.String]::Empty))

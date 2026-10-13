@@ -19,7 +19,7 @@ Describe 'Set-ADTPreferenceVariables' {
                 )
 
                 InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ State = $ExecutionContext.SessionState } {
-                    Set-ADTPreferenceVariables -SessionState $State
+                    Set-ADTPreferenceVariables -SessionState $State -ErrorAction Stop
                 }
                 return (Get-Variable -Name $Variable -ValueOnly -ErrorAction Ignore)
             }
@@ -55,7 +55,7 @@ Describe 'Set-ADTPreferenceVariables' {
             # ValidateGreaterThanZero on -Scope; scope 0 would be the function's own frame, which is useless.
             {
                 InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ State = $ExecutionContext.SessionState } {
-                    Set-ADTPreferenceVariables -SessionState $State -Scope 0
+                    Set-ADTPreferenceVariables -SessionState $State -Scope 0 -ErrorAction Stop
                 }
             } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,*'
         }

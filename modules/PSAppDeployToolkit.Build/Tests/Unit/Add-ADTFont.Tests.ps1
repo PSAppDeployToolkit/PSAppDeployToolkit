@@ -151,7 +151,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $testFont = New-TestFontFile -Extension '.ttf'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
 
-            Add-ADTFont -Path $testFont
+            Add-ADTFont -Path $testFont -ErrorAction Stop
 
             # Verify file was copied to Fonts directory
             Join-Path $script:FontsDir $script:InstalledFontFile | Should -Exist
@@ -170,7 +170,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $testFont = New-TestFontFile -Extension '.ttc'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
 
-            Add-ADTFont -Path $testFont
+            Add-ADTFont -Path $testFont -ErrorAction Stop
 
             # Verify file was copied to Fonts directory
             Join-Path $script:FontsDir $script:InstalledFontFile | Should -Exist
@@ -189,7 +189,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $testFont = New-TestFontFile -Extension '.otf'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
 
-            Add-ADTFont -Path $testFont
+            Add-ADTFont -Path $testFont -ErrorAction Stop
 
             # Verify file was copied to Fonts directory
             Join-Path $script:FontsDir $script:InstalledFontFile | Should -Exist
@@ -216,7 +216,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             # Small delay to ensure timestamp would change if file was overwritten
             Start-Sleep -Milliseconds 100
 
-            Add-ADTFont -Path $testFont
+            Add-ADTFont -Path $testFont -ErrorAction Stop
 
             # Verify file was not overwritten (same timestamp)
             (Get-Item $destPath).LastWriteTime | Should -Be $originalWriteTime
@@ -227,7 +227,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Set-Content -Path $unsupportedFile -Value 'not a font'
 
             # Should throw
-            { Add-ADTFont -Path $unsupportedFile } | Should -Throw -ErrorId 'FontFileUnsupportedExtensionError,Add-ADTFont'
+            { Add-ADTFont -Path $unsupportedFile -ErrorAction Stop } | Should -Throw -ErrorId 'FontFileUnsupportedExtensionError,Add-ADTFont'
 
             # File should not be in Fonts directory
             Join-Path $script:FontsDir 'test.txt' | Should -Not -Exist
@@ -268,7 +268,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Copy-Item $font2 (Join-Path $script:TestFontDir $font2Name)
             $script:InstalledFontFiles += $font2Name
 
-            Add-ADTFont -Path $script:TestFontDir
+            Add-ADTFont -Path $script:TestFontDir -ErrorAction Stop
 
             # Verify both fonts were installed
             Join-Path $script:FontsDir $font1Name | Should -Exist
@@ -286,7 +286,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Set-Content -Path (Join-Path $script:TestFontDir 'readme.txt') -Value 'test'
             Set-Content -Path (Join-Path $script:TestFontDir 'config.xml') -Value '<config/>'
 
-            Add-ADTFont -Path $script:TestFontDir
+            Add-ADTFont -Path $script:TestFontDir -ErrorAction Stop
 
             # Font should be installed
             Join-Path $script:FontsDir $fontName | Should -Exist
@@ -300,7 +300,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $emptyDir = Join-Path $TestDrive 'EmptyFontDir'
             New-Item -Path $emptyDir -ItemType Directory -Force | Out-Null
 
-            { Add-ADTFont -Path $emptyDir } | Should -Not -Throw
+            { Add-ADTFont -Path $emptyDir -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -338,7 +338,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Copy-Item $font2 (Join-Path $script:SubDir $font2Name)
             $script:InstalledFontFiles += $font2Name
 
-            Add-ADTFont -Path $script:TestFontDir -Recurse
+            Add-ADTFont -Path $script:TestFontDir -Recurse -ErrorAction Stop
 
             # Both fonts should be installed
             Join-Path $script:FontsDir $font1Name | Should -Exist
@@ -358,7 +358,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Copy-Item $font2 (Join-Path $script:SubDir $font2Name)
             # Don't add to cleanup list since it shouldn't be installed
 
-            Add-ADTFont -Path $script:TestFontDir
+            Add-ADTFont -Path $script:TestFontDir -ErrorAction Stop
 
             # Root font should be installed
             Join-Path $script:FontsDir $font1Name | Should -Exist
@@ -403,7 +403,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             # Create a non-matching file (would need .otf source)
             Set-Content -Path (Join-Path $script:TestFontDir 'notafont.txt') -Value 'test'
 
-            Add-ADTFont -Path (Join-Path $script:TestFontDir '*.ttf')
+            Add-ADTFont -Path (Join-Path $script:TestFontDir '*.ttf') -ErrorAction Stop
 
             # .ttf files should be installed
             Join-Path $script:FontsDir $font1Name | Should -Exist
@@ -431,7 +431,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $font2Name = Split-Path $font2 -Leaf
             $script:InstalledFontFiles += $font2Name
 
-            @($font1, $font2) | Add-ADTFont
+            @($font1, $font2) | Add-ADTFont -ErrorAction Stop
 
             Join-Path $script:FontsDir $font1Name | Should -Exist
             Join-Path $script:FontsDir $font2Name | Should -Exist
@@ -448,7 +448,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $font2Name = Split-Path $font2 -Leaf
             $script:InstalledFontFiles += $font2Name
 
-            Add-ADTFont -Path @($font1, $font2)
+            Add-ADTFont -Path @($font1, $font2) -ErrorAction Stop
 
             Join-Path $script:FontsDir $font1Name | Should -Exist
             Join-Path $script:FontsDir $font2Name | Should -Exist
@@ -457,7 +457,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
 
     Context 'Error Handling' {
         It 'Should throw error for non-existent path' {
-            { Add-ADTFont -Path 'C:\NonExistent\Font.ttf' } | Should -Throw -ErrorId 'PathNotFound,Add-ADTFont'
+            { Add-ADTFont -Path 'C:\NonExistent\Font.ttf' -ErrorAction Stop } | Should -Throw -ErrorId 'PathNotFound,Add-ADTFont'
         }
 
         It 'Should continue with -ErrorAction SilentlyContinue when a file fails' {
@@ -498,7 +498,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $script:InstalledFontFile = Split-Path $testFont -Leaf
             $destPath = Join-Path $script:FontsDir $script:InstalledFontFile
 
-            Add-ADTFont -Path $testFont
+            Add-ADTFont -Path $testFont -ErrorAction Stop
 
             # Verify the font was registered with the system
             # We can verify this by checking the file exists and registry entry was created

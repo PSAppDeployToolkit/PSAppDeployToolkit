@@ -64,7 +64,7 @@ Describe 'New-ADTZipFile' {
         It 'Refuses to overwrite an existing archive otherwise' {
             # Silently replacing an archive would lose whatever a previous step had put in it.
             New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop
-            { New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination } | Should -Throw -ErrorId 'ArchiveFileExists,New-ADTZipFile'
+            { New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop } | Should -Throw -ErrorId 'ArchiveFileExists,New-ADTZipFile'
         }
 
         It 'Adds to an existing archive when updating' {
@@ -135,19 +135,19 @@ Describe 'New-ADTZipFile' {
 
     Context 'Input Validation' {
         It 'Refuses the same source twice' {
-            { New-ADTZipFile -LiteralPath "$TestDrive\a", "$TestDrive\a" -DestinationPath "$TestDrive\dupe.zip" } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTZipFile'
+            { New-ADTZipFile -LiteralPath "$TestDrive\a", "$TestDrive\a" -DestinationPath "$TestDrive\dupe.zip" -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTZipFile'
         }
 
         It 'Refuses a blank destination' {
-            { New-ADTZipFile -LiteralPath $TestDrive -DestinationPath '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTZipFile'
+            { New-ADTZipFile -LiteralPath $TestDrive -DestinationPath '   ' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,New-ADTZipFile'
         }
 
         It 'Refuses a compression level it cannot pass on' {
-            { New-ADTZipFile -LiteralPath $TestDrive -DestinationPath "$TestDrive\bad.zip" -CompressionLevel 'Maximum' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { New-ADTZipFile -LiteralPath $TestDrive -DestinationPath "$TestDrive\bad.zip" -CompressionLevel 'Maximum' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a wildcard source and a literal one together' {
-            { New-ADTZipFile -Path "$TestDrive\a" -LiteralPath "$TestDrive\b" -DestinationPath "$TestDrive\both.zip" } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { New-ADTZipFile -Path "$TestDrive\a" -LiteralPath "$TestDrive\b" -DestinationPath "$TestDrive\both.zip" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

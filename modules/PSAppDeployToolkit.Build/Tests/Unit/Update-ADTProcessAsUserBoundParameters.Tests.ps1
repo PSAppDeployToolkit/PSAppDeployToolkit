@@ -9,7 +9,7 @@
     # $env:USERNAME: a process running as LocalSystem carries the machine account in that variable, and no
     # session belongs to the machine account, so the resolution finds nothing and the test fails against
     # its own premise rather than against the code.
-    $script:Sessions = @(Get-ADTLoggedOnUser)
+    $script:Sessions = @(Get-ADTLoggedOnUser -ErrorAction Stop)
     $script:LoggedOnUserName = $script:Sessions | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1 -ExpandProperty UserName
     if ([System.String]::IsNullOrWhiteSpace($script:LoggedOnUserName))
     {
@@ -41,7 +41,7 @@
             }
             # As every public caller does first, which leaves what the error handler reads.
             Initialize-ADTFunction -Cmdlet $Cmdlet -SessionState $ExecutionContext.SessionState
-            Update-ADTProcessAsUserBoundParameters -Cmdlet $Cmdlet -BoundParameters $Dict
+            Update-ADTProcessAsUserBoundParameters -Cmdlet $Cmdlet -BoundParameters $Dict -ErrorAction Stop
         }
         return [PSCustomObject]@{ Result = $result; BoundParameters = $dictionary }
     }

@@ -50,7 +50,7 @@ Describe 'Set-ADTItemPermission' {
 
     Context 'Access rules' {
         It 'Adds a rule for the user it was given' {
-            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read
+            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 1
         }
 
@@ -58,19 +58,19 @@ Describe 'Set-ADTItemPermission' {
             # Adding a rule is not the same as replacing the whole list, and a deployment that wiped the
             # inherited rules would leave a folder nobody else could read.
             $before = @((Get-Acl -LiteralPath $script:Target).Access).Count
-            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read
+            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
             @((Get-Acl -LiteralPath $script:Target).Access).Count | Should -Be ($before + 1)
         }
 
         It 'Removes a rule when told to' {
-            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read
-            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -Method RemoveAccessRule
+            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
+            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -Method RemoveAccessRule -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 0
         }
 
         It 'Accepts an account name as well as a SID' {
             # SIDs are prefixed with an asterisk precisely so that both forms can share the parameter.
-            Set-ADTItemPermission -LiteralPath $script:Target -User ([System.Security.Principal.SecurityIdentifier]::new($script:UsersSid).Translate([System.Security.Principal.NTAccount]).Value) -Permission Read
+            Set-ADTItemPermission -LiteralPath $script:Target -User ([System.Security.Principal.SecurityIdentifier]::new($script:UsersSid).Translate([System.Security.Principal.NTAccount]).Value) -Permission Read -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 1
         }
 
@@ -78,13 +78,13 @@ Describe 'Set-ADTItemPermission' {
             # Inheritance flags are meaningless on a file, and Windows refuses a rule that carries them.
             $file = "$script:Target\Item.txt"
             Set-Content -LiteralPath $file -Value 'content'
-            Set-ADTItemPermission -LiteralPath $file -User "*$script:UsersSid" -Permission FullControl -Inheritance ContainerInherit
+            Set-ADTItemPermission -LiteralPath $file -User "*$script:UsersSid" -Permission FullControl -Inheritance ContainerInherit -ErrorAction Stop
             $rule = (Get-Acl -LiteralPath $file).Access | & { process { if ($_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value.Equals($script:UsersSid)) { return $_ } } }
             $rule.InheritanceFlags | Should -Be ([System.Security.AccessControl.InheritanceFlags]::None)
         }
 
         It 'Changes nothing with -WhatIf' {
-            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -WhatIf
+            Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -WhatIf -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 0
         }
     }
@@ -92,25 +92,25 @@ Describe 'Set-ADTItemPermission' {
     Context 'Inheritance' {
         It 'Disables inheritance' {
             (Get-Acl -LiteralPath $script:Target).AreAccessRulesProtected | Should -BeFalse
-            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read
+            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
             (Get-Acl -LiteralPath $script:Target).AreAccessRulesProtected | Should -BeTrue
         }
 
         It 'Keeps the inherited rules as explicit ones when it does' {
             # Protecting a folder without copying the rules down first would lock everyone out of it.
-            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read
+            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
             @((Get-Acl -LiteralPath $script:Target).Access).Count | Should -BeGreaterThan 1
         }
 
         It 'Enables inheritance again' {
-            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read
-            Set-ADTItemPermission -LiteralPath $script:Target -EnableInheritance
+            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
+            Set-ADTItemPermission -LiteralPath $script:Target -EnableInheritance -ErrorAction Stop
             (Get-Acl -LiteralPath $script:Target).AreAccessRulesProtected | Should -BeFalse
         }
 
         It 'Clears the explicit rules when asked' {
-            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read
-            Set-ADTItemPermission -LiteralPath $script:Target -EnableInheritance -RemoveExplicitRules
+            Set-ADTItemPermission -LiteralPath $script:Target -DisableInheritance -User "*$script:UsersSid" -Permission Read -ErrorAction Stop
+            Set-ADTItemPermission -LiteralPath $script:Target -EnableInheritance -RemoveExplicitRules -ErrorAction Stop
             @((Get-Acl -LiteralPath $script:Target).GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier])).Count | Should -Be 0
         }
     }
@@ -118,14 +118,14 @@ Describe 'Set-ADTItemPermission' {
     Context 'Ownership' -Skip:(!$script:IsElevated) {
         It 'Sets the owner it was given' {
             $me = Get-ADTCallerSid
-            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$($me.Value)"
+            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$($me.Value)" -ErrorAction Stop
             (Get-Acl -LiteralPath $script:Target).GetOwner([System.Security.Principal.SecurityIdentifier]) | Should -Be $me
         }
 
         It 'Hands ownership back again' {
             $me = Get-ADTCallerSid
-            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$($me.Value)"
-            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$script:AdminsSid"
+            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$($me.Value)" -ErrorAction Stop
+            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$script:AdminsSid" -ErrorAction Stop
             (Get-Acl -LiteralPath $script:Target).GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -BeExactly $script:AdminsSid
         }
 
@@ -133,13 +133,13 @@ Describe 'Set-ADTItemPermission' {
             # Taking ownership to regain access is a step of its own, ahead of deciding what the rules
             # should become.
             $before = @((Get-Acl -LiteralPath $script:Target).Access).Count
-            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$((Get-ADTCallerSid).Value)"
+            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$((Get-ADTCallerSid).Value)" -ErrorAction Stop
             @((Get-Acl -LiteralPath $script:Target).Access).Count | Should -Be $before
         }
 
         It 'Changes nothing with -WhatIf' {
             $before = (Get-Acl -LiteralPath $script:Target).GetOwner([System.Security.Principal.SecurityIdentifier])
-            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$((Get-ADTCallerSid).Value)" -WhatIf
+            Set-ADTItemPermission -LiteralPath $script:Target -Owner "*$((Get-ADTCallerSid).Value)" -WhatIf -ErrorAction Stop
             (Get-Acl -LiteralPath $script:Target).GetOwner([System.Security.Principal.SecurityIdentifier]) | Should -Be $before
         }
     }
@@ -148,7 +148,7 @@ Describe 'Set-ADTItemPermission' {
         It 'Applies a list that was built up in memory' {
             $acl = Get-Acl -LiteralPath $script:Target
             $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new($script:UsersSid), 'FullControl', 'None', 'None', 'Allow'))
-            Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl
+            Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 1
         }
 
@@ -157,15 +157,15 @@ Describe 'Set-ADTItemPermission' {
             # is the one case where the list arrives with nothing marked as modified.
             $source = "$TestDrive\AclSource$([System.Guid]::NewGuid().ToString('N'))"
             $null = New-Item -Path $source -ItemType Directory -Force
-            Set-ADTItemPermission -LiteralPath $source -User "*$script:UsersSid" -Permission FullControl
-            Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList (Get-Acl -LiteralPath $source)
+            Set-ADTItemPermission -LiteralPath $source -User "*$script:UsersSid" -Permission FullControl -ErrorAction Stop
+            Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList (Get-Acl -LiteralPath $source) -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 1
         }
 
         It 'Changes nothing with -WhatIf' {
             $acl = Get-Acl -LiteralPath $script:Target
             $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new($script:UsersSid), 'FullControl', 'None', 'None', 'Allow'))
-            Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl -WhatIf
+            Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl -WhatIf -ErrorAction Stop
             Get-RuleCount -Path $script:Target -Sid $script:UsersSid | Should -Be 0
         }
 
@@ -175,7 +175,7 @@ Describe 'Set-ADTItemPermission' {
             # list then writes those rules to the next thing they hand it to.
             $sourceFile = "$TestDrive\AclFile$([System.Guid]::NewGuid().ToString('N')).txt"
             Set-Content -LiteralPath $sourceFile -Value 'source'
-            Set-ADTItemPermission -LiteralPath $sourceFile -User "*$script:UsersSid" -Permission FullControl
+            Set-ADTItemPermission -LiteralPath $sourceFile -User "*$script:UsersSid" -Permission FullControl -ErrorAction Stop
             $acl = Get-Acl -LiteralPath $sourceFile
             { Set-ADTItemPermission -LiteralPath $script:Target -AccessControlList $acl -ErrorAction Stop } | Should -Throw -ErrorId 'MethodCountCouldNotFindBest,Set-ADTItemPermission'
 
@@ -189,24 +189,24 @@ Describe 'Set-ADTItemPermission' {
 
     Context 'Input Validation' {
         It 'Refuses a path that is not there' {
-            { Set-ADTItemPermission -LiteralPath "$TestDrive\NeverExisted" -User "*$script:UsersSid" -Permission Read } | Should -Throw -ErrorId 'InvalidLiteralPathParameterValue,Set-ADTItemPermission'
+            { Set-ADTItemPermission -LiteralPath "$TestDrive\NeverExisted" -User "*$script:UsersSid" -Permission Read -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidLiteralPathParameterValue,Set-ADTItemPermission'
         }
 
         It 'Refuses a path that is not on a filesystem' {
             # Registry permissions are a different animal and would need a different rule type entirely.
-            { Set-ADTItemPermission -LiteralPath 'HKCU:\Software' -User "*$script:UsersSid" -Permission Read } | Should -Throw -ErrorId 'NonFileSystemInfoObjectError,Set-ADTItemPermission'
+            { Set-ADTItemPermission -LiteralPath 'HKCU:\Software' -User "*$script:UsersSid" -Permission Read -ErrorAction Stop } | Should -Throw -ErrorId 'NonFileSystemInfoObjectError,Set-ADTItemPermission'
         }
 
         It 'Refuses a method the list does not have' {
-            { Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -Method 'Nonsense' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Set-ADTItemPermission'
+            { Set-ADTItemPermission -LiteralPath $script:Target -User "*$script:UsersSid" -Permission Read -Method 'Nonsense' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Set-ADTItemPermission'
         }
 
         It 'Refuses the same user twice' {
-            { Set-ADTItemPermission -LiteralPath $script:Target -User 'SomeUser', 'SomeUser' -Permission Read } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Set-ADTItemPermission'
+            { Set-ADTItemPermission -LiteralPath $script:Target -User 'SomeUser', 'SomeUser' -Permission Read -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Set-ADTItemPermission'
         }
 
         It 'Refuses to both enable and disable inheritance' {
-            { Set-ADTItemPermission -LiteralPath $script:Target -EnableInheritance -DisableInheritance -User "*$script:UsersSid" -Permission Read } | Should -Throw -ErrorId 'AmbiguousParameterSet,Set-ADTItemPermission'
+            { Set-ADTItemPermission -LiteralPath $script:Target -EnableInheritance -DisableInheritance -User "*$script:UsersSid" -Permission Read -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Set-ADTItemPermission'
         }
     }
 }

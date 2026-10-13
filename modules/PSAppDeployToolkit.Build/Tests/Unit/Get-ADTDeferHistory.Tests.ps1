@@ -17,39 +17,39 @@ AfterAll {
 Describe 'Get-ADTDeferHistory' {
     Context 'With no session open' {
         It 'Tells the caller to open one first' {
-            { Get-ADTDeferHistory } | Should -Throw -ErrorId 'ADTSessionBufferEmpty,Get-ADTDeferHistory'
+            { Get-ADTDeferHistory -ErrorAction Stop } | Should -Throw -ErrorId 'ADTSessionBufferEmpty,Get-ADTDeferHistory'
         }
     }
 
     Context 'With a session open' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'GetDeferProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'GetDeferProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterEach {
-            Reset-ADTDeferHistory -InformationAction SilentlyContinue
+            Reset-ADTDeferHistory -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Returns nothing for a deployment that has never deferred' {
             # A first run has no history, and callers branch on that rather than on a zeroed record.
-            Get-ADTDeferHistory | Should -BeNullOrEmpty
+            Get-ADTDeferHistory -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Returns a history once something has been recorded' {
-            Set-ADTDeferHistory -DeferTimesRemaining 3 -InformationAction SilentlyContinue
-            Get-ADTDeferHistory | Should -BeOfType ([PSAppDeployToolkit.Foundation.DeferHistory])
+            Set-ADTDeferHistory -DeferTimesRemaining 3 -InformationAction SilentlyContinue -ErrorAction Stop
+            Get-ADTDeferHistory -ErrorAction Stop | Should -BeOfType ([PSAppDeployToolkit.Foundation.DeferHistory])
         }
 
         It 'Reads back every value that was set' {
             $deadline = [System.DateTime]::new(2030, 5, 6, 7, 8, 9)
             $lastTime = [System.DateTime]::new(2029, 4, 3, 2, 1, 0)
-            Set-ADTDeferHistory -DeferTimesRemaining 2 -DeferDeadline $deadline -DeferRunInterval 3600 -DeferRunIntervalLastTime $lastTime -InformationAction SilentlyContinue
+            Set-ADTDeferHistory -DeferTimesRemaining 2 -DeferDeadline $deadline -DeferRunInterval 3600 -DeferRunIntervalLastTime $lastTime -InformationAction SilentlyContinue -ErrorAction Stop
 
-            $history = Get-ADTDeferHistory
+            $history = Get-ADTDeferHistory -ErrorAction Stop
             $history.DeferTimesRemaining | Should -Be 2
             $history.DeferDeadline | Should -Be $deadline
             $history.DeferRunIntervalLastTime | Should -Be $lastTime
@@ -57,8 +57,8 @@ Describe 'Get-ADTDeferHistory' {
         }
 
         It 'Leaves the values that were never set empty' {
-            Set-ADTDeferHistory -DeferTimesRemaining 1 -InformationAction SilentlyContinue
-            $history = Get-ADTDeferHistory
+            Set-ADTDeferHistory -DeferTimesRemaining 1 -InformationAction SilentlyContinue -ErrorAction Stop
+            $history = Get-ADTDeferHistory -ErrorAction Stop
             $history.DeferTimesRemaining | Should -Be 1
             $history.DeferDeadline | Should -BeNullOrEmpty
             $history.DeferRunIntervalLastTime | Should -BeNullOrEmpty
@@ -68,16 +68,16 @@ Describe 'Get-ADTDeferHistory' {
         It 'Compares equal to a second read of the same state' {
             # DeferHistory is a record precisely so a later run can compare what it reads against what it
             # read before.
-            Set-ADTDeferHistory -DeferTimesRemaining 2 -InformationAction SilentlyContinue
-            Get-ADTDeferHistory | Should -Be (Get-ADTDeferHistory)
+            Set-ADTDeferHistory -DeferTimesRemaining 2 -InformationAction SilentlyContinue -ErrorAction Stop
+            Get-ADTDeferHistory -ErrorAction Stop | Should -Be (Get-ADTDeferHistory -ErrorAction Stop)
         }
 
         It 'Round-trips the deadline through the registry without drifting' {
             # Written as a universal round-trip string, so a machine in a non-UTC timezone has to read back
             # the same local time it was given.
             $deadline = [System.DateTime]::new(2031, 12, 31, 23, 59, 58)
-            Set-ADTDeferHistory -DeferDeadline $deadline -InformationAction SilentlyContinue
-            (Get-ADTDeferHistory).DeferDeadline | Should -Be $deadline
+            Set-ADTDeferHistory -DeferDeadline $deadline -InformationAction SilentlyContinue -ErrorAction Stop
+            (Get-ADTDeferHistory -ErrorAction Stop).DeferDeadline | Should -Be $deadline
         }
     }
 }

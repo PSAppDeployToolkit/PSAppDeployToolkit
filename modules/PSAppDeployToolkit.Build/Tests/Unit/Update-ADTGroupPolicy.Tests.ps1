@@ -11,7 +11,7 @@ Describe 'Update-ADTGroupPolicy' {
     Context 'Input Validation' {
         It 'Refuses a target it does not know' {
             # Computer and User are the two halves of policy, and there is no third.
-            { Update-ADTGroupPolicy -Target 'Everything' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Update-ADTGroupPolicy'
+            { Update-ADTGroupPolicy -Target 'Everything' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Update-ADTGroupPolicy'
         }
     }
 }

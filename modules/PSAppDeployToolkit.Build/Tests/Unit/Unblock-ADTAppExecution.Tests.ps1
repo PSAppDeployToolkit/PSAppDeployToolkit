@@ -32,29 +32,29 @@ BeforeDiscovery {
 Describe 'Unblock-ADTAppExecution' -Skip:(!$script:NothingBlocked) {
     Context 'With nothing blocked' {
         BeforeAll {
-            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'UnblockProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'UnblockProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         It 'Does not object' {
             # Deployments unblock in their finally blocks whether or not they ever blocked anything.
-            { Unblock-ADTAppExecution } | Should -Not -Throw
+            { Unblock-ADTAppExecution -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Returns nothing' {
-            Unblock-ADTAppExecution | Should -BeNullOrEmpty
+            Unblock-ADTAppExecution -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Leaves the execution options alone' {
-            Unblock-ADTAppExecution
+            Unblock-ADTAppExecution -ErrorAction Stop
             @(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & { process { if ($_.Debugger -like '*PSAppDeployToolkit*') { return $_ } } }).Count | Should -Be 0
         }
 
         It 'Can be called repeatedly' {
-            { 1..2 | ForEach-Object { Unblock-ADTAppExecution } } | Should -Not -Throw
+            { 1..2 | ForEach-Object { Unblock-ADTAppExecution -ErrorAction Stop } } | Should -Not -Throw
         }
     }
 }

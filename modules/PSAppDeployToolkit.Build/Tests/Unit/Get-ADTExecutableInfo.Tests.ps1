@@ -11,7 +11,7 @@
 Describe 'Get-ADTExecutableInfo' {
     Context 'Functionality' {
         BeforeAll {
-            $script:Info = Get-ADTExecutableInfo -LiteralPath $script:Notepad
+            $script:Info = Get-ADTExecutableInfo -LiteralPath $script:Notepad -ErrorAction Stop
         }
 
         It 'Returns executable information' {
@@ -24,7 +24,7 @@ Describe 'Get-ADTExecutableInfo' {
 
         It 'Reports the machine architecture' {
             # The same header field Get-ADTPEFileArchitecture reads, so the two have to agree.
-            $script:Info.Machine | Should -Be (Get-ADTPEFileArchitecture -LiteralPath $script:Notepad)
+            $script:Info.Machine | Should -Be (Get-ADTPEFileArchitecture -LiteralPath $script:Notepad -ErrorAction Stop)
         }
 
         It 'Reports the subsystem' {
@@ -41,20 +41,20 @@ Describe 'Get-ADTExecutableInfo' {
         It 'Detects a managed executable' {
             # One of the toolkit's own client binaries, which is a managed assembly. pwsh.exe is not: it is
             # a native apphost that loads the runtime, so it reads as unmanaged here.
-            $managed = Get-ADTExecutableInfo -LiteralPath "$PSScriptRoot\..\..\..\PSAppDeployToolkit\lib\net472\PSADT.ClientServer.Client.exe"
+            $managed = Get-ADTExecutableInfo -LiteralPath "$PSScriptRoot\..\..\..\PSAppDeployToolkit\lib\net472\PSADT.ClientServer.Client.exe" -ErrorAction Stop
             $managed.IsDotNetExecutable | Should -BeTrue
         }
 
         It 'Reads more than one file at a time' {
-            @(Get-ADTExecutableInfo -LiteralPath $script:Notepad, "$env:SystemRoot\System32\cmd.exe").Count | Should -Be 2
+            @(Get-ADTExecutableInfo -LiteralPath $script:Notepad, "$env:SystemRoot\System32\cmd.exe" -ErrorAction Stop).Count | Should -Be 2
         }
 
         It 'Accepts a wildcard through -Path' {
-            @(Get-ADTExecutableInfo -Path "$env:SystemRoot\System32\notepad.*").Count | Should -BeGreaterThan 0
+            @(Get-ADTExecutableInfo -Path "$env:SystemRoot\System32\notepad.*" -ErrorAction Stop).Count | Should -BeGreaterThan 0
         }
 
         It 'Accepts a file from the pipeline' {
-            (Get-Item -LiteralPath $script:Notepad | Get-ADTExecutableInfo).FileInfo.Name | Should -BeExactly 'notepad.exe'
+            (Get-Item -LiteralPath $script:Notepad | Get-ADTExecutableInfo -ErrorAction Stop).FileInfo.Name | Should -BeExactly 'notepad.exe'
         }
 
         It 'Errors on a file that is not an executable' {

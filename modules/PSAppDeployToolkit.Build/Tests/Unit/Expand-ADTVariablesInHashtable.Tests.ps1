@@ -14,7 +14,7 @@
 
         InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Table = $Hashtable } {
             New-Variable -Name ADTExpansionProbe -Value 'expanded-value'
-            Expand-ADTVariablesInHashtable -Hashtable $Table -SessionState $ExecutionContext.SessionState
+            Expand-ADTVariablesInHashtable -Hashtable $Table -SessionState $ExecutionContext.SessionState -ErrorAction Stop
         }
     }
 }

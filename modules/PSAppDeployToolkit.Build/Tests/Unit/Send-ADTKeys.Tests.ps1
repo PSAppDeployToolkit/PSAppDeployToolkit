@@ -21,22 +21,22 @@ Describe 'Send-ADTKeys' {
         }
 
         It 'Does not object' {
-            { Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' } | Should -Not -Throw
+            { Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop } | Should -Not -Throw
         }
 
         It 'Says it found no window' {
-            Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc'
+            Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*window*' }
         }
 
         It 'Returns nothing' {
-            Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' | Should -BeNullOrEmpty
+            Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Does not object to a window handle nothing owns' {
             # A handle that has gone stale between being looked up and being used is the ordinary case,
             # not an exceptional one.
-            { Send-ADTKeys -WindowHandle ([System.IntPtr]::new(-1)) -Keys 'abc' } | Should -Not -Throw
+            { Send-ADTKeys -WindowHandle ([System.IntPtr]::new(-1)) -Keys 'abc' -ErrorAction Stop } | Should -Not -Throw
         }
     }
 
@@ -50,11 +50,11 @@ Describe 'Send-ADTKeys' {
         }
 
         It 'Refuses a title and a handle together' {
-            { Send-ADTKeys -WindowTitle 'Anything' -WindowHandle ([System.IntPtr]::new(1)) -Keys 'abc' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Send-ADTKeys -WindowTitle 'Anything' -WindowHandle ([System.IntPtr]::new(1)) -Keys 'abc' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Refuses a wait that is not a duration' {
-            { Send-ADTKeys -WindowTitle 'Anything' -Keys 'abc' -WaitDuration 'a while' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Send-ADTKeys -WindowTitle 'Anything' -Keys 'abc' -WaitDuration 'a while' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }

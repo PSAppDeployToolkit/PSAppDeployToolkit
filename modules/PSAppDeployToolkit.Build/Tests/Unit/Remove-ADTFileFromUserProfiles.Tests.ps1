@@ -26,7 +26,7 @@ Describe 'Remove-ADTFileFromUserProfiles' {
 
     Context 'Functionality' {
         It 'Removes the file from every profile' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt'
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -ErrorAction Stop
             foreach ($userProfile in $script:Profiles)
             {
                 Test-Path -LiteralPath "$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\leftover.txt" | Should -BeFalse
@@ -34,7 +34,7 @@ Describe 'Remove-ADTFileFromUserProfiles' {
         }
 
         It 'Leaves the rest of the profile alone' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt'
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -ErrorAction Stop
             foreach ($userProfile in $script:Profiles)
             {
                 Test-Path -LiteralPath "$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\keep.dat" | Should -BeTrue
@@ -43,35 +43,35 @@ Describe 'Remove-ADTFileFromUserProfiles' {
         }
 
         It 'Resolves a wildcard within each profile' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\*.txt'
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\*.txt' -ErrorAction Stop
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor\leftover.txt" | Should -BeFalse
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor\keep.dat" | Should -BeTrue
         }
 
         It 'Removes several paths in the one call' {
-            Remove-ADTFileFromUserProfiles -LiteralPath 'AppData\Local\Vendor\leftover.txt', 'AppData\Local\Vendor\keep.dat'
+            Remove-ADTFileFromUserProfiles -LiteralPath 'AppData\Local\Vendor\leftover.txt', 'AppData\Local\Vendor\keep.dat' -ErrorAction Stop
             @(Get-ChildItem -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor" -File).Count | Should -Be 0
         }
 
         It 'Leaves a folder alone unless asked to recurse' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor'
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor' -ErrorAction Stop
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor" | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Removes a folder when asked to recurse' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor' -Recurse
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor' -Recurse -ErrorAction Stop
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor" | Should -BeFalse
         }
 
         It 'Does not object to a path no profile has' {
             # A deployment cleans up after software that may never have run for a given user.
-            { Remove-ADTFileFromUserProfiles -Path 'AppData\Local\NeverExisted\nothing.txt' } | Should -Not -Throw
+            { Remove-ADTFileFromUserProfiles -Path 'AppData\Local\NeverExisted\nothing.txt' -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Removes nothing with -WhatIf' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -WhatIf
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor\leftover.txt" | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
@@ -81,19 +81,19 @@ Describe 'Remove-ADTFileFromUserProfiles' {
         It 'Passes the exclusions on to the profile lookup' {
             # The filtering is the profile lookup's job, so what matters here is that the caller's choices
             # reach it rather than being dropped on the floor.
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -ExcludeNTAccount 'TESTONLY\User2'
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -ExcludeNTAccount 'TESTONLY\User2' -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTUserProfiles -ParameterFilter { $ExcludeNTAccount -contains 'TESTONLY\User2' }
         }
 
         It 'Passes the profile switches on as well' {
-            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -ExcludeDefaultUser -IncludeSystemProfiles -IncludeServiceProfiles
+            Remove-ADTFileFromUserProfiles -Path 'AppData\Local\Vendor\leftover.txt' -ExcludeDefaultUser -IncludeSystemProfiles -IncludeServiceProfiles -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTUserProfiles -ParameterFilter { $ExcludeDefaultUser -and $IncludeSystemProfiles -and $IncludeServiceProfiles }
         }
     }
 
     Context 'Input Validation' {
         It 'Refuses a wildcard path and a literal one together' {
-            { Remove-ADTFileFromUserProfiles -Path 'a' -LiteralPath 'b' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Remove-ADTFileFromUserProfiles -Path 'a' -LiteralPath 'b' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Requires a path' {

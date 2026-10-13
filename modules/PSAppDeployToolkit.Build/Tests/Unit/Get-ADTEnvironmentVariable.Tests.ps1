@@ -19,15 +19,15 @@ BeforeAll {
 Describe 'Get-ADTEnvironmentVariable' {
     Context 'Functionality' {
         It 'Reads a variable from the current process' {
-            Get-ADTEnvironmentVariable -Variable 'PATH' | Should -BeExactly $env:PATH
+            Get-ADTEnvironmentVariable -Variable 'PATH' -ErrorAction Stop | Should -BeExactly $env:PATH
         }
 
         It 'Returns a string' {
-            Get-ADTEnvironmentVariable -Variable 'SystemRoot' | Should -BeOfType ([System.String])
+            Get-ADTEnvironmentVariable -Variable 'SystemRoot' -ErrorAction Stop | Should -BeOfType ([System.String])
         }
 
         It 'Matches the variable name without regard to case' {
-            Get-ADTEnvironmentVariable -Variable 'systemroot' | Should -BeExactly $env:SystemRoot
+            Get-ADTEnvironmentVariable -Variable 'systemroot' -ErrorAction Stop | Should -BeExactly $env:SystemRoot
         }
 
         It 'Reads from the <Target> target' -ForEach @(
@@ -36,22 +36,22 @@ Describe 'Get-ADTEnvironmentVariable' {
         ) {
             # Machine reads the registry rather than the process block, so the two can legitimately differ.
             # The oracle is .NET reading the same target.
-            Get-ADTEnvironmentVariable -Variable 'PATH' -Target $Target | Should -BeExactly ([System.Environment]::GetEnvironmentVariable('PATH', $Target))
+            Get-ADTEnvironmentVariable -Variable 'PATH' -Target $Target -ErrorAction Stop | Should -BeExactly ([System.Environment]::GetEnvironmentVariable('PATH', $Target))
         }
 
         It 'Reads from the User target' -Skip:(!$script:UserTargetIsTheCallers) {
             # Separated from the two above because .NET is only the right oracle here while the caller is
             # the signed-in user. A deployment runs as LocalSystem and this reads the hive of whoever is
             # signed in, where .NET would read the service profile's.
-            Get-ADTEnvironmentVariable -Variable 'PATH' -Target User | Should -BeExactly ([System.Environment]::GetEnvironmentVariable('PATH', [System.EnvironmentVariableTarget]::User))
+            Get-ADTEnvironmentVariable -Variable 'PATH' -Target User -ErrorAction Stop | Should -BeExactly ([System.Environment]::GetEnvironmentVariable('PATH', [System.EnvironmentVariableTarget]::User))
         }
 
         It 'Returns nothing for a variable that is not set' {
-            Get-ADTEnvironmentVariable -Variable 'ADTNoSuchEnvironmentVariable12345' | Should -BeNullOrEmpty
+            Get-ADTEnvironmentVariable -Variable 'ADTNoSuchEnvironmentVariable12345' -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
         It 'Rejects a target that does not exist' {
-            { Get-ADTEnvironmentVariable -Variable 'PATH' -Target 'NotATarget' } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Get-ADTEnvironmentVariable -Variable 'PATH' -Target 'NotATarget' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 }
