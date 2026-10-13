@@ -11,7 +11,7 @@ function Invoke-ADTFunctionErrorHandler
         Handles errors within ADT functions by logging and optionally passing through the error.
 
     .DESCRIPTION
-        The `Invoke-ADTFunctionErrorHandler` function handles errors within ADT functions by logging the error message and optionally passing through the error record. It recovers the true ErrorActionPreference set by the caller and sets it within the function. If a log message is provided, it appends the resolved error record to the log message. Depending on the ErrorActionPreference, it either throws a terminating error or writes a non-terminating error.
+        The `Invoke-ADTFunctionErrorHandler` function handles errors within ADT functions by logging the error message and optionally passing through the error record. It recovers the true ErrorActionPreference set by the caller and sets it within the function. It appends the resolved error record to the log message, unless `-DisableErrorResolving` is specified or the caller's ErrorActionPreference is SilentlyContinue or Ignore. Depending on the ErrorActionPreference, it either throws a terminating error or writes a non-terminating error.
 
     .PARAMETER Cmdlet
         The cmdlet that is calling this function.
@@ -32,7 +32,7 @@ function Invoke-ADTFunctionErrorHandler
         If specified, a list of additional ErrorRecord properties to print during resolution.
 
     .PARAMETER DisableErrorResolving
-        If specified, the function will not append the resolved error record to the log message.
+        If specified, the function will not append the resolved error record to the log message. Specifying `-DisableErrorResolving:$false` appends it even when the caller's ErrorActionPreference is SilentlyContinue or Ignore.
 
     .PARAMETER Silent
         If specified, doesn't write anything to the log and just handles the ErrorRecord itself.
@@ -142,8 +142,8 @@ function Invoke-ADTFunctionErrorHandler
         $ErrorRecord.CategoryInfo.Activity = $Cmdlet.MyInvocation.MyCommand.Name
     }
 
-    # Write out the error to the log file.
-    if (($OriginalErrorAction -notmatch '^(SilentlyContinue|Ignore)$') -or ($PSBoundParameters.ContainsKey('DisableErrorResolving') -and !$PSBoundParameters.DisableErrorResolving) -or $PSBoundParameters.ContainsKey('ResolveErrorProperties') -or $PSBoundParameters.ContainsKey('AdditionalResolveErrorProperties'))
+    # Write out the error to the log file, resolving the record unless the caller is silencing errors. An explicit -DisableErrorResolving overrides that either way.
+    if ((($OriginalErrorAction -notmatch '^(SilentlyContinue|Ignore)$') -and !$DisableErrorResolving) -or ($PSBoundParameters.ContainsKey('DisableErrorResolving') -and !$PSBoundParameters.DisableErrorResolving) -or $PSBoundParameters.ContainsKey('ResolveErrorProperties') -or $PSBoundParameters.ContainsKey('AdditionalResolveErrorProperties'))
     {
         $raerProps = @{ ErrorRecord = $ErrorRecord }; if ($PSCmdlet.ParameterSetName.Equals('AdditionalResolveErrorProperties'))
         {

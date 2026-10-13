@@ -123,6 +123,60 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
             { Test-Probe -HandlerSplat @{ Silent = $true; LogMessage = 'anything' } } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
+        It 'Resolves the error record into the log when the caller asked to <CallerAction> and the handler was given <Given>' -ForEach @(
+            @{ CallerAction = 'Continue'; Given = 'nothing more'; HandlerSplat = @{} }
+            @{ CallerAction = 'Stop'; Given = 'nothing more'; HandlerSplat = @{} }
+            @{ CallerAction = 'Continue'; Given = '-DisableErrorResolving:$false'; HandlerSplat = @{ DisableErrorResolving = $false } }
+            @{ CallerAction = 'Stop'; Given = '-DisableErrorResolving:$false'; HandlerSplat = @{ DisableErrorResolving = $false } }
+            @{ CallerAction = 'SilentlyContinue'; Given = '-DisableErrorResolving:$false'; HandlerSplat = @{ DisableErrorResolving = $false } }
+            @{ CallerAction = 'Ignore'; Given = '-DisableErrorResolving:$false'; HandlerSplat = @{ DisableErrorResolving = $false } }
+            @{ CallerAction = 'Continue'; Given = '-ResolveErrorProperties'; HandlerSplat = @{ ResolveErrorProperties = 'Message' } }
+            @{ CallerAction = 'Stop'; Given = '-ResolveErrorProperties'; HandlerSplat = @{ ResolveErrorProperties = 'Message' } }
+            @{ CallerAction = 'SilentlyContinue'; Given = '-ResolveErrorProperties'; HandlerSplat = @{ ResolveErrorProperties = 'Message' } }
+            @{ CallerAction = 'Ignore'; Given = '-ResolveErrorProperties'; HandlerSplat = @{ ResolveErrorProperties = 'Message' } }
+            @{ CallerAction = 'Continue'; Given = '-AdditionalResolveErrorProperties'; HandlerSplat = @{ AdditionalResolveErrorProperties = 'CategoryInfo' } }
+            @{ CallerAction = 'Stop'; Given = '-AdditionalResolveErrorProperties'; HandlerSplat = @{ AdditionalResolveErrorProperties = 'CategoryInfo' } }
+            @{ CallerAction = 'SilentlyContinue'; Given = '-AdditionalResolveErrorProperties'; HandlerSplat = @{ AdditionalResolveErrorProperties = 'CategoryInfo' } }
+            @{ CallerAction = 'Ignore'; Given = '-AdditionalResolveErrorProperties'; HandlerSplat = @{ AdditionalResolveErrorProperties = 'CategoryInfo' } }
+        ) {
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+            if ($CallerAction -eq 'Stop')
+            {
+                { Test-Probe -HandlerSplat $HandlerSplat -ErrorAction Stop } | Should -Throw -ExpectedMessage '*the deliberate failure*'
+            }
+            else
+            {
+                $null = Test-Probe -HandlerSplat $HandlerSplat -ErrorAction $CallerAction 2>$null
+            }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -clike "the deliberate failure`n*" } -Times 1 -Exactly
+        }
+
+        It 'Logs the message alone when the caller asked to <CallerAction> and the handler was given <Given>' -ForEach @(
+            @{ CallerAction = 'Continue'; Given = '-DisableErrorResolving'; HandlerSplat = @{ DisableErrorResolving = $true } }
+            @{ CallerAction = 'Stop'; Given = '-DisableErrorResolving'; HandlerSplat = @{ DisableErrorResolving = $true } }
+            @{ CallerAction = 'SilentlyContinue'; Given = 'nothing more'; HandlerSplat = @{} }
+            @{ CallerAction = 'Ignore'; Given = 'nothing more'; HandlerSplat = @{} }
+            @{ CallerAction = 'SilentlyContinue'; Given = '-DisableErrorResolving'; HandlerSplat = @{ DisableErrorResolving = $true } }
+            @{ CallerAction = 'Ignore'; Given = '-DisableErrorResolving'; HandlerSplat = @{ DisableErrorResolving = $true } }
+        ) {
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+            if ($CallerAction -eq 'Stop')
+            {
+                { Test-Probe -HandlerSplat $HandlerSplat -ErrorAction Stop } | Should -Throw -ExpectedMessage '*the deliberate failure*'
+            }
+            else
+            {
+                $null = Test-Probe -HandlerSplat $HandlerSplat -ErrorAction $CallerAction 2>$null
+            }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -ceq 'the deliberate failure' } -Times 1 -Exactly
+        }
+
+        It 'Appends the message of the failure to the given log message when not resolving the record' {
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+            $null = Test-Probe -HandlerSplat @{ LogMessage = 'The probe failed.'; DisableErrorResolving = $true } -ErrorAction Continue 2>$null
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -ceq 'The probe failed. the deliberate failure' } -Times 1 -Exactly
+        }
+
         It 'Rejects two error resolution modes at once' {
             { Test-Probe -HandlerSplat @{ DisableErrorResolving = $true; ResolveErrorProperties = 'Message' } } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }

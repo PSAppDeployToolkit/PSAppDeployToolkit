@@ -177,6 +177,12 @@ Describe 'Start-ADTProcess' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -like 'Process terminated because execution took too long to complete.*' } -Times 1 -Exactly
         }
 
+        It 'Logs a timeout as its message alone' {
+            # Even for a caller whose error action would otherwise have the error record resolved into the log.
+            $null = Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Continue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -ceq 'Process terminated because execution took too long to complete.' } -Times 1 -Exactly
+        }
+
         It 'Reads a bare number as seconds' {
             { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout 1 } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
         }
