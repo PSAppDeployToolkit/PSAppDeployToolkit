@@ -8,7 +8,7 @@
 Describe 'Invoke-ADTClientServerOperation' {
     # Every operation this offers reaches the client running in the logged-on user's session, and the
     # ones worth asserting against are covered through the functions that call it: Test-ADTNotifyIconOpen,
-    # Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them. Here is only the handover.
+    # Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them. Here is only the handover and the report back.
     Context 'Functionality' {
         It 'Hands a standalone client its arguments in a subkey, named for when and by which process they were written' {
             # Without a session the operation goes to a standalone client, which reads its arguments from
@@ -20,13 +20,13 @@ Describe 'Invoke-ADTClientServerOperation' {
             $after = [System.DateTime]::UtcNow
 
             Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
-                ($LiteralPath -eq "$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath)\ClientServerArguments") -and ($Name -match "^(?<Written>.+)_$PID`$") -and
+                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath) -and ($Name -match "^(?<Written>.+)_$PID`$") -and
                 ($written = [System.DateTime]::ParseExact($Matches.Written, 'O', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)).Kind.Equals([System.DateTimeKind]::Utc) -and
                 ($written -ge $before) -and ($written -le $after)
             }
 
             # The client has read them by the time the operation returns, so they are gone by then.
-            $key = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($user.SID.Value)\SOFTWARE\PSAppDeployToolkit\ClientServerArguments")
+            $key = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath -replace '^HKEY_CURRENT_USER\\')")
             try
             {
                 $key.GetValueNames() | Where-Object { $_.EndsWith("_$PID") } | Should -BeNullOrEmpty
@@ -37,7 +37,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             }
         }
 
-        It 'Asks for the arguments subkey volatile, beneath a parent it makes stable first' {
+        It 'Asks for the data subkey volatile, beneath a parent it makes stable first' {
             # Volatile so any left behind go at logoff; made in the same call, a missing parent would be volatile too and refuse
             # the stable keys kept beneath it. Not probed: in a loaded hive, a name once held stable comes back stable regardless.
             Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Set-ADTRegistryKey') @PesterBoundParameters }
@@ -47,7 +47,28 @@ Describe 'Invoke-ADTClientServerOperation' {
                 ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserRegistryPath) -and !$PesterBoundParameters.ContainsKey('Name') -and !$PesterBoundParameters.ContainsKey('RegistryOptions')
             }
             Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
-                ($LiteralPath -eq "$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath)\ClientServerArguments") -and ($RegistryOptions -eq [Microsoft.Win32.RegistryOptions]::Volatile)
+                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath) -and ($RegistryOptions -eq [Microsoft.Win32.RegistryOptions]::Volatile)
+            }
+        }
+
+        It 'Waits for the client to report a -NoWait operation started, in the data subkey, and takes the report away' {
+            # A ShellExecute launch has the client report back without any UI, and nothing else ends the wait early.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTRegistryKey') @PesterBoundParameters }
+            $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
+            $options = [PSADT.ProcessManagement.UserShellExecuteOptions]::new('cmd.exe', [System.String[]]('/c', 'exit 0'), [NullString]::Value, $false, [NullString]::Value, $true)
+            InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user; Options = $options } { Invoke-ADTClientServerOperation -ShellExecuteProcess -User $User -Options $Options -NoWait -ErrorAction Stop } | Should -BeNullOrEmpty
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTRegistryKey -ParameterFilter {
+                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath) -and ($Name -eq [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)
+            }
+            $key = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath -replace '^HKEY_CURRENT_USER\\')")
+            try
+            {
+                $key.GetValueNames() | Should -Not -Contain ([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)
+            }
+            finally
+            {
+                $key.Dispose()
             }
         }
     }

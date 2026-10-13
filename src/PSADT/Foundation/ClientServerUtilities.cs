@@ -194,14 +194,17 @@ namespace PSADT.Foundation
         /// <summary>
         /// Marks the operation as successful by setting the corresponding registry value to indicate a no-wait state.
         /// </summary>
-        /// <remarks>This method updates a specific registry key to signal that a no-wait operation has
-        /// completed successfully. It is intended for internal use and should not be called directly by external
-        /// code.</remarks>
+        /// <remarks>This method sets the value in the volatile <see cref="UserDataRegistryPath"/> key to signal that a
+        /// no-wait operation has completed successfully. It is intended for internal use and should not be called
+        /// directly by external code.</remarks>
         internal static void SetOperationSuccessFlag()
         {
             if (CallerIsClientServerExecutable)
             {
-                Registry.SetValue(UserRegistryPath, OperationSuccessRegistryProperty, 1, RegistryValueKind.DWord);
+                // The parent is made by itself first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
+                using RegistryKey parent = Registry.CurrentUser.CreateSubKey(UserRegistrySubKey);
+                using RegistryKey data = parent.CreateSubKey(UserDataRegistryName, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
+                data.SetValue(OperationSuccessRegistryProperty, 1, RegistryValueKind.DWord);
             }
         }
 
@@ -274,10 +277,16 @@ namespace PSADT.Foundation
         /// <summary>
         /// Specifies the registry path used for storing PSAppDeployToolkit configuration settings for the current user.
         /// </summary>
-        public const string UserRegistryPath = "HKEY_CURRENT_USER\\SOFTWARE\\PSAppDeployToolkit";
+        public const string UserRegistryPath = "HKEY_CURRENT_USER\\" + UserRegistrySubKey;
 
         /// <summary>
-        /// Specifies the registry value name used to indicate that the operation should not wait for success.
+        /// Specifies the volatile registry key, beneath <see cref="UserRegistryPath"/>, that holds the client/server
+        /// arguments and success flag, so that anything left in it is discarded when the user logs off.
+        /// </summary>
+        public const string UserDataRegistryPath = $"{UserRegistryPath}\\{UserDataRegistryName}";
+
+        /// <summary>
+        /// Specifies the registry value name, beneath <see cref="UserDataRegistryPath"/>, used to indicate that the operation should not wait for success.
         /// </summary>
         public const string OperationSuccessRegistryProperty = "ClientServerOperationSuccess";
 
@@ -286,14 +295,6 @@ namespace PSADT.Foundation
         /// </summary>
         /// <remarks>The value of this constant is derived from `'ShellExecuteProcess'.GetHashCode()` under Windows PowerShell 5.1.</remarks>
         public const int ShellExecuteProcessSuccessCode = -1_556_154_312;
-
-        /// <summary>
-        /// Specifies the default elevation type to use when requesting an elevated token.
-        /// </summary>
-        /// <remarks>This constant is typically used as a default value when an explicit elevation type is
-        /// not provided. The value is set to HighestAvailable, which requests the highest available privileges for the
-        /// current user context.</remarks>
-        internal const ElevatedTokenType DefaultElevationType = ElevatedTokenType.HighestAvailable;
 
         /// <summary>
         /// Gets the directory path where the client-server architecture executables are located, based on the location of the current assembly.
@@ -322,8 +323,26 @@ namespace PSADT.Foundation
         internal static readonly bool CallerIsClientServerClientLauncher;
 
         /// <summary>
+        /// Specifies the default elevation type to use when requesting an elevated token.
+        /// </summary>
+        /// <remarks>This constant is typically used as a default value when an explicit elevation type is
+        /// not provided. The value is set to HighestAvailable, which requests the highest available privileges for the
+        /// current user context.</remarks>
+        internal const ElevatedTokenType DefaultElevationType = ElevatedTokenType.HighestAvailable;
+
+        /// <summary>
         /// Indicates whether the client-server architecture should use UI access, which is determined by whether the Out-of-Box Experience (OOBE) has been completed on the device.
         /// </summary>
         private static readonly bool UseUiAccess = !DeviceUtilities.IsOOBEComplete();
+
+        /// <summary>
+        /// The path of <see cref="UserRegistryPath"/> beneath the current user's hive.
+        /// </summary>
+        private const string UserRegistrySubKey = "SOFTWARE\\PSAppDeployToolkit";
+
+        /// <summary>
+        /// The name of <see cref="UserDataRegistryPath"/> beneath <see cref="UserRegistryPath"/>.
+        /// </summary>
+        private const string UserDataRegistryName = "ClientServerData";
     }
 }

@@ -5,7 +5,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 using PSADT.ClientServer.Client.Tests.TestHelpers;
+using PSADT.Foundation;
 using PSADT.ProcessManagement;
 using PSAppDeployToolkit.Foundation;
 using Xunit;
@@ -630,6 +632,36 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a ShellExecute launch is reported in the data key, which is where a caller not waiting on the
+        /// client looks to learn it has started what it was asked to.
+        /// </summary>
+        /// <remarks>
+        /// The key is only ever opened here, never created: created stable, its name would come back stable
+        /// for the rest of the logon however the client asked for it.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_ReportsAShellExecuteLaunchInTheDataKey()
+        {
+            // Arrange
+            ClearOperationSuccess();
+            string options = DataSerialization.SerializeToString(new UserShellExecuteOptions("cmd.exe", ["/c", "exit 0"], createNoWindow: true));
+            try
+            {
+                // Act
+                ClientResult result = await ClientProcess.RunAsync("/ShellExecuteProcess", "-Options", options).ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
+                Assert.Equal(1, Registry.GetValue(ClientServerUtilities.UserDataRegistryPath, ClientServerUtilities.OperationSuccessRegistryProperty, defaultValue: null));
+            }
+            finally
+            {
+                ClearOperationSuccess();
+            }
+        }
+
+        /// <summary>
         /// Confirms an environment operation with no variable named is refused before it acts.
         /// </summary>
         /// <param name="operation">The operation switch to run.</param>
@@ -915,6 +947,16 @@ namespace PSADT.ClientServer.Client.Tests
         {
             Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase) { ["Variable"] = "PATH" };
             return DataSerialization.SerializeToString(new ReadOnlyDictionary<string, string>(values));
+        }
+
+        /// <summary>
+        /// Takes away any report of a started operation from the data key, if the key is there, so that one found
+        /// afterwards was made by the test.
+        /// </summary>
+        private static void ClearOperationSuccess()
+        {
+            using RegistryKey? data = Registry.CurrentUser.OpenSubKey(ClientServerUtilities.UserDataRegistryPath[(Registry.CurrentUser.Name.Length + 1)..], writable: true);
+            data?.DeleteValue(ClientServerUtilities.OperationSuccessRegistryProperty, throwOnMissingValue: false);
         }
 
         /// <summary>

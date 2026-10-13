@@ -556,7 +556,7 @@ function Private:Invoke-ADTClientServerOperation
                 {
                     # Kept apart in a volatile subkey so any left behind go at logoff, and named for when and by which process they were written.
                     # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
-                    (Get-Variable -Name arkArgsParams).Value = $arkBaseParams.Clone(); $arkArgsParams.LiteralPath += '\ClientServerArguments'; $arkArgsParams.Add('Name', "$([System.DateTime]::UtcNow.ToString('O'))_$PID")
+                    (Get-Variable -Name arkArgsParams).Value = $arkBaseParams.Clone(); $arkArgsParams.LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath; $arkArgsParams.Add('Name', "$([System.DateTime]::UtcNow.ToString('O'))_$PID")
                     Set-ADTRegistryKey @arkBaseParams; Set-ADTRegistryKey @arkArgsParams -RegistryOptions Volatile -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$dict))
                     return "/$($PSCmdlet.ParameterSetName)", "-ArgumentsDictionary", "$($arkArgsParams.LiteralPath)\$($arkArgsParams.Name)"
                 }
@@ -574,7 +574,9 @@ function Private:Invoke-ADTClientServerOperation
             if ($NoWait)
             {
                 # Remove any previous success flags before starting the process.
-                $arkSuccessParams = $arkBaseParams.Clone(); $arkSuccessParams.Add('Name', [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)
+                $arkSuccessParams = $arkBaseParams.Clone()
+                $arkSuccessParams.LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath
+                $arkSuccessParams.Add('Name', [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)
                 Remove-ADTRegistryKey @arkSuccessParams; $cspHandle = [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $User, $elevatedTokenType)
 
                 # Wait for the success flag. When found, remove it to clean up house and break to continue.
