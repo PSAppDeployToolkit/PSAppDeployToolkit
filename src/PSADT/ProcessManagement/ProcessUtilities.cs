@@ -65,7 +65,7 @@ namespace PSADT.ProcessManagement
         /// <returns>An enumerable of <see cref="ValueProcess"/> objects representing the parent processes of the current process. The enumerable
         /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
         /// will be empty.</returns>
-        public static IEnumerable<ValueProcess> GetParentProcesses()
+        internal static IEnumerable<ValueProcess> GetParentProcesses()
         {
             // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
             using ValueProcess process = ValueProcess.GetCurrentProcess();
@@ -87,7 +87,7 @@ namespace PSADT.ProcessManagement
         /// <returns>An enumerable of <see cref="ValueProcess"/> objects representing the parent processes of the current process. The enumerable
         /// is ordered from the immediate parent to the top-level ancestor. If no parent processes are found, the enumerable
         /// will be empty.</returns>
-        public static IEnumerable<ValueProcess> GetParentProcesses(uint processId)
+        internal static IEnumerable<ValueProcess> GetParentProcesses(uint processId)
         {
             // Checked out here, so that a bad identifier is refused when asked for and not when enumerated.
             static IEnumerable<ValueProcess> GetParentProcessesImpl(uint processId)

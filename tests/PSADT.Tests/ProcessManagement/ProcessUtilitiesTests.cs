@@ -163,22 +163,19 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process this host starts walks up through this host to this host's own parent, so the walk
-        /// carries on past the immediate parent.
+        /// Verifies that the walk up from a process this host starts goes through this host to this host's own parent,
+        /// so the walk carries on past the immediate parent.
         /// </summary>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
-        public async Task GetParentProcesses_WalksPastTheImmediateParentAsync()
+        [Fact]
+        public void GetParentProcesses_WalksPastTheImmediateParent()
         {
-            // Arrange
+            // Arrange: a child of this host, whose first two ancestors are this host and its parent
             using ValueProcess current = ValueProcess.GetCurrentProcess();
+            using SuspendedProcess child = SuspendedProcess.Start();
+            int[] expectedIds = [(int)PInvoke.GetCurrentProcessId(), current.ParentId];
 
-            // Act
-            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync("([PSADT.ProcessManagement.ProcessUtilities]::GetParentProcesses() | Select-Object -First 2 | ForEach-Object -MemberName Id) -join ','").ConfigureAwait(true);
-
-            // Assert
-            Assert.True(result.Value is not null, result.Describe());
-            Assert.Equal(PInvoke.GetCurrentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + current.ParentId.ToString(System.Globalization.CultureInfo.InvariantCulture), result.Value);
+            // Act & Assert
+            Assert.Equal(expectedIds, GetAncestorIds(child.Id).Take(2));
         }
 
         /// <summary>
