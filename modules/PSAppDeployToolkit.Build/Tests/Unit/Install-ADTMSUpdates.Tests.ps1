@@ -14,7 +14,7 @@ Describe 'Install-ADTMSUpdates' {
             # success having installed nothing.
             $empty = "$TestDrive\NoUpdates"
             $null = New-Item -Path $empty -ItemType Directory -Force
-            { Install-ADTMSUpdates -LiteralPath $empty } | Should -Throw -ErrorId 'InvalidLiteralPathParameterValue,Install-ADTMSUpdates'
+            { Install-ADTMSUpdates -LiteralPath $empty -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidLiteralPathParameterValue,Install-ADTMSUpdates'
         }
 
         It 'Refuses a file that is not an update' {

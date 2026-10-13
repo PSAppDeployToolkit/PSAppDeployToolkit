@@ -75,7 +75,7 @@ function Install-ADTMSUpdates
     {
         # Initialize function.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        if (!($updates = if ($pathIsDirectory = [System.IO.Directory]::Exists($LiteralPath)) { Get-ChildItem @PSBoundParameters -Filter *.msu -Recurse -ErrorAction Ignore } else { Get-Item -LiteralPath $LiteralPath }))
+        if (!($updates = if ($pathIsDirectory = [System.IO.Directory]::Exists($LiteralPath)) { Get-ChildItem -LiteralPath $LiteralPath -Filter *.msu -Recurse -ErrorAction Ignore } else { Get-Item -LiteralPath $LiteralPath }))
         {
             $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName LiteralPath -ProvidedValue $LiteralPath -ExceptionMessage 'The specified path contains no updates.'))
         }
