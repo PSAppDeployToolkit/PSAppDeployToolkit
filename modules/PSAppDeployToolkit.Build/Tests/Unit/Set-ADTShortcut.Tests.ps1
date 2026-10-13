@@ -229,7 +229,7 @@ Describe 'Set-ADTShortcut' {
             { Set-ADTShortcut -LiteralPath "$TestDrive\DoesNotExist.lnk" -TargetPath 'test' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.IO.FileNotFoundException]) -ErrorId 'LiteralPathNotFound,Set-ADTShortcut'
         }
         It 'Should validate that -TargetPath is specified when creating a new shortcut' {
-            { Set-ADTShortcut -LiteralPath "$TestDrive\DoesNotExist.lnk" -Force -ErrorAction Stop } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'NoTargetPathForNonPreExistingShortcut,Set-ADTShortcut'
+            { Set-ADTShortcut -LiteralPath "$TestDrive\DoesNotExist.lnk" -Description 'test' -Force -ErrorAction Stop } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'NoTargetPathForNonPreExistingShortcut,Set-ADTShortcut'
         }
         It 'Should not throw when the path provided to -LiteralPath does not exist and -Force is specified' {
             { Set-ADTShortcut -LiteralPath "$TestDrive\DoesNotExist.lnk" -TargetPath 'test' -Force -ErrorAction Stop } | Should -Not -Throw
@@ -243,6 +243,8 @@ Describe 'Set-ADTShortcut' {
         It 'Should not count -<Parameter> as a change' -ForEach @(
             @{ Parameter = 'Verbose' }
             @{ Parameter = 'WhatIf' }
+            @{ Parameter = 'Force' }
+            @{ Parameter = 'PassThru' }
         ) {
             $splat = @{ $Parameter = $true }
             { Set-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath @splat -ErrorAction Stop } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'FunctionCalledWithInsufficientParameters,Set-ADTShortcut'

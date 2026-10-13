@@ -162,8 +162,9 @@ function Set-ADTShortcut
 
     begin
     {
+        # Neither the common parameters nor -Force and -PassThru change the shortcut.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        $boundCount = @($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_)) { return $_ } } }).Count
+        $boundCount = @($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_) -and ($_ -notin 'Force', 'PassThru')) { return $_ } } }).Count
         if ((($PSCmdlet.ParameterSetName -eq 'LiteralPath') -and ($boundCount -eq 1)) -or $boundCount -eq 0)
         {
             $naerParams = @{
@@ -175,8 +176,9 @@ function Set-ADTShortcut
             }
             $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
         }
-        $exists = $true
-        if ($PSCmdlet.ParameterSetName -eq 'LiteralPath')
+
+        # Throw if the target doesn't exist and the caller hasn't specified a target path.
+        $exists = $true; if ($PSCmdlet.ParameterSetName -eq 'LiteralPath')
         {
             try
             {
