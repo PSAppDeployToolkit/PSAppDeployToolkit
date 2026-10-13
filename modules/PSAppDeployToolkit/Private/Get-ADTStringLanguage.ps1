@@ -22,7 +22,7 @@ function Private:Get-ADTStringLanguage
     # Return the current language if the module is already initialised.
     if (Test-ADTModuleInitialized)
     {
-        if ($PSBoundParameters.Count)
+        if ($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_)) { return $_ } } } | Select-Object -First 1)
         {
             $naerParams = @{
                 Exception = [System.InvalidProgramException]::new("The function [Get-ADTStringLanguage] can only be called with parameters when the module is uninitialized.")

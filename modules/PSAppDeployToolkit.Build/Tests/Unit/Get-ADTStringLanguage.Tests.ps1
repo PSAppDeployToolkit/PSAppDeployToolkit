@@ -13,7 +13,7 @@ Describe 'Get-ADTStringLanguage' {
     Context 'Functionality' {
         It 'Returns a culture' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Get-ADTStringLanguage | Should -BeOfType ([System.Globalization.CultureInfo])
+                Get-ADTStringLanguage -ErrorAction Stop | Should -BeOfType ([System.Globalization.CultureInfo])
             }
         }
 
@@ -21,7 +21,7 @@ Describe 'Get-ADTStringLanguage' {
             # Whatever this resolves to is handed straight to Import-ADTStringTable, so it has to be
             # something that resolves rather than throwing.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Import-ADTStringTable -BaseDirectory $null -UICulture (Get-ADTStringLanguage) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
+                (Import-ADTStringTable -BaseDirectory $null -UICulture (Get-ADTStringLanguage -ErrorAction Stop) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
             }
         }
 
@@ -34,7 +34,7 @@ Describe 'Get-ADTStringLanguage' {
                 try
                 {
                     $config.UI.LanguageOverride = 'de-DE'
-                    Get-ADTStringLanguage | Should -Be (Get-ADTModuleState -ErrorAction Stop).Language
+                    Get-ADTStringLanguage -ErrorAction Stop | Should -Be (Get-ADTModuleState -ErrorAction Stop).Language
                 }
                 finally
                 {
