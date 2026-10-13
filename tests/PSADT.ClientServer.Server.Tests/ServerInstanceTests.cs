@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Runtime.Serialization;
 using System.Security.Principal;
 using System.Threading.Tasks;
@@ -571,6 +572,127 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
+        /// Verifies that a successful response gives back the result the client serialized.
+        /// </summary>
+        [Fact]
+        public void DeserializeResponse_ReturnsTheResultOfASuccessfulResponse()
+        {
+            Assert.Equal("a value", DeserializeResponse<string>([(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes("a value")]));
+        }
+
+        /// <summary>
+        /// Verifies that an error response is raised with the client's own exception inside it.
+        /// </summary>
+        [Fact]
+        public void DeserializeResponse_RaisesTheExceptionTheClientReported()
+        {
+            // Arrange
+            byte[] response = [(byte)ResponseMarker.Error, .. DataSerialization.SerializeToBytes<Exception>(new ClientException("the client gave up", ClientExitCode.InvalidRequest))];
+
+            // Act
+            ServerException failure = Assert.Throws<ServerException>(() => DeserializeResponse<string>(response));
+
+            // Assert
+            Assert.Equal("the client gave up", Assert.IsType<ClientException>(failure.InnerException).Message);
+        }
+
+        /// <summary>
+        /// Verifies that a response with no marker, or nothing after its marker, is refused.
+        /// </summary>
+        [Fact]
+        public void DeserializeResponse_RefusesAResponseWithNothingToDeserialize()
+        {
+            // Act
+            ServerException empty = Assert.Throws<ServerException>(static () => DeserializeResponse<string>([]));
+            ServerException markerOnly = Assert.Throws<ServerException>(static () => DeserializeResponse<string>([(byte)ResponseMarker.Success]));
+
+            // Assert
+            Assert.Contains("invalid or empty response", empty.Message, StringComparison.Ordinal);
+            Assert.Contains("invalid or empty response", markerOnly.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a marker other than the two defined is refused, even ahead of an exception that would deserialize.
+        /// </summary>
+        /// <param name="marker">The marker to send.</param>
+        [Theory]
+        [InlineData((byte)0x02)] // The first value past the two defined.
+        [InlineData(byte.MaxValue)] // Nothing like either.
+        public void DeserializeResponse_RefusesAnUnknownMarker(byte marker)
+        {
+            // Arrange
+            byte[] response = [marker, .. DataSerialization.SerializeToBytes<Exception>(new ClientException("the client gave up", ClientExitCode.InvalidRequest))];
+
+            // Act
+            ServerException failure = Assert.Throws<ServerException>(() => DeserializeResponse<string>(response));
+
+            // Assert
+            Assert.Contains("unknown marker", failure.Message, StringComparison.Ordinal);
+            Assert.Null(failure.InnerException);
+        }
+
+        /// <summary>
+        /// Verifies that a successful response holding something other than the result asked for is refused as a bad response,
+        /// with the serializer's failure inside it.
+        /// </summary>
+        [Fact]
+        public void DeserializeResponse_RefusesAResultThatCannotBeDeserialized()
+        {
+            // Arrange: a string where a Boolean is asked for, and bytes that serialize nothing at all
+            byte[] otherType = [(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes("a value")];
+            byte[] unreadable = [(byte)ResponseMarker.Success, 0x01, 0x02, 0x03];
+
+            // Act
+            ServerException otherTypeFailure = Assert.Throws<ServerException>(() => DeserializeResponse<bool>(otherType));
+            ServerException unreadableFailure = Assert.Throws<ServerException>(() => DeserializeResponse<bool>(unreadable));
+
+            // Assert
+            Assert.Contains("could not be deserialized", otherTypeFailure.Message, StringComparison.Ordinal);
+            _ = Assert.IsType<SerializationException>(otherTypeFailure.InnerException);
+            _ = Assert.IsType<SerializationException>(unreadableFailure.InnerException);
+        }
+
+        /// <summary>
+        /// Verifies that an error response holding something other than an exception is refused as a bad response, rather than
+        /// raising the serializer's failure as though it were the client's.
+        /// </summary>
+        [Fact]
+        public void DeserializeResponse_RefusesAReportedExceptionThatCannotBeDeserialized()
+        {
+            // Arrange: a string where an exception is expected, and bytes that serialize nothing at all
+            byte[] notAnException = [(byte)ResponseMarker.Error, .. DataSerialization.SerializeToBytes("a value")];
+            byte[] unreadable = [(byte)ResponseMarker.Error, 0x01, 0x02, 0x03];
+
+            // Act
+            ServerException notAnExceptionFailure = Assert.Throws<ServerException>(() => DeserializeResponse<string>(notAnException));
+            ServerException unreadableFailure = Assert.Throws<ServerException>(() => DeserializeResponse<string>(unreadable));
+
+            // Assert
+            Assert.Contains("could not be deserialized", notAnExceptionFailure.Message, StringComparison.Ordinal);
+            _ = Assert.IsType<SerializationException>(notAnExceptionFailure.InnerException);
+            _ = Assert.IsType<SerializationException>(unreadableFailure.InnerException);
+        }
+
+        /// <summary>
+        /// Verifies that a response is overwritten once read, whether it was accepted or refused.
+        /// </summary>
+        [Fact]
+        public void DeserializeResponse_OverwritesTheResponseOnceRead()
+        {
+            // Arrange
+            byte[] accepted = [(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes("a value")];
+            byte[] refused = [(byte)ResponseMarker.Success];
+
+            // Act
+            _ = DeserializeResponse<string>(accepted);
+            _ = Assert.Throws<ServerException>(() => DeserializeResponse<string>(refused));
+
+            // Assert
+            Assert.Equal(new byte[accepted.Length], accepted);
+            Assert.Equal(new byte[refused.Length], refused);
+        }
+
+        /// <summary>
         /// Verifies that a log reader which failed is reported, and leaves the instance disposed rather than
         /// half-way through it.
         /// </summary>
@@ -907,6 +1029,42 @@ namespace PSADT.ClientServer.Server.Tests
             MethodInfo handler = typeof(ServerInstance).GetMethod("ProcessExit_Handler", BindingFlags.NonPublic | BindingFlags.Instance)
                 ?? throw new InvalidOperationException("ServerInstance no longer carries a handler for the host's exit.");
             _ = handler.Invoke(instance, [null, EventArgs.Empty]);
+        }
+
+        /// <summary>
+        /// Reads a decrypted response through the instance's private reader, raising whatever that raises.
+        /// </summary>
+        /// <typeparam name="T">The type to read the result as.</typeparam>
+        /// <param name="response">The decrypted response, which the reader overwrites once read.</param>
+        /// <returns>The result the response carries.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the reader answered with nothing.</exception>
+        private static T DeserializeResponse<T>(byte[] response)
+        {
+            return CallPrivateStatic("DeserializeResponse", typeof(T), response) is T result ? result : throw new InvalidOperationException("DeserializeResponse answered with nothing.");
+        }
+
+        /// <summary>
+        /// Calls one of the instance's private static members, rethrowing what it throws rather than the wrapper reflection adds.
+        /// </summary>
+        /// <param name="name">The member's name.</param>
+        /// <param name="typeArgument">The type to close a generic member over, or <see langword="null"/> for one that is not generic.</param>
+        /// <param name="argument">The one argument the member takes.</param>
+        /// <returns>Whatever the member returned.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the instance no longer carries the member.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "Members only the server calls are private, so the tests reach them as they find them.")]
+        private static object? CallPrivateStatic(string name, Type? typeArgument, object argument)
+        {
+            MethodInfo member = typeof(ServerInstance).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException($"ServerInstance no longer carries a private {name} for the tests to call.");
+            try
+            {
+                return (typeArgument is null ? member : member.MakeGenericMethod(typeArgument)).Invoke(obj: null, [argument]);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
         }
 
         /// <summary>
