@@ -78,7 +78,7 @@ namespace PSADT.ProcessManagement
         /// <returns>An array of <see cref="ValueProcess"/> objects representing the processes on the local computer.</returns>
         public static new ValueProcess[] GetProcesses()
         {
-            return GetProcessesBySystemProcessInformation(SystemProcessInformation.Get());
+            return GetProcessesBySystemProcessInformation(SystemProcessInformation.Enumerate());
         }
 
         /// <summary>
@@ -90,7 +90,7 @@ namespace PSADT.ProcessManagement
         /// <returns>An array of <see cref="ValueProcess"/> objects representing the processes with the specified name on the local computer.</returns>
         public static new ValueProcess[] GetProcessesByName(string processName)
         {
-            return GetProcessesBySystemProcessInformation(SystemProcessInformation.Get().Where(spi => spi.ProcessName.Equals(processName, StringComparison.OrdinalIgnoreCase)));
+            return GetProcessesBySystemProcessInformation(SystemProcessInformation.Enumerate().Where(spi => spi.ProcessName.Equals(processName, StringComparison.OrdinalIgnoreCase)));
         }
 
         /// <summary>
@@ -196,7 +196,7 @@ namespace PSADT.ProcessManagement
         internal static ValueProcess GetProcessBySystemProcessInformation(SystemProcessInformation processInfo, PROCESS_ACCESS_RIGHTS accessRights)
         {
             // The constructor refuses a process that is not the one the entry describes; until it has the handle, closing it is this method's job.
-            SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, (uint)processInfo.ProcessId);
+            SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, processInfo.ProcessId);
             try
             {
                 ValueProcess process = new(processInfo, hProcess);
@@ -295,7 +295,7 @@ namespace PSADT.ProcessManagement
             }
             try
             {
-                return Id == process.Id && StartTime == process.StartTime;
+                return Id == process.Id && StartTimeUtc == process.StartTime.ToUniversalTime();
             }
             catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
             {
@@ -312,7 +312,7 @@ namespace PSADT.ProcessManagement
         /// <returns><see langword="true"/> if the two are the same process; otherwise, <see langword="false"/>.</returns>
         public bool Equals([NotNullWhen(true)] ValueProcess? other)
         {
-            return ReferenceEquals(this, other) || (other is not null && Id == other.Id && StartTime == other.StartTime);
+            return ReferenceEquals(this, other) || (other is not null && Id == other.Id && StartTimeUtc == other.StartTimeUtc);
         }
 
         /// <inheritdoc/>
@@ -333,7 +333,7 @@ namespace PSADT.ProcessManagement
         /// value, since it hashes by reference.</remarks>
         public override int GetHashCode()
         {
-            return HashCode.Combine(Id, StartTime);
+            return HashCode.Combine(Id, StartTimeUtc);
         }
 
         /// <summary>
@@ -352,7 +352,7 @@ namespace PSADT.ProcessManagement
             // Walk up from this process, stopping at a parent that can't be opened, was seen already, or started after its child.
             ObjectDisposedException.ThrowIf(ProcessDisposed, this);
             HashSet<uint> processIds = [(uint)Id];
-            DateTime childCreationTime = StartTime;
+            DateTime childCreationTime = StartTimeUtc;
             uint parentProcessId = (uint)ParentId;
             while (processIds.Add(parentProcessId))
             {
@@ -457,11 +457,11 @@ namespace PSADT.ProcessManagement
         /// <remarks>This is the one thing about a process that tells it apart from a later one given its identifier,
         /// since Windows hands an identifier back out once the process holding it has gone.</remarks>
         /// <param name="hProcess">A handle to the process, opened for at least a limited query.</param>
-        /// <returns>The process's creation time, as a file time.</returns>
-        private static DateTime GetCreationTime(SafeProcessHandle hProcess)
+        /// <returns>The process's creation time, in UTC.</returns>
+        private static DateTime GetCreationTimeUtc(SafeProcessHandle hProcess)
         {
             _ = NativeMethods.GetProcessTimes(hProcess, out System.Runtime.InteropServices.ComTypes.FILETIME creationTime, out _, out _, out _);
-            return creationTime.ToDateTime();
+            return creationTime.ToDateTimeUtc();
         }
 
         /// <summary>
@@ -511,9 +511,9 @@ namespace PSADT.ProcessManagement
         /// <remarks>A parent that cannot be opened ends the walk rather than failing it, as does one that started after
         /// its child, which is a process given the identifier of a parent that has since exited.</remarks>
         /// <param name="parentProcessId">The identifier of the parent to open.</param>
-        /// <param name="childCreationTime">When the child this parent was named by started.</param>
+        /// <param name="childCreationTime">When the child this parent was named by started, in UTC.</param>
         /// <param name="parentProcess">When this returns <see langword="true"/>, the parent, which the caller must dispose of.</param>
-        /// <param name="creationTime">When this returns <see langword="true"/>, when that parent started.</param>
+        /// <param name="creationTime">When this returns <see langword="true"/>, when that parent started, in UTC.</param>
         /// <param name="grandParentProcessId">When this returns <see langword="true"/>, the identifier the walk carries on from.</param>
         /// <returns><see langword="true"/> if the parent was opened and belongs to the walk; otherwise, <see langword="false"/>.</returns>
         private static bool TryOpenParent(uint parentProcessId, DateTime childCreationTime, [NotNullWhen(true)] out ValueProcess? parentProcess, out DateTime creationTime, out uint grandParentProcessId)
@@ -522,7 +522,7 @@ namespace PSADT.ProcessManagement
             try
             {
                 parentProcessLocal = GetProcessById(parentProcessId);
-                creationTime = parentProcessLocal.StartTime;
+                creationTime = parentProcessLocal.StartTimeUtc;
                 if (creationTime > childCreationTime)
                 {
                     parentProcess = null;
@@ -554,11 +554,11 @@ namespace PSADT.ProcessManagement
         /// <param name="processInfo">The snapshot entry describing the process.</param>
         /// <param name="hProcess">The handle to the process, which this takes ownership of.</param>
         /// <exception cref="ArgumentException">Thrown if the process holding the identifier is not the one the entry describes.</exception>
-        private ValueProcess(SystemProcessInformation processInfo, SafeProcessHandle hProcess) : this((uint)processInfo.ProcessId, hProcess)
+        private ValueProcess(SystemProcessInformation processInfo, SafeProcessHandle hProcess) : this(processInfo.ProcessId, hProcess)
         {
-            if (StartTime != processInfo.CreateTime)
+            if (StartTimeUtc != processInfo.CreateTimeUtc)
             {
-                throw new ArgumentException($"The process with ID [{((uint)processInfo.ProcessId).ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));
+                throw new ArgumentException($"The process with ID [{processInfo.ProcessId.ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));
             }
             ProcessInformation = processInfo;
         }
@@ -571,7 +571,7 @@ namespace PSADT.ProcessManagement
         /// <param name="hProcess">The handle to the process, which this takes ownership of.</param>
         private ValueProcess(uint processId, SafeProcessHandle hProcess) : this((int)processId, hProcess)
         {
-            StartTime = GetCreationTime(hProcess);
+            StartTimeUtc = GetCreationTimeUtc(hProcess);
             AccessRights = GetProcessAccessRights(hProcess);
         }
 
@@ -627,7 +627,7 @@ namespace PSADT.ProcessManagement
                     }
                 }
                 _ = NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode);
-                return exitCode != (uint)NTSTATUS.STATUS_PENDING.Value || !SystemProcessInformation.Get().Any(spi => spi.ProcessId == Id && spi.CreateTime == StartTime);
+                return exitCode != (uint)NTSTATUS.STATUS_PENDING.Value || !SystemProcessInformation.Enumerate().Any(spi => spi.ProcessId == (uint)Id && spi.CreateTimeUtc == StartTimeUtc);
             }
         }
 
@@ -642,11 +642,12 @@ namespace PSADT.ProcessManagement
         public new int SessionId => (int?)ProcessInformation?.SessionId ?? base.SessionId;
 
         /// <summary>
-        /// Gets when this process started, as a file time, read while its identifier was pinned.
+        /// Gets when this process started, in local time, from the creation time read while its identifier was pinned.
         /// </summary>
         /// <remarks>What a caller holds this up against to tell whether it opened the process it meant to, where it
-        /// learned of that process somewhere other than by opening it.</remarks>
-        public new DateTime StartTime { get; }
+        /// learned of that process somewhere other than by opening it. Converted each time it is read, so that it agrees
+        /// with a time converted alongside it after the machine's zone has changed.</remarks>
+        public new DateTime StartTime => StartTimeUtc.ToLocalTime();
 
         /// <summary>
         /// Gets the security identifier (SID) of the owner of this process, which can be asked of a process opened with the right to query its information.
@@ -676,7 +677,7 @@ namespace PSADT.ProcessManagement
             {
                 if (ProcessInformation is not null)
                 {
-                    return (int)ProcessInformation.InheritedFromProcessId;
+                    return (int)ProcessInformation.ParentProcessId;
                 }
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
                 Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
@@ -695,6 +696,12 @@ namespace PSADT.ProcessManagement
         /// Gets the access rights the process was opened with, so that this still knows them once disposed of.
         /// </summary>
         private readonly PROCESS_ACCESS_RIGHTS AccessRights;
+
+        /// <summary>
+        /// When the process started, in UTC, read while its identifier was pinned, which is what this tells it apart by.
+        /// </summary>
+        /// <remarks>Compared in UTC, as a local time read before the machine's zone changes differs from one read after.</remarks>
+        private readonly DateTime StartTimeUtc;
 
         /// <summary>
         /// Gets the snapshot entry the process was opened from, if it was opened from one.

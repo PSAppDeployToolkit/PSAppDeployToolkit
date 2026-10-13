@@ -64,7 +64,7 @@ function Test-ADTEspActive
             try
             {
                 # Test whether wwahost.exe is running. This is responsible for displaying the ESP.
-                if (!($wwaHostProcess = [System.Diagnostics.Process]::GetProcessesByName('wwahost')).Length)
+                if (!($wwaHostProcess = [PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'wwahost') { return $_ } } }))
                 {
                     Write-ADTLogEntry -Message "Current ESP state is [$false]. Reason: [There is no wwahost process currently running]."
                     return $false
@@ -107,16 +107,6 @@ function Test-ADTEspActive
             {
                 # Re-writing the ErrorRecord with Write-Error ensures the correct PositionMessage is used.
                 Write-Error -ErrorRecord $_
-            }
-            finally
-            {
-                # GetProcessesByName hands back a Process per match, each of which the caller owns.
-                # Guarded because it hands back an empty array when there are none and is unset if it
-                # threw, either of which makes Dispose() throw in here and lose the real error.
-                if ($wwaHostProcess)
-                {
-                    $wwaHostProcess.Dispose()
-                }
             }
         }
         catch

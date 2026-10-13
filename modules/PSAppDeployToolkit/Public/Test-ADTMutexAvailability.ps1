@@ -96,7 +96,6 @@ function Test-ADTMutexAvailability
     {
         Write-ADTLogEntry -Message "Checking to see if mutex [$MutexName] is available. Wait up to [$WaitLogMsg] for the mutex to become available."
         $IsUnhandledException = $false
-        $msiExecProcesses = $null
         $OpenExistingMutex = $null
         $IsMutexFree = $null
         try
@@ -143,21 +142,14 @@ function Test-ADTMutexAvailability
                     Write-ADTLogEntry -Message "Mutex [$MutexName] is available for an exclusive lock."
                 }
             }
-            elseif (($MutexName -eq 'Global\_MSIExecute') -and ($msiExecProcesses = Get-ADTRunningProcesses -ProcessObjects msiexec) -and ($msiInProgress = $msiExecProcesses | Where-Object { $_.ArgumentList -match '\.msi' }))
+            elseif (($MutexName -eq 'Global\_MSIExecute') -and ($msiInProgress = [PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { $commandLine = $null; if (($_.ProcessName -eq 'msiexec') -and $_.TryGetCommandLine([ref]$commandLine) -and ($commandLine -match '\.msi')) { return $commandLine } } }))
             {
-                Write-ADTLogEntry -Message "Mutex [$MutexName] is not available for an exclusive lock because the following MSI installation is in progress [$($msiInProgress.FileName) $([System.String]::Join(' ', $msiInProgress.ArgumentList))]." -Severity Warning
+                Write-ADTLogEntry -Message "Mutex [$MutexName] is not available for an exclusive lock because the following MSI installation is in progress [$($msiInProgress -join '], [')]." -Severity Warning
             }
             else
             {
                 Write-ADTLogEntry -Message "Mutex [$MutexName] is not available because another thread already has an exclusive lock on it."
             }
-
-            # Each msiexec found holds an open handle, installing or not.
-            if ($msiExecProcesses)
-            {
-                $msiExecProcesses.Dispose()
-            }
-
             if ($null -ne $OpenExistingMutex)
             {
                 if ($IsMutexFree -and !$IsUnhandledException)

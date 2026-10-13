@@ -733,7 +733,7 @@ namespace PSAppDeployToolkit.Foundation
                         WriteLogEntry("Detected OOBE in progress but toolkit is configured to not adjust deployment mode.");
                     }
                 }
-                else if (SystemProcessInformation.Get().Where(static spi => spi.ProcessName.Equals("WWAHost", StringComparison.OrdinalIgnoreCase)).ToArray() is { Length: > 0 } wwaHostProcesses)
+                else if (SystemProcessInformation.Enumerate().Where(static spi => spi.ProcessName.Equals("WWAHost", StringComparison.OrdinalIgnoreCase)).ToArray() is { Length: > 0 } wwaHostProcesses)
                 {
                     // If WWAHost is running, the device might be within the User ESP stage. But first, confirm whether the device is in Autopilot.
                     WriteLogEntry("The WWAHost process is running, checking ESP User Account setup phase.");

@@ -64,7 +64,7 @@ namespace PSADT.Utilities
             _ = NativeMethods.SendNotifyMessage(HWND.HWND_BROADCAST, WINDOW_MESSAGE.WM_SETTINGCHANGE, lParam: "TraySettings");
 
             // Terminate the StartMenuExperienceHost to refresh the start menu. Windows restarts this process instantly.
-            foreach (SystemProcessInformation entry in SystemProcessInformation.Get().Where(static entry => entry.ProcessName.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) && entry.SessionId == AccountUtilities.CallerSessionId))
+            foreach (SystemProcessInformation entry in SystemProcessInformation.Enumerate().Where(static entry => entry.ProcessName.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) && entry.SessionId == AccountUtilities.CallerSessionId))
             {
                 EndProcess(entry);
             }

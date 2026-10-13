@@ -63,7 +63,7 @@ namespace PSADT.WindowManagement
                 // Take one snapshot of the windows, find each process's main window in it, and keep the processes with one that match the filters.
                 Regex? windowTitleRegexObject = windowTitleRegex is not null ? new(windowTitleRegex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) : null;
                 ReadOnlyCollection<HWND> windows = WindowTools.EnumWindows(); ReadOnlyDictionary<uint, HWND> mainWindows = WindowTools.GetMainWindowHandles(windows);
-                Dictionary<uint, SystemProcessInformation> processes = SystemProcessInformation.Get().Where(p => mainWindows.TryGetValue((uint)p.ProcessId, out HWND mainWindow) && parentProcessFilter?.Any(f => f.Equals(p.ProcessName, StringComparison.OrdinalIgnoreCase)) is not false && parentProcessIdFilter?.Contains((uint)p.ProcessId) is not false && parentProcessMainWindowHandleFilter?.Contains(mainWindow) is not false).ToDictionary(static p => (uint)p.ProcessId);
+                Dictionary<uint, SystemProcessInformation> processes = SystemProcessInformation.Enumerate().Where(p => mainWindows.TryGetValue(p.ProcessId, out HWND mainWindow) && parentProcessFilter?.Any(f => f.Equals(p.ProcessName, StringComparison.OrdinalIgnoreCase)) is not false && parentProcessIdFilter?.Contains(p.ProcessId) is not false && parentProcessMainWindowHandleFilter?.Contains(mainWindow) is not false).ToDictionary(static p => p.ProcessId);
                 foreach (HWND windowHandle in windowHandleFilter is not null ? windows.Where(w => windowHandleFilter.Contains(w) && NativeMethods.IsWindowVisible(w)) : windows.Where(static w => NativeMethods.IsWindowVisible(w)))
                 {
                     // Return early if we can't find a process for this window.

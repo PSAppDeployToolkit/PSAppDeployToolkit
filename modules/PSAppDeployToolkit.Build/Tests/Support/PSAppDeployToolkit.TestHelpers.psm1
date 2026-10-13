@@ -861,8 +861,265 @@ function Remove-ADTTestApplicationEntries
 
 #-----------------------------------------------------------------------------
 #
+# MARK: Start-ADTTestSuspendedProcess
+#
+#-----------------------------------------------------------------------------
+
+function Start-ADTTestSuspendedProcess
+{
+    <#
+    .SYNOPSIS
+        Creates a process from a real image without ever letting it run.
+
+    .DESCRIPTION
+        The `Start-ADTTestSuspendedProcess` function creates a process suspended, with the given arguments on its command line, and never resumes it. The kernel describes it as it would any other process, so it stands in for one a function looks for by name or command line, with nothing renamed and nothing run.
+
+        Dispose of what this returns to terminate the process. It is also ended once this PowerShell process has gone, however it went, as each one is put in a job that ends what it holds once its only handle closes.
+
+        Its `CountOtherHandles()` method counts the handles this PowerShell process holds to the process besides its own, which shows whether a function under test has closed the ones it opened.
+
+    .PARAMETER FilePath
+        The image to create the process from.
+
+    .PARAMETER ArgumentList
+        The arguments to put on its command line, after the quoted image path. Without them, the command line is the quoted image path alone.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        PSADT.Pester.SuspendedProcess
+
+        Returns the process, which is terminated once disposed of.
+
+    .EXAMPLE
+        Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i Pester.msi'
+
+        Creates an msiexec whose command line says it is installing Pester.msi.
+    #>
+
+    [CmdletBinding()]
+    [OutputType('PSADT.Pester.SuspendedProcess')]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [System.String]$FilePath,
+
+        [Parameter(Mandatory = $false)]
+        [ValidateNotNullOrEmpty()]
+        [System.String]$ArgumentList
+    )
+
+    # Written for the C# 5 compiler, which is what Add-Type uses under Windows PowerShell. Adding the same source
+    # again is a no-op, so only the first call compiles it.
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace PSADT.Pester
+{
+    public sealed class SuspendedProcess : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct STARTUPINFO
+        {
+            public int cb;
+            public IntPtr lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess, hThread;
+            public uint dwProcessId, dwThreadId;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+        {
+            public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass, SchedulingClass;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        {
+            public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CreateProcessW(string lpApplicationName, StringBuilder lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateJobObjectW(IntPtr lpJobAttributes, string lpName);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetInformationJobObject(IntPtr hJob, int JobObjectInformationClass, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpJobObjectInformation, int cbJobObjectInformationLength);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        private static readonly object jobLock = new object();
+
+        private static IntPtr job;
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtQueryInformationProcess(IntPtr ProcessHandle, int ProcessInformationClass, byte[] ProcessInformation, int ProcessInformationLength, out int ReturnLength);
+
+        [DllImport("ntdll.dll")]
+        private static extern int RtlNtStatusToDosError(int Status);
+
+        [DllImport("kernelbase.dll")]
+        private static extern bool CompareObjectHandles(IntPtr hFirstObjectHandle, IntPtr hSecondObjectHandle);
+
+        private PROCESS_INFORMATION processInformation;
+
+        private SuspendedProcess(PROCESS_INFORMATION processInformation)
+        {
+            this.processInformation = processInformation;
+        }
+
+        public uint Id
+        {
+            get { return processInformation.dwProcessId; }
+        }
+
+        public static SuspendedProcess Start(string filePath, string arguments)
+        {
+            STARTUPINFO startupInfo = new STARTUPINFO();
+            startupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+            PROCESS_INFORMATION processInformation;
+            if (!CreateProcessW(filePath, new StringBuilder("\"" + filePath + "\"" + (string.IsNullOrEmpty(arguments) ? string.Empty : " " + arguments)), IntPtr.Zero, IntPtr.Zero, false, 0x00000004, IntPtr.Zero, null, ref startupInfo, out processInformation))
+            {
+                throw new Win32Exception();
+            }
+            SuspendedProcess process = new SuspendedProcess(processInformation);
+            try
+            {
+                if (!AssignProcessToJobObject(GetJob(), processInformation.hProcess))
+                {
+                    throw new Win32Exception();
+                }
+            }
+            catch
+            {
+                process.Dispose();
+                throw;
+            }
+            return process;
+        }
+
+        // The handles this PowerShell process holds to the process besides this one's own, from a snapshot of its handle table.
+        public int CountOtherHandles()
+        {
+            if (processInformation.hProcess == IntPtr.Zero)
+            {
+                throw new ObjectDisposedException(GetType().FullName);
+            }
+
+            // Sized by a query given only the header, with room for handles opened before the second.
+            int headerSize = 2 * IntPtr.Size;
+            int length;
+            int status = NtQueryInformationProcess(new IntPtr(-1), 51, new byte[headerSize], headerSize, out length);
+            if (status != unchecked((int)0xC0000004))
+            {
+                throw new Win32Exception(RtlNtStatusToDosError(status));
+            }
+            byte[] snapshot = new byte[length * 5 / 4];
+            status = NtQueryInformationProcess(new IntPtr(-1), 51, snapshot, snapshot.Length, out length);
+            if (status < 0)
+            {
+                throw new Win32Exception(RtlNtStatusToDosError(status));
+            }
+
+            // Each entry starts with its handle, followed by two pointer-sized counts and four ULONGs.
+            long handleCount = IntPtr.Size == 8 ? BitConverter.ToInt64(snapshot, 0) : BitConverter.ToInt32(snapshot, 0);
+            int entrySize = (3 * IntPtr.Size) + 16;
+            int others = 0;
+            for (long i = 0; i < handleCount; i++)
+            {
+                int offset = headerSize + (int)(i * entrySize);
+                IntPtr handle = IntPtr.Size == 8 ? new IntPtr(BitConverter.ToInt64(snapshot, offset)) : new IntPtr(BitConverter.ToInt32(snapshot, offset));
+                if (handle != processInformation.hProcess && CompareObjectHandles(handle, processInformation.hProcess))
+                {
+                    others++;
+                }
+            }
+            return others;
+        }
+
+        public void Dispose()
+        {
+            if (processInformation.hProcess == IntPtr.Zero)
+            {
+                return;
+            }
+            TerminateProcess(processInformation.hProcess, 1);
+            WaitForSingleObject(processInformation.hProcess, 30000);
+            CloseHandle(processInformation.hThread);
+            CloseHandle(processInformation.hProcess);
+            processInformation = new PROCESS_INFORMATION();
+        }
+
+        // A job that ends what it holds once its only handle, held here for the life of this process, closes.
+        private static IntPtr GetJob()
+        {
+            lock (jobLock)
+            {
+                if (job == IntPtr.Zero)
+                {
+                    IntPtr created = CreateJobObjectW(IntPtr.Zero, null);
+                    if (created == IntPtr.Zero)
+                    {
+                        throw new Win32Exception();
+                    }
+                    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+                    limits.BasicLimitInformation.LimitFlags = 0x00002000;
+                    if (!SetInformationJobObject(created, 9, ref limits, Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION))))
+                    {
+                        Win32Exception failure = new Win32Exception();
+                        CloseHandle(created);
+                        throw failure;
+                    }
+                    job = created;
+                }
+                return job;
+            }
+        }
+    }
+}
+'@
+    return [PSADT.Pester.SuspendedProcess]::Start($FilePath, $ArgumentList)
+}
+
+
+#-----------------------------------------------------------------------------
+#
 # MARK: Module Exports
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess

@@ -416,6 +416,51 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process started with nothing but spaces for a command line is described by its image alone, rather
+        /// than failing the whole call.
+        /// </summary>
+        [Fact]
+        public void Get_DescribesAProcessWithABlankCommandLineByItsImageAlone()
+        {
+            // Arrange: a copy of PING under a name no other process has, started with nothing but spaces for a command line
+            using TempDirectory directory = new();
+            string name = NewProcessName();
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image, "   ");
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(name)]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running);
+            Assert.Equal(process.Id, (uint)info.Process.Id);
+            Assert.Equal($"{name}.exe", info.FileName.Name, StringComparer.OrdinalIgnoreCase);
+            Assert.Empty(info.ArgumentList);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has emptied its own command line, as a program hiding a secret may, is described by its
+        /// image alone, rather than failing the whole call.
+        /// </summary>
+        [Fact]
+        public async Task Get_DescribesAProcessThatEmptiedItsCommandLineByItsImageAloneAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Emptied).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("powershell")]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running, candidate => candidate.Process.Id == process.Process.Id);
+            Assert.Equal("powershell.exe", info.FileName.Name, StringComparer.OrdinalIgnoreCase);
+            Assert.Empty(info.ArgumentList);
+        }
+
+        /// <summary>
         /// Verifies that a process a wildcard matches is passed over where it cannot be read, rather than failing the whole call.
         /// </summary>
         /// <remarks>A protected process that may be ended refuses an elevated caller its memory. A suspended copy of PING stands in,

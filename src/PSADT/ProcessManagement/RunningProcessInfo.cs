@@ -190,7 +190,7 @@ namespace PSADT.ProcessManagement
             ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
             Dictionary<ValueProcess, string> processFilePathMap = new(EqualityComparer<ValueProcess>.Default);
             Dictionary<ValueProcess, string[]> processArgvMap = new(EqualityComparer<ValueProcess>.Default);
-            IReadOnlyList<SystemProcessInformation> systemProcesses = [.. SystemProcessInformation.Get()];
+            IReadOnlyList<SystemProcessInformation> systemProcesses = SystemProcessInformation.Get();
             List<RunningProcessInfo> runningProcesses = []; HashSet<uint> describedProcesses = [];
             bool canUseProcessVersionInfo = ProcessVersionInfo.CanGet;
             try
@@ -203,7 +203,7 @@ namespace PSADT.ProcessManagement
                     foreach (SystemProcessInformation systemProcess in systemProcesses.Where(entry => processDefinition.ProcessNameIsMatch(entry.ProcessName)))
                     {
                         // The first definition to match a process describes it; later ones pass it over.
-                        if (describedProcesses.Contains((uint)systemProcess.ProcessId))
+                        if (describedProcesses.Contains(systemProcess.ProcessId))
                         {
                             continue;
                         }
@@ -217,7 +217,7 @@ namespace PSADT.ProcessManagement
                             {
                                 if (runningProcess is not null)
                                 {
-                                    describedProcesses.Add((uint)systemProcess.ProcessId);
+                                    describedProcesses.Add(systemProcess.ProcessId);
                                     runningProcesses.Add(runningProcess);
                                     runningProcess = null;
                                 }

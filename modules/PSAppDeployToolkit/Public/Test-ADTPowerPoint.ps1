@@ -73,24 +73,10 @@ function Test-ADTPowerPoint
                 }
 
                 # Return early if we're not running PowerPoint or we can't interactively check.
-                $powerPointProcesses = Get-Process -Name POWERPNT -ErrorAction Ignore
-                try
+                if (!([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'POWERPNT') { return $_ } } } | Select-Object -First 1))
                 {
-                    if (!$powerPointProcesses)
-                    {
-                        Write-ADTLogEntry -Message 'There is no instance of PowerPoint running on this system.'
-                        return $false
-                    }
-                }
-                finally
-                {
-                    # Only their presence was of interest, but each is a Process this caller owns. Guarded
-                    # because there may be none, and calling Dispose() on an empty result throws in here
-                    # and takes the real error with it.
-                    if ($powerPointProcesses)
-                    {
-                        $powerPointProcesses.Dispose()
-                    }
+                    Write-ADTLogEntry -Message 'There is no instance of PowerPoint running on this system.'
+                    return $false
                 }
 
                 # Check if "POWERPNT" process has a window with a title that begins with "PowerPoint Slide Show" or "PowerPoint-" for non-English language systems.

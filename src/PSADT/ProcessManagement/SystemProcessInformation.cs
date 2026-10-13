@@ -1,19 +1,24 @@
 ﻿using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Runtime.CompilerServices;
 using PSADT.Interop;
+using PSADT.Interop.Exceptions;
 using PSADT.Interop.SafeHandles;
+using Windows.Win32.Foundation;
 
 namespace PSADT.ProcessManagement
 {
     /// <summary>
     /// Describes a process as the kernel described it in one answer to a SystemProcessInformation query.
     /// </summary>
-    /// <remarks>Only what stays fixed for the life of the process is kept, so that an entry never goes stale.</remarks>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0182: Avoid unused internal types.", Justification = "This is used across InternalsVisibleTo boundaries.")]
-    internal sealed record class SystemProcessInformation
+    /// <remarks>Only what stays fixed for the life of the process is kept, so that an entry never goes stale. Anything else
+    /// is read from the process when asked for, and only while it is still the process described.</remarks>
+    public sealed record class SystemProcessInformation
     {
         /// <summary>
         /// Describes every process on the machine, as the kernel described them all in one answer.
@@ -21,9 +26,21 @@ namespace PSADT.ProcessManagement
         /// <remarks>Used in place of <see cref="System.Diagnostics.Process.GetProcesses()"/> where the creation time is wanted alongside
         /// the identifier. The framework reads that field and throws it away, and <see cref="System.Diagnostics.Process.StartTime"/> goes
         /// back for it by opening the process, by which time the identifier it opens by may belong to another process.
-        /// Taken from here the two arrive together, so a caller can tell the process it opened from the one described.</remarks>
+        /// Taken from here the two arrive together, so a caller can tell the process it opened from the one described.
+        /// Nothing is opened to take it, so nothing returned holds a handle.</remarks>
         /// <returns>Every process the kernel reported except the idle process, which has no image and an identifier of zero.</returns>
-        internal static IEnumerable<SystemProcessInformation> Get()
+        public static IReadOnlyList<SystemProcessInformation> Get()
+        {
+            return new ReadOnlyCollection<SystemProcessInformation>([.. Enumerate()]);
+        }
+
+        /// <summary>
+        /// Describes every process on the machine as <see cref="Get()"/> does, one entry at a time as the answer is walked.
+        /// </summary>
+        /// <remarks>For callers that filter or stop early, which need no list of every process built for them. The answer stays
+        /// pinned until the enumeration ends.</remarks>
+        /// <returns>Every process the kernel reported except the idle process, which has no image and an identifier of zero.</returns>
+        internal static IEnumerable<SystemProcessInformation> Enumerate()
         {
             // Internal helper to get the required buffer size for the process information.
             static int GetProcessInformationBufferSize()
@@ -74,47 +91,143 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Gets the command line the process was started with.
+        /// </summary>
+        /// <remarks>The process is opened to read it, which is refused where it is no longer the one described.</remarks>
+        /// <returns>The command line the process was started with, or <see langword="null"/> if it has none, as the kernel's own
+        /// processes have not, or nothing but white space.</returns>
+        /// <exception cref="ArgumentException">Thrown if the process has gone, or a later process holds its identifier.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open the process, or it has begun exiting.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="Win32Exception">Thrown if the command line cannot be read, as an isolated process's cannot.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the process has pointed its command line at an address that cannot
+        /// be read from at all, such as one out of alignment.</exception>
+        public string? GetCommandLine()
+        {
+            using ValueProcess process = ValueProcess.GetProcessBySystemProcessInformation(this);
+            return process.GetCommandLine();
+        }
+
+        /// <summary>
+        /// Tries to get the command line the process was started with.
+        /// </summary>
+        /// <param name="commandLine">When this returns <see langword="true"/>, the command line the process was started with.</param>
+        /// <returns><see langword="true"/> if the command line was read; <see langword="false"/> if it has none, or for any of the
+        /// failures <see cref="GetCommandLine()"/> describes.</returns>
+        public bool TryGetCommandLine([NotNullWhen(true)] out string? commandLine)
+        {
+            try
+            {
+                commandLine = GetCommandLine();
+                return commandLine is not null;
+            }
+            catch (Exception ex) when (ex is ArgumentException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // Gone, replaced, refused, or exiting.
+                commandLine = null;
+                return false;
+            }
+            catch (Win32Exception ex) when (ex.InnerException is NtStatusException ntStatusException && ntStatusException.NtStatus == NTSTATUS.STATUS_PARTIAL_COPY)
+            {
+                // None this caller can read.
+                commandLine = null;
+                return false;
+            }
+            catch (BadImageFormatException ex) when (ex.InnerException is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_NOACCESS })
+            {
+                // Pointed somewhere nothing can read from.
+                commandLine = null;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Gets the file path of the process's image.
+        /// </summary>
+        /// <remarks>The process is opened to read it, which is refused where it is no longer the one described.</remarks>
+        /// <returns>The full path of the process's image.</returns>
+        /// <exception cref="ArgumentException">Thrown if the process has gone, or a later process holds its identifier.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open the process.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited.</exception>
+        /// <exception cref="AggregateException">Thrown if no method of reading the path succeeded, as none does for the kernel's own processes.</exception>
+        public FileInfo GetFilePath()
+        {
+            using ValueProcess process = ValueProcess.GetProcessBySystemProcessInformation(this);
+            return process.GetFilePath();
+        }
+
+        /// <summary>
+        /// Tries to get the file path of the process's image.
+        /// </summary>
+        /// <param name="filePath">When this returns <see langword="true"/>, the full path of the process's image.</param>
+        /// <returns><see langword="true"/> if the path was read; <see langword="false"/> for any of the failures
+        /// <see cref="GetFilePath()"/> describes.</returns>
+        public bool TryGetFilePath([NotNullWhen(true)] out FileInfo? filePath)
+        {
+            try
+            {
+                filePath = GetFilePath();
+                return true;
+            }
+            catch (Exception ex) when (ex is ArgumentException or UnauthorizedAccessException or InvalidOperationException or AggregateException)
+            {
+                filePath = null;
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Creates a new instance of the <see cref="SystemProcessInformation"/> class from the given <see cref="SYSTEM_PROCESS_INFORMATION"/> structure.
         /// </summary>
         /// <param name="systemProcessInformation">The <see cref="SYSTEM_PROCESS_INFORMATION"/> structure to create the instance from.</param>
         private SystemProcessInformation(in SYSTEM_PROCESS_INFORMATION systemProcessInformation)
         {
-            CreateTime = DateTime.FromFileTime(systemProcessInformation.CreateTime);
+            ProcessId = (uint)systemProcessInformation.UniqueProcessId;
             ProcessName = systemProcessInformation.ImageName.ToManagedString();
             if (ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 ProcessName = Path.GetFileNameWithoutExtension(ProcessName);
             }
-            ProcessId = systemProcessInformation.UniqueProcessId;
-            InheritedFromProcessId = systemProcessInformation.InheritedFromUniqueProcessId;
+            ParentProcessId = (uint)systemProcessInformation.InheritedFromUniqueProcessId;
             SessionId = systemProcessInformation.SessionId;
+            CreateTimeUtc = DateTime.FromFileTimeUtc(systemProcessInformation.CreateTime);
         }
 
         /// <summary>
-        /// When the process started, as a file time.
+        /// Gets the process's identifier.
         /// </summary>
-        internal readonly DateTime CreateTime;
+        /// <remarks>Windows gives an identifier out again once the process holding it has gone, so this names the process only
+        /// together with <see cref="CreateTime"/>.</remarks>
+        public uint ProcessId { get; }
 
         /// <summary>
-        /// The file name of the process's image, without its path or a .exe extension.
+        /// Gets the file name of the process's image, without its path or a .exe extension.
         /// </summary>
         /// <remarks>Trimmed of its extension so that this reads as <see cref="System.Diagnostics.Process.ProcessName"/>
         /// does, which is what the process definitions were written against.</remarks>
-        internal readonly string ProcessName;
+        public string ProcessName { get; }
 
         /// <summary>
-        /// The process's identifier.
+        /// Gets the identifier of the process that created this one, which may since have been given to another.
         /// </summary>
-        internal readonly nint ProcessId;
+        public uint ParentProcessId { get; }
 
         /// <summary>
-        /// The identifier of the process that created this one, which may since have been given to another.
+        /// Gets the terminal services session the process belongs to.
         /// </summary>
-        internal readonly nint InheritedFromProcessId;
+        public uint SessionId { get; }
 
         /// <summary>
-        /// The terminal services session the process belongs to.
+        /// Gets when the process started, in local time.
         /// </summary>
-        internal readonly uint SessionId;
+        /// <remarks>Converted each time it is read, so that it agrees with a time converted alongside it after the machine's
+        /// zone has changed.</remarks>
+        public DateTime CreateTime => CreateTimeUtc.ToLocalTime();
+
+        /// <summary>
+        /// Gets when the process started, in UTC, which is what tells it apart from a later process given its identifier.
+        /// </summary>
+        /// <remarks>Compared in UTC, as a local time read before the machine's zone changes differs from one read after.</remarks>
+        internal DateTime CreateTimeUtc { get; }
     }
 }

@@ -290,23 +290,12 @@ function Show-ADTInstallationRestartPrompt
 
     process
     {
-        # Check if we are already displaying a restart prompt.
-        $runningProcesses = Get-Process
-        try
+        # Check if we are already displaying a restart prompt. A failure to look is only logged, so that it
+        # cannot stop a silent restart, whose client runs as the caller rather than the logged-on user.
+        if (Get-ADTWindowTitle -WindowTitle $adtStrings.RestartPrompt.Title -InformationAction SilentlyContinue -ErrorAction SilentlyContinue)
         {
-            if ($runningProcesses | & { process { if ($_.MainWindowTitle -match $adtStrings.RestartPrompt.Title) { return $_ } } } | Select-Object -First 1)
-            {
-                Write-ADTLogEntry -Message "$($MyInvocation.MyCommand.Name) was invoked, but an existing restart prompt was detected. Cancelling restart prompt." -Severity Warning
-                return
-            }
-        }
-        finally
-        {
-            # Every process on the machine came back here, and each one is the caller's to close.
-            if ($runningProcesses)
-            {
-                $runningProcesses.Dispose()
-            }
+            Write-ADTLogEntry -Message "$($MyInvocation.MyCommand.Name) was invoked, but an existing restart prompt was detected. Cancelling restart prompt." -Severity Warning
+            return
         }
 
         # Determine the reason text every silent restart below carries. An unbound string parameter is an

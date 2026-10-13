@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Collections;
@@ -446,7 +447,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using SuspendedProcess subject = SuspendedProcess.Start();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
@@ -470,12 +471,32 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a running process, as the snapshot describes it
             using SuspendedProcess subject = SuspendedProcess.Start();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
             // The process exits, and one started afterwards is given the identifier the entry names
             subject.Dispose();
-            using SuspendedProcess? reuser = SuspendedProcess.StartWithId((uint)entry.ProcessId, TimeSpan.FromMinutes(2));
+            using SuspendedProcess? reuser = SuspendedProcess.StartWithId(entry.ProcessId, TimeSpan.FromMinutes(2));
             Assert.SkipWhen(reuser is null, "Windows did not give the exited process's identifier to another process in time.");
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry));
+        }
+
+        /// <summary>
+        /// Verifies that opening the process a snapshot entry describes is refused once that process has gone.
+        /// </summary>
+        /// <remarks>An exited process still opens for a moment after its creator lets it go, while something else holds it,
+        /// so this waits until its identifier no longer opens.</remarks>
+        [Fact]
+        public void GetProcessBySystemProcessInformation_RefusesAnEntryWhoseProcessHasGone()
+        {
+            // Arrange: an entry for a process that has since exited, with nothing left holding it
+            SystemProcessInformation entry;
+            using (SuspendedProcess subject = SuspendedProcess.Start())
+            {
+                entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+            }
+            Assert.SkipUnless(SpinWait.SpinUntil(() => !CanOpen(entry.ProcessId), TimeSpan.FromSeconds(30)), "Something else held the exited process throughout.");
 
             // Act & Assert
             _ = Assert.Throws<ArgumentException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry));
@@ -490,7 +511,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using SuspendedProcess subject = SuspendedProcess.Start();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
@@ -509,7 +530,7 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange: a process that lets this caller query it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
             GrantOnlyQuery(subject.Handle);
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => (uint)candidate.ProcessId == subject.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
@@ -531,7 +552,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotNull(child);
             try
             {
-                SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == child.Id);
+                SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)child.Id);
                 using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE);
 
                 // Act
@@ -563,7 +584,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == current.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)current.Id);
             ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Act
@@ -583,7 +604,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == current.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)current.Id);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
@@ -765,6 +786,35 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process started with nothing but spaces for a command line is reported as having none.
+        /// </summary>
+        [Fact]
+        public void GetCommandLine_ReportsNoneForABlankCommandLine()
+        {
+            // Arrange
+            using SuspendedProcess process = SuspendedProcess.Start(Path.Join(Environment.SystemDirectory, "PING.EXE"), "   ");
+            using ValueProcess opened = ValueProcess.GetProcessById(process.Id);
+
+            // Act & Assert
+            Assert.Null(opened.GetCommandLine());
+        }
+
+        /// <summary>
+        /// Verifies that a process that has emptied its own command line, as a program hiding a secret may, is reported as
+        /// having none.
+        /// </summary>
+        [Fact]
+        public async Task GetCommandLine_ReportsNoneForAProcessThatEmptiedItsOwnAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Emptied).ConfigureAwait(true);
+            using ValueProcess opened = ValueProcess.GetProcessById(process.Process.Id);
+
+            // Act & Assert
+            Assert.Null(opened.GetCommandLine());
+        }
+
+        /// <summary>
         /// Verifies that a process disposed of is not asked for its command line, which is read out of its memory
         /// through the handle.
         /// </summary>
@@ -823,7 +873,7 @@ namespace PSADT.Tests.ProcessManagement
         public async Task GetCommandLine_RefusesAProcessWhoseCommandLineCannotBeReadAsync()
         {
             // Arrange
-            using UnreadableCommandLineProcess process = await UnreadableCommandLineProcess.StartAsync().ConfigureAwait(true);
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Unmapped).ConfigureAwait(true);
             using ValueProcess opened = ValueProcess.GetProcessById(process.Process.Id);
 
             // Act
@@ -831,6 +881,26 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(NTSTATUS.STATUS_PARTIAL_COPY, Assert.IsType<NtStatusException>(refusal.InnerException).NtStatus);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose command line has been moved out of alignment is refused as a bad image, which is what the
+        /// runtime makes of the error the kernel's answer comes to.
+        /// </summary>
+        [Fact]
+        public async Task GetCommandLine_RefusesAMisalignedCommandLineAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Misaligned).ConfigureAwait(true);
+            using ValueProcess opened = ValueProcess.GetProcessById(process.Process.Id);
+
+            // Act
+            BadImageFormatException refusal = Assert.Throws<BadImageFormatException>(opened.GetCommandLine);
+
+            // Assert
+            Win32Exception noAccess = Assert.IsType<Win32Exception>(refusal.InnerException);
+            Assert.Equal((int)WIN32_ERROR.ERROR_NOACCESS, noAccess.NativeErrorCode);
+            Assert.Equal(NTSTATUS.STATUS_DATATYPE_MISALIGNMENT, Assert.IsType<NtStatusException>(noAccess.InnerException).NtStatus);
         }
 
         /// <summary>
@@ -1315,14 +1385,32 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == current.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)current.Id);
             ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Act
             opened.Dispose();
 
             // Assert
-            Assert.Equal((int)entry.InheritedFromProcessId, opened.ParentId);
+            Assert.Equal((int)entry.ParentProcessId, opened.ParentId);
+        }
+
+        /// <summary>
+        /// Determines whether any process has the given identifier, by opening it.
+        /// </summary>
+        /// <param name="processId">The identifier to open.</param>
+        /// <returns><see langword="true"/> if a process with the identifier opened; <see langword="false"/> if none has it.</returns>
+        private static bool CanOpen(uint processId)
+        {
+            try
+            {
+                NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, processId).Dispose();
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
         }
 
         /// <summary>
@@ -1348,12 +1436,165 @@ namespace PSADT.Tests.ProcessManagement
         /// <returns>The identifier of the first one the snapshot describes.</returns>
         private static uint GetCsrssProcessId()
         {
-            return (uint)SystemProcessInformation.Get().First(static entry => entry.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase)).ProcessId;
+            return SystemProcessInformation.Get().First(static entry => entry.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase)).ProcessId;
         }
 
         /// <summary>
         /// The reason the tests needing an unprivileged caller are gated, spelled once.
         /// </summary>
         private const string WithoutDebugPrivilegeSkipReason = "Requires a caller without the privilege to open every process.";
+
+        /// <summary>
+        /// Tests that a process is still told apart by when it started once the machine's zone has changed, which comparing
+        /// that time in local time does not survive.
+        /// </summary>
+        /// <remarks>
+        /// Each test opens or describes the process with the zone half a day behind UTC, and moves it fourteen hours ahead
+        /// before comparing, as clearing the cache once the machine's zone has changed does, so that a time converted after
+        /// reads later than any converted before. They are nested to keep the class's tests in its file, and in a collection
+        /// of their own because every other test would see the zone move.
+        /// </remarks>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class AcrossAZoneChange
+        {
+            /// <summary>
+            /// Verifies that a snapshot entry taken before the change still opens the process it describes, rather than being
+            /// taken for one whose identifier has since been given to another process.
+            /// </summary>
+            [Fact]
+            public void GetProcessBySystemProcessInformation_OpensFromAnEntryTakenBefore()
+            {
+                // Arrange
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+
+                // Act
+                using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+
+                // Assert
+                Assert.Equal((int)subject.Id, opened.Id);
+            }
+
+            /// <summary>
+            /// Verifies that a plain process object for the same process, first asked when it started after the change, is
+            /// found to be this one.
+            /// </summary>
+            [Fact]
+            public void IsSameProcess_FindsAPlainProcessAskedAfterwards()
+            {
+                // Arrange
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+                using Process plain = Process.GetProcessById((int)subject.Id);
+
+                // Act & Assert
+                Assert.True(opened.IsSameProcess(plain));
+            }
+
+            /// <summary>
+            /// Verifies that the same process opened either side of the change is found to be the same.
+            /// </summary>
+            [Fact]
+            public void Equals_FindsTheSameProcessOpenedEitherSide()
+            {
+                // Arrange
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                using ValueProcess before = ValueProcess.GetProcessById(subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+
+                // Act
+                using ValueProcess after = ValueProcess.GetProcessById(subject.Id);
+
+                // Assert
+                Assert.True(before.Equals(after));
+            }
+
+            /// <summary>
+            /// Verifies that the same process opened either side of the change hashes alike, as two found equal must.
+            /// </summary>
+            [Fact]
+            public void GetHashCode_HashesTheSameProcessOpenedEitherSideAlike()
+            {
+                // Arrange
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                using ValueProcess before = ValueProcess.GetProcessById(subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+
+                // Act
+                using ValueProcess after = ValueProcess.GetProcessById(subject.Id);
+
+                // Assert
+                Assert.Equal(before.GetHashCode(), after.GetHashCode());
+            }
+
+            /// <summary>
+            /// Verifies that the walk up from a process opened before the change goes on to a parent opened after it, rather
+            /// than taking that parent for a later process given its identifier.
+            /// </summary>
+            /// <remarks>The process walked up from is started by the test host, which is its parent.</remarks>
+            [Fact]
+            public void GetParents_WalksOnToAParentOpenedAfterwards()
+            {
+                // Arrange
+                using Process current = Process.GetCurrentProcess();
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+
+                // Act
+                using ValueProcess? parent = opened.GetParents().FirstOrDefault();
+
+                // Assert
+                Assert.NotNull(parent);
+                Assert.Equal(current.Id, parent.Id);
+            }
+
+            /// <summary>
+            /// Verifies that a running process opened only to be queried is not taken for one that has exited, which it
+            /// answers from its exit code and the process snapshot rather than by waiting on it.
+            /// </summary>
+            [Fact]
+            public void HasExited_SaysARunningProcessOpenedOnlyToBeQueriedHasNot()
+            {
+                // Arrange
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+                // Act
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+
+                // Assert
+                Assert.False(opened.HasExited);
+            }
+
+            /// <summary>
+            /// Verifies that the start time is given in the zone in force when it is read, as the framework's is, rather than in
+            /// the one in force when the process was opened.
+            /// </summary>
+            [Fact]
+            public void StartTime_IsGivenInTheZoneInForceWhenRead()
+            {
+                // Arrange
+                using SuspendedProcess subject = SuspendedProcess.Start();
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+                using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+                using Process plain = Process.GetProcessById((int)subject.Id);
+
+                // Act
+                DateTime startTime = opened.StartTime;
+
+                // Assert
+                Assert.Equal(plain.StartTime, startTime);
+            }
+        }
     }
 }

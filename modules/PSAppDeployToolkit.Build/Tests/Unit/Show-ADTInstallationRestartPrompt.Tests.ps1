@@ -7,6 +7,9 @@
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+
+    # Looking for a prompt already open goes through the user's session, which no test here may reach.
+    Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { }
 }
 
 AfterAll {
@@ -14,7 +17,7 @@ AfterAll {
 }
 Describe 'Show-ADTInstallationRestartPrompt' {
     # -AllowSilentRestart arms a restart for when the invocation exits, which is not something a test run
-    # gets to do to the machine it is running on, so that branch is left uncovered deliberately.
+    # gets to do to the machine it is running on. Exit-ADTInvocation is mocked above, so none ever goes ahead.
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RestartPromptSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue
@@ -25,7 +28,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         }
 
         AfterEach {
-            # One test below arms a restart deliberately, and the module state holding it outlives the
+            # Two tests below arm a restart deliberately, and the module state holding it outlives the
             # session that set it, so every other test here would inherit it.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $Module.State.RestartOnExitOptions = $null
@@ -126,6 +129,64 @@ Describe 'Show-ADTInstallationRestartPrompt' {
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $Module.State.RestartOnExitOptions | Should -Not -BeNullOrEmpty
             }
+        }
+
+        # A prompt already open is counting down to a restart of its own, so another is not shown over it, and
+        # nothing is armed behind it either. It is found by the title every restart prompt is given.
+        It 'Leaves a prompt that is already open alone' {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { [pscustomobject]@{ WindowTitle = 'Pester' } }
+            $title = (Get-ADTStringTable -ErrorAction Stop).RestartPrompt.Title
+
+            Show-ADTInstallationRestartPrompt -AllowSilentRestart -Force -ErrorAction Stop
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTWindowTitle -Times 1 -Exactly -ParameterFilter { ($WindowTitle -eq $title) -and ($PesterBoundParameters['InformationAction'] -eq 'SilentlyContinue') }
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*existing restart prompt was detected*' }
+            InModuleScope -ModuleName PSAppDeployToolkit {
+                $Module.State.RestartOnExitOptions | Should -BeNullOrEmpty
+            }
+        }
+
+        # The same holds without -Force, where the deployment's silence would otherwise arm one.
+        It 'Arms nothing behind a prompt that is already open' {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { [pscustomobject]@{ WindowTitle = 'Pester' } }
+
+            Show-ADTInstallationRestartPrompt -AllowSilentRestart -ErrorAction Stop
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*existing restart prompt was detected*' }
+            InModuleScope -ModuleName PSAppDeployToolkit {
+                $Module.State.RestartOnExitOptions | Should -BeNullOrEmpty
+            }
+        }
+
+        # Looking starts a client as the logged-on user, which can fail where the restart's own client, run
+        # as the caller, would not. The real lookup runs here, so its failure is handled as it would be.
+        It 'Arms the restart even when it cannot look for a prompt already open' {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTWindowTitle') @PesterBoundParameters }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { throw 'The client could not be started.' }
+
+            $streamed = Show-ADTInstallationRestartPrompt -AllowSilentRestart -ErrorAction Stop 2>&1
+
+            @($streamed).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTWindowTitle') -and ($Message -like 'Failed to get requested window title(s).*The client could not be started.*') }
+            InModuleScope -ModuleName PSAppDeployToolkit {
+                $Module.State.RestartOnExitOptions | Should -Not -BeNullOrEmpty
+            }
+        }
+
+        It 'Shows the prompt anyway when forced, even when it cannot look for one already open' {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTWindowTitle') @PesterBoundParameters }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { throw 'The client could not be started.' } -ParameterFilter { $GetProcessWindowInfo }
+
+            Show-ADTInstallationRestartPrompt -Force -ErrorAction Stop
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 1 -Exactly -ParameterFilter { $ShowModalDialog -and ($DialogType -eq 'RestartDialog') }
         }
     }
 

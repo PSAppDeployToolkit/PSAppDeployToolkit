@@ -26,7 +26,8 @@ namespace PSADT.Tests.ProcessManagement
     /// <para>
     /// Queries against processes belonging to other accounts need elevation and are covered separately. The
     /// exception is the kernel query that names a process by its identifier, which needs no handle: it is
-    /// tested against csrss, and from 32-bit Windows PowerShell for its WOW64 branch.
+    /// tested against csrss, and from 32-bit Windows PowerShell for its WOW64 branch. A command line that is
+    /// blank, or emptied by its own process, needs a process of its own to have one.
     /// </para>
     /// </remarks>
     public sealed class ProcessUtilitiesTests
@@ -278,6 +279,35 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.False(string.IsNullOrWhiteSpace(commandLine));
             Assert.Contains(moduleName, commandLine, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has emptied its own command line, as a program hiding a secret may, is reported as
+        /// having none rather than failing.
+        /// </summary>
+        /// <remarks>The kernel answers that there is none, as it does for its own processes.</remarks>
+        [Fact]
+        public async Task GetProcessCommandLine_ReportsNoneForAProcessThatEmptiedItsOwnAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Emptied).ConfigureAwait(true);
+
+            // Act & Assert
+            Assert.Null(ProcessUtilities.GetProcessCommandLine((uint)process.Process.Id));
+        }
+
+        /// <summary>
+        /// Verifies that a process started with nothing but spaces for a command line is reported as having none rather than
+        /// failing.
+        /// </summary>
+        [Fact]
+        public void GetProcessCommandLine_ReportsNoneForABlankCommandLine()
+        {
+            // Arrange
+            using SuspendedProcess process = SuspendedProcess.Start(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), "   ");
+
+            // Act & Assert
+            Assert.Null(ProcessUtilities.GetProcessCommandLine(process.Id));
         }
 
         /// <summary>

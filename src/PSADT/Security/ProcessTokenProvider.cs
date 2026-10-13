@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Security;
@@ -36,13 +35,13 @@ namespace PSADT.Security
         internal static bool TryGetToken(uint sessionId, SecurityIdentifier? expectedSid, ElevatedTokenType elevatedTokenType, bool uiAccess, [NotNullWhen(true)] out SafeAccessTokenHandle? token)
         {
             // Internal worker method for repeated calling if `ElevatedTokenType.HighestAvailable`.
-            static bool TryGetTokenForElevation(SystemProcessInformation[] processes, uint sessionId, ElevatedTokenType selection, bool uiAccess, ProcessTokenSession session, ProcessTokenReference reference, [NotNullWhen(true)] out SafeAccessTokenHandle? selectedToken)
+            static bool TryGetTokenForElevation(IReadOnlyList<SystemProcessInformation> processes, uint sessionId, ElevatedTokenType selection, bool uiAccess, ProcessTokenSession session, ProcessTokenReference reference, [NotNullWhen(true)] out SafeAccessTokenHandle? selectedToken)
             {
                 foreach (SystemProcessInformation process in processes)
                 {
                     try
                     {
-                        if (process.ProcessId is not 0 && process.SessionId == sessionId && TryGetProcessToken((uint)process.ProcessId, session, reference, selection, uiAccess, out selectedToken))
+                        if (process.ProcessId is not 0 && process.SessionId == sessionId && TryGetProcessToken(process.ProcessId, session, reference, selection, uiAccess, out selectedToken))
                         {
                             return true;
                         }
@@ -73,7 +72,7 @@ namespace PSADT.Security
                 }
 
                 // Cycle through each process, returning the first suitable token.
-                return SystemProcessInformation.Get().ToArray() is { Length: > 0 } processes && ((elevatedTokenType is ElevatedTokenType.HighestAvailable && TryGetTokenForElevation(processes, sessionId, ElevatedTokenType.HighestMandatory, uiAccess, session, reference, out token)) || TryGetTokenForElevation(processes, sessionId, elevatedTokenType, uiAccess, session, reference, out token));
+                return SystemProcessInformation.Get() is { Count: > 0 } processes && ((elevatedTokenType is ElevatedTokenType.HighestAvailable && TryGetTokenForElevation(processes, sessionId, ElevatedTokenType.HighestMandatory, uiAccess, session, reference, out token)) || TryGetTokenForElevation(processes, sessionId, elevatedTokenType, uiAccess, session, reference, out token));
             }
             catch (Exception ex)
             {
