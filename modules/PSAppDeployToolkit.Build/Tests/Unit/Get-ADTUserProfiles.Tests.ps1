@@ -89,7 +89,10 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Completes without erroring by default' {
+            # A profile it fails on is passed over and only logged, as its own error, whatever -ErrorAction says. The
+            # translation logs a SID with no account itself before the enumeration skips it, so that is left out.
             { Get-ADTUserProfiles -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 0 -Exactly
         }
 
         It 'Completes without erroring for <Switch>' -ForEach @(
@@ -98,10 +101,11 @@ Describe 'Get-ADTUserProfiles' {
             @{ Switch = 'IncludeIISAppPoolProfiles' }
             @{ Switch = 'IncludeEpmProfiles' }
         ) {
-            # A service or app pool SID commonly has no account behind it, which makes the translation
-            # throw where the enumeration means to skip the profile quietly.
+            # A service or app pool SID commonly has no account behind it, which the enumeration means to skip once
+            # the translation has logged it. Any other failure translating it is only logged, as its own error.
             $splat = @{ $Switch = $true }
             { Get-ADTUserProfiles @splat -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 0 -Exactly
         }
 
         It 'Asks the translation to fail rather than be ignored' {

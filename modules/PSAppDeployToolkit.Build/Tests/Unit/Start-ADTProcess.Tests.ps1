@@ -148,10 +148,33 @@ Describe 'Start-ADTProcess' {
             { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue } | Should -Not -Throw
         }
 
-        It 'Follows -TimeoutAction ahead of an error action the caller passed' -Skip {
-            # Skipped: outside a session the handler writes the timeout whatever -TimeoutAction says, so the
-            # caller's own -ErrorAction Stop makes it terminating. Within a session it is followed.
+        It 'Follows -TimeoutAction ahead of an error action the caller passed' {
             { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
+        }
+
+        It 'Keeps a timeout off the error stream with -TimeoutAction SilentlyContinue' {
+            # Even for a caller whose own error action would show it.
+            $stream = Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Continue 2>&1
+            $stream | & { process { if ($_ -is [System.Management.Automation.ErrorRecord]) { return $_ } } } | Should -BeNullOrEmpty
+        }
+
+        It 'Writes a timeout without stopping with -TimeoutAction Continue' {
+            # Written as this command's own error, as the handler writes one, whatever the caller's error action.
+            $stream = Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction Continue -ErrorAction Stop 2>&1
+            $records = @($stream | & { process { if ($_ -is [System.Management.Automation.ErrorRecord]) { return $_ } } })
+            $records.Count | Should -Be 1
+            $records[0].FullyQualifiedErrorId | Should -BeExactly 'ProcessExecutionCancelled,Start-ADTProcess'
+            $records[0].CategoryInfo.Activity | Should -BeExactly 'Start-ADTProcess'
+        }
+
+        It 'Accepts -TimeoutAction Ignore' {
+            # Windows PowerShell refuses Ignore as a preference variable unless it is held as a string.
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction Ignore -ErrorAction Stop } | Should -Not -Throw
+        }
+
+        It 'Logs a timeout that -TimeoutAction carries on from' {
+            $null = Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -like 'Process terminated because execution took too long to complete.*' } -Times 1 -Exactly
         }
 
         It 'Reads a bare number as seconds' {

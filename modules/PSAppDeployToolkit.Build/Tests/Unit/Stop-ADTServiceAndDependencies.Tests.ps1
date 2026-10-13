@@ -55,9 +55,11 @@ Describe 'Stop-ADTServiceAndDependencies' {
         }
         It 'Should stop all dependent services' {
             # One forced call is all this function makes: Stop-Service -Force is what brings the dependents
-            # down with the parent, rather than the function stopping each of them itself.
+            # down with the parent, rather than the function stopping each of them itself. A failure stopping
+            # a service is only logged, as an error, whatever -ErrorAction says.
             Stop-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction Stop
             Should -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
         It 'Should not attempt to stop services with running dependents when -SkipDependentServices is provided' {
             # Refusing outright is the point: stopping the parent would take the dependents with it, which
@@ -65,16 +67,19 @@ Describe 'Stop-ADTServiceAndDependencies' {
             $script:DependentCount | Should -BeGreaterThan 1
             Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop
             Should -Not -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
         It 'Should accept ServiceController objects through the pipeline' {
             $script:Subject | Stop-ADTServiceAndDependencies -ErrorAction Stop
             Should -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
         It 'Should return the specified service when -PassThru is provided' {
             $return = Stop-ADTServiceAndDependencies -InputObject $script:Subject -PassThru -ErrorAction Stop
             $return | Should -HaveCount 1
             $return | Should -BeOfType ([System.ServiceProcess.ServiceController])
             $return.ServiceName | Should -BeExactly $script:Subject.ServiceName
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
     Context 'Input Validation' {

@@ -40,14 +40,17 @@ Describe 'New-ADTZipFile' {
         }
 
         It 'Writes the archive it was asked for' {
+            # Failing to give the archive its folder's permissions is only logged, as an error, whatever -ErrorAction says.
             New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -ErrorAction Stop
             Test-Path -LiteralPath $script:Destination -PathType Leaf | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Puts the source content inside it' {
             New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -ErrorAction Stop
             Get-ArchiveEntry -Path $script:Destination | Should -Contain 'one.txt'
             Get-ArchiveEntry -Path $script:Destination | Should -Contain 'two.txt'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Replaces an existing archive when forced' {
@@ -55,6 +58,7 @@ Describe 'New-ADTZipFile' {
             Remove-Item -LiteralPath "$script:Source\two.txt" -Force
             New-ADTZipFile -Path "$script:Source\*" -DestinationPath $script:Destination -Force -ErrorAction Stop
             Get-ArchiveEntry -Path $script:Destination | Should -Not -Contain 'two.txt'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Refuses to overwrite an existing archive otherwise' {
@@ -67,6 +71,7 @@ Describe 'New-ADTZipFile' {
             New-ADTZipFile -Path "$script:Source\one.txt" -DestinationPath $script:Destination -ErrorAction Stop
             New-ADTZipFile -Path "$script:Source\two.txt" -DestinationPath $script:Destination -Update -ErrorAction Stop
             @(Get-ArchiveEntry -Path $script:Destination).Count | Should -Be 2
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Honours the compression level it was given' {
@@ -77,6 +82,7 @@ Describe 'New-ADTZipFile' {
             New-ADTZipFile -Path $bulky -DestinationPath "$TestDrive\optimal.zip" -CompressionLevel Optimal -ErrorAction Stop
             New-ADTZipFile -Path $bulky -DestinationPath "$TestDrive\none.zip" -CompressionLevel NoCompression -ErrorAction Stop
             (Get-Item -LiteralPath "$TestDrive\none.zip").Length | Should -BeGreaterThan (Get-Item -LiteralPath "$TestDrive\optimal.zip").Length
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
 
@@ -92,17 +98,20 @@ Describe 'New-ADTZipFile' {
         It 'Leaves the source alone by default' {
             New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -ErrorAction Stop
             Test-Path -LiteralPath $script:Source | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Deletes the source when asked to' {
             # Used when archiving a staging folder that has no reason to survive the archive.
             New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -RemoveSourceAfterArchiving -ErrorAction Stop
             Test-Path -LiteralPath $script:Source | Should -BeFalse
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Keeps the archive it just wrote' {
             New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -RemoveSourceAfterArchiving -ErrorAction Stop
             Test-Path -LiteralPath $script:Destination -PathType Leaf | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
 

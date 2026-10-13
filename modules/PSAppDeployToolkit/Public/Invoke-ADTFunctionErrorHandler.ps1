@@ -112,11 +112,11 @@ function Invoke-ADTFunctionErrorHandler
         [System.Management.Automation.SwitchParameter]$Silent
     )
 
-    # Recover true ErrorActionPreference the caller may have set,
-    # unless an ErrorAction was specifically provided to this function.
+    # Recover true ErrorActionPreference the caller may have set, unless an ErrorAction was specifically provided to this function.
+    # As a string, just like Initialize-ADTFunction: https://github.com/PowerShell/PowerShell/issues/1759#issuecomment-442916350
     $ErrorActionPreference = if ($PSBoundParameters.ContainsKey('ErrorAction'))
     {
-        $PSBoundParameters.ErrorAction
+        $PSBoundParameters.ErrorAction.ToString()
     }
     elseif ($SessionState.Equals($ExecutionContext.SessionState))
     {
@@ -173,6 +173,27 @@ function Invoke-ADTFunctionErrorHandler
     }
     elseif (!(Test-ADTSessionActive) -or ($ErrorActionPreference -notmatch '^(SilentlyContinue|Ignore)$'))
     {
-        $Cmdlet.WriteError($ErrorRecord)
+        # WriteError follows an -ErrorAction the calling command was given ahead of $ErrorActionPreference, so one
+        # given to this function is lent to the command's runtime for the write. Those members are internal.
+        $commandRuntime = $Cmdlet.CommandRuntime; [System.Reflection.BindingFlags]$bindingFlags = 'Instance, NonPublic'
+        $isErrorActionSetProperty = $commandRuntime.GetType().GetProperty('IsErrorActionSet', $bindingFlags)
+        $errorActionProperty = $commandRuntime.GetType().GetProperty('ErrorAction', $bindingFlags)
+        if ($PSBoundParameters.ContainsKey('ErrorAction') -and $errorActionProperty -and $isErrorActionSetProperty -and $isErrorActionSetProperty.GetValue($commandRuntime))
+        {
+            $callerErrorAction = $errorActionProperty.GetValue($commandRuntime)
+            $errorActionProperty.SetValue($commandRuntime, $PSBoundParameters.ErrorAction)
+            try
+            {
+                $Cmdlet.WriteError($ErrorRecord)
+            }
+            finally
+            {
+                $errorActionProperty.SetValue($commandRuntime, $callerErrorAction)
+            }
+        }
+        else
+        {
+            $Cmdlet.WriteError($ErrorRecord)
+        }
     }
 }

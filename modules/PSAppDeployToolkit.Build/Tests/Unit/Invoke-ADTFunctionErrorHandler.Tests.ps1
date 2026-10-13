@@ -24,7 +24,10 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
                     [System.Collections.Hashtable]$HandlerSplat = @{},
 
                     [Parameter(Mandatory = $false)]
-                    [System.Management.Automation.SwitchParameter]$ForceStop
+                    [System.Management.Automation.SwitchParameter]$ForceStop,
+
+                    [Parameter(Mandatory = $false)]
+                    [System.Management.Automation.SwitchParameter]$WriteAgain
                 )
 
                 # Forced the way Open-ADTSession forces it, so that the caller cannot override it.
@@ -40,6 +43,12 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
                 catch
                 {
                     Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ @HandlerSplat
+                }
+
+                # A failure of the probe's own, written after the handler has dealt with the first.
+                if ($WriteAgain)
+                {
+                    $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new([System.Exception]::new('the second failure'), 'SecondFailure', [System.Management.Automation.ErrorCategory]::NotSpecified, $null))
                 }
                 return 'reached the end'
             }
@@ -64,6 +73,34 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
 
         It 'Stops a function that forced it to, whatever the caller asked' {
             { Test-Probe -ForceStop -ErrorAction SilentlyContinue } | Should -Throw -ExpectedMessage '*the deliberate failure*'
+        }
+
+        It 'Carries on when told to, whatever the caller asked' {
+            # The calling command's own -ErrorAction would otherwise decide what becomes of the error it writes.
+            Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -ErrorAction Stop | Should -BeExactly 'reached the end'
+        }
+
+        It 'Keeps quiet when told to, whatever the caller asked' {
+            $stream = Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -ErrorAction Continue 2>&1
+            $stream | & { process { if ($_ -is [System.Management.Automation.ErrorRecord]) { return $_ } } } | Should -BeNullOrEmpty
+        }
+
+        It 'Shows the failure without stopping when told to continue, whatever the caller asked' {
+            # Still written as the calling command's own error.
+            $stream = Test-Probe -HandlerSplat @{ ErrorAction = 'Continue' } -ErrorAction Stop 2>&1
+            $records = @($stream | & { process { if ($_ -is [System.Management.Automation.ErrorRecord]) { return $_ } } })
+            $records.Count | Should -Be 1
+            $records[0].FullyQualifiedErrorId | Should -BeExactly 'the deliberate failure,Test-Probe'
+        }
+
+        It 'Gives the caller their error action back once the failure is written' {
+            # The second failure is the probe's own, so the caller's -ErrorAction Stop applies to it again.
+            { Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -WriteAgain -ErrorAction Stop } | Should -Throw -ErrorId 'SecondFailure,Test-Probe'
+        }
+
+        It 'Writes nothing when told to ignore the failure' {
+            # Windows PowerShell refuses Ignore as a preference variable unless it is held as a string.
+            Test-Probe -HandlerSplat @{ ErrorAction = 'Ignore' } 2>&1 | Should -BeExactly 'reached the end'
         }
 
         It 'Lets the caller carry on when they asked to continue' {

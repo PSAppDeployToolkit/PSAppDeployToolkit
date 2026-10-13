@@ -19,8 +19,9 @@ Describe 'Get-ADTApplication' {
         }
 
         It 'Reads every entry on this machine without erroring' {
-            # The read above passes over an entry it fails on, as its callers want; asked to stop, this one fails on it.
+            # An entry it fails on is passed over, as its callers want, and only logged, as an error, whatever -ErrorAction says.
             { Get-ADTApplication -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Gives every result a display name and the key it came from' {
