@@ -1086,9 +1086,14 @@ function Start-ADTProcess
                 # This is the handler for any other error/exception that may occur. Only this branch resolves
                 # the error into the log, so only this one has to keep the command line out of it - and the
                 # property list belongs to a parameter set that -Silent and -DisableErrorResolving are not in.
+                # Either way, the error is resolved whatever the caller's error action.
                 if ($SecureArgumentList)
                 {
                     $iafehParams.Add('ResolveErrorProperties', ((Get-ADTCommand -Name Resolve-ADTErrorRecord).ScriptBlock.Ast.Body.ParamBlock.Parameters.Where({ $_.Name.VariablePath.UserPath.Equals('Property') }).DefaultValue.Pipeline.PipelineElements.Expression.Elements.Value | & { process { if (!$_.Equals('PositionMessage')) { return $_ } } }))
+                }
+                else
+                {
+                    $iafehParams.Add('DisableErrorResolving', $false)
                 }
                 Invoke-ADTFunctionErrorHandler @iafehParams -LogMessage "Error occurred while attempting to start the specified process." -ErrorAction Stop
             }

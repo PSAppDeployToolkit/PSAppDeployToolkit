@@ -449,6 +449,28 @@ Describe 'Start-ADTProcess' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*A reboot is required*' }
         }
     }
+
+    Context 'Logging a failure to start' {
+        It 'Resolves the failure into the log for a caller asking to <CallerAction><Arguments>' -ForEach @(
+            @{ CallerAction = 'Continue'; Arguments = ''; ExtraParams = @{} }
+            @{ CallerAction = 'SilentlyContinue'; Arguments = ''; ExtraParams = @{} }
+            @{ CallerAction = 'Ignore'; Arguments = ''; ExtraParams = @{} }
+            @{ CallerAction = 'Continue'; Arguments = ', with its arguments secured'; ExtraParams = @{ SecureArgumentList = $true } }
+            @{ CallerAction = 'SilentlyContinue'; Arguments = ', with its arguments secured'; ExtraParams = @{ SecureArgumentList = $true } }
+            @{ CallerAction = 'Ignore'; Arguments = ', with its arguments secured'; ExtraParams = @{ SecureArgumentList = $true } }
+        ) {
+            # A failure the function has no handling for is worth the whole record, even to a caller silencing errors.
+            { Start-ADTProcess -FilePath 'ADTNoSuchProgram.exe' -ArgumentList 'a-secret-value' -CreateNoWindow -ErrorAction $CallerAction @ExtraParams } | Should -Throw -ErrorId 'LiteralPathNotFound,Start-ADTProcess'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -clike "Error occurred while attempting to start the specified process.`n*" } -Times 1 -Exactly
+        }
+
+        It 'Leaves the position message out of the failure with -SecureArgumentList' {
+            # It quotes the caller's own command line, arguments and all.
+            { Start-ADTProcess -FilePath 'ADTNoSuchProgram.exe' -ArgumentList 'a-secret-value' -CreateNoWindow -SecureArgumentList -ErrorAction Continue } | Should -Throw -ErrorId 'LiteralPathNotFound,Start-ADTProcess'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -clike "Error occurred while attempting to start the specified process.`n*" -and ($Message -notmatch '(?m)^PositionMessage\s*:') } -Times 1 -Exactly
+        }
+    }
+
     Context 'Input Validation' {
         It 'Refuses a blank file path' {
             { Start-ADTProcess -FilePath '   ' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Start-ADTProcess'
