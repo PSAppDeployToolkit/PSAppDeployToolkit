@@ -554,8 +554,10 @@ function Private:Invoke-ADTClientServerOperation
                 }
                 end
                 {
-                    (Get-Variable -Name arkArgsParams).Value = $arkBaseParams.Clone(); $arkArgsParams.Add('Name', (Get-Random))
-                    Set-ADTRegistryKey @arkArgsParams -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$dict))
+                    # Kept apart in a volatile subkey so any left behind go at logoff, and named for when and by which process they were written.
+                    # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
+                    (Get-Variable -Name arkArgsParams).Value = $arkBaseParams.Clone(); $arkArgsParams.LiteralPath += '\ClientServerArguments'; $arkArgsParams.Add('Name', "$([System.DateTime]::UtcNow.ToString('O'))_$PID")
+                    Set-ADTRegistryKey @arkBaseParams; Set-ADTRegistryKey @arkArgsParams -RegistryOptions Volatile -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$dict))
                     return "/$($PSCmdlet.ParameterSetName)", "-ArgumentsDictionary", "$($arkArgsParams.LiteralPath)\$($arkArgsParams.Name)"
                 }
             }

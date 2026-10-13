@@ -6,9 +6,52 @@
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 }
 Describe 'Invoke-ADTClientServerOperation' {
-    # Contract only. Every operation this offers reaches the client running in the logged-on user's
-    # session, and the ones worth asserting against are covered through the functions that call it:
-    # Test-ADTNotifyIconOpen, Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them.
+    # Every operation this offers reaches the client running in the logged-on user's session, and the
+    # ones worth asserting against are covered through the functions that call it: Test-ADTNotifyIconOpen,
+    # Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them. Here is only the handover.
+    Context 'Functionality' {
+        It 'Hands a standalone client its arguments in a subkey, named for when and by which process they were written' {
+            # Without a session the operation goes to a standalone client, which reads its arguments from
+            # the user's registry. The name lets anything left behind be traced to the run that wrote it.
+            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Set-ADTRegistryKey') @PesterBoundParameters }
+            $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
+            $before = [System.DateTime]::UtcNow
+            InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user } { Invoke-ADTClientServerOperation -GetEnvironmentVariable -User $User -Variable 'TEMP' -ErrorAction Stop } | Should -Not -BeNullOrEmpty
+            $after = [System.DateTime]::UtcNow
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
+                ($LiteralPath -eq "$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath)\ClientServerArguments") -and ($Name -match "^(?<Written>.+)_$PID`$") -and
+                ($written = [System.DateTime]::ParseExact($Matches.Written, 'O', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)).Kind.Equals([System.DateTimeKind]::Utc) -and
+                ($written -ge $before) -and ($written -le $after)
+            }
+
+            # The client has read them by the time the operation returns, so they are gone by then.
+            $key = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($user.SID.Value)\SOFTWARE\PSAppDeployToolkit\ClientServerArguments")
+            try
+            {
+                $key.GetValueNames() | Where-Object { $_.EndsWith("_$PID") } | Should -BeNullOrEmpty
+            }
+            finally
+            {
+                $key.Dispose()
+            }
+        }
+
+        It 'Asks for the arguments subkey volatile, beneath a parent it makes stable first' {
+            # Volatile so any left behind go at logoff; made in the same call, a missing parent would be volatile too and refuse
+            # the stable keys kept beneath it. Not probed: in a loaded hive, a name once held stable comes back stable regardless.
+            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Set-ADTRegistryKey') @PesterBoundParameters }
+            InModuleScope -ModuleName PSAppDeployToolkit { Invoke-ADTClientServerOperation -GetEnvironmentVariable -User (Get-ADTClientServerUser -ErrorAction Stop) -Variable 'TEMP' -ErrorAction Stop } | Should -Not -BeNullOrEmpty
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
+                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserRegistryPath) -and !$PesterBoundParameters.ContainsKey('Name') -and !$PesterBoundParameters.ContainsKey('RegistryOptions')
+            }
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
+                ($LiteralPath -eq "$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath)\ClientServerArguments") -and ($RegistryOptions -eq [Microsoft.Win32.RegistryOptions]::Volatile)
+            }
+        }
+    }
+
     Context 'Input Validation' {
         It 'Requires an operation to perform' {
             # Each operation is its own switch in its own parameter set, so a call naming none of them
