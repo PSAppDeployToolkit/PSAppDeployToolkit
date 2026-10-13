@@ -238,7 +238,14 @@ Describe 'Set-ADTShortcut' {
             { Set-ADTShortcut -LiteralPath "$TestDrive\WrongExtension.txt" -Force -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Set-ADTShortcut'
         }
         It 'Should validate that at least one property is modified' {
-            { Set-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'FunctionCalledWithInsufficientParameters,Set-ADTShortcut'
+            { Set-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -ErrorAction Stop } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'FunctionCalledWithInsufficientParameters,Set-ADTShortcut'
+        }
+        It 'Should not count -<Parameter> as a change' -ForEach @(
+            @{ Parameter = 'Verbose' }
+            @{ Parameter = 'WhatIf' }
+        ) {
+            $splat = @{ $Parameter = $true }
+            { Set-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath @splat -ErrorAction Stop } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'FunctionCalledWithInsufficientParameters,Set-ADTShortcut'
         }
         It 'Should validate that -Hotkey is a valid hotkey' {
             Set-ADTShortcut @shellLinkProperties -Force -ErrorAction Stop

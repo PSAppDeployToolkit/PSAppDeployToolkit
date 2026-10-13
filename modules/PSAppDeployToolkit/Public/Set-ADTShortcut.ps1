@@ -163,7 +163,8 @@ function Set-ADTShortcut
     begin
     {
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        if ((($PSCmdlet.ParameterSetName -eq 'LiteralPath') -and ($PSBoundParameters.Count -eq 1)) -or $PSBoundParameters.Count -eq 0)
+        $boundCount = @($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_)) { return $_ } } }).Count
+        if ((($PSCmdlet.ParameterSetName -eq 'LiteralPath') -and ($boundCount -eq 1)) -or $boundCount -eq 0)
         {
             $naerParams = @{
                 Exception = [System.InvalidOperationException]::new("At least one change must be specified.")
