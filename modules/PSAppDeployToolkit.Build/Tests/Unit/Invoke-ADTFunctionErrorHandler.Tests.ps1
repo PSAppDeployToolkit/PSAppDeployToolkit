@@ -177,6 +177,13 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -ceq 'The probe failed. the deliberate failure' } -Times 1 -Exactly
         }
 
+        It 'Resolves a default property once when it is also named as an additional one' {
+            # Resolve-ADTErrorRecord refuses a property named twice, whatever its casing, and that refusal would replace the failure.
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+            $null = Test-Probe -HandlerSplat @{ AdditionalResolveErrorProperties = 'targetObject', 'CategoryInfo' } -ErrorAction Continue 2>$null
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and (@($Message -split '\r?\n' -match '^TargetObject\s*:').Count -eq 1) -and (@($Message -split '\r?\n' -match '^CategoryInfo\s*:').Count -eq 1) } -Times 1 -Exactly
+        }
+
         It 'Rejects two error resolution modes at once' {
             { Test-Probe -HandlerSplat @{ DisableErrorResolving = $true; ResolveErrorProperties = 'Message' } } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }

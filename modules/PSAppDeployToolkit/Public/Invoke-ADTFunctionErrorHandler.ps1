@@ -147,7 +147,9 @@ function Invoke-ADTFunctionErrorHandler
     {
         $raerProps = @{ ErrorRecord = $ErrorRecord }; if ($PSCmdlet.ParameterSetName.Equals('AdditionalResolveErrorProperties'))
         {
-            $raerProps.Add('Property', $((Get-ADTCommand -Name Resolve-ADTErrorRecord).ScriptBlock.Ast.Body.ParamBlock.Parameters.Where({ $_.Name.VariablePath.UserPath.Equals('Property') }).DefaultValue.Pipeline.PipelineElements.Expression.Elements.Value; $AdditionalResolveErrorProperties))
+            # Drop any that are defaults already, which Resolve-ADTErrorRecord would refuse as duplicates.
+            $defaultProperties = (Get-ADTCommand -Name Resolve-ADTErrorRecord).ScriptBlock.Ast.Body.ParamBlock.Parameters.Where({ $_.Name.VariablePath.UserPath.Equals('Property') }).DefaultValue.Pipeline.PipelineElements.Expression.Elements.Value
+            $raerProps.Add('Property', $($defaultProperties; $AdditionalResolveErrorProperties | & { process { if ($defaultProperties -notcontains $_) { return $_ } } }))
         }
         elseif ($PSCmdlet.ParameterSetName.Equals('ResolveErrorProperties'))
         {
