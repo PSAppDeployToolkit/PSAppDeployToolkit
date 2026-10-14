@@ -60,7 +60,7 @@ function Get-ADTPresentationSettingsEnabledUsers
     process
     {
         Write-ADTLogEntry -Message "Checking whether any logged on users are in presentation mode..."
-        try
+        $output = try
         {
             try
             {
@@ -74,9 +74,12 @@ function Get-ADTPresentationSettingsEnabledUsers
                 if ($iaauraParams.UserProfiles -and ($usersInPresentationMode = Invoke-ADTAllUsersRegistryAction @iaauraParams -SkipUnloadedProfiles -InformationAction SilentlyContinue))
                 {
                     Write-ADTLogEntry -Message "The following users are currently in presentation mode: ['$([System.String]::Join("', '", $usersInPresentationMode.NTAccount))']."
-                    return $usersInPresentationMode
+                    $usersInPresentationMode
                 }
-                Write-ADTLogEntry -Message "There are no logged on users in presentation mode."
+                else
+                {
+                    Write-ADTLogEntry -Message "There are no logged on users in presentation mode."
+                }
             }
             catch
             {
@@ -87,6 +90,9 @@ function Get-ADTPresentationSettingsEnabledUsers
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
