@@ -103,4 +103,24 @@ Describe 'Get-ADTWindowTitle' {
             Get-ADTWindowTitle -ParentProcessId 4 -ErrorAction Stop | Should -BeNullOrEmpty
         }
     }
+
+    Context 'Handing back what it finds' {
+        BeforeAll {
+            # The user and the client are stood in for, so that no window has to be put on screen to be found.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [pscustomobject]@{ WindowTitle = 'Pester' } } -ParameterFilter { $PesterBoundParameters.ContainsKey('GetProcessWindowInfo') }
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Get-ADTWindowTitle -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTWindowTitle') } -Times 0 -Exactly
+        }
+    }
 }

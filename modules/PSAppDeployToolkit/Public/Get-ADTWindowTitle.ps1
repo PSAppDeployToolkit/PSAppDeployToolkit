@@ -136,11 +136,11 @@ function Get-ADTWindowTitle
         }
 
         # Send this to our C# backend to get it done.
-        try
+        $output = try
         {
             try
             {
-                return Invoke-ADTClientServerOperation -GetProcessWindowInfo -User $runAsActiveUser -Options ([PSADT.WindowManagement.WindowInfoOptions]::new($PSBoundParameters.WindowTitle, $WindowHandle, $ParentProcess, $ParentProcessId, $ParentProcessMainWindowHandle))
+                Invoke-ADTClientServerOperation -GetProcessWindowInfo -User $runAsActiveUser -Options ([PSADT.WindowManagement.WindowInfoOptions]::new($PSBoundParameters.WindowTitle, $WindowHandle, $ParentProcess, $ParentProcessId, $ParentProcessMainWindowHandle))
             }
             catch
             {
@@ -151,6 +151,9 @@ function Get-ADTWindowTitle
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to get requested window title(s)."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
