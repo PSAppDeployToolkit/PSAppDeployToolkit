@@ -65,12 +65,12 @@ function Get-ADTUserNotificationState
 
         # Send the request off to the client/server process.
         Write-ADTLogEntry -Message "Querying the active user's notification state..."
-        try
+        $output = try
         {
             try
             {
                 Write-ADTLogEntry -Message "The user's notification state is [$(($UserNotificationState = Invoke-ADTClientServerOperation -GetUserNotificationState -User $runAsActiveUser))]."
-                return $UserNotificationState
+                $UserNotificationState
             }
             catch
             {
@@ -81,6 +81,9 @@ function Get-ADTUserNotificationState
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
