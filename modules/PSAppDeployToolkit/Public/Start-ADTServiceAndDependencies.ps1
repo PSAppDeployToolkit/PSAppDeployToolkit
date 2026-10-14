@@ -135,11 +135,11 @@ function Start-ADTServiceAndDependencies
 
     process
     {
-        try
+        $services = try
         {
             try
             {
-                $services = if ($PSCmdlet.ParameterSetName -ne 'InputObject')
+                if ($PSCmdlet.ParameterSetName -ne 'InputObject')
                 {
                     $gsParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters.($PSCmdlet.ParameterSetName) }
                     Get-Service @gsParams
@@ -148,76 +148,6 @@ function Start-ADTServiceAndDependencies
                 {
                     $InputObject.Refresh()
                     $InputObject
-                }
-
-                foreach ($service in $services)
-                {
-                    try
-                    {
-                        try
-                        {
-                            if (($desiredStatus = $Script:ServiceStatusTable[$service.Status]))
-                            {
-                                Write-ADTLogEntry -Message "Waiting for up to [$($PendingStatusWait.TotalSeconds)] seconds to allow service pending status [$($service.Status)] to reach desired status [$desiredStatus]."
-                                $service.WaitForStatus($desiredStatus, $PendingStatusWait)
-                                $service.Refresh()
-                            }
-
-                            $dependentServices = if (!$SkipDependentServices)
-                            {
-                                $service.DependentServices | & { process { if (!$_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running)) { return $_ } } }
-                            }
-
-                            if ($service.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running))
-                            {
-                                Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already running."
-                                if ($PassThru)
-                                {
-                                    $PSCmdlet.WriteObject($service)
-                                }
-                                if (!$dependentServices)
-                                {
-                                    continue
-                                }
-                            }
-                            else
-                            {
-                                Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] has a status of [$($service.Status)]."
-                            }
-
-                            if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Start service$(if (!$SkipDependentServices) { ' and dependencies' })"))
-                            {
-                                continue
-                            }
-
-                            if (!$service.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running))
-                            {
-                                Write-ADTLogEntry -Message "Starting parent service [$($service.ServiceName)] with display name [$($service.DisplayName)]."
-                                Start-Service -InputObject $service -PassThru:$PassThru -WarningAction Ignore
-                            }
-
-                            foreach ($dependent in $dependentServices)
-                            {
-                                Write-ADTLogEntry -Message "Starting dependent service [$($dependent.ServiceName)] with display name [$($dependent.DisplayName)] and a status of [$($dependent.Status)]."
-                                try
-                                {
-                                    Start-Service -InputObject $dependent -WarningAction Ignore
-                                }
-                                catch
-                                {
-                                    Write-ADTLogEntry -Message "Failed to start dependent service [$($dependent.ServiceName)] with display name [$($dependent.DisplayName)] and a status of [$($dependent.Status)]. Continue..." -Severity Warning
-                                }
-                            }
-                        }
-                        catch
-                        {
-                            Write-Error -ErrorRecord $_
-                        }
-                    }
-                    catch
-                    {
-                        Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to start the service [$($service.ServiceName)] with display name [$($service.DisplayName)]." -ErrorAction SilentlyContinue
-                    }
                 }
             }
             catch
@@ -228,6 +158,83 @@ function Start-ADTServiceAndDependencies
         catch
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+        }
+
+        foreach ($service in $services)
+        {
+            $output = try
+            {
+                try
+                {
+                    if (($desiredStatus = $Script:ServiceStatusTable[$service.Status]))
+                    {
+                        Write-ADTLogEntry -Message "Waiting for up to [$($PendingStatusWait.TotalSeconds)] seconds to allow service pending status [$($service.Status)] to reach desired status [$desiredStatus]."
+                        $service.WaitForStatus($desiredStatus, $PendingStatusWait)
+                        $service.Refresh()
+                    }
+
+                    $dependentServices = if (!$SkipDependentServices)
+                    {
+                        $service.DependentServices | & { process { if (!$_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running)) { return $_ } } }
+                    }
+
+                    if ($service.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running))
+                    {
+                        Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already running."
+                        if ($PassThru)
+                        {
+                            # Captured like the rest, and handed on outside the catches by the continue below or once the work is done.
+                            $service
+                        }
+                        if (!$dependentServices)
+                        {
+                            continue
+                        }
+                    }
+                    else
+                    {
+                        Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] has a status of [$($service.Status)]."
+                    }
+
+                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Start service$(if (!$SkipDependentServices) { ' and dependencies' })"))
+                    {
+                        continue
+                    }
+
+                    if (!$service.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running))
+                    {
+                        Write-ADTLogEntry -Message "Starting parent service [$($service.ServiceName)] with display name [$($service.DisplayName)]."
+                        Start-Service -InputObject $service -PassThru:$PassThru -WarningAction Ignore
+                    }
+
+                    foreach ($dependent in $dependentServices)
+                    {
+                        Write-ADTLogEntry -Message "Starting dependent service [$($dependent.ServiceName)] with display name [$($dependent.DisplayName)] and a status of [$($dependent.Status)]."
+                        try
+                        {
+                            Start-Service -InputObject $dependent -WarningAction Ignore
+                        }
+                        catch
+                        {
+                            Write-ADTLogEntry -Message "Failed to start dependent service [$($dependent.ServiceName)] with display name [$($dependent.DisplayName)] and a status of [$($dependent.Status)]. Continue..." -Severity Warning
+                        }
+                    }
+                }
+                catch
+                {
+                    Write-Error -ErrorRecord $_
+                }
+            }
+            catch
+            {
+                Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to start the service [$($service.ServiceName)] with display name [$($service.DisplayName)]." -ErrorAction SilentlyContinue
+            }
+
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
+            }
         }
     }
 

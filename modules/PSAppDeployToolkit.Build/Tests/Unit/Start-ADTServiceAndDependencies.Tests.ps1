@@ -25,6 +25,9 @@
             break
         }
     }
+
+    # Two services both running and refusing to be stopped, so that both are still running by the time the tests using them run.
+    $script:RunningNames = @(Get-Service | & { process { if ($_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running) -and !$_.CanStop) { return $_.ServiceName } } } | Select-Object -First 2)
 }
 
 BeforeAll {
@@ -76,6 +79,26 @@ Describe 'Start-ADTServiceAndDependencies' {
             $return | Should -HaveCount 1
             $return | Should -BeOfType ([System.ServiceProcess.ServiceController])
             $return.ServiceName | Should -BeExactly $script:Subject.ServiceName
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+        }
+        It 'Lets the failure of a downstream command through as itself, for a service it started' {
+            # Written out once its dependents are started too, and not caught as this service's own failure, or wrapped.
+            $failure = { Start-ADTServiceAndDependencies -InputObject $script:Subject -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times ($script:DependentCount + 1) -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+        }
+    }
+    Context 'Services already running' -Skip:($script:RunningNames.Count -lt 2) -ForEach @(@{ RunningNames = $script:RunningNames }) {
+        It 'Lets the failure of a downstream command through as itself, without going on to the next service' {
+            # A service already running is handed back before a continue, which must not leave it inside the catches either.
+            $script:Ran = 0
+            $failure = { Get-Service -Name $RunningNames | Start-ADTServiceAndDependencies -SkipDependentServices -PassThru -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            $script:Ran | Should -Be 1
+            Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
