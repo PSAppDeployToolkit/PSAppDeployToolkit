@@ -104,7 +104,7 @@ function Get-ADTExecutableInfo
         Write-ADTLogEntry -Message "Retrieving executable info for ['$([System.String]::Join("', '", $files.FullName))']."
         foreach ($file in $files)
         {
-            try
+            $output = try
             {
                 try
                 {
@@ -118,6 +118,12 @@ function Get-ADTExecutableInfo
             catch
             {
                 Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+            }
+
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
             }
         }
     }
