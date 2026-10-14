@@ -128,6 +128,38 @@ Describe 'Set-ADTActiveSetup' {
         }
     }
 
+    Context 'Running the stub for the current user' {
+        BeforeEach {
+            # The stub is never run: starting it is stood in for, and answers as a stub that succeeded would, handing
+            # back its result only where -PassThru asks for one, as Start-ADTProcess does.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { if ($PesterBoundParameters['PassThru']) { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) } }
+        }
+
+        It 'Hands back the stub''s result with -PassThru, just the once' {
+            $result = @(Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -PassThru -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
+            $result[0].ExitCode | Should -Be 0
+        }
+
+        It 'Hands back nothing without -PassThru' {
+            @(Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -ErrorAction Stop).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Set-ADTActiveSetup') } -Times 0 -Exactly
+        }
+    }
+
     Context 'Input Validation' {
         It 'Requires a key to register under' {
             Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter StubExePath, NoExecute | Should -BeFalse

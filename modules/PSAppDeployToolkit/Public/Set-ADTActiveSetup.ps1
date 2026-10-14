@@ -504,7 +504,7 @@ function Set-ADTActiveSetup
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -731,14 +731,10 @@ function Set-ADTActiveSetup
                     Set-ADTActiveSetupRegistryEntry @sasreParams -RegPath $HKCURegKey
                 }
 
-                # Return the process result if its available and requested.
+                # Return the process result, which there is only where -PassThru asked for one.
                 if ($processResult)
                 {
-                    if ($PassThru)
-                    {
-                        return $processResult
-                    }
-                    $processResult.Dispose()
+                    $processResult
                 }
             }
             catch
@@ -750,6 +746,9 @@ function Set-ADTActiveSetup
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to set Active Setup registry entry."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
