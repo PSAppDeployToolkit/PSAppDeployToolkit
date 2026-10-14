@@ -86,7 +86,7 @@ function Test-ADTRegistryValue
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -104,10 +104,13 @@ function Test-ADTRegistryValue
                 if ((Get-Item -LiteralPath $Key -ErrorAction Ignore | Select-Object -ExpandProperty Property -ErrorAction Ignore) -contains $Name)
                 {
                     Write-ADTLogEntry -Message "Registry key value [$Key] [$Name] does exist."
-                    return $true
+                    $true
                 }
-                Write-ADTLogEntry -Message "Registry key value [$Key] [$Name] does not exist."
-                return $false
+                else
+                {
+                    Write-ADTLogEntry -Message "Registry key value [$Key] [$Name] does not exist."
+                    $false
+                }
             }
             catch
             {
@@ -118,6 +121,9 @@ function Test-ADTRegistryValue
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

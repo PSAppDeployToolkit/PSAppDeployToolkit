@@ -19,6 +19,28 @@ Describe 'Test-ADTRegistryValue' {
         It 'Should return $false' {
             Test-ADTRegistryValue -Key $TestRegistry -Name 'DoesNotExist' -ErrorAction Stop | Should -BeFalse
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Test-ADTRegistryValue -Key $TestRegistry -Name 'Test' -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTRegistryValue') } -Times 0 -Exactly
+        }
+
+        It 'Answers <Expected> just the once when the value <Case>' -ForEach @(
+            @{ Case = 'exists'; ValueName = 'Test'; Expected = $true }
+            @{ Case = 'does not exist'; ValueName = 'DoesNotExist'; Expected = $false }
+        ) {
+            $result = @(Test-ADTRegistryValue -Key $TestRegistry -Name $ValueName -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -Be $Expected
+        }
     }
 
     Context 'Values it has to find or not find' {
