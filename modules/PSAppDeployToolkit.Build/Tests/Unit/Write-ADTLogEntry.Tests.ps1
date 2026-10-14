@@ -163,6 +163,38 @@ Describe 'Write-ADTLogEntry' {
             }
         }
 
+        It 'Hands back nothing a log entry callback writes' {
+            # Whatever logs would otherwise hand the callback's output back as its own.
+            $script:Seen = [System.Collections.Generic.List[System.String]]::new()
+            function Test-ChattyLogCallback
+            {
+                param
+                (
+                    [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
+                    [PSAppDeployToolkit.Logging.LogEntry]$LogEntry
+                )
+
+                process
+                {
+                    $script:Seen.Add($LogEntry.Message)
+                    "Seen [$($LogEntry.Message)]."
+                }
+            }
+            Add-ADTModuleCallback -Hookpoint OnLogEntry -Callback (Get-Command Test-ChattyLogCallback) -ErrorAction Stop
+            try
+            {
+                @(Write-ADTLogEntry -Message 'callback chatter' -ErrorAction Stop).Count | Should -Be 0
+                $entries = @(Write-ADTLogEntry -Message 'callback chatter' -PassThru -ErrorAction Stop)
+                $entries.Count | Should -Be 1
+                $entries[0] | Should -BeOfType ([PSAppDeployToolkit.Logging.LogEntry])
+                $script:Seen.Count | Should -Be 2
+            }
+            finally
+            {
+                Clear-ADTModuleCallback -Hookpoint OnLogEntry -ErrorAction Stop
+            }
+        }
+
         It 'Keeps a debug message out of the log unless debugging is on' {
             Write-ADTLogEntry -Message 'hidden debug line' -DebugMessage -ErrorAction Stop
             Get-LogText -Path $script:SessionLog | Should -Not -BeLike '*hidden debug line*'

@@ -204,7 +204,7 @@ function Write-ADTLogEntry
         {
             foreach ($callback in (Get-ADTModuleCallback -Hookpoint OnLogEntry | & { process { return $_ } }))
             {
-                $logEntries | & $callback
+                $null = $logEntries | & $callback
             }
             if ($PassThru)
             {
