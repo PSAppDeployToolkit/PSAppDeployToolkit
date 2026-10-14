@@ -244,6 +244,36 @@ Describe 'Open-ADTSession' {
                 Clear-ADTModuleCallback -Hookpoint OnStart -ErrorAction Stop
             }
         }
+
+        It 'Hands back only the session when the <Hookpoint> callbacks write something' -ForEach @(
+            @{ Hookpoint = 'OnStart' }
+            @{ Hookpoint = 'PreOpen' }
+            @{ Hookpoint = 'PostOpen' }
+        ) {
+            # A deployment takes what this hands back as its session, so a callback's output must not come with it.
+            $script:CallbackRan = $false
+            function Test-ChattyOpenCallback
+            {
+                $script:CallbackRan = $true
+                'stray output'
+            }
+            Add-ADTModuleCallback -Hookpoint $Hookpoint -Callback (Get-Command Test-ChattyOpenCallback) -ErrorAction Stop
+            try
+            {
+                $result = @(Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ChattyCallback' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop)
+                $result.Count | Should -Be 1
+                $result[0] | Should -BeOfType ([PSAppDeployToolkit.Foundation.DeploymentSession])
+                $script:CallbackRan | Should -BeTrue
+            }
+            finally
+            {
+                Clear-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop
+                while (Test-ADTSessionActive)
+                {
+                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+                }
+            }
+        }
     }
     Context 'Input Validation' {
         It 'Rejects a script directory that does not exist' {

@@ -538,14 +538,14 @@ function Open-ADTSession
                 }
                 foreach ($callback in (Get-ADTModuleCallback -Hookpoint OnStart | & { process { return $_ } }))
                 {
-                    & $callback
+                    $null = & $callback
                 }
             }
 
             # Invoke pre-open callbacks.
             foreach ($callback in (Get-ADTModuleCallback -Hookpoint PreOpen | & { process { return $_ } }))
             {
-                & $callback
+                $null = & $callback
             }
         }
         catch
@@ -617,7 +617,7 @@ function Open-ADTSession
                 # Invoke post-open callbacks.
                 foreach ($callback in (Get-ADTModuleCallback -Hookpoint PostOpen | & { process { return $_ } }))
                 {
-                    & $callback
+                    $null = & $callback
                 }
 
                 # Export the environment table to variables within the caller's scope.
