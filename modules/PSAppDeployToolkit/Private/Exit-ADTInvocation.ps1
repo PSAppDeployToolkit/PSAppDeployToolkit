@@ -25,7 +25,7 @@ function Private:Exit-ADTInvocation
     {
         try
         {
-            & $callback
+            $null = & $callback
         }
         catch
         {
