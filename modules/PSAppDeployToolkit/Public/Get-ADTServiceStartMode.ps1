@@ -109,7 +109,7 @@ function Get-ADTServiceStartMode
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -134,7 +134,7 @@ function Get-ADTServiceStartMode
 
                 # Return startup type to the caller.
                 Write-ADTLogEntry -Message "Service [$($service.ServiceName)] startup mode is set to [$serviceStartMode]."
-                return $serviceStartMode.ToString()
+                $serviceStartMode.ToString()
             }
             catch
             {
@@ -145,6 +145,9 @@ function Get-ADTServiceStartMode
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
