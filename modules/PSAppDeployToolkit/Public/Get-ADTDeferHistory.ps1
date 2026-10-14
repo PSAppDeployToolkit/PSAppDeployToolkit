@@ -51,12 +51,15 @@ function Get-ADTDeferHistory
     (
     )
 
-    try
+    $output = try
     {
-        return (Get-ADTSession).GetDeferHistory()
+        (Get-ADTSession).GetDeferHistory()
     }
     catch
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+    return $output
 }
