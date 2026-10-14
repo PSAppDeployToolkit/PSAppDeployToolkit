@@ -319,6 +319,28 @@ Describe 'Start-ADTMsiProcess' {
         }
     }
 
+    Context 'Handing back its result' {
+        # Start-ADTProcess is stood in for, so that nothing reaches Windows Installer, and the desktop is left
+        # unrefreshed. The package is one nothing has installed, so that every run goes as far as running it.
+        BeforeAll {
+            $script:Stranger = Copy-TestPackage -Destination "$TestDrive\HandBack.msi" -NewProductCode
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
+        }
+
+        It 'Returns nothing unless asked' {
+            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            @(Start-ADTMsiProcess -Action Install -FilePath $script:Stranger -NoDesktopRefresh -ErrorAction Stop).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
+        }
+
+        It 'Lets the failure of a downstream command through as itself' {
+            # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
+            $failure = { Start-ADTMsiProcess -Action Install -FilePath $script:Stranger -NoDesktopRefresh -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+        }
+    }
+
     Context 'Handing the package to Windows Installer' -Skip:(!$script:IsElevated) {
         # The only tests here that change the machine, and the only ones that reach msiexec at all. The
         # package installs one empty registry key and its own registration, and every test removes it again

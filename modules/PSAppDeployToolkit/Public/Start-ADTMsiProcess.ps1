@@ -904,7 +904,7 @@ function Start-ADTMsiProcess
         # If we've got no parameters, we error'd out above.
         if ($null -ne $ExecuteProcessSplat)
         {
-            try
+            $output = try
             {
                 # Commence the MSI operation, then refresh Explorer as Windows does not consistently update environment variables created by MSIs.
                 if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath]" } else { "MSI ProductCode [$ProductCode]" }), $Action))
@@ -920,13 +920,16 @@ function Start-ADTMsiProcess
                 # Return the results if passing through.
                 if ($result -and $PassThru)
                 {
-                    return $result
+                    $result
                 }
             }
             catch
             {
                 $PSCmdlet.ThrowTerminatingError($_)
             }
+
+            # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+            return $output
         }
     }
 
