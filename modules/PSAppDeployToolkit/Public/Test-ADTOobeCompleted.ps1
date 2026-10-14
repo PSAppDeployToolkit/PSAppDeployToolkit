@@ -58,11 +58,11 @@ function Test-ADTOobeCompleted
     process
     {
         # Return whether the OOBE is completed via an API call.
-        try
+        $output = try
         {
             try
             {
-                return ([PSADT.DeviceManagement.DeviceUtilities]::IsOOBEComplete())
+                [PSADT.DeviceManagement.DeviceUtilities]::IsOOBEComplete()
             }
             catch
             {
@@ -75,6 +75,9 @@ function Test-ADTOobeCompleted
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Error determining whether the OOBE has been completed or not."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
