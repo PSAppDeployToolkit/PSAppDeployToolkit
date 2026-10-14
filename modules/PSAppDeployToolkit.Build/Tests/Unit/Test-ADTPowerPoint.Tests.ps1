@@ -11,6 +11,18 @@ Describe 'Test-ADTPowerPoint' {
             Test-ADTPowerPoint -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Test-ADTPowerPoint -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTPowerPoint') } -Times 0 -Exactly
+        }
+
         It 'Reports no presentation when PowerPoint is not running' {
             # The check looks for a POWERPNT process before anything else, so with none running the answer
             # has to be false regardless of window state.

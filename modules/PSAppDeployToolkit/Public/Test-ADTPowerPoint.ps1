@@ -61,7 +61,7 @@ function Test-ADTPowerPoint
     process
     {
         Write-ADTLogEntry -Message 'Checking if PowerPoint is in either fullscreen slideshow mode or presentation mode...'
-        try
+        $output = try
         {
             try
             {
@@ -76,34 +76,34 @@ function Test-ADTPowerPoint
                 if (!([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'POWERPNT') { return $_ } } } | Select-Object -First 1))
                 {
                     Write-ADTLogEntry -Message 'There is no instance of PowerPoint running on this system.'
-                    return $false
+                    $false
                 }
 
                 # Check if "POWERPNT" process has a window with a title that begins with "PowerPoint Slide Show" or "PowerPoint-" for non-English language systems.
                 # There is a possiblity of a false positive if the PowerPoint filename starts with "PowerPoint Slide Show".
-                if (Get-ADTWindowTitle -ParentProcess POWERPNT -WindowTitle '^PowerPoint(-| Slide Show)' -InformationAction SilentlyContinue)
+                elseif (Get-ADTWindowTitle -ParentProcess POWERPNT -WindowTitle '^PowerPoint(-| Slide Show)' -InformationAction SilentlyContinue)
                 {
                     Write-ADTLogEntry -Message "Detected a PowerPoint process with a window title indicating a slide show is active."
-                    return $true
+                    $true
                 }
 
                 # If previous detection method did not detect PowerPoint in fullscreen mode, then check if PowerPoint is in Presentation Mode (check only works on Windows Vista or higher).
                 # Note: The below method does not detect PowerPoint presentation mode if the presentation is on a monitor that does not have current mouse input control.
-                switch (Get-ADTUserNotificationState -InformationAction SilentlyContinue)
+                elseif (($notificationState = Get-ADTUserNotificationState -InformationAction SilentlyContinue) -eq [PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_PRESENTATION_MODE)
                 {
-                    ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_PRESENTATION_MODE)
-                    {
-                        Write-ADTLogEntry -Message "Detected the user's notification state is presentation mode."
-                        return $true
-                    }
-                    ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_BUSY)
-                    {
-                        Write-ADTLogEntry -Message "Detected the user's notification state is busy."
-                        return $true
-                    }
+                    Write-ADTLogEntry -Message "Detected the user's notification state is presentation mode."
+                    $true
                 }
-                Write-ADTLogEntry -Message 'Unable to detect any indication of an ongoing presentation.'
-                return $false
+                elseif ($notificationState -eq [PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_BUSY)
+                {
+                    Write-ADTLogEntry -Message "Detected the user's notification state is busy."
+                    $true
+                }
+                else
+                {
+                    Write-ADTLogEntry -Message 'Unable to detect any indication of an ongoing presentation.'
+                    $false
+                }
             }
             catch
             {
@@ -114,6 +114,9 @@ function Test-ADTPowerPoint
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
