@@ -139,11 +139,11 @@ function Stop-ADTServiceAndDependencies
 
     process
     {
-        try
+        $services = try
         {
             try
             {
-                $services = if ($PSCmdlet.ParameterSetName -ne 'InputObject')
+                if ($PSCmdlet.ParameterSetName -ne 'InputObject')
                 {
                     $gsParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters.($PSCmdlet.ParameterSetName) }
                     Get-Service @gsParams
@@ -152,61 +152,6 @@ function Stop-ADTServiceAndDependencies
                 {
                     $InputObject.Refresh()
                     $InputObject
-                }
-
-                foreach ($service in $services)
-                {
-                    try
-                    {
-                        try
-                        {
-                            if (($desiredStatus = $Script:ServiceStatusTable[$service.Status]))
-                            {
-                                Write-ADTLogEntry -Message "Waiting for up to [$($PendingStatusWait.TotalSeconds)] seconds to allow service pending status [$($service.Status)] to reach desired status [$desiredStatus]."
-                                $service.WaitForStatus($desiredStatus, $PendingStatusWait)
-                                $service.Refresh()
-                            }
-
-                            if ($service.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Stopped))
-                            {
-                                Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already stopped."
-                                if ($PassThru)
-                                {
-                                    $PSCmdlet.WriteObject($service)
-                                }
-                                continue
-                            }
-
-                            Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] has a status of [$($service.Status)]."
-
-                            if (($dependentServiceNames = $service.DependentServices | & { process { if ($_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running)) { return $_.ServiceName } } }) -and $SkipDependentServices)
-                            {
-                                Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] cannot be stopped because the following dependent service(s) are running: [$($dependentServiceNames -join ', ')]" -Severity Warning
-                                continue
-                            }
-
-                            if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Stop service$(if (!$SkipDependentServices) { ' and dependencies' })"))
-                            {
-                                continue
-                            }
-
-                            Write-ADTLogEntry -Message "Stopping parent service [$($service.ServiceName)] with display name [$($service.DisplayName)]."
-                            if ($dependentServiceNames)
-                            {
-                                Write-ADTLogEntry -Message "The following dependent service(s) [$($dependentServiceNames -join ', ')] will be stopped by this operation."
-                            }
-
-                            Stop-Service -InputObject $service -Force -PassThru:$PassThru -WarningAction Ignore
-                        }
-                        catch
-                        {
-                            Write-Error -ErrorRecord $_
-                        }
-                    }
-                    catch
-                    {
-                        Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to stop the service [$($service.ServiceName)] with display name [$($service.DisplayName)]." -ErrorAction SilentlyContinue
-                    }
                 }
             }
             catch
@@ -217,6 +162,68 @@ function Stop-ADTServiceAndDependencies
         catch
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+        }
+
+        foreach ($service in $services)
+        {
+            $output = try
+            {
+                try
+                {
+                    if (($desiredStatus = $Script:ServiceStatusTable[$service.Status]))
+                    {
+                        Write-ADTLogEntry -Message "Waiting for up to [$($PendingStatusWait.TotalSeconds)] seconds to allow service pending status [$($service.Status)] to reach desired status [$desiredStatus]."
+                        $service.WaitForStatus($desiredStatus, $PendingStatusWait)
+                        $service.Refresh()
+                    }
+
+                    if ($service.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Stopped))
+                    {
+                        Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already stopped."
+                        if ($PassThru)
+                        {
+                            # Captured like the rest, and handed on outside the catches once the continue below abandons the capture.
+                            $service
+                        }
+                        continue
+                    }
+
+                    Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] has a status of [$($service.Status)]."
+
+                    if (($dependentServiceNames = $service.DependentServices | & { process { if ($_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running)) { return $_.ServiceName } } }) -and $SkipDependentServices)
+                    {
+                        Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] cannot be stopped because the following dependent service(s) are running: [$($dependentServiceNames -join ', ')]" -Severity Warning
+                        continue
+                    }
+
+                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Stop service$(if (!$SkipDependentServices) { ' and dependencies' })"))
+                    {
+                        continue
+                    }
+
+                    Write-ADTLogEntry -Message "Stopping parent service [$($service.ServiceName)] with display name [$($service.DisplayName)]."
+                    if ($dependentServiceNames)
+                    {
+                        Write-ADTLogEntry -Message "The following dependent service(s) [$($dependentServiceNames -join ', ')] will be stopped by this operation."
+                    }
+
+                    Stop-Service -InputObject $service -Force -PassThru:$PassThru -WarningAction Ignore
+                }
+                catch
+                {
+                    Write-Error -ErrorRecord $_
+                }
+            }
+            catch
+            {
+                Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to stop the service [$($service.ServiceName)] with display name [$($service.DisplayName)]." -ErrorAction SilentlyContinue
+            }
+
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
+            }
         }
     }
 
