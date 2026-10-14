@@ -143,7 +143,7 @@ function Get-ADTBoundParametersAndDefaultValues
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -260,7 +260,7 @@ function Get-ADTBoundParametersAndDefaultValues
                 }
 
                 # Return dictionary to the caller, even if it's empty.
-                return $obj
+                $obj
             }
             catch
             {
@@ -273,6 +273,9 @@ function Get-ADTBoundParametersAndDefaultValues
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

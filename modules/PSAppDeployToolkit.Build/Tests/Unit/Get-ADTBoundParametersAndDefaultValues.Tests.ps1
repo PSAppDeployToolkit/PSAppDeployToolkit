@@ -114,5 +114,30 @@ Describe 'Get-ADTBoundParametersAndDefaultValues' {
             }
             { Get-NoParameters -ErrorAction Stop } | Should -Throw -ErrorId 'InvocationParametersNotFound,Get-ADTBoundParametersAndDefaultValues'
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            function Get-DownstreamProbe
+            {
+                [CmdletBinding()]
+                param
+                (
+                    [Parameter(Mandatory = $true)]
+                    [System.String]$Preference,
+
+                    [Parameter(Mandatory = $true)]
+                    [System.String]$Message
+                )
+
+                Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -ErrorAction $Preference | ForEach-Object { throw $Message }
+            }
+            $failure = { Get-DownstreamProbe -Preference $Preference -Message 'A downstream failure.' } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+        }
     }
 }
