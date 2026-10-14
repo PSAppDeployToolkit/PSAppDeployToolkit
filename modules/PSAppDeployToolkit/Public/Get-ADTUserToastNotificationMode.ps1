@@ -65,16 +65,19 @@ function Get-ADTUserToastNotificationMode
 
         # Send the request off to the client/server process.
         Write-ADTLogEntry -Message "Querying the active user's toast notification mode..."
-        try
+        $output = try
         {
             try
             {
                 if (($userToastNotificationMode = Invoke-ADTClientServerOperation -GetUserToastNotificationMode -User $runAsActiveUser) -ge 0)
                 {
                     Write-ADTLogEntry -Message "The user's toast notification mode is [$([Windows.UI.Notifications.ToastNotificationMode]$userToastNotificationMode)]."
-                    return [Windows.UI.Notifications.ToastNotificationMode]$userToastNotificationMode
+                    [Windows.UI.Notifications.ToastNotificationMode]$userToastNotificationMode
                 }
-                Write-ADTLogEntry -Message "Unable to query the user's toast notification mode."
+                else
+                {
+                    Write-ADTLogEntry -Message "Unable to query the user's toast notification mode."
+                }
             }
             catch
             {
@@ -85,6 +88,9 @@ function Get-ADTUserToastNotificationMode
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
