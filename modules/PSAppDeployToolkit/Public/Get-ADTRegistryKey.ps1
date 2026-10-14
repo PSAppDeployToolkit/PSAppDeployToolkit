@@ -145,7 +145,7 @@ function Get-ADTRegistryKey
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -231,6 +231,9 @@ function Get-ADTRegistryKey
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to read registry key [$($pathParam.($PSCmdlet.ParameterSetName))]$(if ($Name) {" value [$Name]"})."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
