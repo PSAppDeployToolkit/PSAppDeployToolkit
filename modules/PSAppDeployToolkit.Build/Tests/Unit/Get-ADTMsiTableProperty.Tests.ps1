@@ -49,6 +49,18 @@ Describe 'Get-ADTMsiTableProperty' {
             (Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -Table 'Property' -ErrorAction Stop).ProductCode | Should -BeExactly $script:Properties.ProductCode
         }
 
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTMsiTableProperty') } -Times 0 -Exactly
+        }
+
         It 'Rejects a file that is not an MSI' {
             $plain = "$TestDrive\notanmsi.msi"
             Set-Content -LiteralPath $plain -Value 'not a windows installer database'

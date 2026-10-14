@@ -169,7 +169,7 @@ function Get-ADTMsiTableProperty
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -177,10 +177,13 @@ function Get-ADTMsiTableProperty
                 if ($GetSummaryInformation)
                 {
                     Write-ADTLogEntry -Message "Reading the Summary Information from the Windows Installer database file [$LiteralPath]."
-                    return [PSADT.WindowsInstaller.MsiSummaryInfo]::Get($LiteralPath, $TransformPath)
+                    [PSADT.WindowsInstaller.MsiSummaryInfo]::Get($LiteralPath, $TransformPath)
                 }
-                Write-ADTLogEntry -Message "Reading data from Windows Installer database file [$LiteralPath] in table [$Table]."
-                return [PSADT.WindowsInstaller.MsiUtilities]::GetMsiTableDictionary($LiteralPath, $Table, $TablePropertyNameColumnNum, $TablePropertyValueColumnNum, $TransformPath, $NoClobber)
+                else
+                {
+                    Write-ADTLogEntry -Message "Reading data from Windows Installer database file [$LiteralPath] in table [$Table]."
+                    [PSADT.WindowsInstaller.MsiUtilities]::GetMsiTableDictionary($LiteralPath, $Table, $TablePropertyNameColumnNum, $TablePropertyValueColumnNum, $TransformPath, $NoClobber)
+                }
             }
             catch
             {
@@ -191,6 +194,9 @@ function Get-ADTMsiTableProperty
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to get the MSI table [$Table]."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
