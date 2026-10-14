@@ -22,6 +22,26 @@ Describe 'Get-ADTObjectProperty' {
             Get-ADTObjectProperty -InputObject 'abcdef' -PropertyName 'Chars' -ArgumentList 2 -ErrorAction Stop | Should -Be ([System.Char]'c')
         }
 
+        It 'Unrolls what the property holds just the once' {
+            # A property holding one array inside another, which comes back as that inner array rather than its elements.
+            $entry = [System.Collections.DictionaryEntry]::new('Key', [System.Object[]]@(, [System.Object[]](1, 2)))
+            $returned = @(Get-ADTObjectProperty -InputObject $entry -PropertyName 'Value' -ErrorAction Stop)
+            $returned.Count | Should -Be 1
+            $returned[0].Count | Should -Be 2
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Get-ADTObjectProperty -InputObject 'abcdef' -PropertyName 'Length' -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTObjectProperty') } -Times 0 -Exactly
+        }
+
         It 'Accepts its parameters positionally' {
             Get-ADTObjectProperty 'abcdef' 'Length' -ErrorAction Stop | Should -Be 6
         }

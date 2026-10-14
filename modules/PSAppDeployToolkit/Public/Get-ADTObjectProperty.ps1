@@ -78,11 +78,12 @@ function Get-ADTObjectProperty
 
     process
     {
-        try
+        # The comma keeps what the property holds whole, so that writing it out below unrolls it just the once.
+        $output = try
         {
             try
             {
-                return $InputObject.GetType().InvokeMember($PropertyName, [Reflection.BindingFlags]::GetProperty, $null, $InputObject, $ArgumentList, $null, $null, $null)
+                , $InputObject.GetType().InvokeMember($PropertyName, [Reflection.BindingFlags]::GetProperty, $null, $InputObject, $ArgumentList, $null, $null, $null)
             }
             catch
             {
@@ -93,6 +94,9 @@ function Get-ADTObjectProperty
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
