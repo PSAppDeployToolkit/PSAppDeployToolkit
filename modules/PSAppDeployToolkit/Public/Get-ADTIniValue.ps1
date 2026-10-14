@@ -87,7 +87,7 @@ function Get-ADTIniValue
     process
     {
         Write-ADTLogEntry -Message "Reading INI value: [FilePath = $FilePath] [Section = $Section] [Key = $Key]."
-        try
+        $output = try
         {
             try
             {
@@ -97,7 +97,7 @@ function Get-ADTIniValue
                     return
                 }
                 Write-ADTLogEntry -Message "INI value: [Value = '$iniValue']."
-                return $iniValue
+                $iniValue
             }
             catch
             {
@@ -108,6 +108,9 @@ function Get-ADTIniValue
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to read INI value."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
