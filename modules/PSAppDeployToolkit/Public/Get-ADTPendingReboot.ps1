@@ -83,7 +83,7 @@ function Get-ADTPendingReboot
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -142,7 +142,7 @@ function Get-ADTPendingReboot
                     $PendRebootErrorMsg.AsReadOnly()
                 )
                 Write-ADTLogEntry -Message "Pending reboot status on the local computer [$HostName]:`n$($PendingRebootInfo | Format-List | Out-ADTString)"
-                return $PendingRebootInfo
+                $PendingRebootInfo
             }
             catch
             {
@@ -153,6 +153,9 @@ function Get-ADTPendingReboot
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
