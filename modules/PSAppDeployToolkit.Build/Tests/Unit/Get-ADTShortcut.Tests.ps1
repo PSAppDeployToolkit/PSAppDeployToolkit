@@ -64,6 +64,15 @@ Describe 'Get-ADTShortcut' {
             $returnedShortcut.WindowStyle | Should -Be $shellLinkProperties.WindowStyle
             $returnedShortcut.WorkingDirectory | Should -Be $shellLinkProperties.WorkingDirectory
         }
+
+        It 'Should fail with the reason the shortcut could not be read, and log which shortcut it was' {
+            # Zeros where a shell link's header should be. The log message used to read a variable that is never set,
+            # which under the module's strict mode threw in place of this failure.
+            $path = "$TestDrive\Corrupt.lnk"
+            [System.IO.File]::WriteAllBytes($path, [System.Byte[]]::new(64))
+            { Get-ADTShortcut -LiteralPath $path -ErrorAction Stop } | Should -Throw -ErrorId 'COMException,Get-ADTShortcut'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Message -join "`n").StartsWith("Failed to read the shortcut [$path].") } -Times 1 -Exactly
+        }
     }
 
     Context 'Internet shortcuts' {
