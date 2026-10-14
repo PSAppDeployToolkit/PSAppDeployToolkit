@@ -99,13 +99,13 @@ function Get-ADTLoggedOnUser
     process
     {
         Write-ADTLogEntry -Message 'Getting session information for all logged on users.'
-        try
+        $output = try
         {
             try
             {
                 if (($sessionInfo = [PSADT.TerminalServices.SessionInfo]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()))
                 {
-                    return $sessionInfo
+                    $sessionInfo
                 }
             }
             catch
@@ -117,6 +117,9 @@ function Get-ADTLoggedOnUser
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
