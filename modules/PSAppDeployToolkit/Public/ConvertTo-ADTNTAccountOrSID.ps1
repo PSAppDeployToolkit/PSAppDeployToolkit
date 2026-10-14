@@ -220,7 +220,7 @@ function ConvertTo-ADTNTAccountOrSID
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -229,12 +229,12 @@ function ConvertTo-ADTNTAccountOrSID
                     '^SIDToNTAccount'
                     {
                         Write-ADTLogEntry -Message "Converting $(($msg = "the SID [$SID] to an NT Account name"))."
-                        return (Convert-ADTSIDToNTAccount -TargetSid $SID)
+                        Convert-ADTSIDToNTAccount -TargetSid $SID
                     }
                     '^NTAccountToSID'
                     {
                         Write-ADTLogEntry -Message "Converting $(($msg = "the NT Account [$AccountName] to a SID"))."
-                        return (Convert-ADTNTAccountToSID -TargetNtAccount $AccountName)
+                        Convert-ADTNTAccountToSID -TargetNtAccount $AccountName
                     }
                     '^WellKnownName'
                     {
@@ -242,9 +242,12 @@ function ConvertTo-ADTNTAccountOrSID
                         $NTAccountSID = [System.Security.Principal.SecurityIdentifier]::new($WellKnownSIDName, $DomainSid)
                         if ($WellKnownToNTAccount)
                         {
-                            return (Convert-ADTSIDToNTAccount -TargetSid $NTAccountSID)
+                            Convert-ADTSIDToNTAccount -TargetSid $NTAccountSID
                         }
-                        return $NTAccountSID
+                        else
+                        {
+                            $NTAccountSID
+                        }
                     }
                 }
             }
@@ -259,6 +262,9 @@ function ConvertTo-ADTNTAccountOrSID
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to convert $msg. It may not be a valid account anymore or there is some other problem."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
