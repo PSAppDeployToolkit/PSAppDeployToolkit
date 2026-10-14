@@ -49,6 +49,14 @@ Describe 'Set-ADTServiceStartMode' {
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
+        It 'Lets the failure of a downstream command through as itself' {
+            # A service already set is handed back before a continue, which must not leave it inside the catches.
+            $failure = { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+        }
+
         It 'Reconfigures nothing with -WhatIf' {
             # The only guard between this function and sc.exe, so it is worth knowing it holds.
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode Automatic -WhatIf -ErrorAction Stop
@@ -106,6 +114,25 @@ Describe 'Set-ADTServiceStartMode' {
             # service never took.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(5, $null, $null, $null) }
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -PassThru -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+
+        It 'Passes over a service whose checks before sc.exe fail, as it does one sc.exe refuses' {
+            # Checking the mode and asking whether to go ahead are part of each service's work, so they fail that service alone.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { throw 'A logging failure.' } -ParameterFilter { $Message -like 'Setting service*' }
+            { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 1 -Exactly
+        }
+
+        It 'Lets the failure of a downstream command through as itself, for a service it set' {
+            # Not caught as this service's own failure, or wrapped by the call that wrote the service out.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
+            $failure = { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
     }
     Context 'Input Validation' {

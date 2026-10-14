@@ -134,11 +134,11 @@ function Set-ADTServiceStartMode
 
     process
     {
-        try
+        $services = try
         {
             try
             {
-                $services = if ($PSCmdlet.ParameterSetName -ne 'InputObject')
+                if ($PSCmdlet.ParameterSetName -ne 'InputObject')
                 {
                     $gsParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters.($PSCmdlet.ParameterSetName) }
                     Get-Service @gsParams
@@ -147,63 +147,6 @@ function Set-ADTServiceStartMode
                 {
                     $InputObject.Refresh()
                     $InputObject
-                }
-
-                foreach ($service in $services)
-                {
-                    # Early return if the desired start mode is already set. Exclude automatic start modes since we aren't validating whether 'Automatic' means'Automatic' or 'Automatic (Delayed Start)'
-                    if ((!$service.StartType.Equals([System.ServiceProcess.ServiceStartMode]::Automatic)) -and ($service.StartType -eq $PSBoundParameters.StartMode))
-                    {
-                        Write-ADTLogEntry -Message "The startup mode for the service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already set to [$($service.StartType)]."
-                        if ($PassThru)
-                        {
-                            $PSCmdlet.WriteObject($service)
-                        }
-                        continue
-                    }
-
-                    Write-ADTLogEntry -Message "$(($msg = "Setting service [$($service.ServiceName)] with display name [$($service.DisplayName)] startup mode to [$($PSBoundParameters.StartMode)]"))."
-                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Set service startup mode to [$($PSBoundParameters.StartMode)]"))
-                    {
-                        continue
-                    }
-
-                    try
-                    {
-                        try
-                        {
-                            # Set the start up mode using sc.exe. Note: we found that the ChangeStartMode method in the Win32_Service WMI class set services to 'Automatic (Delayed Start)' even when you specified 'Automatic' on Win7, Win8, and Win10.
-                            $scResult = Start-ADTProcess -FilePath "$([System.Environment]::SystemDirectory)\sc.exe" -ArgumentList config, $service.ServiceName, 'start=', $StartMode -CreateNoWindow -PassThru -SuccessExitCodes 0 -InformationAction SilentlyContinue -ErrorAction Ignore -Confirm:$false
-                            if ($scResult.ExitCode)
-                            {
-                                # If we're here, we had a bad exit code.
-                                Write-ADTLogEntry -Message ($msg = "$msg failed with exit code [$($scResult.ExitCode)]: $($scResult.Interleaved)") -Severity Error
-                                $naerParams = @{
-                                    Exception = [PSADT.ProcessManagement.ProcessException]::new($msg, $scResult)
-                                    Category = [System.Management.Automation.ErrorCategory]::InvalidResult
-                                    ErrorId = 'ScConfigFailure'
-                                    TargetObject = $scResult
-                                    RecommendedAction = "Please review the result in this error's TargetObject property and try again."
-                                }
-                                throw (New-ADTErrorRecord @naerParams)
-                            }
-
-                            Write-ADTLogEntry -Message "Successfully set service [$($service.ServiceName)] with display name [$($service.DisplayName)] startup mode to [$($PSBoundParameters.StartMode)]."
-                            if ($PassThru)
-                            {
-                                $service.Refresh()
-                                $PSCmdlet.WriteObject($service)
-                            }
-                        }
-                        catch
-                        {
-                            Write-Error -ErrorRecord $_
-                        }
-                    }
-                    catch
-                    {
-                        Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -ErrorAction SilentlyContinue
-                    }
                 }
             }
             catch
@@ -214,6 +157,70 @@ function Set-ADTServiceStartMode
         catch
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+        }
+
+        foreach ($service in $services)
+        {
+            $output = try
+            {
+                try
+                {
+                    # Early return if the desired start mode is already set. Exclude automatic start modes since we aren't validating whether 'Automatic' means'Automatic' or 'Automatic (Delayed Start)'
+                    if ((!$service.StartType.Equals([System.ServiceProcess.ServiceStartMode]::Automatic)) -and ($service.StartType -eq $PSBoundParameters.StartMode))
+                    {
+                        Write-ADTLogEntry -Message "The startup mode for the service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already set to [$($service.StartType)]."
+                        if ($PassThru)
+                        {
+                            # Captured like the rest, and handed on outside the catches once the continue below abandons the capture.
+                            $service
+                        }
+                        continue
+                    }
+
+                    Write-ADTLogEntry -Message "$(($msg = "Setting service [$($service.ServiceName)] with display name [$($service.DisplayName)] startup mode to [$($PSBoundParameters.StartMode)]"))."
+                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Set service startup mode to [$($PSBoundParameters.StartMode)]"))
+                    {
+                        continue
+                    }
+
+                    # Set the start up mode using sc.exe. Note: we found that the ChangeStartMode method in the Win32_Service WMI class set services to 'Automatic (Delayed Start)' even when you specified 'Automatic' on Win7, Win8, and Win10.
+                    $scResult = Start-ADTProcess -FilePath "$([System.Environment]::SystemDirectory)\sc.exe" -ArgumentList config, $service.ServiceName, 'start=', $StartMode -CreateNoWindow -PassThru -SuccessExitCodes 0 -InformationAction SilentlyContinue -ErrorAction Ignore -Confirm:$false
+                    if ($scResult.ExitCode)
+                    {
+                        # If we're here, we had a bad exit code.
+                        Write-ADTLogEntry -Message ($msg = "$msg failed with exit code [$($scResult.ExitCode)]: $($scResult.Interleaved)") -Severity Error
+                        $naerParams = @{
+                            Exception = [PSADT.ProcessManagement.ProcessException]::new($msg, $scResult)
+                            Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+                            ErrorId = 'ScConfigFailure'
+                            TargetObject = $scResult
+                            RecommendedAction = "Please review the result in this error's TargetObject property and try again."
+                        }
+                        throw (New-ADTErrorRecord @naerParams)
+                    }
+
+                    Write-ADTLogEntry -Message "Successfully set service [$($service.ServiceName)] with display name [$($service.DisplayName)] startup mode to [$($PSBoundParameters.StartMode)]."
+                    if ($PassThru)
+                    {
+                        $service.Refresh()
+                        $service
+                    }
+                }
+                catch
+                {
+                    Write-Error -ErrorRecord $_
+                }
+            }
+            catch
+            {
+                Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -ErrorAction SilentlyContinue
+            }
+
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
+            }
         }
     }
 
