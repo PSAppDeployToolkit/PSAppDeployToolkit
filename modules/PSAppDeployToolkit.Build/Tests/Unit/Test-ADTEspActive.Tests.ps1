@@ -15,6 +15,18 @@ Describe 'Test-ADTEspActive' {
             Test-ADTEspActive -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Test-ADTEspActive -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTEspActive') } -Times 0 -Exactly
+        }
+
         It 'Reports no enrolment status page when wwahost is not running' {
             # wwahost is what draws the page, and the function short-circuits on its absence, so this is the
             # first thing it decides.
@@ -67,6 +79,30 @@ Describe 'Test-ADTEspActive' {
 
             Test-ADTEspActive -ErrorAction Stop | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Get-ItemProperty -Times 1 -Exactly -ParameterFilter { $Path -like "*\FirstSync\$($user.SID)" }
+        }
+
+        It 'Answers <Expected> just the once when <Case>' -ForEach @(
+            @{ Case = 'the out-of-box experience has not finished'; OobeDone = $false; Who = 'Caller'; IsSyncDone = $null; Expected = $true }
+            @{ Case = 'no user is logged on'; OobeDone = $true; Who = $null; IsSyncDone = $null; Expected = $false }
+            @{ Case = 'wwahost runs only outside the user''s session'; OobeDone = $true; Who = 'Elsewhere'; IsSyncDone = $null; Expected = $false }
+            @{ Case = 'the user has no enrolment data'; OobeDone = $true; Who = 'Caller'; IsSyncDone = $null; Expected = $false }
+            @{ Case = 'the user''s first sync is still going'; OobeDone = $true; Who = 'Caller'; IsSyncDone = 0; Expected = $true }
+            @{ Case = 'the user''s first sync is done'; OobeDone = $true; Who = 'Caller'; IsSyncDone = 1; Expected = $false }
+        ) {
+            $oobe = $OobeDone
+            $activeUser = switch ($Who)
+            {
+                'Caller' { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
+                'Elsewhere' { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 65535, $false) }
+            }
+            $syncDone = $IsSyncDone
+            Mock -ModuleName PSAppDeployToolkit Test-ADTOobeCompleted { $oobe }.GetNewClosure()
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { $activeUser }.GetNewClosure()
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { if ($null -ne $syncDone) { [pscustomobject]@{ IsSyncDone = $syncDone } } }.GetNewClosure()
+            $result = @(Test-ADTEspActive -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -Be $Expected
         }
     }
 }
