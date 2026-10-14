@@ -85,7 +85,7 @@ function Convert-ADTRegistryPath
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -155,7 +155,7 @@ function Convert-ADTRegistryPath
                     }
                     throw (New-ADTErrorRecord @naerParams)
                 }
-                return $Key
+                $Key
             }
             catch
             {
@@ -166,6 +166,9 @@ function Convert-ADTRegistryPath
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
