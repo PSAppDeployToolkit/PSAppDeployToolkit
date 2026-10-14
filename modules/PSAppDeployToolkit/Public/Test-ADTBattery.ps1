@@ -91,7 +91,7 @@ function Test-ADTBattery
     process
     {
         Write-ADTLogEntry -Message 'Checking if system is using AC power or if it is running on battery...'
-        try
+        $output = try
         {
             try
             {
@@ -125,9 +125,12 @@ function Test-ADTBattery
                 # Return the object if we're passing through, otherwise just whether we're on AC.
                 if ($PassThru)
                 {
-                    return $batteryInfo
+                    $batteryInfo
                 }
-                return $batteryInfo.IsUsingACPower
+                else
+                {
+                    $batteryInfo.IsUsingACPower
+                }
             }
             catch
             {
@@ -138,6 +141,9 @@ function Test-ADTBattery
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
