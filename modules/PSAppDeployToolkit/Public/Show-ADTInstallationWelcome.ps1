@@ -978,7 +978,7 @@ function Show-ADTInstallationWelcome
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -1341,7 +1341,9 @@ function Show-ADTInstallationWelcome
                             # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                             if ($PassThru)
                             {
-                                return $promptResult
+                                # Captured like the rest, and handed on outside the catches once the return below abandons the capture.
+                                $promptResult
+                                return
                             }
 
                             # If there's an active session, update deferral values and close it out.
@@ -1367,7 +1369,9 @@ function Show-ADTInstallationWelcome
                             # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                             if ($PassThru)
                             {
-                                return $promptResult
+                                # Captured like the rest, and handed on outside the catches once the return below abandons the capture.
+                                $promptResult
+                                return
                             }
 
                             # If there's an active session, update deferral values and close it out.
@@ -1433,7 +1437,7 @@ function Show-ADTInstallationWelcome
                 # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                 if ($PassThru -and ($null -ne $promptResult))
                 {
-                    return $promptResult
+                    $promptResult
                 }
             }
             catch
@@ -1459,6 +1463,9 @@ function Show-ADTInstallationWelcome
                 Close-ADTClientServerInstance
             }
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

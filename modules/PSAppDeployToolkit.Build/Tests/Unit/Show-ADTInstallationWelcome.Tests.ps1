@@ -153,6 +153,31 @@ Describe 'Show-ADTInstallationWelcome' {
             @($output).Count | Should -Be 0
         }
 
+        It 'Lets the failure of a downstream command through as itself, for the answer <Answer> under -ErrorAction <Preference>' -ForEach @(
+            @{ Answer = 'Close'; Preference = 'Stop' }
+            @{ Answer = 'Close'; Preference = 'Continue' }
+            @{ Answer = 'Timeout'; Preference = 'Stop' }
+            @{ Answer = 'Timeout'; Preference = 'Continue' }
+            @{ Answer = 'Defer'; Preference = 'Stop' }
+            @{ Answer = 'Defer'; Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating. Each answer is handed back from a place of its own.
+            $script:Found = New-RunningApp -Description 'Pester'
+            $script:Checks.Enqueue($script:Found)
+            $answer = [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::$Answer
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { $answer }.GetNewClosure() -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+            $splat = @{ CloseProcesses = @{ Name = 'anything' }; Title = 'Pester'; Subtitle = 'Pester'; PassThru = $true; ErrorAction = $Preference }
+            if ($Answer -eq 'Defer')
+            {
+                $splat.AllowDefer = $true
+            }
+            $failure = { Show-ADTInstallationWelcome @splat | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Show-ADTInstallationWelcome') } -Times 0 -Exactly
+        }
+
         It 'Closes the processes it leaves out as belonging to someone else' -Skip:(!$script:RunningAsSystem) {
             # Running as SYSTEM for a user who is not an administrator, only the user's own processes are kept.
             $user = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false)
@@ -163,6 +188,52 @@ Describe 'Show-ADTInstallationWelcome' {
 
             Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -PassThru -ErrorAction Stop | Should -Be ([PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Timeout)
             $script:Found | Where-Object { !$_.Disposed } | ForEach-Object -MemberName Description | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'In an interactive deployment session' {
+        BeforeAll {
+            # The session is stood in for along with the user and the dialog, so that what the function does to a session
+            # can be seen without opening one in a mode that would show anything.
+            $script:User = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $true)
+            $script:Session = [pscustomobject]@{ DeployAppScriptSessionState = $null; DeploymentType = [PSAppDeployToolkit.Foundation.DeploymentType]::Install; InstallTitle = 'Pester' }
+            $script:Session | Add-Member -MemberType ScriptMethod -Name IsNonInteractive -Value { $false }
+            $script:Session | Add-Member -MemberType ScriptMethod -Name IsSilent -Value { $false }
+        }
+
+        BeforeEach {
+            Mock -ModuleName PSAppDeployToolkit Test-ADTSessionActive { $true }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTSession { $script:Session }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTDeferHistory { }
+            Mock -ModuleName PSAppDeployToolkit Set-ADTDeferHistory { }
+            Mock -ModuleName PSAppDeployToolkit Close-ADTSession { }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { $script:User }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { $true }
+            Mock -ModuleName PSAppDeployToolkit Test-ADTClientServerActive { $false }
+            $script:Checks = [System.Collections.Generic.Queue[System.Object]]::new()
+            Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses { if ($script:Checks.Count) { $script:Checks.Dequeue() } }
+        }
+
+        It 'Hands back <Answer> just the once with -PassThru, leaving the session to the caller' -ForEach @(
+            @{ Answer = 'Timeout' }
+            @{ Answer = 'Defer' }
+        ) {
+            # Without -PassThru, either answer records what deferral there is to record and closes the session.
+            $script:Found = New-RunningApp -Description 'Pester'
+            $script:Checks.Enqueue($script:Found)
+            $answer = [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::$Answer
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { $answer }.GetNewClosure() -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+            $splat = @{ CloseProcesses = @{ Name = 'anything' }; Subtitle = 'Pester'; PassThru = $true }
+            if ($Answer -eq 'Defer')
+            {
+                $splat.AllowDefer = $true
+                $splat.DeferTimes = 2
+            }
+            $result = @(Show-ADTInstallationWelcome @splat -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -Be $answer
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTDeferHistory -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
         }
     }
 
