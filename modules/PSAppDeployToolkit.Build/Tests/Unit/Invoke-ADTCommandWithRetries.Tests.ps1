@@ -5,8 +5,9 @@
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    # A probe that fails a set number of times before succeeding. Handed over as a CommandInfo because the
-    # module resolves its own commands through a table captured at import, which a mock never reaches.
+    # A probe that fails a set number of times before succeeding, writing -Partial first when given it, as a command
+    # failing part way would. Handed over as a CommandInfo because the module resolves its own commands through a
+    # table captured at import, which a mock never reaches.
     $script:ProbeAttempts = 0
     function Test-ADTRetryProbe
     {
@@ -16,17 +17,32 @@
             [System.Int32]$FailTimes = 0,
 
             [Parameter(Mandatory = $false)]
-            [System.String]$Return = 'succeeded'
+            [System.String]$Return = 'succeeded',
+
+            [Parameter(Mandatory = $false)]
+            [System.String]$Partial
         )
 
         $script:ProbeAttempts++
         if ($script:ProbeAttempts -le $FailTimes)
         {
+            if ($Partial)
+            {
+                $Partial
+            }
             throw "deliberate failure $($script:ProbeAttempts)"
         }
         return $Return
     }
     $script:Probe = Get-Command Test-ADTRetryProbe
+
+    # A probe that hands back a null of its own.
+    function Test-ADTRetryNullProbe
+    {
+        $script:ProbeAttempts++
+        return $null
+    }
+    $script:NullProbe = Get-Command Test-ADTRetryNullProbe
 }
 
 Describe 'Invoke-ADTCommandWithRetries' {
@@ -55,6 +71,34 @@ Describe 'Invoke-ADTCommandWithRetries' {
         It 'Retries until the command succeeds' {
             Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -FailTimes 2 -ErrorAction Stop | Should -BeExactly 'succeeded'
             $script:ProbeAttempts | Should -Be 3
+        }
+
+        It 'Hands back nothing from an attempt that failed part way' {
+            # Each attempt is collected whole, so only the one that succeeded is handed back.
+            $result = @(Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -FailTimes 1 -Partial 'partial' -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeExactly 'succeeded'
+        }
+
+        It 'Hands back a null the command returns' {
+            $result = @(Invoke-ADTCommandWithRetries -Command $script:NullProbe -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeNullOrEmpty
+        }
+
+        It 'Hands back nothing once every attempt has failed' {
+            @(Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 1 -SleepDuration 0.01 -FailTimes 99 -ErrorAction SilentlyContinue).Count | Should -Be 0
+        }
+
+        It 'Lets the failure of a downstream command through as itself, without running the command again' {
+            # Written out once the retries are behind it, so a downstream failure is neither retried nor taken for the command's own.
+            $script:Ran = 0
+            $failure = { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            $script:ProbeAttempts | Should -Be 1
+            $script:Ran | Should -Be 1
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' } -Times 0 -Exactly
         }
 
         It 'Passes remaining arguments through to the command' {

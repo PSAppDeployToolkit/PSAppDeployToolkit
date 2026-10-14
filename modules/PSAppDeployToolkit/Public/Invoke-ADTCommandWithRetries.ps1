@@ -117,7 +117,7 @@ function Invoke-ADTCommandWithRetries
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -151,12 +151,13 @@ function Invoke-ADTCommandWithRetries
                     [System.Diagnostics.Stopwatch]::StartNew()
                 }
 
-                # Perform the request, and retry it as per the configured values.
+                # Perform the request, and retry it as per the configured values. Each attempt is collected whole, so a failed one hands back nothing.
                 $i = 0; while ($true)
                 {
                     try
                     {
-                        return (& $commandObj @boundParams)
+                        $result = & $commandObj @boundParams
+                        break
                     }
                     catch
                     {
@@ -188,6 +189,9 @@ function Invoke-ADTCommandWithRetries
                         $i++
                     }
                 }
+
+                # Hand back the result, which is written out once the catches below are behind it.
+                $result
             }
             catch
             {
@@ -200,6 +204,10 @@ function Invoke-ADTCommandWithRetries
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -Silent
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself rather than
+        # being retried as the command's own. Not checked for null, so that a null the command handed back still is.
+        $output
     }
 
     end
