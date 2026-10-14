@@ -134,6 +134,25 @@ Describe 'Show-ADTInstallationWelcome' {
             $script:Found.Disposed | Should -BeTrue
         }
 
+        It 'Hands back nothing from the disk space prompt it shows, <Asked>' -ForEach @(
+            @{ Asked = 'without -PassThru'; PassThru = $false }
+            @{ Asked = 'with -PassThru'; PassThru = $true }
+        ) {
+            # The prompt only tells the user why the deployment is stopping, so its answer is not this function's. It
+            # is answered with its timeout, the one result it can be handed without a dialog.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTFreeDiskSpace { 0 }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CustomDialogResult]::DefaultResult } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+
+            # Called inside a loop, as the function breaks out of whatever loop encloses it once the prompt is done.
+            $output = foreach ($attempt in 1)
+            {
+                Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -CheckDiskSpace -RequiredDiskSpace 1 -PassThru:$PassThru -ErrorAction Stop
+            }
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter { $Options -is [PSADT.UserInterface.DialogOptions.CustomDialogOptions] } -Times 1 -Exactly
+            @($output).Count | Should -Be 0
+        }
+
         It 'Closes the processes it leaves out as belonging to someone else' -Skip:(!$script:RunningAsSystem) {
             # Running as SYSTEM for a user who is not an administrator, only the user's own processes are kept.
             $user = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false)

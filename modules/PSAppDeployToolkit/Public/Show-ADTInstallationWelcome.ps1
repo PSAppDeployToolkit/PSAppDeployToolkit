@@ -1011,7 +1011,7 @@ function Show-ADTInstallationWelcome
                             Write-ADTLogEntry -Message "Failed to meet minimum disk space requirement. Space Required [$RequiredDiskSpace MB], Space Available [$freeDiskSpace MB]." -Severity Error
                             if (!$Silent)
                             {
-                                Show-ADTInstallationPrompt -Title $PSBoundParameters.Title -Subtitle $PSBoundParameters.Subtitle -Message ([System.String]::Format($adtStrings.DiskSpaceText.Message.($DeploymentType.ToString()), $PSBoundParameters.Title, $RequiredDiskSpace, $freeDiskSpace)) -ButtonLeftText OK -Icon Error
+                                $null = Show-ADTInstallationPrompt -Title $PSBoundParameters.Title -Subtitle $PSBoundParameters.Subtitle -Message ([System.String]::Format($adtStrings.DiskSpaceText.Message.($DeploymentType.ToString()), $PSBoundParameters.Title, $RequiredDiskSpace, $freeDiskSpace)) -ButtonLeftText OK -Icon Error
                             }
                             if ($adtSession)
                             {
