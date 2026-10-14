@@ -57,38 +57,44 @@ function Test-ADTUserIsBusy
     )
 
     Write-ADTLogEntry -Message "Running tests to determine whether the active user is busy or not..."
-    try
+    $output = try
     {
         # Bypass if no one's logged onto the device.
         if (!(Get-ADTClientServerUser))
         {
             Write-ADTLogEntry -Message "Bypassing $($MyInvocation.MyCommand.Name) as there is no active user logged onto the system."
-            return $false
+            $false
         }
-        if (Test-ADTMicrophoneInUse)
+        elseif (Test-ADTMicrophoneInUse)
         {
-            return $true
+            $true
         }
-        if (Test-ADTUserInFocusMode)
+        elseif (Test-ADTUserInFocusMode)
         {
-            return $true
+            $true
         }
-        if ((Get-ADTUserToastNotificationMode) -gt 0)
+        elseif ((Get-ADTUserToastNotificationMode) -gt 0)
         {
-            return $true
+            $true
         }
-        if ((($gauns = Get-ADTUserNotificationState) -ne [PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_ACCEPTS_NOTIFICATIONS) -and ($gauns -ne [PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_APP))
+        elseif ((($gauns = Get-ADTUserNotificationState) -ne [PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_ACCEPTS_NOTIFICATIONS) -and ($gauns -ne [PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_APP))
         {
-            return $true
+            $true
         }
-        if (Test-ADTPowerPoint)
+        elseif (Test-ADTPowerPoint)
         {
-            return $true
+            $true
         }
-        return $false
+        else
+        {
+            $false
+        }
     }
     catch
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+    return $output
 }
