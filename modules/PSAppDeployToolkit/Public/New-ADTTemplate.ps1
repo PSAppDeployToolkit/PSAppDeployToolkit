@@ -692,7 +692,7 @@ if ($adtSession.UseDefaultMsi)
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -997,7 +997,7 @@ if ($adtSession.UseDefaultMsi)
                 # Return a DirectoryInfo object if passing through.
                 if ($PassThru)
                 {
-                    return (Get-Item -LiteralPath $templatePath)
+                    Get-Item -LiteralPath $templatePath
                 }
             }
             catch
@@ -1009,6 +1009,9 @@ if ($adtSession.UseDefaultMsi)
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
