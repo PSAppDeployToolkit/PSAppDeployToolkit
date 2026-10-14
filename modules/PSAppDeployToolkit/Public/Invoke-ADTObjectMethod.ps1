@@ -94,19 +94,20 @@ function Invoke-ADTObjectMethod
 
     process
     {
-        try
+        # The comma keeps what the method returns whole, so that writing it out below unrolls it just the once.
+        $output = try
         {
             switch ($PSCmdlet.ParameterSetName)
             {
                 Named
                 {
                     # Invoke method by using parameter names.
-                    return $InputObject.GetType().InvokeMember($MethodName, [System.Reflection.BindingFlags]::InvokeMethod, $null, $InputObject, ([System.Object[]]$Parameter.Values), $null, $null, ([System.String[]]$Parameter.Keys))
+                    , $InputObject.GetType().InvokeMember($MethodName, [System.Reflection.BindingFlags]::InvokeMethod, $null, $InputObject, ([System.Object[]]$Parameter.Values), $null, $null, ([System.String[]]$Parameter.Keys))
                 }
                 Positional
                 {
                     # Invoke method without using parameter names.
-                    return $InputObject.GetType().InvokeMember($MethodName, [System.Reflection.BindingFlags]::InvokeMethod, $null, $InputObject, $ArgumentList, $null, $null, $null)
+                    , $InputObject.GetType().InvokeMember($MethodName, [System.Reflection.BindingFlags]::InvokeMethod, $null, $InputObject, $ArgumentList, $null, $null, $null)
                 }
                 default
                 {
@@ -126,6 +127,9 @@ function Invoke-ADTObjectMethod
         {
             $PSCmdlet.ThrowTerminatingError($_)
         }
+
+        # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+        return $output
     }
 
     end
