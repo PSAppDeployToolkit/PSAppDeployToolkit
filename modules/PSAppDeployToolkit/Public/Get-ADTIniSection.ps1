@@ -80,7 +80,7 @@ function Get-ADTIniSection
     process
     {
         Write-ADTLogEntry -Message "Reading INI section: [FilePath = $FilePath] [Section = $Section]."
-        try
+        $output = try
         {
             try
             {
@@ -92,7 +92,7 @@ function Get-ADTIniSection
                     return
                 }
                 Write-ADTLogEntry -Message "INI section content: $($iniSection.GetEnumerator() | & { process { "`n$($_.Key)=$($_.Value)" } })"
-                return $iniSection
+                $iniSection
             }
             catch
             {
@@ -103,6 +103,9 @@ function Get-ADTIniSection
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to read INI section."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
