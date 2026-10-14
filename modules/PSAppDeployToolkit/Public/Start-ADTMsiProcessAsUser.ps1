@@ -353,17 +353,20 @@ function Start-ADTMsiProcessAsUser
         {
             return
         }
-        try
+        $output = try
         {
             if (($result = Start-ADTMsiProcess @PSBoundParameters) -and $PassThru)
             {
-                return $result
+                $result
             }
         }
         catch
         {
             $PSCmdlet.ThrowTerminatingError($_)
         }
+
+        # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+        return $output
     }
 
     end
