@@ -82,17 +82,17 @@ function Get-ADTShortcut
 
     process
     {
-        try
+        $output = try
         {
             try
             {
                 if ([System.IO.Path]::GetExtension($LiteralPath) -eq '.url')
                 {
-                    return [PSADT.ShortcutManagement.InternetShortcutInfo]::Get($LiteralPath)
+                    [PSADT.ShortcutManagement.InternetShortcutInfo]::Get($LiteralPath)
                 }
                 else
                 {
-                    return [PSADT.ShortcutManagement.ShellLinkInfo]::Get($LiteralPath)
+                    [PSADT.ShortcutManagement.ShellLinkInfo]::Get($LiteralPath)
                 }
             }
             catch
@@ -104,6 +104,9 @@ function Get-ADTShortcut
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to read the shortcut [$LiteralPath]."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

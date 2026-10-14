@@ -73,6 +73,18 @@ Describe 'Get-ADTShortcut' {
             { Get-ADTShortcut -LiteralPath $path -ErrorAction Stop } | Should -Throw -ErrorId 'COMException,Get-ADTShortcut'
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Message -join "`n").StartsWith("Failed to read the shortcut [$path].") } -Times 1 -Exactly
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Get-ADTShortcut -LiteralPath $shellLinkProperties.FilePath -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTShortcut') } -Times 0 -Exactly
+        }
     }
 
     Context 'Internet shortcuts' {
