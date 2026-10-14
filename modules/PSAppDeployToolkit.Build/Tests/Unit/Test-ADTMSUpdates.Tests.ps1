@@ -15,6 +15,28 @@ Describe 'Test-ADTMSUpdates' {
             Test-ADTMSUpdates -KbNumber 'KB0000000' -ErrorAction Stop | Should -BeFalse
         }
 
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating. The hotfix lookup is stood in for, so that an answer comes
+            # back without the update history.
+            Mock -ModuleName PSAppDeployToolkit Get-HotFix { [pscustomobject]@{ HotFixID = 'KB0000000' } }
+            $failure = { Test-ADTMSUpdates -KbNumber 'KB0000000' -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTMSUpdates') } -Times 0 -Exactly
+        }
+
+        It 'Answers $true just the once for an update the hotfix lookup finds' {
+            Mock -ModuleName PSAppDeployToolkit Get-HotFix { [pscustomobject]@{ HotFixID = 'KB0000000' } }
+            $result = @(Test-ADTMSUpdates -KbNumber 'KB0000000' -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -BeTrue
+        }
+
         It 'Finds an update this machine actually has' {
             # Read from the machine rather than hard-coded, so the positive case holds anywhere. Skipped by
             # its own guard where nothing is installed, which is legitimate on a fresh image.

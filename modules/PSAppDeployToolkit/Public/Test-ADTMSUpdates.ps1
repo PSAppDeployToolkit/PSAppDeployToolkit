@@ -63,7 +63,7 @@ function Test-ADTMSUpdates
     process
     {
         Write-ADTLogEntry -Message "Checking if Microsoft Update [$KbNumber] is installed."
-        try
+        $output = try
         {
             try
             {
@@ -101,10 +101,13 @@ function Test-ADTMSUpdates
                 if ($kbFound)
                 {
                     Write-ADTLogEntry -Message "Microsoft Update [$KbNumber] is installed."
-                    return $true
+                    $true
                 }
-                Write-ADTLogEntry -Message "Microsoft Update [$KbNumber] is not installed."
-                return $false
+                else
+                {
+                    Write-ADTLogEntry -Message "Microsoft Update [$KbNumber] is not installed."
+                    $false
+                }
             }
             catch
             {
@@ -115,6 +118,9 @@ function Test-ADTMSUpdates
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed discovering Microsoft Update [$kbNumber]."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
