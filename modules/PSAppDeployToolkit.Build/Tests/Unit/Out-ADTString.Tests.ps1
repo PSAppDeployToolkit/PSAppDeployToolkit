@@ -101,6 +101,18 @@ Describe 'Out-ADTString' {
             $long = 'x' * 500
             Out-Probe -Value ([pscustomobject]@{ Long = $long }) | Should -Match ([System.Text.RegularExpressions.Regex]::Escape($long))
         }
+
+        It 'Lets the failure of a downstream command through as itself, written as <Shape>' -ForEach @(
+            @{ Shape = 'one string'; Stream = $false }
+            @{ Shape = 'lines'; Stream = $true }
+        ) {
+            # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
+            InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Stream = $Stream } {
+                $failure = { Out-ADTString -InputObject @{ Key1 = 1 } -Stream:$Stream -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+                $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+                $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            }
+        }
     }
 
     Context 'Formatting data' {
@@ -152,6 +164,9 @@ Describe 'Out-ADTString' {
             $result = Out-Probe -Value $Value
             $result | Should -BeNullOrEmpty
             [System.Boolean]$result | Should -BeFalse
+
+            # Counted as well, as Should cannot tell a null written out from nothing at all.
+            @(Out-Probe -Value $Value).Count | Should -Be 0
         }
 
         It 'Returns nothing for <Name> piped in' -ForEach @(
@@ -163,10 +178,14 @@ Describe 'Out-ADTString' {
             $result = Out-PipelineProbe -Value $Value
             $result | Should -BeNullOrEmpty
             [System.Boolean]$result | Should -BeFalse
+
+            # Counted as well, as Should cannot tell a null written out from nothing at all.
+            @(Out-PipelineProbe -Value $Value).Count | Should -Be 0
         }
 
         It 'Returns nothing for null with -Stream' {
-            Out-Probe -Value $null -Stream | Should -BeNullOrEmpty
+            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            @(Out-Probe -Value $null -Stream).Count | Should -Be 0
         }
 
         It 'Returns <Expected> for <Name>, which is not empty' -ForEach @(

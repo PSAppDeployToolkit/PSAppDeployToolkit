@@ -32,17 +32,17 @@ function Private:Out-ADTString
         }
 
         # Process all objects and return valid string results.
-        try
+        $output = try
         {
             if ([System.String[]]$lines = $objects | Out-String -Width 16383 -Stream | & { process { $_.TrimEnd() } })
             {
                 if ($Stream)
                 {
-                    return $lines
+                    $lines
                 }
-                if (![System.String]::IsNullOrWhiteSpace(($res = [System.String]::Join([System.Environment]::NewLine, $lines))))
+                elseif (![System.String]::IsNullOrWhiteSpace(($res = [System.String]::Join([System.Environment]::NewLine, $lines))))
                 {
-                    return $res
+                    $res
                 }
             }
         }
@@ -50,5 +50,8 @@ function Private:Out-ADTString
         {
             $PSCmdlet.ThrowTerminatingError($_)
         }
+
+        # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+        return $output
     }
 }
