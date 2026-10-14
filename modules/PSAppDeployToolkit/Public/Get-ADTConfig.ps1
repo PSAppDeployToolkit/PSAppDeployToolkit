@@ -53,12 +53,15 @@ function Get-ADTConfig
 
     # Return the config database if initialized. Rethrown from here so the caller's own line is
     # what the error reports, rather than a line inside this module that means nothing to them.
-    try
+    $output = try
     {
-        return (Get-ADTModuleState).Config
+        (Get-ADTModuleState).Config
     }
     catch
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+    return $output
 }
