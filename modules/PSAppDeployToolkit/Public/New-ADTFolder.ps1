@@ -83,7 +83,7 @@ function New-ADTFolder
             return
         }
 
-        try
+        $output = try
         {
             try
             {
@@ -97,7 +97,7 @@ function New-ADTFolder
 
                 if ($PassThru)
                 {
-                    return $item
+                    $item
                 }
             }
             catch
@@ -109,6 +109,9 @@ function New-ADTFolder
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to create folder [$LiteralPath]."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

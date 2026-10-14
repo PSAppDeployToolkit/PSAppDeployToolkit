@@ -36,6 +36,24 @@ Describe 'New-ADTFolder' {
             $item2.FullName | Should -Be "$TestDrive\NewNewFolder"
             $item2.Exists | Should -BeTrue
         }
+
+        It 'Returns nothing unless asked' {
+            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            @(New-ADTFolder -LiteralPath "$TestDrive\QuietFolder" -ErrorAction Stop).Count | Should -Be 0
+            Test-Path -LiteralPath "$TestDrive\QuietFolder" -PathType Container | Should -BeTrue
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating. A new folder, so that it is the one the function creates.
+            $failure = { New-ADTFolder -LiteralPath "$TestDrive\Downstream$Preference" -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'New-ADTFolder') } -Times 0 -Exactly
+        }
     }
 
     Context 'Input Validation' {
