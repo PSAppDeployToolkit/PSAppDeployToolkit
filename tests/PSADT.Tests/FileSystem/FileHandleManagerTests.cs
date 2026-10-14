@@ -114,6 +114,69 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that filtering by a directory leaves out a sibling whose name merely starts with it, since closing
+        /// what was found would otherwise reach into that sibling too.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_LeavesOutADirectoryThatOnlySharesThePathsStart()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            _ = temp.CreateSubdirectory("Wim1");
+            _ = temp.CreateSubdirectory("Wim10");
+            string wanted = temp.WriteFile(@"Wim1\wanted.txt", "content");
+            string sibling = temp.WriteFile(@"Wim10\sibling.txt", "content");
+
+            // Act
+            using FileStream heldWanted = new(wanted, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream heldSibling = new(sibling, FileMode.Open, FileAccess.Read, FileShare.Read);
+            IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(temp.GetPath("Wim1"));
+
+            // Assert
+            Assert.Contains(handles, h => h.FilePath.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(handles, h => h.FilePath.Equals(sibling, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Verifies that filtering by a file leaves out another whose name merely starts with that file's.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_LeavesOutAFileThatOnlySharesThePathsStart()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string wanted = temp.WriteFile("wanted.txt", "content");
+            string longer = temp.WriteFile("wanted.txt.bak", "content");
+
+            // Act
+            using FileStream heldWanted = new(wanted, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream heldLonger = new(longer, FileMode.Open, FileAccess.Read, FileShare.Read);
+            IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(wanted);
+
+            // Assert
+            Assert.Contains(handles, h => h.FilePath.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(handles, h => h.FilePath.Equals(longer, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Verifies that a directory given with a trailing separator still finds what is held within it.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_FindsAFileWithinADirectoryGivenWithATrailingSeparator()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("held.txt", "content");
+
+            // Act
+            using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(temp.FullName + @"\");
+
+            // Assert
+            Assert.Contains(handles, h => h.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Verifies that a file nothing is holding open is reported as such rather than as an error.
         /// </summary>
         [Fact]

@@ -204,8 +204,8 @@ namespace PSADT.FileSystem
         /// <remarks>This method queries the system for extended handle information and may require
         /// elevated permissions to access certain handles. It is designed to efficiently gather information about file
         /// handles, potentially using parallel processing to improve performance.</remarks>
-        /// <param name="path">The optional path filter for the open file handles. If null, all open file handles are
-        /// returned.</param>
+        /// <param name="path">The optional path filter for the open file handles, matching that path and anything within it.
+        /// If null, all open file handles are returned.</param>
         /// <returns>A read-only list of FileHandleInfo objects representing the open file handles that match the specified
         /// path.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
@@ -218,12 +218,19 @@ namespace PSADT.FileSystem
                 return (int)requiredLength;
             }
 
+            // Internal helper to tell whether a handle's path is the one asked for or within it, not a sibling merely sharing its start.
+            static bool IsPathOrWithin(string dosPath, string path)
+            {
+                return dosPath.StartsWith(path, StringComparison.OrdinalIgnoreCase) && (dosPath.Length == path.Length || dosPath[path.Length] == '\\');
+            }
+
             // Allocate an appropriately sized buffer and query the system for extended handle information. We increase
             // the size slightly to account for new handles being created between the size check and the actual query.
             if (path is not null)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(path);
             }
+            string? pathToMatch = path?.TrimEnd('\\');
             int handleInfoExSize = Unsafe.SizeOf<SYSTEM_HANDLE_INFORMATION_EX>();
             int handleEntryExSize = Unsafe.SizeOf<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>();
             byte[] handleBuffer = new byte[GetExtendedHandleBufferSize(handleInfoExSize + handleEntryExSize) * 5 / 4];
@@ -285,9 +292,9 @@ namespace PSADT.FileSystem
                         return;
                     }
 
-                    // Add the handle information to the list if it matches the specified directory path.
+                    // Add the handle information to the list if it is the specified path or within it.
                     string objectNameKey = $@"\{string.Join('\\', objectName.Split(['\\'], StringSplitOptions.RemoveEmptyEntries).Take(2))}";
-                    if (ntPathLookupTable.TryGetValue(objectNameKey, out string? driveLetter) && objectName.Replace(objectNameKey, driveLetter, StringComparison.OrdinalIgnoreCase) is string dosPath && (path is null || dosPath.StartsWith(path, StringComparison.OrdinalIgnoreCase)))
+                    if (ntPathLookupTable.TryGetValue(objectNameKey, out string? driveLetter) && objectName.Replace(objectNameKey, driveLetter, StringComparison.OrdinalIgnoreCase) is string dosPath && (pathToMatch is null || IsPathOrWithin(dosPath, pathToMatch)))
                     {
                         openFileHandleInfoList.Add(new(in sysHandle, processInfo.ProcessName, dosPath, objectName, objectType));
                     }
