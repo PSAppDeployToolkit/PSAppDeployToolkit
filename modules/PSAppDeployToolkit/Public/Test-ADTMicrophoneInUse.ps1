@@ -57,7 +57,7 @@ function Test-ADTMicrophoneInUse
     process
     {
         Write-ADTLogEntry -Message "Testing whether the device's microphone is in use..."
-        try
+        $output = try
         {
             try
             {
@@ -69,7 +69,7 @@ function Test-ADTMicrophoneInUse
                 {
                     Write-ADTLogEntry -Message "The device's microphone is currently in use."
                 }
-                return $microphoneInUse
+                $microphoneInUse
             }
             catch
             {
@@ -80,6 +80,9 @@ function Test-ADTMicrophoneInUse
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
