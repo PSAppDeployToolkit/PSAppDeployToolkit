@@ -65,21 +65,26 @@ function Test-ADTNetworkConnection
     {
         $connectionTypes = [System.String]::Join(', ', $InterfaceType)
         Write-ADTLogEntry -Message "Checking if system has an active connection of type [$connectionTypes]..."
-        try
+        $output = try
         {
             try
             {
                 [System.UInt32[]]$interfaceTypes = $InterfaceType.value__
+                $connected = $false
                 foreach ($adapter in (Get-NetAdapter -Physical))
                 {
                     if ($adapter.Status.Equals('Up') -and $interfaceTypes.Contains($adapter.InterfaceType))
                     {
                         Write-ADTLogEntry -Message "Active connection of type [$([System.Net.NetworkInformation.NetworkInterfaceType]$adapter.InterfaceType)] found."
-                        return $true
+                        $connected = $true
+                        break
                     }
                 }
-                Write-ADTLogEntry -Message "Active connection of type [$connectionTypes] not found."
-                return $false
+                if (!$connected)
+                {
+                    Write-ADTLogEntry -Message "Active connection of type [$connectionTypes] not found."
+                }
+                $connected
             }
             catch
             {
@@ -90,6 +95,9 @@ function Test-ADTNetworkConnection
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

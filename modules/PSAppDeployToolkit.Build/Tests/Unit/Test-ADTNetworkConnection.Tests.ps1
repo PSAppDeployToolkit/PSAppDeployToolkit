@@ -46,6 +46,38 @@ Describe 'Test-ADTNetworkConnection' {
             Test-ADTNetworkConnection -InterfaceType TokenRing -ErrorAction Stop | Should -BeFalse
         }
 
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Test-ADTNetworkConnection -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTNetworkConnection') } -Times 0 -Exactly
+        }
+
+        It 'Stops at the first connected adapter it finds' {
+            # Two connected adapters of the type asked for: one answer, found once, and nothing said about finding none.
+            Mock -ModuleName PSAppDeployToolkit Get-NetAdapter { [pscustomobject]@{ Status = 'Up'; InterfaceType = [System.UInt32]6 }; [pscustomobject]@{ Status = 'Up'; InterfaceType = [System.UInt32]6 } }
+            $result = @(Test-ADTNetworkConnection -InterfaceType Ethernet -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*] found.' } -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*] not found.' } -Times 0 -Exactly
+        }
+
+        It 'Says it found none when no adapter of the type is connected' {
+            Mock -ModuleName PSAppDeployToolkit Get-NetAdapter { [pscustomobject]@{ Status = 'Disconnected'; InterfaceType = [System.UInt32]6 } }
+            $result = @(Test-ADTNetworkConnection -InterfaceType Ethernet -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -BeFalse
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*] not found.' } -Times 1 -Exactly
+        }
+
         It 'Rejects a repeated interface type' {
             { Test-ADTNetworkConnection -InterfaceType Ethernet, Ethernet -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
