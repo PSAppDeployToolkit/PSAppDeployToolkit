@@ -1380,7 +1380,7 @@ function Show-ADTInstallationWelcome
                                 Update-ADTDeferHistory
                                 foreach ($callback in (Get-ADTModuleCallback -Hookpoint OnDefer | & { process { return $_ } }))
                                 {
-                                    & $callback
+                                    $null = & $callback
                                 }
                                 $sessionClosed = $true; Close-ADTSession -ExitCode $adtConfig.UI.DeferExitCode
                             }

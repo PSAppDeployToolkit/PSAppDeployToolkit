@@ -235,6 +235,30 @@ Describe 'Show-ADTInstallationWelcome' {
             Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTDeferHistory -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
         }
+
+        It 'Hands back nothing an OnDefer callback writes' {
+            # A deferral without -PassThru runs the OnDefer callbacks before closing the session, and hands nothing back.
+            $script:Found = New-RunningApp -Description 'Pester'
+            $script:Checks.Enqueue($script:Found)
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Defer } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+            $script:CallbackRan = $false
+            function Test-ChattyDeferCallback
+            {
+                $script:CallbackRan = $true
+                'stray output'
+            }
+            Add-ADTModuleCallback -Hookpoint OnDefer -Callback (Get-Command Test-ChattyDeferCallback) -ErrorAction Stop
+            try
+            {
+                @(Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Subtitle 'Pester' -AllowDefer -DeferTimes 2 -ErrorAction Stop).Count | Should -Be 0
+                $script:CallbackRan | Should -BeTrue
+                Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 1 -Exactly
+            }
+            finally
+            {
+                Clear-ADTModuleCallback -Hookpoint OnDefer -ErrorAction Stop
+            }
+        }
     }
 
     Context 'Input Validation' {
