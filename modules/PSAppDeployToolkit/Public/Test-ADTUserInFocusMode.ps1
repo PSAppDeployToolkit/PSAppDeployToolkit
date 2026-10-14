@@ -70,7 +70,7 @@ function Test-ADTUserInFocusMode
 
         # Send the request off to the client/server process.
         Write-ADTLogEntry -Message "Testing whether the active user is in focus mode..."
-        try
+        $output = try
         {
             try
             {
@@ -84,9 +84,12 @@ function Test-ADTUserInFocusMode
                     {
                         Write-ADTLogEntry -Message "The active user is currently in focus mode."
                     }
-                    return [System.Boolean]$userInFocusMode
+                    [System.Boolean]$userInFocusMode
                 }
-                Write-ADTLogEntry -Message "Unable to detect user focus mode on this system."
+                else
+                {
+                    Write-ADTLogEntry -Message "Unable to detect user focus mode on this system."
+                }
             }
             catch
             {
@@ -97,6 +100,9 @@ function Test-ADTUserInFocusMode
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

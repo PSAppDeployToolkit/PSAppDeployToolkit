@@ -24,5 +24,19 @@ Describe 'Test-ADTUserInFocusMode' {
             Test-ADTUserInFocusMode -ErrorAction Stop | Should -BeNullOrEmpty
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message.StartsWith('Bypassing') } -Times 1 -Exactly
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating. The user and the client are stood in for, so there is an answer.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { 0 } -ParameterFilter { $PesterBoundParameters.ContainsKey('GetUserFocusModeState') }
+            $failure = { Test-ADTUserInFocusMode -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTUserInFocusMode') } -Times 0 -Exactly
+        }
     }
 }
