@@ -23,6 +23,20 @@ Describe 'Get-ADTPEFileArchitecture' {
             $results.Count | Should -Be 2
         }
 
+        It 'Lets the failure of a downstream command through as itself, without going on to the next file, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for the file's own, whether rethrown
+            # relabelled or, by default, passed over as non-terminating with the next file read regardless.
+            $script:Ran = 0
+            $failure = { Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\SysWOW64\cmd.exe" -ErrorAction $Preference | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            $script:Ran | Should -Be 1
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTPEFileArchitecture') } -Times 0 -Exactly
+        }
+
         It 'Accepts a wildcard through -Path' {
             @(Get-ADTPEFileArchitecture -Path "$env:SystemRoot\System32\notepad.*" -ErrorAction Stop).Count | Should -BeGreaterThan 0
         }

@@ -119,7 +119,7 @@ function Get-ADTPEFileArchitecture
         # Process each found file.
         foreach ($file in $files)
         {
-            try
+            $output = try
             {
                 try
                 {
@@ -181,6 +181,12 @@ function Get-ADTPEFileArchitecture
             catch
             {
                 Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+            }
+
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
             }
         }
     }
