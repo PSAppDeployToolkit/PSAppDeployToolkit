@@ -139,6 +139,27 @@ Describe 'Close-ADTSession' {
             Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             $script:CallbackRan | Should -BeTrue
         }
+
+        It 'Takes nothing the <Hookpoint> callbacks write for a failure' -ForEach @(
+            @{ Hookpoint = 'PreClose' }
+            @{ Hookpoint = 'OnFinish' }
+            @{ Hookpoint = 'PostClose' }
+        ) {
+            # A callback's failure has a console host forced out at the exit routine, past -NoShellExit, so its output alone
+            # must not count as one. The exit routine is stood in for, so it is what it is told that shows.
+            $script:CallbackRan = $false
+            function Test-ChattyCloseCallback
+            {
+                $script:CallbackRan = $true
+                'stray output'
+            }
+            Add-ADTModuleCallback -Hookpoint $Hookpoint -Callback (Get-Command Test-ChattyCloseCallback) -ErrorAction Stop
+
+            $null = Open-Probe
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            $script:CallbackRan | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -ParameterFilter { !$Force } -Times 1 -Exactly
+        }
     }
 
     Context 'A callback that fails' {

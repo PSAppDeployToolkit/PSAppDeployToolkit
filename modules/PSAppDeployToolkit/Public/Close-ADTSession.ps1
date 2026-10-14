@@ -133,7 +133,7 @@ function Close-ADTSession
                 {
                     try
                     {
-                        & $callback
+                        $null = & $callback
                     }
                     catch
                     {
@@ -153,7 +153,7 @@ function Close-ADTSession
                     {
                         try
                         {
-                            & $callback
+                            $null = & $callback
                         }
                         catch
                         {
@@ -194,7 +194,7 @@ function Close-ADTSession
                 {
                     try
                     {
-                        & $callback
+                        $null = & $callback
                     }
                     catch
                     {
