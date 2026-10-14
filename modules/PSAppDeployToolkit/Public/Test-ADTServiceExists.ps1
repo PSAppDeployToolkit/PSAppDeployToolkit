@@ -133,7 +133,7 @@ function Test-ADTServiceExists
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -158,16 +158,22 @@ function Test-ADTServiceExists
                 if (!$ServiceObject)
                 {
                     Write-ADTLogEntry -Message "Service [$(if ($Name) { $Name } else { $DisplayName })] does not exist."
-                    return $false
+                    $false
                 }
-                Write-ADTLogEntry -Message "Service [$($ServiceObject.Name -join ', ')] with display name [$($ServiceObject.DisplayName -join ', ')] exists."
-
-                # Return the CIM object if passing through.
-                if ($PassThru)
+                else
                 {
-                    return $ServiceObject
+                    Write-ADTLogEntry -Message "Service [$($ServiceObject.Name -join ', ')] with display name [$($ServiceObject.DisplayName -join ', ')] exists."
+
+                    # Return the CIM object if passing through.
+                    if ($PassThru)
+                    {
+                        $ServiceObject
+                    }
+                    else
+                    {
+                        $true
+                    }
                 }
-                return $true
             }
             catch
             {
@@ -178,6 +184,9 @@ function Test-ADTServiceExists
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed check to see if service [$(if ($Name) { $Name } else { $DisplayName })] exists."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

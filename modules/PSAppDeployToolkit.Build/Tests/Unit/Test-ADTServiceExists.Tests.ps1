@@ -59,6 +59,28 @@ Describe 'Test-ADTServiceExists' {
             $service | Should -BeOfType ([Microsoft.Management.Infrastructure.CimInstance])
             $service.PSObject.TypeNames | Should -Contain 'Microsoft.Management.Infrastructure.CimInstance#ROOT/cimv2/Win32_BaseService'
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Test-ADTServiceExists -Name $realServiceName -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Test-ADTServiceExists') } -Times 0 -Exactly
+        }
+
+        It 'Answers <Expected> just the once when the service <Case>' -ForEach @(
+            @{ Case = 'exists'; Exists = $true; Expected = $true }
+            @{ Case = 'does not exist'; Exists = $false; Expected = $false }
+        ) {
+            $result = @(Test-ADTServiceExists -Name $(if ($Exists) { $realServiceName } else { $fakeServiceName }) -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -Be $Expected
+        }
     }
 
     Context 'Wildcard patterns' {
