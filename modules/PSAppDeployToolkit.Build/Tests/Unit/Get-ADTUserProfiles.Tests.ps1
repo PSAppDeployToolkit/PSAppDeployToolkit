@@ -97,6 +97,13 @@ Describe 'Get-ADTUserProfiles' {
             { Get-ADTUserProfiles -SID $script:Subject.SID, $script:Subject.SID -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
+        It 'Hands back nothing when a -SID has no profile, not even the profiles read before it' {
+            # Under an -ErrorAction that doesn't stop, a profile read before the missing one isn't written out raw.
+            $missing = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-21-1-2-3-999999')
+            @(Get-ADTUserProfiles -SID $script:Subject.SID, $missing -ErrorAction SilentlyContinue).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 1 -Exactly
+        }
+
         It 'Completes without erroring by default' {
             # A profile it fails on is passed over and only logged, as its own error, whatever -ErrorAction says. The
             # translation logs a SID with no account itself before the enumeration skips it, so that is left out.
@@ -114,6 +121,24 @@ Describe 'Get-ADTUserProfiles' {
             # the translation has logged it. Any other failure translating it is only logged, as its own error.
             $splat = @{ $Switch = $true }
             { Get-ADTUserProfiles @splat -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 0 -Exactly
+        }
+
+        It 'Lets the failure of a downstream command through as itself, without going on to the next profile' {
+            # Not caught as the profile's own failure and passed over, or wrapped by the call that wrote the profile out.
+            $script:Ran = 0
+            $failure = { Get-ADTUserProfiles -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            $script:Ran | Should -Be 1
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 0 -Exactly
+        }
+
+        It 'Lets the failure of a downstream command through as itself, for the Default profile' {
+            # The Default profile is written after the rest, outside the catches around its own reading.
+            $failure = { Get-ADTUserProfiles -FilterScript { $_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) } -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 0 -Exactly
         }
 

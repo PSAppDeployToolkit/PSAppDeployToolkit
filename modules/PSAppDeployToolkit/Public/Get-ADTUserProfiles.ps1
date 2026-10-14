@@ -177,137 +177,160 @@ function Get-ADTUserProfiles
             try
             {
                 # Get the User Profile Path, User Account SID, and the User Account Name for all users that log onto the machine.
-                foreach ($regProfile in (Get-ItemProperty @gipParams))
+                $regProfiles = Get-ItemProperty @gipParams
+            }
+            catch
+            {
+                Write-Error -ErrorRecord $_
+            }
+        }
+        catch
+        {
+            # Read nothing more, not even the Default profile, once the profile list could not be read.
+            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+            return
+        }
+        foreach ($regProfile in $regProfiles)
+        {
+            $output = try
+            {
+                try
                 {
-                    try
+                    # Return early if the SID is to be excluded.
+                    $securityIdentifier = [System.Security.Principal.SecurityIdentifier]$regProfile.PSChildName
+                    if ($securityIdentifier -match $excludedSecurityIdentifiers)
                     {
-                        try
+                        continue
+                    }
+
+                    # A SID with no account behind it throws instead of returning null, and that
+                    # is the signal to skip. Any other failure must not silently drop a profile.
+                    $ntAccount = try
+                    {
+                        ConvertTo-ADTNTAccountOrSID -SID $securityIdentifier -InformationAction SilentlyContinue -ErrorAction Stop
+                    }
+                    catch [System.Security.Principal.IdentityNotMappedException]
+                    {
+                        $null = $null
+                    }
+                    if (!$ntAccount)
+                    {
+                        continue
+                    }
+
+                    # Return early for excluded accounts.
+                    if ($ExcludeNTAccount -contains $ntAccount)
+                    {
+                        continue
+                    }
+
+                    # Establish base profile.
+                    $userProfile = [PSADT.AccountManagement.UserProfileInfo]::new(
+                        $ntAccount,
+                        $securityIdentifier,
+                        $regProfile.ProfileImagePath
+                    )
+
+                    # Append additional info if requested.
+                    if ($LoadProfilePaths)
+                    {
+                        $userProfile = if (Test-Path -LiteralPath "Microsoft.PowerShell.Core\Registry::HKEY_USERS\$securityIdentifier")
                         {
-                            # Return early if the SID is to be excluded.
-                            $securityIdentifier = [System.Security.Principal.SecurityIdentifier]$regProfile.PSChildName
-                            if ($securityIdentifier -match $excludedSecurityIdentifiers)
+                            $userShellFolders = [Microsoft.Win32.Registry]::Users.OpenSubKey("$securityIdentifier\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", $false)
+                            $environment = [Microsoft.Win32.Registry]::Users.OpenSubKey("$securityIdentifier\Environment", $false)
+                            try
                             {
-                                continue
+                                [PSADT.AccountManagement.UserProfileInfo]::new(
+                                    $ntAccount,
+                                    $securityIdentifier,
+                                    $regProfile.ProfileImagePath,
+                                    $(if ($value = $userShellFolders.GetValue('AppData', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $userShellFolders.GetValue('Local AppData', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $userShellFolders.GetValue('Desktop', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $userShellFolders.GetValue('Personal', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $userShellFolders.GetValue('Start Menu', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $environment.GetValue('TEMP', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $environment.GetValue('OneDrive', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(if ($value = $environment.GetValue('OneDriveCommercial', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
+                                    $(
+                                        if (!($userLocale = [Microsoft.Win32.Registry]::GetValue("HKEY_USERS\$securityIdentifier\Control Panel\International", "LocaleName", $null)))
+                                        {
+                                            [Microsoft.Win32.Registry]::GetValue("HKEY_USERS\$securityIdentifier\Control Panel\International\User Profile", "Languages", $null) | Select-Object -First 1
+                                        }
+                                        else
+                                        {
+                                            $userLocale
+                                        }
+                                    )
+                                )
                             }
-
-                            # A SID with no account behind it throws instead of returning null, and that
-                            # is the signal to skip. Any other failure must not silently drop a profile.
-                            $ntAccount = try
+                            finally
                             {
-                                ConvertTo-ADTNTAccountOrSID -SID $securityIdentifier -InformationAction SilentlyContinue -ErrorAction Stop
-                            }
-                            catch [System.Security.Principal.IdentityNotMappedException]
-                            {
-                                $null = $null
-                            }
-                            if (!$ntAccount)
-                            {
-                                continue
-                            }
-
-                            # Return early for excluded accounts.
-                            if ($ExcludeNTAccount -contains $ntAccount)
-                            {
-                                continue
-                            }
-
-                            # Establish base profile.
-                            $userProfile = [PSADT.AccountManagement.UserProfileInfo]::new(
-                                $ntAccount,
-                                $securityIdentifier,
-                                $regProfile.ProfileImagePath
-                            )
-
-                            # Append additional info if requested.
-                            if ($LoadProfilePaths)
-                            {
-                                $userProfile = if (Test-Path -LiteralPath "Microsoft.PowerShell.Core\Registry::HKEY_USERS\$securityIdentifier")
-                                {
-                                    $userShellFolders = [Microsoft.Win32.Registry]::Users.OpenSubKey("$securityIdentifier\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", $false)
-                                    $environment = [Microsoft.Win32.Registry]::Users.OpenSubKey("$securityIdentifier\Environment", $false)
-                                    try
-                                    {
-                                        [PSADT.AccountManagement.UserProfileInfo]::new(
-                                            $ntAccount,
-                                            $securityIdentifier,
-                                            $regProfile.ProfileImagePath,
-                                            $(if ($value = $userShellFolders.GetValue('AppData', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $userShellFolders.GetValue('Local AppData', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $userShellFolders.GetValue('Desktop', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $userShellFolders.GetValue('Personal', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $userShellFolders.GetValue('Start Menu', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $environment.GetValue('TEMP', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $environment.GetValue('OneDrive', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(if ($value = $environment.GetValue('OneDriveCommercial', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $regProfile.ProfileImagePath)) }),
-                                            $(
-                                                if (!($userLocale = [Microsoft.Win32.Registry]::GetValue("HKEY_USERS\$securityIdentifier\Control Panel\International", "LocaleName", $null)))
-                                                {
-                                                    [Microsoft.Win32.Registry]::GetValue("HKEY_USERS\$securityIdentifier\Control Panel\International\User Profile", "Languages", $null) | Select-Object -First 1
-                                                }
-                                                else
-                                                {
-                                                    $userLocale
-                                                }
-                                            )
-                                        )
-                                    }
-                                    finally
-                                    {
-                                        $userShellFolders.Dispose()
-                                        $userShellFolders = $null
-                                        $environment.Dispose()
-                                        $environment = $null
-                                    }
-                                }
-                                else
-                                {
-                                    Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -ScriptBlock {
-                                        [PSADT.AccountManagement.UserProfileInfo]::new(
-                                            $_.NTAccount,
-                                            $_.SID,
-                                            $_.ProfilePath,
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'AppData' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Local AppData' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Desktop' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Personal' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Start Menu' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Environment' -Name 'TEMP' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Environment' -Name 'OneDrive' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Environment' -Name 'OneDriveCommercial' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
-                                            $(
-                                                if (!($userLocale = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Control Panel\International' -Name 'LocaleName' -SID $_.SID))
-                                                {
-                                                    Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Control Panel\International\User Profile' -Name 'Languages' -SID $_.SID | Select-Object -First 1
-                                                }
-                                                else
-                                                {
-                                                    $userLocale
-                                                }
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-
-                            # Write out the object to the pipeline.
-                            if ($userProfile -and (!$FilterScript -or (ForEach-Object -InputObject $userProfile -Process $FilterScript -ErrorAction Ignore)))
-                            {
-                                $PSCmdlet.WriteObject($userProfile)
+                                $userShellFolders.Dispose()
+                                $userShellFolders = $null
+                                $environment.Dispose()
+                                $environment = $null
                             }
                         }
-                        catch
+                        else
                         {
-                            Write-Error -ErrorRecord $_
+                            Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -ScriptBlock {
+                                [PSADT.AccountManagement.UserProfileInfo]::new(
+                                    $_.NTAccount,
+                                    $_.SID,
+                                    $_.ProfilePath,
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'AppData' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Local AppData' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Desktop' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Personal' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Start Menu' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Environment' -Name 'TEMP' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Environment' -Name 'OneDrive' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(if ($value = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Environment' -Name 'OneDriveCommercial' -SID $_.SID -DoNotExpandEnvironmentNames) { [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables(($value -replace '%USERPROFILE%', $_.ProfilePath)) }),
+                                    $(
+                                        if (!($userLocale = Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Control Panel\International' -Name 'LocaleName' -SID $_.SID))
+                                        {
+                                            Get-ADTRegistryKey -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Control Panel\International\User Profile' -Name 'Languages' -SID $_.SID | Select-Object -First 1
+                                        }
+                                        else
+                                        {
+                                            $userLocale
+                                        }
+                                    )
+                                )
+                            }
                         }
                     }
-                    catch
+
+                    # Hand back the object, which is written out once the catches below are behind it.
+                    if ($userProfile -and (!$FilterScript -or (ForEach-Object -InputObject $userProfile -Process $FilterScript -ErrorAction Ignore)))
                     {
-                        Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to enumerate the user profile [$($regProfile.PSChildName)]." -ErrorAction SilentlyContinue
+                        $userProfile
                     }
                 }
+                catch
+                {
+                    Write-Error -ErrorRecord $_
+                }
+            }
+            catch
+            {
+                Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to enumerate the user profile [$($regProfile.PSChildName)]." -ErrorAction SilentlyContinue
+            }
 
-                # Create a custom object for the Default User profile. Since the Default User is not an actual user account, it does not have a username or a SID.
-                # We will make up a SID and add it to the custom object so that we have a location to load the default registry hive into later on.
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
+            }
+        }
+
+        # Create a custom object for the Default User profile. Since the Default User is not an actual user account, it does not have a username or a SID.
+        # We will make up a SID and add it to the custom object so that we have a location to load the default registry hive into later on.
+        $output = try
+        {
+            try
+            {
                 if (!$ExcludeDefaultUser -and !$SID)
                 {
                     # The path to the default profile is stored in the default string value for the key.
@@ -360,10 +383,10 @@ function Get-ADTUserProfiles
                         }
                     }
 
-                    # Write out the object to the pipeline.
+                    # Hand back the object, which is written out once the catches below are behind it.
                     if ($userProfile -and (!$FilterScript -or (ForEach-Object -InputObject $userProfile -Process $FilterScript -ErrorAction Ignore)))
                     {
-                        $PSCmdlet.WriteObject($userProfile)
+                        $userProfile
                     }
                 }
             }
@@ -375,6 +398,12 @@ function Get-ADTUserProfiles
         catch
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+        }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        if ($null -ne $output)
+        {
+            $output
         }
     }
 
