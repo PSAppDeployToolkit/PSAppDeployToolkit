@@ -70,4 +70,33 @@ Describe 'Mount-ADTWimFile' {
             $thrown.FullyQualifiedErrorId | Should -Not -BeLike 'InvalidPathParameterValue*'
         }
     }
+
+    Context 'Handing back its result' {
+        BeforeAll {
+            # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
+            Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { }
+            Mock -ModuleName PSAppDeployToolkit Mount-WindowsImage { [pscustomobject]@{ Path = 'Pester' } }
+            $script:HandBackImage = "$TestDrive\HandBack.wim"
+            Set-Content -LiteralPath $script:HandBackImage -Value 'not an image'
+        }
+
+        It 'Returns nothing unless asked' {
+            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            @(Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBackQuietly" -Index 1 -ErrorAction Stop).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBack$Preference" -Index 1 -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Mount-ADTWimFile') } -Times 0 -Exactly
+        }
+    }
 }

@@ -170,7 +170,7 @@ function Mount-ADTWimFile
         {
             return
         }
-        try
+        $output = try
         {
             try
             {
@@ -232,7 +232,7 @@ function Mount-ADTWimFile
                 # Return the result if we're passing through.
                 if ($PassThru)
                 {
-                    return $res
+                    $res
                 }
             }
             catch
@@ -244,6 +244,9 @@ function Mount-ADTWimFile
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage 'Error occurred while attemping to mount WIM file.'
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
