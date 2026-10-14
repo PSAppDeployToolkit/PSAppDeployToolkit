@@ -63,12 +63,12 @@ function Convert-ADTValuesFromRemainingArguments
 
     process
     {
-        try
+        $output = try
         {
             try
             {
                 # Process input into a dictionary and return it. Assume anything starting with a '-' is a new variable.
-                return [PSAppDeployToolkit.Utilities.PowerShellUtilities]::ConvertValuesFromRemainingArguments($RemainingArguments)
+                [PSAppDeployToolkit.Utilities.PowerShellUtilities]::ConvertValuesFromRemainingArguments($RemainingArguments)
             }
             catch
             {
@@ -81,6 +81,9 @@ function Convert-ADTValuesFromRemainingArguments
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
