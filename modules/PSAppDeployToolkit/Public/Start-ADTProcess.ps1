@@ -671,7 +671,7 @@ function Start-ADTProcess
             Write-ADTLogEntry -Message "Please use [-SuccessExitCodes] and/or [-RebootExitCodes] to specify your process's exit codes."
         }
         $result = $null
-        try
+        $output = try
         {
             try
             {
@@ -906,8 +906,9 @@ function Start-ADTProcess
                 {
                     if ($PassThru)
                     {
+                        # Captured like the rest, and handed on outside the catches once the return below abandons the capture.
                         Write-ADTLogEntry -Message 'PassThru parameter specified, returning task for external tracking.'
-                        return $execution
+                        $execution
                     }
                     return
                 }
@@ -1033,7 +1034,7 @@ function Start-ADTProcess
                 if ($PassThru)
                 {
                     Write-ADTLogEntry -Message 'PassThru parameter specified, returning execution results object.'
-                    return $result
+                    $result
                 }
             }
             catch
@@ -1111,9 +1112,12 @@ function Start-ADTProcess
                 if ($result)
                 {
                     Write-ADTLogEntry -Message 'PassThru parameter specified, returning execution results object.'
-                    return $result
+                    $result
                 }
-                Write-ADTLogEntry -Message 'PassThru parameter specified, however no result was available.'
+                else
+                {
+                    Write-ADTLogEntry -Message 'PassThru parameter specified, however no result was available.'
+                }
             }
         }
         finally
@@ -1135,6 +1139,9 @@ function Start-ADTProcess
                 $result.Dispose()
             }
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

@@ -37,6 +37,18 @@ Describe 'Start-ADTProcess' {
             $result.ExitCode | Should -Be 0
         }
 
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for a failure to start the process,
+            # which is rethrown relabelled whatever the error action.
+            $failure = { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Start-ADTProcess') } -Times 0 -Exactly
+        }
+
         It 'Records the command line it built' {
             # Deployments are diagnosed from the log long after the fact, so what was actually run has to
             # travel with the result rather than having to be reconstructed from the parameters.
@@ -108,6 +120,11 @@ Describe 'Start-ADTProcess' {
             # -PassThru with -ErrorAction SilentlyContinue is the documented way to inspect a failure.
             (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -ErrorAction SilentlyContinue).ExitCode | Should -Be 3
         }
+
+        It 'Says nothing of a missing result when it hands one back from a silenced failure' {
+            @(Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -ErrorAction SilentlyContinue).Count | Should -Be 1
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*however no result was available*' } -Times 0 -Exactly
+        }
     }
 
     Context 'Not waiting' {
@@ -121,6 +138,17 @@ Describe 'Start-ADTProcess' {
             $handle.Task | Should -Not -BeNullOrEmpty
             $null = $handle.Task.GetAwaiter().GetResult()
             $handle.IsCompleted | Should -BeTrue
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # The handle is handed back from a branch of its own, before the wait, so it is tried apart from the result.
+            $failure = { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -NoWait -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Start-ADTProcess') } -Times 0 -Exactly
         }
     }
 
