@@ -311,7 +311,7 @@ function Uninstall-ADTApplication
                     continue
                 }
             }
-            try
+            $output = try
             {
                 if ($removeApplication.WindowsInstaller)
                 {
@@ -409,6 +409,12 @@ function Uninstall-ADTApplication
             catch
             {
                 Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+            }
+
+            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            if ($null -ne $output)
+            {
+                $output
             }
         }
     }
