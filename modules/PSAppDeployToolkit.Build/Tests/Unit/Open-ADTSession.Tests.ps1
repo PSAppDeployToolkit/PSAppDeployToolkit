@@ -51,6 +51,18 @@ Describe 'Open-ADTSession' {
             Test-ADTSessionActive | Should -BeTrue
         }
 
+        It 'Lets the failure of a downstream command through as itself, leaving the session open, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for one following the session's opening,
+            # which is rethrown relabelled or passed over, and closes the session it had just opened.
+            $failure = { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'Downstream' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Test-ADTSessionActive | Should -BeTrue
+        }
+
         It 'Builds the install name from the vendor, name and version' {
             # The install name is what the log file and the deferral registry key are named after, so its
             # composition is part of the contract rather than cosmetic.

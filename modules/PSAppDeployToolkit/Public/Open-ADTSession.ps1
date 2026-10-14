@@ -595,7 +595,7 @@ function Open-ADTSession
         }
 
         # Perform post-opening tasks.
-        try
+        $output = try
         {
             try
             {
@@ -630,7 +630,7 @@ function Open-ADTSession
                 $adtSession.InstallPhase = 'Execution'
                 if ($PassThru)
                 {
-                    return $adtSession
+                    $adtSession
                 }
             }
             catch
@@ -650,6 +650,9 @@ function Open-ADTSession
                 Close-ADTSession -ExitCode 60008
             }
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
