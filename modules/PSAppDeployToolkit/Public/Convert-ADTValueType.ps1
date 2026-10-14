@@ -71,12 +71,12 @@ function Convert-ADTValueType
 
     process
     {
-        try
+        $output = try
         {
             try
             {
                 # Use our custom converter to get it done.
-                return [PSADT.Utilities.ValueTypeConverter]::$method($Value)
+                [PSADT.Utilities.ValueTypeConverter]::$method($Value)
             }
             catch
             {
@@ -89,6 +89,9 @@ function Convert-ADTValueType
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

@@ -70,6 +70,17 @@ Describe 'Convert-ADTValueType' {
         It 'Accepts pipeline input' {
             1, 2, 3 | Convert-ADTValueType -To Byte -ErrorAction Stop | Should -Be @(1, 2, 3)
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Convert-ADTValueType -Value 1 -To Byte -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+        }
     }
 
     Context 'Input Validation' {
