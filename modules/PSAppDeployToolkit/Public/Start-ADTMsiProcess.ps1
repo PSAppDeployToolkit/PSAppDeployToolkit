@@ -435,6 +435,7 @@ function Start-ADTMsiProcess
     process
     {
         $ExecuteProcessSplat = $null
+        $skipExitCode = $null
         try
         {
             try
@@ -608,18 +609,40 @@ function Start-ADTMsiProcess
                     $Action -ne 'Install'
                 }
 
-                # Return early if we're installing an installed product, or anything else for a non-installed product.
+                # Skip if we're installing an installed product, or anything else for a non-installed product.
                 if ($msiInstalled -and ($Action -eq 'Install'))
                 {
                     Write-ADTLogEntry -Message "The MSI is already installed on this system, skipping action [$Action]..."
-                    return $(if ($PassThru) { [PSADT.ProcessManagement.ProcessResult]::new(1638) })
+                    $skipExitCode = 1638
                 }
                 elseif (!$msiInstalled -and ($Action -ne 'Install'))
                 {
                     Write-ADTLogEntry -Message "The MSI is not installed on this system, skipping action [$Action]..."
-                    return $(if ($PassThru) { [PSADT.ProcessManagement.ProcessResult]::new(1605) })
+                    $skipExitCode = 1605
                 }
+            }
+            catch
+            {
+                Write-Error -ErrorRecord $_
+            }
+        }
+        catch
+        {
+            # Build nothing more once the product or its state could not be worked out.
+            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+            return
+        }
 
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        if ($null -ne $skipExitCode)
+        {
+            return $(if ($PassThru) { [PSADT.ProcessManagement.ProcessResult]::new($skipExitCode) })
+        }
+
+        try
+        {
+            try
+            {
                 # Set up the log extension to use. The caller may provide it, but its optional.
                 $logFileExtension = if ($PSBoundParameters.ContainsKey('LogFileName') -and ($extensionMatch = [PSAppDeployToolkit.Logging.LogUtilities]::LogFileNameRegex.Match($LogFileName)).Success)
                 {

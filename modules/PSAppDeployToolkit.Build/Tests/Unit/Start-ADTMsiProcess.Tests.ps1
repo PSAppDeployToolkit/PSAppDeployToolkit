@@ -321,7 +321,8 @@ Describe 'Start-ADTMsiProcess' {
 
     Context 'Handing back its result' {
         # Start-ADTProcess is stood in for, so that nothing reaches Windows Installer, and the desktop is left
-        # unrefreshed. The package is one nothing has installed, so that every run goes as far as running it.
+        # unrefreshed. The package is one nothing has installed, so that an install goes as far as running it
+        # and anything else stops short for want of the product.
         BeforeAll {
             $script:Stranger = Copy-TestPackage -Destination "$TestDrive\HandBack.msi" -NewProductCode
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
@@ -338,6 +339,26 @@ Describe 'Start-ADTMsiProcess' {
             $failure = { Start-ADTMsiProcess -Action Install -FilePath $script:Stranger -NoDesktopRefresh -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+        }
+
+        It 'Lets the failure of a downstream command through as itself when there is nothing to do, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Removing the package hands back 1605 without running anything. Written outside the function's catches, so the
+            # failure is not taken for its own, whether rethrown relabelled or, by default, passed over as non-terminating.
+            $failure = { Start-ADTMsiProcess -Action Uninstall -FilePath $script:Stranger -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Start-ADTMsiProcess') } -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+        }
+
+        It 'Goes no further once it cannot find the package' {
+            # Reported once, rather than going on to build a command line out of a package it never found.
+            Start-ADTMsiProcess -Action Install -FilePath "$TestDrive\NeverExisted.msi" -ErrorAction SilentlyContinue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Start-ADTMsiProcess') } -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
         }
     }
 
