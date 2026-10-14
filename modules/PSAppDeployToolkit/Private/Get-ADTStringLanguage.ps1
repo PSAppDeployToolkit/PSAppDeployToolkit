@@ -32,14 +32,17 @@ function Private:Get-ADTStringLanguage
             }
             $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
         }
-        try
+        $output = try
         {
-            return (Get-ADTModuleState).Language
+            (Get-ADTModuleState).Language
         }
         catch
         {
             $PSCmdlet.ThrowTerminatingError($_)
         }
+
+        # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+        return $output
     }
 
     # Calculate the language value to return, favouring a config override or user's culture over this process's culture.
