@@ -176,7 +176,7 @@ function Show-ADTDialogBox
             return
         }
 
-        try
+        $output = try
         {
             try
             {
@@ -223,7 +223,7 @@ function Show-ADTDialogBox
                         Write-ADTLogEntry -Message 'Dialog box timed out but -ExitOnTimeout not specified. Continue...'
                     }
                 }
-                return $result
+                $result
             }
             catch
             {
@@ -234,6 +234,9 @@ function Show-ADTDialogBox
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end

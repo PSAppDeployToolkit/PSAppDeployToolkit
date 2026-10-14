@@ -40,6 +40,32 @@ Describe 'Show-ADTDialogBox' {
         }
     }
 
+    Context 'In an interactive deployment' {
+        BeforeEach {
+            # Whoever the dialog box would be shown to. The client is stood in for, so nothing reaches them.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.DialogBoxResult]::OK }
+        }
+
+        It 'Hands back the button that was pressed, just the once' {
+            $result = @(Show-ADTDialogBox -Text 'Pester' -Title 'Pester' -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -Be ([PSADT.UserInterface.DialogResults.DialogBoxResult]::OK)
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Show-ADTDialogBox -Text 'Pester' -Title 'Pester' -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Show-ADTDialogBox') } -Times 0 -Exactly
+        }
+    }
+
     Context 'Input Validation' {
         It 'Requires something to say' {
             Test-ADTMandatoryParameter -Command (Get-Command Show-ADTDialogBox) -Parameter Text | Should -BeTrue
