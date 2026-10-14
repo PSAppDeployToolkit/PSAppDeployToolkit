@@ -140,7 +140,7 @@ function Initialize-ADTModule
                 # Invoke all callbacks.
                 foreach ($callback in (Get-ADTModuleCallback -Hookpoint OnInit | & { process { return $_ } }))
                 {
-                    & $callback
+                    $null = & $callback
                 }
 
                 # Initialize the module's global state.

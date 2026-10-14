@@ -49,6 +49,26 @@ Describe 'Initialize-ADTModule' {
             Initialize-ADTModule -AdditionalEnvironmentVariables @{ PesterAddedVariable = 'added-by-test' } -InformationAction SilentlyContinue -ErrorAction Stop
             (Get-ADTEnvironmentTable -ErrorAction Stop).PesterAddedVariable | Should -BeExactly 'added-by-test'
         }
+
+        It 'Hands back nothing an OnInit callback writes' {
+            # Open-ADTSession initialises the module before its first session, so this would arrive with the session.
+            $script:CallbackRan = $false
+            function Test-ChattyInitCallback
+            {
+                $script:CallbackRan = $true
+                'stray output'
+            }
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback (Get-Command Test-ChattyInitCallback) -ErrorAction Stop
+            try
+            {
+                @(Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop).Count | Should -Be 0
+                $script:CallbackRan | Should -BeTrue
+            }
+            finally
+            {
+                Clear-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop
+            }
+        }
     }
 
     Context 'Input Validation' {
