@@ -166,7 +166,7 @@ function Get-ADTBoundParametersAndDefaultValues
                 }
 
                 # Throw if we don't have any parameters at all.
-                if (!$parameters -or !$parameters.Count)
+                if (!$parameters)
                 {
                     $naerParams = @{
                         Exception = [System.InvalidOperationException]::new("Unable to find parameters within the provided invocation's scriptblock AST.")

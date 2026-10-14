@@ -140,4 +140,40 @@ Describe 'Get-ADTBoundParametersAndDefaultValues' {
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
         }
     }
+
+    Context 'An invocation with only one parameter' {
+        # A lone parameter comes out of the AST on its own rather than in a collection, and counting it under the
+        # module's strict mode used to throw. Each probe's parameter is the error action it hands on.
+        It 'Reads the parameter of a function with a param block' {
+            function Get-OneParameter
+            {
+                [CmdletBinding()]
+                param
+                (
+                    [Parameter(Mandatory = $false)]
+                    [System.String]$Action = 'Stop'
+                )
+
+                return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -ErrorAction $Action
+            }
+            (Get-OneParameter)['Action'] | Should -BeExactly 'Stop'
+        }
+
+        It 'Reads the parameter of a function declaring it in parentheses' {
+            function Get-OneSimpleParameter([System.String]$Action = 'Stop')
+            {
+                return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -ErrorAction $Action
+            }
+            (Get-OneSimpleParameter)['Action'] | Should -BeExactly 'Stop'
+        }
+
+        It 'Reads the parameter of a script' {
+            $path = "$TestDrive\OneParameter.ps1"
+            Set-Content -LiteralPath $path -Value @(
+                'param ([System.String]$Action = ''Stop'')'
+                'return Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -ErrorAction $Action'
+            )
+            (& $path)['Action'] | Should -BeExactly 'Stop'
+        }
+    }
 }
