@@ -75,7 +75,7 @@ function Get-ADTEnvironmentVariable
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -89,13 +89,19 @@ function Get-ADTEnvironmentVariable
                             return
                         }
                         Write-ADTLogEntry -Message "Getting $(($logSuffix = "the environment variable [$($Variable)] for [$($runAsActiveUser.NTAccount)]"))."
-                        return Invoke-ADTClientServerOperation -GetEnvironmentVariable -User $runAsActiveUser -Variable $Variable
+                        Invoke-ADTClientServerOperation -GetEnvironmentVariable -User $runAsActiveUser -Variable $Variable
                     }
-                    Write-ADTLogEntry -Message "Getting $(($logSuffix = "the environment variable [$($Variable)] for [$Target]"))."
-                    return [PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable($Variable, $Target)
+                    else
+                    {
+                        Write-ADTLogEntry -Message "Getting $(($logSuffix = "the environment variable [$($Variable)] for [$Target]"))."
+                        [PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable($Variable, $Target)
+                    }
                 }
-                Write-ADTLogEntry -Message "Getting $(($logSuffix = "the environment variable [$($Variable)]"))."
-                return [PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable($Variable)
+                else
+                {
+                    Write-ADTLogEntry -Message "Getting $(($logSuffix = "the environment variable [$($Variable)]"))."
+                    [PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable($Variable)
+                }
             }
             catch
             {
@@ -108,6 +114,9 @@ function Get-ADTEnvironmentVariable
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to get $logSuffix."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
