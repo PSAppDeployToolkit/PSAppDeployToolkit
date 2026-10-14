@@ -39,7 +39,7 @@ Describe 'Get-ADTModuleCallback' {
         }
 
         It 'Returns the collection whole rather than one item at a time' {
-            # Written with WriteObject($false) deliberately, so the caller receives a single read-only
+            # Handed back whole deliberately, so the caller receives a single read-only
             # collection. Wrapping the call in @() would otherwise yield one element, not the callbacks.
             Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne, $script:ProbeTwo -ErrorAction Stop
             $callbacks = Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop
@@ -52,6 +52,14 @@ Describe 'Get-ADTModuleCallback' {
             Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
             Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeTwo -ErrorAction Stop
             (Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop).Name | Should -Be @('Test-ProbeCallbackTwo', 'Test-ProbeCallbackOne')
+        }
+
+        It 'Lets the failure of a downstream command through as itself' {
+            # Handed back outside the function's catch, and not through WriteObject, which would wrap the failure.
+            Add-ADTModuleCallback -Hookpoint OnInit -Callback $script:ProbeOne -ErrorAction Stop
+            $failure = { Get-ADTModuleCallback -Hookpoint OnInit -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
         }
 
         It 'Rejects a hookpoint it does not know' {

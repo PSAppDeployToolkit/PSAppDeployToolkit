@@ -69,13 +69,18 @@ function Get-ADTModuleCallback
         [PSAppDeployToolkit.Foundation.CallbackType]$Hookpoint
     )
 
-    # Directly clear the backend list.
-    try
+    # Hand back the hookpoint's callbacks as one read-only list. It is wrapped twice, as the capture unrolls one
+    # wrapper and the return below the other; a comma on the return instead is misread by PSScriptAnalyzer.
+    $output = try
     {
-        $PSCmdlet.WriteObject([System.Collections.Generic.IReadOnlyList[System.Management.Automation.CommandInfo]](Get-ADTModuleCallbacks).$Hookpoint.AsReadOnly(), $false)
+        , , [System.Collections.Generic.IReadOnlyList[System.Management.Automation.CommandInfo]](Get-ADTModuleCallbacks).$Hookpoint.AsReadOnly()
     }
     catch
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself, and as
+    # plain output rather than through WriteObject, which would wrap it.
+    return $output
 }
