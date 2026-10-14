@@ -64,12 +64,12 @@ function Get-ADTMsiExitCodeMessage
 
     process
     {
-        try
+        $output = try
         {
             try
             {
                 # The underlying Win32Exception always contains a valid message for a given msiexec.exe code.
-                return [PSADT.WindowsInstaller.MsiUtilities]::GetExceptionForMsiExitCode($MsiExitCode).Message
+                [PSADT.WindowsInstaller.MsiUtilities]::GetExceptionForMsiExitCode($MsiExitCode).Message
             }
             catch
             {
@@ -82,6 +82,9 @@ function Get-ADTMsiExitCodeMessage
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
