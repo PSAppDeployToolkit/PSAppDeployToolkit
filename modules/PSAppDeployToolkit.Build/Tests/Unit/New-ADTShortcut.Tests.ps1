@@ -112,6 +112,20 @@ Describe 'New-ADTShortcut' {
             New-ADTShortcut -LiteralPath $target -TargetPath 'C:\Windows' -Force -ErrorAction Stop
             Test-Path -LiteralPath $target -PathType Leaf | Should -BeTrue
         }
+
+        It 'Lets the failure of a downstream command through as itself, keeping the folder it made, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is neither taken for its own nor met by removing the
+            # folder made for the shortcut, which only a failure to write the shortcut should undo.
+            $target = "$TestDrive\MadeForMe$([System.Guid]::NewGuid().ToString('N'))\Link.lnk"
+            $failure = { New-ADTShortcut -LiteralPath $target -TargetPath 'C:\Windows' -Force -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Test-Path -LiteralPath $target -PathType Leaf | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -in 'New-ADTShortcut', 'Set-ADTShortcut') } -Times 0 -Exactly
+        }
     }
 
     Context 'Running as administrator' {
