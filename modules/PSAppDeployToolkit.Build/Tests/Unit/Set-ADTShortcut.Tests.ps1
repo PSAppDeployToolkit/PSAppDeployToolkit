@@ -56,6 +56,18 @@ Describe 'Set-ADTShortcut' {
             $output = Set-ADTShortcut @shellLinkProperties -PassThru -ErrorAction Stop
             $output | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])
         }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Set-ADTShortcut @shellLinkProperties -Force -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Set-ADTShortcut') } -Times 0 -Exactly
+        }
     }
 
     Context 'Internet shortcuts' {
@@ -96,6 +108,17 @@ Describe 'Set-ADTShortcut' {
             Set-ADTShortcut -LiteralPath $script:UrlPath -Arguments 'these go nowhere' -ErrorAction Stop
             [System.IO.File]::ReadAllText($script:UrlPath) | Should -Not -BeLike '*these go nowhere*'
             (Get-ADTShortcut -LiteralPath $script:UrlPath -ErrorAction Stop).Url | Should -BeExactly 'https://psappdeploytoolkit.com/'
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # A .url is handed back from a branch of its own, so it is tried apart from the .lnk.
+            $failure = { Set-ADTShortcut -LiteralPath $script:UrlPath -Description 'The toolkit' -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Set-ADTShortcut') } -Times 0 -Exactly
         }
     }
 

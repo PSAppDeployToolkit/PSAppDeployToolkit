@@ -218,7 +218,7 @@ function Set-ADTShortcut
 
     process
     {
-        try
+        $output = try
         {
             try
             {
@@ -320,7 +320,7 @@ function Set-ADTShortcut
                         }
                         if ($PassThru)
                         {
-                            return $shortcut.GetInfoSnapshot()
+                            $shortcut.GetInfoSnapshot()
                         }
                     }
                     finally
@@ -451,7 +451,7 @@ function Set-ADTShortcut
                         }
                         if ($PassThru)
                         {
-                            return $shortcut.GetInfoSnapshot()
+                            $shortcut.GetInfoSnapshot()
                         }
                     }
                     finally
@@ -469,6 +469,9 @@ function Set-ADTShortcut
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to $(if (!$exists) {"create"} else {"change"}) the shortcut [$LiteralPath]."
         }
+
+        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        $output
     }
 
     end
