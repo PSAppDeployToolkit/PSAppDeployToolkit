@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using PSADT.ClientServer.Client.Tests.TestHelpers;
@@ -43,6 +46,16 @@ namespace PSADT.ClientServer.Client.Tests
         /// The reason a test is skipped when the client executables are not beside the assembly.
         /// </summary>
         private const string ClientRequired = "Requires the client executables alongside the test assembly.";
+
+        /// <summary>
+        /// The exit code <c language="csharp">FailFast</c> ends a process with, which is <c language="text">COR_E_FAILFAST</c>.
+        /// </summary>
+        private const int FailFastExitCode = unchecked((int)0x80131623);
+
+        /// <summary>
+        /// The launcher an unsigned build can run, as the other asks for interface access.
+        /// </summary>
+        private const string LauncherName = "PSADT.ClientServer.Client.Launcher.Compatible.exe";
 
         #region ArgvToDictionary
 
@@ -412,6 +425,31 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.False(NonPublic.StaticProperty<bool>(Subject, "CallerIsClientServerClientLauncher"));
         }
 
+        /// <summary>
+        /// Confirms that without an entry assembly, as in Windows PowerShell, nothing is taken for the launcher, not even the
+        /// launcher's own build.
+        /// </summary>
+        /// <remarks>Read in an application domain of its own, which has no entry assembly.</remarks>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public void CallerIsClientServerClientLauncher_IsFalseWithoutAnEntryAssembly()
+        {
+            // Arrange
+            AppDomain domain = AppDomain.CreateDomain(nameof(CallerIsClientServerClientLauncher_IsFalseWithoutAnEntryAssembly), securityInfo: null, AppDomain.CurrentDomain.SetupInformation);
+            try
+            {
+                // Act
+                domain.DoCallBack(ReadLauncherCheckWithoutAnEntryAssembly);
+
+                // Assert
+                Assert.True(Assert.IsType<bool>(domain.GetData("EntryAssemblyIsNull")), "The application domain has an entry assembly.");
+                Assert.False(Assert.IsType<bool>(domain.GetData("CallerIsClientServerClientLauncher")), "The launcher's build was taken for the launcher.");
+            }
+            finally
+            {
+                AppDomain.Unload(domain);
+            }
+        }
+
         #endregion InvokeMainErrorHandler
 
         #region Type initialisation
@@ -466,6 +504,58 @@ namespace PSADT.ClientServer.Client.Tests
             ClientResult result = await ClientProcess.RunAsync("-Alpha", "one").ConfigureAwait(true);
             Assert.NotEqual(0, result.ExitCode);
             Assert.Equal((int)ClientExitCode.InvalidMode, DataSerialization.DeserializeFromString<Exception>(result.StandardError.Trim()).HResult);
+        }
+
+        /// <summary>
+        /// Confirms the launcher started as the module starts it ends a failure with <c language="csharp">FailFast</c>, as it has
+        /// no standard error to report it on.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public async Task Launcher_FailsFastWhenStartedAsTheModuleStartsIt()
+        {
+            Assert.Equal(FailFastExitCode, await DebuggedProcess.RunAsync(ClientServerUtilities.ClientLauncherCompatiblePath.FullName, "-Alpha one").ConfigureAwait(true));
+        }
+
+        /// <summary>
+        /// Confirms the launcher still knows itself when started through a junction, though the kernel names it by the target.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public async Task Launcher_FailsFastWhenStartedThroughAJunction()
+        {
+            // Arrange: named as the module names the directory, which is how the executables are found from it
+            using TempDirectory temp = new();
+            string junction = temp.CreateJunction("net472", AppContext.BaseDirectory);
+
+            // Act & Assert
+            Assert.Equal(FailFastExitCode, await DebuggedProcess.RunAsync(Path.Join(junction, LauncherName), "-Alpha one").ConfigureAwait(true));
+        }
+
+        /// <summary>
+        /// Confirms the launcher still knows itself when started by its short name.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        /// <exception cref="Win32Exception">Thrown if the launcher's short name could not be read.</exception>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public async Task Launcher_FailsFastWhenStartedByItsShortName()
+        {
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint GetShortPathNameW(string lpszLongPath, char[] lpszShortPath, uint cchBuffer);
+
+            // Arrange
+            string launcher = ClientServerUtilities.ClientLauncherCompatiblePath.FullName;
+            char[] buffer = new char[1024];
+            uint length = GetShortPathNameW(launcher, buffer, (uint)buffer.Length);
+            if (length is 0 || length >= buffer.Length)
+            {
+                throw new Win32Exception();
+            }
+            string shortPath = new(buffer, 0, (int)length);
+            Assert.SkipWhen(Path.GetFileName(shortPath).Equals(LauncherName, StringComparison.OrdinalIgnoreCase), "The volume makes no short names.");
+
+            // Act & Assert
+            Assert.Equal(FailFastExitCode, await DebuggedProcess.RunAsync(shortPath, "-Alpha one").ConfigureAwait(true));
         }
 
         /// <summary>
@@ -1034,6 +1124,17 @@ namespace PSADT.ClientServer.Client.Tests
         private static int InvokeMainErrorHandler(Exception exception, ClientExitCode? exitCode)
         {
             return NonPublic.CallStatic<int>(Subject, "InvokeMainErrorHandler", exception, "message", exitCode);
+        }
+
+        /// <summary>
+        /// Loads the launcher's build into the current application domain and records there whether the domain has an entry
+        /// assembly and whether the build takes itself for the launcher.
+        /// </summary>
+        private static void ReadLauncherCheckWithoutAnEntryAssembly()
+        {
+            Type launcher = Assembly.Load(Path.GetFileNameWithoutExtension(LauncherName)).GetType("PSADT.ClientServer.ClientExecutable", throwOnError: true);
+            AppDomain.CurrentDomain.SetData("EntryAssemblyIsNull", Assembly.GetEntryAssembly() is null);
+            AppDomain.CurrentDomain.SetData("CallerIsClientServerClientLauncher", NonPublic.StaticProperty<bool>(launcher, "CallerIsClientServerClientLauncher"));
         }
 
         /// <summary>

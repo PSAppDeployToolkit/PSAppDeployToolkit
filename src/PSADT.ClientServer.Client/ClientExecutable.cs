@@ -1166,12 +1166,20 @@ namespace PSADT.ClientServer
         /// Gets a value indicating whether the current caller is the GUI executable component of the client-server architecture.
         /// </summary>
         /// <remarks>Worked out when read rather than as this type is initialised, so that nothing more runs before
-        /// <c language="csharp">Main</c>.</remarks>
+        /// <c language="csharp">Main</c>. Asked of the path this process was started by, which the launcher's paths are built
+        /// from too, rather than of the kernel's, which follows a junction they keep.</remarks>
         private static bool CallerIsClientServerClientLauncher
         {
             get
             {
-                string callingProcessPath = AssemblyManager.CallingProcessPath.FullName;
+                // A host with no managed entry point, such as Windows PowerShell, is never the launcher.
+                if (Assembly.GetEntryAssembly() is not Assembly entryAssembly)
+                {
+                    return false;
+                }
+
+                // Read as the launcher's paths are, which expands a short name.
+                string callingProcessPath = new FileInfo(entryAssembly.Location).FullName;
                 return callingProcessPath.Equals(ClientServerUtilities.ClientLauncherDefaultPath.FullName, StringComparison.OrdinalIgnoreCase)
                     || callingProcessPath.Equals(ClientServerUtilities.ClientLauncherCompatiblePath.FullName, StringComparison.OrdinalIgnoreCase);
             }
