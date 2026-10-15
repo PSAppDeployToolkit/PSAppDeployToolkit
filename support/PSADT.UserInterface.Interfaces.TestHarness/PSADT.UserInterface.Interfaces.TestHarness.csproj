@@ -11,22 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\PSADT.ClientServer.Client\PSADT.ClientServer.Client.csproj" />
     <ProjectReference Include="..\..\src\PSADT.Interop\PSADT.Interop.csproj" />
     <ProjectReference Include="..\..\src\PSADT.UserInterface\PSADT.UserInterface.csproj" />
+    <ProjectReference Include="..\..\src\PSADT.UserInterface.Interfaces\PSADT.UserInterface.Interfaces.csproj" />
     <ProjectReference Include="..\..\src\PSAppDeployToolkit\PSAppDeployToolkit.csproj" />
   </ItemGroup>
-
-  <!--
-    The ProjectReference above copies only the variant the client project builds as itself, so the rest
-    are fetched from the same build.
-  -->
-  <Target Name="CopyClientServerExecutables" AfterTargets="Build">
-    <MSBuild Projects="..\..\src\PSADT.ClientServer.Client\PSADT.ClientServer.Client.csproj" Targets="GetClientVariantOutputs" Properties="Configuration=$(Configuration)" BuildInParallel="false">
-      <Output TaskParameter="TargetOutputs" ItemName="_ClientServerTargetPath" />
-    </MSBuild>
-    <Copy SourceFiles="@(_ClientServerTargetPath)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
-  </Target>
 
   <ItemGroup>
     <PackageReference Include="PowerShellStandard.Library" PrivateAssets="all" ExcludeAssets="runtime" />
