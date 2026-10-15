@@ -8,8 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using PSADT.Collections;
 using PSADT.FileSystem;
+using PSADT.Interop;
 using PSADT.Interop.Exceptions;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
@@ -24,7 +26,7 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Retrieves a list of running processes that match the specified process definitions.
         /// </summary>
-        /// <remarks>This method identifies running processes by comparing their names, and their paths where a definition gives a fully qualified one, against the provided process definitions. Processes that cannot be accessed due to insufficient privileges are skipped, as are those that have begun exiting. A process whose command line cannot be read is described by its image alone, as one with none is.</remarks>
+        /// <remarks>This method identifies running processes by comparing their names, and their paths where a definition gives a fully qualified one, against the provided process definitions. A path is compared with the kernel's for the image and with the loader's, which keeps the junction, short name or drive the process was started through; where the process's memory cannot be read, or it has yet to load its image, the kernel's alone is used. Processes that cannot be accessed due to insufficient privileges are skipped, as are those that have begun exiting. A process whose command line cannot be read is described by its image alone, as one with none is.</remarks>
         /// <param name="processDefinitions">An array of <see cref="ProcessDefinition"/> objects that define the processes to search for. Each definition specifies the name to match processes by, and optionally a description for them.</param>
         /// <returns>A read-only list of <see cref="RunningProcessInfo"/> objects representing the processes that match the given definitions, or <see langword="null"/> if none do. The list is ordered by the description of the running processes. Each one holds an open handle and is the caller's to dispose of.</returns>
         /// <exception cref="ArgumentException">Thrown when the <paramref name="processDefinitions"/> parameter is null or empty.</exception>
@@ -60,6 +62,57 @@ namespace PSADT.ProcessManagement
                 // Cache and return the file path.
                 processFilePathMap.Add(valueProcess, filePath);
                 return filePath;
+            }
+
+            // Inline lambda to get the path the given process's loader has for its image, or null where it cannot be read.
+            static string? GetProcessLoaderPath(ValueProcess valueProcess, Dictionary<ValueProcess, string> processLoaderPathMap)
+            {
+                // Get the path from the cache if we have it.
+                if (processLoaderPathMap.TryGetValue(valueProcess, out string? loaderPath))
+                {
+                    return loaderPath;
+                }
+
+                // A 32-bit caller can only enumerate the modules of a process with the same architecture.
+                if (!ProcessUtilities.CanEnumerateProcessModules(valueProcess.SafeHandle))
+                {
+                    return null;
+                }
+
+                // Read through a handle of its own, as a process can refuse its memory while granting the rest. The one
+                // held keeps the identifier from being reused meanwhile.
+                try
+                {
+                    using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)valueProcess.Id);
+                    loaderPath = ProcessUtilities.GetMainModuleFileName(hProcess);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return null;
+                }
+                catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_PARTIAL_COPY)
+                {
+                    // It has begun exiting, or pointed its loader's name somewhere this caller cannot copy from.
+                    return null;
+                }
+                catch (BadImageFormatException ex) when (ex.InnerException is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_NOACCESS })
+                {
+                    // Pointed somewhere nothing can read from.
+                    return null;
+                }
+
+                // Cache and return the path, of which there is none until the process has loaded its image.
+                if (loaderPath is not null)
+                {
+                    processLoaderPathMap.Add(valueProcess, loaderPath);
+                }
+                return loaderPath;
+            }
+
+            // Inline lambda to determine whether a fully qualified definition names the given process, by the kernel's path for its image or its loader's.
+            static bool IsPathMatch(ProcessDefinition processDefinition, ValueProcess valueProcess, string filePath, Dictionary<ValueProcess, string> processLoaderPathMap)
+            {
+                return processDefinition.IsNameMatch(filePath) || (GetProcessLoaderPath(valueProcess, processLoaderPathMap) is string loaderPath && processDefinition.IsNameMatch(loaderPath));
             }
 
             // Inline lambda to get the command line from the given process.
@@ -151,7 +204,7 @@ namespace PSADT.ProcessManagement
             }
 
             // Inline lambda to return a RunningProcessInfo for a given process if it matches the definition, or null if it doesn't.
-            static RunningProcessInfo? GetMatchingProcess(SystemProcessInformation systemProcess, ProcessDefinition processDefinition, bool nameIsFullyQualifiedPath, bool canUseProcessVersionInfo, ReadOnlyDictionary<string, string> ntPathLookupTable, Dictionary<ValueProcess, string> processFilePathMap, Dictionary<ValueProcess, string[]> processArgvMap)
+            static RunningProcessInfo? GetMatchingProcess(SystemProcessInformation systemProcess, ProcessDefinition processDefinition, bool nameIsFullyQualifiedPath, bool canUseProcessVersionInfo, ReadOnlyDictionary<string, string> ntPathLookupTable, Dictionary<ValueProcess, string> processFilePathMap, Dictionary<ValueProcess, string> processLoaderPathMap, Dictionary<ValueProcess, string[]> processArgvMap)
             {
                 // Nothing to add where the process refuses this caller, or where it has gone since the snapshot.
                 ValueProcess? valueProcess;
@@ -170,7 +223,7 @@ namespace PSADT.ProcessManagement
                 try
                 {
                     // Nothing to add either where this is not our process, or where it has exited or begun exiting.
-                    if (GetProcessFilePath(valueProcess, processFilePathMap, ntPathLookupTable) is not string filePath || (nameIsFullyQualifiedPath && !processDefinition.IsNameMatch(filePath)) || GetProcessArgv(valueProcess, systemProcess.ProcessName, filePath, processArgvMap) is not string[] argv)
+                    if (GetProcessFilePath(valueProcess, processFilePathMap, ntPathLookupTable) is not string filePath || (nameIsFullyQualifiedPath && !IsPathMatch(processDefinition, valueProcess, filePath, processLoaderPathMap)) || GetProcessArgv(valueProcess, systemProcess.ProcessName, filePath, processArgvMap) is not string[] argv)
                     {
                         return null;
                     }
@@ -189,6 +242,7 @@ namespace PSADT.ProcessManagement
             // Get a snapshot of all running processes, set up some caches, then find all relevant matches.
             ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
             Dictionary<ValueProcess, string> processFilePathMap = new(EqualityComparer<ValueProcess>.Default);
+            Dictionary<ValueProcess, string> processLoaderPathMap = new(EqualityComparer<ValueProcess>.Default);
             Dictionary<ValueProcess, string[]> processArgvMap = new(EqualityComparer<ValueProcess>.Default);
             IReadOnlyList<SystemProcessInformation> systemProcesses = SystemProcessInformation.Get();
             List<RunningProcessInfo> runningProcesses = []; HashSet<uint> describedProcesses = [];
@@ -212,7 +266,7 @@ namespace PSADT.ProcessManagement
                         try
                         {
                             // This is farmed out to a static method because the use of `continue;` triggers CA2000 false positives.
-                            RunningProcessInfo? runningProcess = GetMatchingProcess(systemProcess, processDefinition, nameIsFullyQualifiedPath, canUseProcessVersionInfo, ntPathLookupTable, processFilePathMap, processArgvMap);
+                            RunningProcessInfo? runningProcess = GetMatchingProcess(systemProcess, processDefinition, nameIsFullyQualifiedPath, canUseProcessVersionInfo, ntPathLookupTable, processFilePathMap, processLoaderPathMap, processArgvMap);
                             try
                             {
                                 if (runningProcess is not null)

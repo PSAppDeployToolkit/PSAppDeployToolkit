@@ -3296,6 +3296,53 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Retrieves the fully qualified path of the file containing the specified module, as the specified process's loader has it.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process that contains the module. This handle must have the PROCESS_QUERY_LIMITED_INFORMATION
+        /// and PROCESS_VM_READ access rights.</param>
+        /// <param name="hModule">A handle to the module whose path is to be retrieved. Unlike the native function, this does not take a null
+        /// module to mean the executable, as that path is the kernel's rather than the loader's.</param>
+        /// <param name="lpFilename">A span of characters that receives the path. A path too long for it is cut short, and ends in a
+        /// null terminator.</param>
+        /// <returns>The number of characters written to <paramref name="lpFilename"/>, not including the null terminator. For a
+        /// path cut short, Microsoft documents the span's length less one from Windows 10, but Windows 11 26220 was measured
+        /// returning the span's length.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hModule or hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if hProcess lacks the access rights the call needs.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
+        internal static uint GetModuleFileNameEx(SafeProcessHandle hProcess, in HMODULE hModule, Span<char> lpFilename)
+        {
+            unsafe
+            {
+                ArgumentNullException.ThrowIfNull(hModule.Value, nameof(hModule));
+            }
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            bool hProcessAddRef = false;
+            try
+            {
+                hProcess.DangerousAddRef(ref hProcessAddRef);
+                unsafe
+                {
+                    fixed (char* pFilename = lpFilename)
+                    {
+                        uint res = PInvoke.GetModuleFileNameEx((HANDLE)hProcess.DangerousGetHandle(), hModule, pFilename, (uint)lpFilename.Length);
+                        return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+                    }
+                }
+            }
+            finally
+            {
+                if (hProcessAddRef)
+                {
+                    hProcess.DangerousRelease();
+                }
+            }
+        }
+
+        /// <summary>
         /// Retrieves information about a specified module in the context of a given process.
         /// </summary>
         /// <param name="hProcess">A handle to the process that contains the module. This handle must have the PROCESS_QUERY_INFORMATION and

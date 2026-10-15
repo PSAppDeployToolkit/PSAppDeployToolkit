@@ -121,6 +121,69 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Retrieves the path of the specified process's executable as its loader has it, which keeps the junction, short name
+        /// or drive it was started through where the kernel's path does not.
+        /// </summary>
+        /// <remarks>Read from the process's memory rather than from the file, so a file this caller may not reach does not stop it.
+        /// The executable is found by the image base its PEB records, as enumerating the modules reads every one of them.</remarks>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION and PROCESS_VM_READ access rights.</param>
+        /// <returns>The path, as the loader has it, or <see langword="null"/> if the process has yet to load its image, or has cleared
+        /// the image base its PEB records.</returns>
+        /// <exception cref="NotSupportedException">Thrown if this caller is 32-bit and the process is not.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the process has pointed its loader's name for the image at an address that
+        /// cannot be read from at all, such as one above user space.</exception>
+        /// <exception cref="Win32Exception">Thrown with ERROR_PARTIAL_COPY if the process has begun exiting, or has pointed its loader's
+        /// name for the image somewhere this caller cannot copy from.</exception>
+        internal static string? GetMainModuleFileName(SafeProcessHandle hProcess)
+        {
+            // A 32-bit caller can only read the modules of a process with the same architecture.
+            if (!CanEnumerateProcessModules(hProcess))
+            {
+                throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
+            }
+
+            // The PEB records the image base, and the loader's data once the loader has started. A caller under WOW64 is given
+            // the 32-bit one, laid out as it reads it.
+            Span<byte> basicInformationBuffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
+            _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, basicInformationBuffer, out _);
+            nint pebAddress;
+            unsafe
+            {
+                pebAddress = (nint)basicInformationBuffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>().PebBaseAddress;
+            }
+
+            // The image base and the loader's data are the third and fourth pointers in, after the flags and Mutant. They are
+            // read by offset, as .NET Framework lays PEB_unmanaged out in an order of its own.
+            Span<byte> pebFields = stackalloc byte[2 * IntPtr.Size];
+            _ = NativeMethods.ReadProcessMemory(hProcess, pebAddress + (2 * IntPtr.Size), pebFields, out _);
+            nint imageBase = pebFields.AsReadOnlyStructure<nint>();
+            if (imageBase == 0 || pebFields[IntPtr.Size..].AsReadOnlyStructure<nint>() == 0)
+            {
+                // Nothing to name before the loader has started, or where the process has cleared its own image base.
+                return null;
+            }
+            HMODULE hModule = (HMODULE)imageBase;
+
+            // Read into the most the loader's name for it can hold, so it is never cut short.
+            const int fileNameLength = (ushort.MaxValue + 1) / sizeof(char);
+            char[] fileNameBuffer = ArrayPool<char>.Shared.Rent(fileNameLength);
+            try
+            {
+                uint length = NativeMethods.GetModuleFileNameEx(hProcess, in hModule, fileNameBuffer);
+                return new(fileNameBuffer, 0, (int)length);
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_INVALID_HANDLE)
+            {
+                // For some tens of microseconds after it starts, the loader's data is there but does not list the image yet.
+                return null;
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(fileNameBuffer);
+            }
+        }
+
+        /// <summary>
         /// Retrieves the command-line string used to start the process with the specified process ID.
         /// </summary>
         /// <param name="processId">The unique identifier of the process whose command-line arguments are to be retrieved. Must refer to a

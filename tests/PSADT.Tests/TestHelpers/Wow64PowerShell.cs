@@ -87,7 +87,7 @@ namespace PSADT.Tests.TestHelpers
         /// </summary>
         /// <param name="value">The value to quote.</param>
         /// <returns>The value in single quotes, with any single quote in it doubled.</returns>
-        private static string ToLiteral(string value)
+        internal static string ToLiteral(string value)
         {
             return $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
         }

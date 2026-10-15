@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -33,8 +35,9 @@ namespace PSADT.Tests.ProcessManagement
     /// The test host is the subject wherever it will do: it is certain to be running, its name and image path
     /// are known, and it is owned by the caller - which is what the matching needs in order to report an owner
     /// at all. The exceptions start copies of PING under names no other process has, renaming the image where a
-    /// test has to show where a description was read from. Three start Windows PowerShell: one as a 32-bit caller,
-    /// one to be ended while it is described and one that has emptied its own command line, the last two describing
+    /// test has to show where a description was read from, and starting it through a junction or by a short path
+    /// where one has to show which path it was matched by. Eight start Windows PowerShell: two as a 32-bit caller,
+    /// two to be ended while they are described and four that have edited their own command lines, the last six describing
     /// every other Windows PowerShell running too.
     /// One names csrss, which no caller may end.
     /// </remarks>
@@ -92,6 +95,179 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Null(running);
+        }
+
+        /// <summary>
+        /// Verifies that a process started through a junction is found by that path, which only its loader keeps, as well as by
+        /// the one the kernel follows it to, and is reported by the latter either way.
+        /// </summary>
+        [Fact]
+        public async Task Get_FindsAProcessStartedThroughAJunctionByEitherPathAsync()
+        {
+            // Arrange: a copy of PING under a name no other process has, started through a junction to its directory
+            using TempDirectory directory = new();
+            (string image, string junctionImage) = CopyPingBehindAJunction(directory, NewProcessName());
+            using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? byJunction = RunningProcessInfo.Get([new(junctionImage)]);
+            using DisposableList<RunningProcessInfo>? byTarget = RunningProcessInfo.Get([new(image)]);
+
+            // Assert
+            Assert.NotNull(byJunction);
+            RunningProcessInfo matched = Assert.Single(byJunction);
+            Assert.Equal(ping.Process.Id, matched.Process.Id);
+            Assert.Equal(image, matched.FileName.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.NotNull(byTarget);
+            Assert.Equal(ping.Process.Id, Assert.Single(byTarget).Process.Id);
+        }
+
+        /// <summary>
+        /// Verifies that a process started by a short path is found by that path, which only its loader keeps, as well as by
+        /// the long one the kernel's path expands to, and is reported by the latter either way.
+        /// </summary>
+        /// <remarks>The copy's own name is already short, so that it finds its message resources under the name it was started
+        /// by; the directory it is in has a short name of its own.</remarks>
+        [Fact]
+        public async Task Get_FindsAProcessStartedByAShortPathByEitherPathAsync()
+        {
+            // Arrange: a copy of PING under a short name no other process has, in a directory with a long one
+            using TempDirectory directory = new();
+            string image = Path.Join(directory.CreateSubdirectory("A Long Directory Name").FullName, $"{NewShortProcessName()}.EXE");
+            string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
+            File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            string shortImage = GetShortPath(image);
+            Assert.SkipWhen(shortImage.Equals(image, StringComparison.OrdinalIgnoreCase), "The volume makes no short names.");
+            Assert.Equal(Path.GetFileName(image), Path.GetFileName(shortImage), StringComparer.OrdinalIgnoreCase);
+            using RunningPing ping = await RunningPing.StartAsync(shortImage).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? byShortPath = RunningProcessInfo.Get([new(shortImage)]);
+            using DisposableList<RunningProcessInfo>? byLongPath = RunningProcessInfo.Get([new(image)]);
+
+            // Assert
+            Assert.NotNull(byShortPath);
+            RunningProcessInfo matched = Assert.Single(byShortPath);
+            Assert.Equal(ping.Process.Id, matched.Process.Id);
+            Assert.Equal(image, matched.FileName.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.NotNull(byLongPath);
+            Assert.Equal(ping.Process.Id, Assert.Single(byLongPath).Process.Id);
+        }
+
+        /// <summary>
+        /// Verifies that the path a process's loader has for its image is read once in a call and kept, so that a later
+        /// definition is matched by it although the process has refused its memory since.
+        /// </summary>
+        /// <remarks>The first definition names the copy somewhere it is not, so that the loader's path is read and matches
+        /// neither. The memory is then refused to a token whose privileges are disabled, so SeDebugPrivilege cannot see past
+        /// that, before the second definition, which only the loader's path matches.</remarks>
+        [Fact]
+        public async Task Get_KeepsALoaderPathForTheDefinitionsAfterTheOneThatReadItAsync()
+        {
+            // Arrange: a copy of PING under a name no other process has, started through a junction, described by its definitions so that only matching reads its memory
+            using TempDirectory directory = new();
+            string junctionImage = CopyPingBehindAJunction(directory, NewProcessName()).JunctionImage;
+            using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
+            ProcessDefinition throughJunction = new(junctionImage, "PSADT Test");
+            DefinitionsWithAStepBetween definitions = new(new($@"C:\PSADTNoSuchDirectory\{Path.GetFileName(junctionImage)}", "PSADT Test"), () => GrantOnlyTheRightsToWaitOnAndEnd(ping.Process.SafeHandle), throughJunction);
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
+            // Act: the junction's definition after the other in one call, then alone once the memory is refused
+            (int? together, int? alone) = WindowsIdentity.RunImpersonated(token, () =>
+            {
+                using DisposableList<RunningProcessInfo>? togetherMatches = RunningProcessInfo.Get(definitions);
+                using DisposableList<RunningProcessInfo>? aloneMatches = RunningProcessInfo.Get([throughJunction]);
+                return (togetherMatches?.Count, aloneMatches?.Count);
+            });
+
+            // Assert: matched by the path read for the first definition, where reading it afresh is refused
+            Assert.Equal(1, together);
+            Assert.Null(alone);
+        }
+
+        /// <summary>
+        /// Verifies that a process yet to load its image is matched by the kernel's path for it alone, rather than failing the
+        /// whole call, and that finding it has no loader's path to give raises nothing.
+        /// </summary>
+        /// <remarks>Created suspended, the process never loads anything, so its loader has no path to give.</remarks>
+        [Fact]
+        public void Get_MatchesAProcessThatHasNotStartedByItsKernelPathAlone()
+        {
+            // Arrange: a copy of PING under a name no other process has, started suspended through a junction
+            using TempDirectory directory = new();
+            (string image, string junctionImage) = CopyPingBehindAJunction(directory, NewProcessName());
+            using SuspendedProcess process = SuspendedProcess.Start(junctionImage);
+            List<string> thrown = [];
+
+            // Act: described by their definitions, so that only matching could read its memory
+            using DisposableList<RunningProcessInfo>? byJunction = FirstChanceExceptions.Record(() => RunningProcessInfo.Get([new(junctionImage, "PSADT Test")]), thrown);
+            using DisposableList<RunningProcessInfo>? byTarget = RunningProcessInfo.Get([new(image, "PSADT Test")]);
+
+            // Assert
+            Assert.Null(byJunction);
+            Assert.Empty(thrown);
+            Assert.NotNull(byTarget);
+            Assert.Equal(process.Id, (uint)Assert.Single(byTarget).Process.Id);
+        }
+
+        /// <summary>
+        /// Verifies that a process refusing this caller its memory is matched by the kernel's path for it alone, rather than
+        /// failing the whole call, as its loader's cannot be read, and that its loader is not asked where the kernel's path
+        /// already matches.
+        /// </summary>
+        /// <remarks>A protected process refuses even an elevated caller its memory. A suspended copy of PING stands in, granting
+        /// only what the call opens it with to a token whose privileges are disabled, so SeDebugPrivilege cannot see past that.</remarks>
+        [Fact]
+        public void Get_MatchesAProcessThatRefusesItsMemoryByItsKernelPathAlone()
+        {
+            // Arrange: a copy of PING under a name no other process has, started through a junction, which this caller may end but not read
+            using TempDirectory directory = new();
+            (string image, string junctionImage) = CopyPingBehindAJunction(directory, NewProcessName());
+            using SuspendedProcess process = SuspendedProcess.Start(junctionImage);
+            GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+            List<string> thrown = [];
+
+            // Act: described by their definitions, so that only matching could read its memory
+            (int? byJunction, int? byTarget) = WindowsIdentity.RunImpersonated(token, () =>
+            {
+                using DisposableList<RunningProcessInfo>? junctionMatches = RunningProcessInfo.Get([new(junctionImage, "PSADT Test")]);
+                using DisposableList<RunningProcessInfo>? targetMatches = FirstChanceExceptions.Record(() => RunningProcessInfo.Get([new(image, "PSADT Test")]), thrown);
+                return (junctionMatches?.Count, targetMatches?.Count);
+            });
+
+            // Assert: where the kernel's path matched, the refusal was never met
+            Assert.Null(byJunction);
+            Assert.Equal(1, byTarget);
+            Assert.Empty(thrown);
+        }
+
+        /// <summary>
+        /// Verifies that a 32-bit caller matches a native process by the kernel's path for it alone, rather than failing the
+        /// whole call, as it cannot read a 64-bit process's loader.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending, so the source file's choice cannot change what this does.")]
+        [Fact(Skip = Wow64CallerSkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task Get_MatchesANativeProcessByItsKernelPathAloneFromA32BitCallerAsync()
+        {
+            // Arrange: a native copy of PING under a name no other process has, started suspended through a junction
+            using TempDirectory directory = new();
+            (string image, string junctionImage) = CopyPingBehindAJunction(directory, NewProcessName());
+            using SuspendedProcess process = SuspendedProcess.Start(junctionImage);
+
+            // Act: described by their definitions, so that only matching could read its memory
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($$"""
+                $matched = foreach ($path in {{Wow64PowerShell.ToLiteral(junctionImage)}}, {{Wow64PowerShell.ToLiteral(image)}})
+                {
+                    $running = [PSADT.ProcessManagement.RunningProcessInfo]::Get([PSADT.ProcessManagement.ProcessDefinition[]]@([PSADT.ProcessManagement.ProcessDefinition]::new($path, 'PSADT Test')))
+                    if ($running) { $running.Count; $running.Dispose() } else { 0 }
+                }
+                $matched -join '|'
+                """).ConfigureAwait(true);
+
+            // Assert: matched by the target alone
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal("0|1", result.Value);
         }
 
         /// <summary>
@@ -465,6 +641,127 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process that has pointed its own command line at memory nothing has mapped is described by its image
+        /// alone, rather than failing the whole call, as the kernel can copy only part of it.
+        /// </summary>
+        [Fact]
+        public async Task Get_DescribesAProcessWhoseCommandLineIsInUnmappedMemoryByItsImageAloneAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Unmapped).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("powershell")]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running, candidate => candidate.Process.Id == process.Process.Id);
+            Assert.Equal("powershell.exe", info.FileName.Name, StringComparer.OrdinalIgnoreCase);
+            Assert.Empty(info.ArgumentList);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has pointed its own command line above any memory user code may read is described by its
+        /// image alone, rather than failing the whole call, as the kernel refuses to read it.
+        /// </summary>
+        [Fact]
+        public async Task Get_DescribesAProcessWhoseCommandLineIsOutOfUserSpaceByItsImageAloneAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.OutOfUserSpace).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("powershell")]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running, candidate => candidate.Process.Id == process.Process.Id);
+            Assert.Equal("powershell.exe", info.FileName.Name, StringComparer.OrdinalIgnoreCase);
+            Assert.Empty(info.ArgumentList);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has moved its own command line out of alignment is described by its image alone, rather
+        /// than failing the whole call, as the kernel refuses to read it.
+        /// </summary>
+        [Fact]
+        public async Task Get_DescribesAProcessWhoseCommandLineIsMisalignedByItsImageAloneAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Misaligned).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("powershell")]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running, candidate => candidate.Process.Id == process.Process.Id);
+            Assert.Equal("powershell.exe", info.FileName.Name, StringComparer.OrdinalIgnoreCase);
+            Assert.Empty(info.ArgumentList);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has cleared the image base its PEB records is matched by the kernel's path for its image
+        /// alone, and a path only its loader could give matches nothing rather than failing the whole call.
+        /// </summary>
+        [Fact]
+        public async Task Get_MatchesAProcessThatClearedItsImageBaseByTheKernelsPathAloneAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.ImageBaseCleared).ConfigureAwait(true);
+
+            // Act: by the kernel's path, then by one only its loader could give
+            using DisposableList<RunningProcessInfo>? byKernelPath = RunningProcessInfo.Get([new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))]);
+            using DisposableList<RunningProcessInfo>? byLoaderPath = RunningProcessInfo.Get([new(@"C:\PSADTNoSuchDirectory\powershell.exe")]);
+
+            // Assert
+            Assert.NotNull(byKernelPath);
+            Assert.Contains(byKernelPath, info => info.Process.Id == process.Process.Id);
+            Assert.Null(byLoaderPath);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has pointed its loader's name for its image at memory nothing has mapped is matched by the
+        /// kernel's path for its image alone, and a path only its loader could give matches nothing rather than failing the whole call.
+        /// </summary>
+        [Fact]
+        public async Task Get_MatchesAProcessWhoseLoaderNameIsInUnmappedMemoryByTheKernelsPathAloneAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NameUnmapped).ConfigureAwait(true);
+
+            // Act: by the kernel's path, then by one only its loader could give
+            using DisposableList<RunningProcessInfo>? byKernelPath = RunningProcessInfo.Get([new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))]);
+            using DisposableList<RunningProcessInfo>? byLoaderPath = RunningProcessInfo.Get([new(@"C:\PSADTNoSuchDirectory\powershell.exe")]);
+
+            // Assert
+            Assert.NotNull(byKernelPath);
+            Assert.Contains(byKernelPath, info => info.Process.Id == process.Process.Id);
+            Assert.Null(byLoaderPath);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has pointed its loader's name for its image above any memory user code may read is matched
+        /// by the kernel's path for its image alone, and a path only its loader could give matches nothing rather than failing the
+        /// whole call.
+        /// </summary>
+        [Fact]
+        public async Task Get_MatchesAProcessWhoseLoaderNameIsOutOfUserSpaceByTheKernelsPathAloneAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NameOutOfUserSpace).ConfigureAwait(true);
+
+            // Act: by the kernel's path, then by one only its loader could give
+            using DisposableList<RunningProcessInfo>? byKernelPath = RunningProcessInfo.Get([new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))]);
+            using DisposableList<RunningProcessInfo>? byLoaderPath = RunningProcessInfo.Get([new(@"C:\PSADTNoSuchDirectory\powershell.exe")]);
+
+            // Assert
+            Assert.NotNull(byKernelPath);
+            Assert.Contains(byKernelPath, info => info.Process.Id == process.Process.Id);
+            Assert.Null(byLoaderPath);
+        }
+
+        /// <summary>
         /// Verifies that a process a wildcard matches is passed over where it cannot be read, rather than failing the whole call.
         /// </summary>
         /// <remarks>A protected process that may be ended refuses an elevated caller its memory. A suspended copy of PING stands in,
@@ -479,7 +776,7 @@ namespace PSADT.Tests.ProcessManagement
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
-            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
             // Act: described by its definition, its memory is never read
             (int? described, int? undescribed) = WindowsIdentity.RunImpersonated(token, () =>
@@ -507,7 +804,7 @@ namespace PSADT.Tests.ProcessManagement
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
-            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
             // Act & Assert
             _ = WindowsIdentity.RunImpersonated(token, () => Assert.Throws<UnauthorizedAccessException>(() => RunningProcessInfo.Get([new(name)])));
@@ -519,22 +816,34 @@ namespace PSADT.Tests.ProcessManagement
         /// </summary>
         /// <remarks>
         /// A process is not signalled until its address space has gone, which for a large one takes tens of milliseconds, and
-        /// in that time it has no command line left to give. Windows decides how long that takes, so each attempt ends a fresh
-        /// Windows PowerShell holding a large working set and looks for a call made wholly while it was exiting, and the test
-        /// is skipped where none was.
+        /// in that time it has no command line left to give. Windows decides how long that takes, and nothing can hold it, so
+        /// the test ends a Windows PowerShell holding a large working set and describes it until it has gone. A call met it
+        /// exiting where the call raised the refusal it gives and passed over it, and the test is skipped where none did.
         /// </remarks>
         [Fact]
         public async Task Get_PassesOverAProcessThatHasBegunExitingAsync()
         {
             // Act
-            bool observed = false;
-            for (int attempt = 0; attempt < 5 && !observed; attempt++)
-            {
-                observed = await CallUntilAProcessHasExitedAsync().ConfigureAwait(true);
-            }
+            bool observed = await CallUntilAProcessHasExitedAsync(new("powershell"), static ex => ex is UnauthorizedAccessException { InnerException: Win32Exception { InnerException: NtStatusException ntStatusException } } && ntStatusException.NtStatus == NTSTATUS.STATUS_PROCESS_IS_TERMINATING).ConfigureAwait(true);
 
             // Assert
-            Assert.SkipUnless(observed, "Windows finished ending the process before a call landed while it was exiting.");
+            Assert.SkipUnless(observed, "Windows finished ending the process before a call met it exiting.");
+        }
+
+        /// <summary>
+        /// Verifies that a process that has begun exiting is passed over rather than failing the whole call where its loader's
+        /// path is read, as it is for a definition its kernel path does not match.
+        /// </summary>
+        /// <remarks>As above, with the image named somewhere it is not, so that every call reads the loader's path from memory
+        /// that is going, which is refused with ERROR_PARTIAL_COPY.</remarks>
+        [Fact]
+        public async Task Get_PassesOverAProcessThatHasBegunExitingWhileReadingItsLoaderPathAsync()
+        {
+            // Act
+            bool observed = await CallUntilAProcessHasExitedAsync(new(@"C:\PSADTNoSuchDirectory\powershell.exe"), static ex => ex is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_PARTIAL_COPY }).ConfigureAwait(true);
+
+            // Assert
+            Assert.SkipUnless(observed, "Windows finished ending the process before a call met it exiting.");
         }
 
         /// <summary>
@@ -637,6 +946,46 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Makes a process name no other process on the machine has, short enough to be its own short name.
+        /// </summary>
+        /// <returns>The name.</returns>
+        private static string NewShortProcessName()
+        {
+            return $"PS{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)[..6].ToUpperInvariant()}";
+        }
+
+        /// <summary>
+        /// Copies the native PING under the given name into a directory of its own, and makes a junction to that directory.
+        /// </summary>
+        /// <param name="directory">The directory to put the copy's directory and the junction in.</param>
+        /// <param name="name">The name to give the copy, which becomes its process name.</param>
+        /// <returns>The copy's path, and its path through the junction.</returns>
+        private static (string Image, string JunctionImage) CopyPingBehindAJunction(TempDirectory directory, string name)
+        {
+            string target = directory.CreateSubdirectory("Target").FullName;
+            string image = Path.Join(target, $"{name}.exe");
+            string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
+            File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            return (image, Path.Join(directory.CreateJunction("Junction", target), $"{name}.exe"));
+        }
+
+        /// <summary>
+        /// Gets the given path with each part that has a short name given by it.
+        /// </summary>
+        /// <param name="path">The path, which must exist.</param>
+        /// <returns>The short path.</returns>
+        /// <exception cref="Win32Exception">Thrown if the short path could not be read.</exception>
+        private static string GetShortPath(string path)
+        {
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint GetShortPathNameW(string lpszLongPath, char[] lpszShortPath, uint cchBuffer);
+
+            char[] buffer = new char[1024];
+            uint length = GetShortPathNameW(path, buffer, (uint)buffer.Length);
+            return length is 0 || length >= buffer.Length ? throw new Win32Exception() : new(buffer, 0, (int)length);
+        }
+
+        /// <summary>
         /// The reason the test reading process memory is gated, spelled once.
         /// </summary>
         private const string DebugPrivilegeSkipReason = "Requires the privilege to read another process's memory.";
@@ -647,11 +996,18 @@ namespace PSADT.Tests.ProcessManagement
         private const string Wow64SkipReason = "Requires the net472 test host on 64-bit Windows, and the privilege to read another process's memory.";
 
         /// <summary>
-        /// Ends a Windows PowerShell holding a large working set, and describes every Windows PowerShell until it has gone.
+        /// The reason the test matching from 32-bit Windows PowerShell is gated, spelled once.
         /// </summary>
-        /// <returns><see langword="true"/> if a call was made wholly while the process was exiting; otherwise, <see langword="false"/>.</returns>
+        private const string Wow64CallerSkipReason = "Requires the net472 test host on 64-bit Windows, which runs the code under test in 32-bit Windows PowerShell.";
+
+        /// <summary>
+        /// Ends a Windows PowerShell holding a large working set, and describes the processes the given definition names until it has gone.
+        /// </summary>
+        /// <param name="definition">The definition to describe by, which names Windows PowerShell.</param>
+        /// <param name="isExitingRefusal">Whether an exception a call raised is the refusal the process gives once it has begun exiting.</param>
+        /// <returns><see langword="true"/> if a call met the process exiting, raising that refusal and passing over it; otherwise, <see langword="false"/>.</returns>
         /// <exception cref="InvalidOperationException">Thrown if Windows PowerShell could not be started.</exception>
-        private static async Task<bool> CallUntilAProcessHasExitedAsync()
+        private static async Task<bool> CallUntilAProcessHasExitedAsync(ProcessDefinition definition, Predicate<Exception> isExitingRefusal)
         {
             ProcessStartInfo startInfo = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), $"-NoLogo -NoProfile -NonInteractive -EncodedCommand {Convert.ToBase64String(Encoding.Unicode.GetBytes(WorkingSetScript))}")
             {
@@ -671,6 +1027,9 @@ namespace PSADT.Tests.ProcessManagement
                 using ValueProcess exiting = ValueProcess.GetProcessById(child.Id);
                 bool observed = false;
 
+                // Arrange: one call made first, as a host's first one alone outlasts the window
+                RunningProcessInfo.Get([definition])?.Dispose();
+
                 // Act
                 child.Kill();
                 Stopwatch ending = Stopwatch.StartNew();
@@ -678,17 +1037,15 @@ namespace PSADT.Tests.ProcessManagement
                 {
                     Assert.True(ending.Elapsed < TimeSpan.FromSeconds(30), "The process had not gone 30 seconds after it was ended.");
                     bool begunExiting = HasBegunExiting(exiting);
-                    using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new("powershell")]);
+                    List<Exception> thrown = [];
+                    using DisposableList<RunningProcessInfo>? running = FirstChanceExceptions.Record(() => RunningProcessInfo.Get([definition]), thrown);
 
-                    // Assert: a call made wholly while it was exiting passed over it
-                    if (begunExiting && !exiting.HasExited)
+                    // Assert: once it has begun exiting it is passed over, and a call that met its refusal returned all the same
+                    if (begunExiting && running is not null)
                     {
-                        if (running is not null)
-                        {
-                            Assert.DoesNotContain(running, info => info.Process.Id == child.Id);
-                        }
-                        observed = true;
+                        Assert.DoesNotContain(running, info => info.Process.Id == child.Id);
                     }
+                    observed |= thrown.Exists(isExitingRefusal);
                 }
                 return observed;
             }
@@ -769,30 +1126,42 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Makes an impersonation token from this process's own with its privileges disabled, so that SeDebugPrivilege does not
-        /// open a process regardless of its access list.
-        /// </summary>
-        /// <returns>The token, which the caller must dispose of.</returns>
-        private static SafeAccessTokenHandle GetPrivilegeFreeImpersonationToken()
-        {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
-            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle? token);
-            try
-            {
-                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
-                SafeAccessTokenHandle privilegeFree = token;
-                token = null;
-                return privilegeFree;
-            }
-            finally
-            {
-                token?.Dispose();
-            }
-        }
-
-        /// <summary>
         /// Holds a large working set and then says so, so that ending the process takes long enough to be seen.
         /// </summary>
         private const string WorkingSetScript = "$b = New-Object byte[] (512MB); for ($i = 0; $i -lt $b.Length; $i += 4096) { $b[$i] = 1 }; [Console]::Out.WriteLine('ready'); Start-Sleep -Seconds 120";
+
+        /// <summary>
+        /// Two definitions given in turn, with a step taken between them that a call taking them cannot tell from any other list.
+        /// </summary>
+        /// <param name="first">The definition given first.</param>
+        /// <param name="between">The step to take once the first has been taken, before the second is.</param>
+        /// <param name="second">The definition given second.</param>
+        private sealed class DefinitionsWithAStepBetween(ProcessDefinition first, Action between, ProcessDefinition second) : IReadOnlyList<ProcessDefinition>
+        {
+            /// <inheritdoc/>
+            public int Count => 2;
+
+            /// <inheritdoc/>
+            public ProcessDefinition this[int index] => index switch
+            {
+                0 => first,
+                1 => second,
+                _ => throw new ArgumentOutOfRangeException(nameof(index)),
+            };
+
+            /// <inheritdoc/>
+            public IEnumerator<ProcessDefinition> GetEnumerator()
+            {
+                yield return first;
+                between();
+                yield return second;
+            }
+
+            /// <inheritdoc/>
+            IEnumerator IEnumerable.GetEnumerator()
+            {
+                return GetEnumerator();
+            }
+        }
     }
 }

@@ -1,15 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Security.Principal;
 using System.ServiceProcess;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
+using PSADT.Interop.Exceptions;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
 using Xunit;
 
@@ -27,7 +31,9 @@ namespace PSADT.Tests.ProcessManagement
     /// Queries against processes belonging to other accounts need elevation and are covered separately. The
     /// exception is the kernel query that names a process by its identifier, which needs no handle: it is
     /// tested against csrss, and from 32-bit Windows PowerShell for its WOW64 branch. A command line that is
-    /// blank, or emptied by its own process, needs a process of its own to have one.
+    /// blank, or emptied or pointed somewhere unreadable by its own process, needs a process of its own to have one,
+    /// as does a loader's path that differs from the kernel's, or that has yet to be set up, or that is read from
+    /// 32-bit Windows PowerShell for its WOW64 branch, and a process that refuses to be queried.
     /// </para>
     /// </remarks>
     public sealed class ProcessUtilitiesTests
@@ -59,6 +65,28 @@ namespace PSADT.Tests.ProcessManagement
         public void GetParentProcess_RefusesZero()
         {
             _ = Assert.Throws<ArgumentOutOfRangeException>(static () => ProcessUtilities.GetParentProcess(0));
+        }
+
+        /// <summary>
+        /// Verifies that the parent of a process this caller may not query is refused, as the process has to be opened to be
+        /// asked for it.
+        /// </summary>
+        /// <remarks>A suspended process stands in, granting only the right to wait on it to a token whose privileges are
+        /// disabled, so SeDebugPrivilege cannot see past that.</remarks>
+        [Fact]
+        public void GetParentProcess_RefusesAProcessTheCallerMayNotQuery()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
+            // Act & Assert: there to be waited on, but not queried
+            _ = WindowsIdentity.RunImpersonated(token, () =>
+            {
+                NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
+                return Assert.Throws<UnauthorizedAccessException>(() => ProcessUtilities.GetParentProcess(subject.Id));
+            });
         }
 
         /// <summary>
@@ -255,6 +283,189 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process started through a junction is named by the path it was started through, which its loader
+        /// keeps where the kernel follows the junction.
+        /// </summary>
+        [Fact]
+        public async Task GetMainModuleFileName_NamesThePathAProcessWasStartedThroughAsync()
+        {
+            // Arrange: a copy of PING under a name no other process has, started through a junction to its directory
+            using TempDirectory directory = new();
+            string name = $"PSADT{Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture)}.exe";
+            string target = directory.CreateSubdirectory("Target").FullName;
+            string image = System.IO.Path.Join(target, name);
+            string source = System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE");
+            System.IO.File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            string junctionImage = System.IO.Path.Join(directory.CreateJunction("Junction", target), name);
+            using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
+
+            // Act
+            string? fileName = ProcessUtilities.GetMainModuleFileName(ping.Process.SafeHandle);
+
+            // Assert: the kernel follows the junction
+            Assert.Equal(junctionImage, fileName, ignoreCase: true);
+            Assert.Equal(image, ProcessUtilities.GetProcessImageName((uint)ping.Process.Id).FullName, ignoreCase: true);
+        }
+
+        /// <summary>
+        /// Verifies that a 64-bit caller names a 32-bit process by its loader's path, which the native loader in it lists too.
+        /// </summary>
+        [Fact]
+        public async Task GetMainModuleFileName_NamesA32BitProcessFromA64BitCallerAsync()
+        {
+            // Arrange: a 32-bit PING
+            Assert.SkipUnless(Environment.Is64BitProcess && TestEnvironment.Wow64PingExecutable.Exists, "Requires a 64-bit test host on 64-bit Windows.");
+            using RunningPing ping = await RunningPing.StartAsync(TestEnvironment.Wow64PingExecutable.FullName).ConfigureAwait(true);
+
+            // Act & Assert
+            Assert.Equal(TestEnvironment.Wow64PingExecutable.FullName, ProcessUtilities.GetMainModuleFileName(ping.Process.SafeHandle), ignoreCase: true);
+        }
+
+        /// <summary>
+        /// Verifies that a caller running under WOW64 names a 32-bit process by its loader's path, read from the PEB laid out as
+        /// a 32-bit caller reads it.
+        /// </summary>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task GetMainModuleFileName_NamesA32BitProcessFromA32BitCallerAsync()
+        {
+            // Arrange: a 32-bit PING
+            using RunningPing ping = await RunningPing.StartAsync(TestEnvironment.Wow64PingExecutable.FullName).ConfigureAwait(true);
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessUtilities].GetMethod('GetMainModuleFileName', [System.Reflection.BindingFlags]'Static,NonPublic').Invoke($null, @([System.Diagnostics.Process]::GetProcessById({ping.Process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}).SafeHandle))").ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal(TestEnvironment.Wow64PingExecutable.FullName, result.Value, ignoreCase: true);
+        }
+
+        /// <summary>
+        /// Verifies that a caller running under WOW64 is refused the loader's path of a native 64-bit process, whose modules it
+        /// cannot read, as it is refused their version resource.
+        /// </summary>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task GetMainModuleFileName_RefusesANative64BitProcessFromA32BitCallerAsync()
+        {
+            // Arrange: this test host, which is native 64-bit
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessUtilities].GetMethod('GetMainModuleFileName', [System.Reflection.BindingFlags]'Static,NonPublic').Invoke($null, @([System.Diagnostics.Process]::GetProcessById({current.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}).SafeHandle))").ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.ExceptionType is not null, result.Describe());
+            Assert.Equal(typeof(NotSupportedException).FullName, result.ExceptionType);
+        }
+
+        /// <summary>
+        /// Verifies that a process yet to load its image gives no loader's path, which is what tells a caller to fall back on
+        /// the kernel's, and that finding there is no loader's data raises nothing.
+        /// </summary>
+        [Fact]
+        public void GetMainModuleFileName_ReportsNoneForAProcessThatHasNotStarted()
+        {
+            // Arrange: created suspended, the process never loads anything
+            using SuspendedProcess process = SuspendedProcess.Start();
+            List<string> thrown = [];
+
+            // Act
+            string? fileName = FirstChanceExceptions.Record(() => ProcessUtilities.GetMainModuleFileName(process.Handle), thrown);
+
+            // Assert
+            Assert.Null(fileName);
+            Assert.Empty(thrown);
+        }
+
+        /// <summary>
+        /// Verifies that a starting process gives no loader's path until its loader has listed its image, rather than failing,
+        /// and then gives it.
+        /// </summary>
+        /// <remarks>For some tens of microseconds after a process starts, its loader's data is there but does not list the image
+        /// yet. Measured, nearly every process resumed and asked as fast as possible landed in that window, so several are.</remarks>
+        [Fact]
+        public void GetMainModuleFileName_ReportsNoneUntilAStartingProcessHasListedItsImage()
+        {
+            string image = System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE");
+            for (int i = 0; i < 10; i++)
+            {
+                // Arrange: created suspended without a console, so that resuming it shows nothing
+                using SuspendedProcess process = SuspendedProcess.StartWithoutConsole(image, $"\"{image}\" -n 30 127.0.0.1");
+
+                // Act: asked from the moment it is resumed until it gives its path
+                _ = NativeMethods.NtResumeProcess(process.Handle);
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                string? fileName;
+                while ((fileName = ProcessUtilities.GetMainModuleFileName(process.Handle)) is null)
+                {
+                    Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The process never listed its image.");
+                }
+
+                // Assert
+                Assert.Equal(image, fileName, ignoreCase: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a process that has exited refuses its loader's path with ERROR_PARTIAL_COPY, as its memory has gone.
+        /// </summary>
+        [Fact]
+        public void GetMainModuleFileName_RefusesAProcessThatHasExited()
+        {
+            // Arrange: ended, but still held open
+            using SuspendedProcess process = SuspendedProcess.Start();
+            Assert.True(PInvoke.TerminateProcess(process.Handle, 1));
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(process.Handle, 30_000));
+
+            // Act & Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_PARTIAL_COPY, Assert.Throws<Win32Exception>(() => ProcessUtilities.GetMainModuleFileName(process.Handle)).NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has cleared the image base its PEB records gives no loader's path, as there is no image
+        /// left to name, rather than failing.
+        /// </summary>
+        [Fact]
+        public async Task GetMainModuleFileName_ReportsNoneForAProcessThatClearedItsImageBaseAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.ImageBaseCleared).ConfigureAwait(true);
+
+            // Act & Assert
+            Assert.Null(ProcessUtilities.GetMainModuleFileName(process.Process.SafeHandle));
+        }
+
+        /// <summary>
+        /// Verifies that a process that has pointed its loader's name for its image at memory nothing has mapped refuses it with
+        /// ERROR_PARTIAL_COPY, as one that has begun exiting does.
+        /// </summary>
+        [Fact]
+        public async Task GetMainModuleFileName_RefusesANameInUnmappedMemoryAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NameUnmapped).ConfigureAwait(true);
+
+            // Act & Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_PARTIAL_COPY, Assert.Throws<Win32Exception>(() => ProcessUtilities.GetMainModuleFileName(process.Process.SafeHandle)).NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has pointed its loader's name for its image above any memory user code may read refuses it
+        /// as a bad image, which is what the runtime makes of the error the read comes to.
+        /// </summary>
+        [Fact]
+        public async Task GetMainModuleFileName_RefusesANameOutOfUserSpaceAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NameOutOfUserSpace).ConfigureAwait(true);
+
+            // Act
+            BadImageFormatException refusal = Assert.Throws<BadImageFormatException>(() => ProcessUtilities.GetMainModuleFileName(process.Process.SafeHandle));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_NOACCESS, Assert.IsType<Win32Exception>(refusal.InnerException).NativeErrorCode);
+        }
+
+        /// <summary>
         /// Verifies that the command line read out of this process names the host that is running.
         /// </summary>
         /// <remarks>
@@ -305,6 +516,71 @@ namespace PSADT.Tests.ProcessManagement
 
             // Act & Assert
             Assert.Null(ProcessUtilities.GetProcessCommandLine(process.Id));
+        }
+
+        /// <summary>
+        /// Verifies that an identifier no process can have is refused as a bad argument, as opening it is.
+        /// </summary>
+        [Fact]
+        public void GetProcessCommandLine_RefusesAnIdentifierNoProcessCanHave()
+        {
+            _ = Assert.Throws<ArgumentException>(static () => ProcessUtilities.GetProcessCommandLine(uint.MaxValue));
+        }
+
+        /// <summary>
+        /// Verifies that the command line of a process this caller may not query is refused, as the process has to be opened to
+        /// be asked for it.
+        /// </summary>
+        /// <remarks>A suspended process stands in, granting only the right to wait on it to a token whose privileges are
+        /// disabled, so SeDebugPrivilege cannot see past that.</remarks>
+        [Fact]
+        public void GetProcessCommandLine_RefusesAProcessTheCallerMayNotQuery()
+        {
+            // Arrange
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
+            // Act & Assert: there to be waited on, but not queried
+            _ = WindowsIdentity.RunImpersonated(token, () =>
+            {
+                NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
+                return Assert.Throws<UnauthorizedAccessException>(() => ProcessUtilities.GetProcessCommandLine(subject.Id));
+            });
+        }
+
+        /// <summary>
+        /// Verifies that the command line of a process that has pointed it at memory nothing has mapped is refused with the status
+        /// the kernel answered with, as an isolated process's is.
+        /// </summary>
+        [Fact]
+        public async Task GetProcessCommandLine_RefusesACommandLineInUnmappedMemoryAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.Unmapped).ConfigureAwait(true);
+
+            // Act
+            Win32Exception refusal = Assert.Throws<Win32Exception>(() => ProcessUtilities.GetProcessCommandLine((uint)process.Process.Id));
+
+            // Assert
+            Assert.Equal(NTSTATUS.STATUS_PARTIAL_COPY, Assert.IsType<NtStatusException>(refusal.InnerException).NtStatus);
+        }
+
+        /// <summary>
+        /// Verifies that the command line of a process that has pointed it above any memory user code may read is refused as a
+        /// bad image, which is what the runtime makes of the error the kernel's answer comes to.
+        /// </summary>
+        [Fact]
+        public async Task GetProcessCommandLine_RefusesACommandLineOutOfUserSpaceAsync()
+        {
+            // Arrange
+            using EditedCommandLineProcess process = await EditedCommandLineProcess.StartAsync(CommandLineEdit.OutOfUserSpace).ConfigureAwait(true);
+
+            // Act
+            BadImageFormatException refusal = Assert.Throws<BadImageFormatException>(() => ProcessUtilities.GetProcessCommandLine((uint)process.Process.Id));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_NOACCESS, Assert.IsType<Win32Exception>(refusal.InnerException).NativeErrorCode);
         }
 
         /// <summary>

@@ -52,6 +52,7 @@ GetExitCodeThread
 GetFileType
 GetForegroundWindow
 GetLastInputInfo
+GetModuleFileNameEx
 GetModuleHandle
 GetModuleInformation
 GetNamedSecurityInfo

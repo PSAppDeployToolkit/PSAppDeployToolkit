@@ -7,8 +7,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,8 +19,6 @@ using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.Security;
-using Windows.Win32.Security.Authorization;
 using Windows.Win32.System.Threading;
 using Xunit;
 
@@ -132,7 +128,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a process that lets this caller query it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
-            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Act
             using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
@@ -151,7 +147,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a process that lets this caller wait on it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
-            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
             NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
 
             // Act & Assert
@@ -308,7 +304,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: without the privilege, with which every process is opened with every right, an unprotected lsass's included
             using Process current = Process.GetCurrentProcess();
-            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
             // Act
             using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(WindowsIdentity.RunImpersonated(token, ValueProcess.GetProcesses));
@@ -327,7 +323,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: without the privilege, with which every process is opened with every right, an unprotected lsass's included
             using Process current = Process.GetCurrentProcess();
-            using SafeAccessTokenHandle token = GetPrivilegeFreeImpersonationToken();
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
             // Act
             using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(WindowsIdentity.RunImpersonated(token, ValueProcess.GetProcesses));
@@ -596,7 +592,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a process that lets this caller query it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
-            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
             // Act
@@ -616,7 +612,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a process that lets this caller wait on it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
-            GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
             NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
@@ -4479,49 +4475,6 @@ namespace PSADT.Tests.ProcessManagement
             catch (ArgumentException)
             {
                 return false;
-            }
-        }
-
-        /// <summary>
-        /// Replaces a process's access list with one granting this caller nothing but the given rights, not even those an
-        /// owner is given without asking.
-        /// </summary>
-        /// <param name="hProcess">A handle to the process, opened with the right to change its access list.</param>
-        /// <param name="accessRights">The rights to grant.</param>
-        private static void GrantOnly(SafeProcessHandle hProcess, PROCESS_ACCESS_RIGHTS accessRights)
-        {
-            // An owner may read and change the access list unless an entry for the owner's rights says otherwise.
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            Assert.NotNull(identity.User);
-            RawAcl acl = new(GenericAcl.AclRevision, 2);
-            acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, (int)accessRights, identity.User, isCallback: false, opaque: null));
-            acl.InsertAce(1, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0, new SecurityIdentifier("S-1-3-4"), isCallback: false, opaque: null));
-            byte[] binaryForm = new byte[acl.BinaryLength];
-            acl.GetBinaryForm(binaryForm, 0);
-            using LocalFreeSafeHandle pAcl = new(Marshal.AllocHGlobal(binaryForm.Length));
-            Marshal.Copy(binaryForm, 0, pAcl.DangerousGetHandle(), binaryForm.Length);
-            _ = NativeMethods.SetSecurityInfo(hProcess, SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: null, psidGroup: null, pAcl, pSacl: null);
-        }
-
-        /// <summary>
-        /// Makes an impersonation token from this process's own with its privileges disabled, so that SeDebugPrivilege does not
-        /// open a process regardless of its access list.
-        /// </summary>
-        /// <returns>The token, which the caller must dispose of.</returns>
-        private static SafeAccessTokenHandle GetPrivilegeFreeImpersonationToken()
-        {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Duplicate | TokenAccessLevels.Query);
-            _ = NativeMethods.DuplicateTokenEx(identity.AccessToken, TOKEN_ACCESS_MASK.TOKEN_ALL_ACCESS, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle? token);
-            try
-            {
-                _ = NativeMethods.AdjustTokenPrivileges(token, DisableAllPrivileges: true, NewState: default, PreviousState: default, out _);
-                SafeAccessTokenHandle privilegeFree = token;
-                token = null;
-                return privilegeFree;
-            }
-            finally
-            {
-                token?.Dispose();
             }
         }
 

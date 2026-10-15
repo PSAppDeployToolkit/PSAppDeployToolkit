@@ -168,6 +168,76 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that the path of the running executable reads back from its loader as the framework reports it, which reads
+        /// the same loader, and that the length returned is the length written.
+        /// </summary>
+        [Fact]
+        public void GetModuleFileNameEx_ReturnsTheRunningExecutable()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            Assert.NotNull(current.MainModule);
+            HMODULE module = (HMODULE)current.MainModule.BaseAddress;
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            char[] buffer = new char[1024];
+
+            // Act
+            uint length = NativeMethods.GetModuleFileNameEx(process, in module, buffer);
+
+            // Assert
+            Assert.Equal(current.MainModule.FileName, new string(buffer, 0, (int)length), StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a null module is refused rather than read as the executable, which the native function names by the
+        /// kernel's path rather than the loader's.
+        /// </summary>
+        [Fact]
+        public void GetModuleFileNameEx_RefusesANullModule()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            char[] buffer = new char[1024];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => NativeMethods.GetModuleFileNameEx(process, default, buffer));
+        }
+
+        /// <summary>
+        /// Verifies that reading a module's path through a handle without the right to read memory is refused.
+        /// </summary>
+        [Fact]
+        public void GetModuleFileNameEx_RefusesAHandleThatMayNotRead()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            Assert.NotNull(current.MainModule);
+            HMODULE module = (HMODULE)current.MainModule.BaseAddress;
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            char[] buffer = new char[1024];
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.GetModuleFileNameEx(process, in module, buffer));
+        }
+
+        /// <summary>
+        /// Verifies that reading a module's path through an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void GetModuleFileNameEx_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            Assert.NotNull(current.MainModule);
+            HMODULE module = (HMODULE)current.MainModule.BaseAddress;
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+            char[] buffer = new char[1024];
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetModuleFileNameEx(invalid, in module, buffer));
+        }
+
+        /// <summary>
         /// Verifies that listing the modules of an invalid handle is refused as a bad argument.
         /// </summary>
         [Fact]
