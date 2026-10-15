@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Microsoft.Win32;
 using PSADT.AccountManagement;
@@ -22,9 +23,8 @@ namespace PSADT.Foundation
         /// <summary>
         /// Initializes static members of the ClientServerUtilities class.
         /// </summary>
-        /// <remarks>This static constructor determines whether the calling process matches any of the
-        /// predefined client or launcher paths and sets the CallerIsClientServerExecutable property accordingly. This
-        /// affects how the class identifies the context in which it is being used.</remarks>
+        /// <remarks>This static constructor works out where the client/server executables are and whether they are on a
+        /// network path, and reads the name of any flag this process is to report a no-wait operation's start in.</remarks>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1065:Do not raise exceptions in unexpected locations", Justification = "This is fine.")]
         static ClientServerUtilities()
         {
@@ -45,13 +45,8 @@ namespace PSADT.Foundation
             ClientAutoPathValue = new(static () => !ClientDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess ? ClientCompatiblePath : ClientDefaultPath);
             ClientLauncherAutoPathValue = new(static () => !ClientLauncherDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess ? ClientLauncherCompatiblePath : ClientLauncherDefaultPath);
 
-            // Determine whether the caller is a client/server executable.
-            string callingProcessPath = AssemblyManager.CallingProcessPath.FullName;
-            CallerIsClientServerClient = callingProcessPath.Equals(ClientDefaultPath.FullName, StringComparison.OrdinalIgnoreCase)
-                || callingProcessPath.Equals(ClientCompatiblePath.FullName, StringComparison.OrdinalIgnoreCase);
-            CallerIsClientServerClientLauncher = callingProcessPath.Equals(ClientLauncherDefaultPath.FullName, StringComparison.OrdinalIgnoreCase)
-                || callingProcessPath.Equals(ClientLauncherCompatiblePath.FullName, StringComparison.OrdinalIgnoreCase);
-            CallerIsClientServerExecutable = CallerIsClientServerClient || CallerIsClientServerClientLauncher;
+            // A server not waiting for a client's operation to finish names on its command line the flag it watches for the operation to start.
+            OperationSuccessFlagName = Environment.GetCommandLineArgs().SkipWhile(static arg => !arg.Equals("-OperationSuccessFlagName", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
 
             // Determine whether the client/server executables are on a network path or not.
             ClientServerOnNetworkPath = GetPathIsNetworked(ClientServerDirectory.FullName);
@@ -196,15 +191,16 @@ namespace PSADT.Foundation
         /// </summary>
         /// <remarks>This method sets the value in the volatile <see cref="UserDataRegistryPath"/> key to signal that a
         /// no-wait operation has completed successfully. It is intended for internal use and should not be called
-        /// directly by external code.</remarks>
+        /// directly by external code. The value set is the one <see cref="OperationSuccessFlagName"/> names. Only a client started
+        /// for a no-wait operation is given a name, so any other process, the module's own included, sets nothing.</remarks>
         internal static void SetOperationSuccessFlag()
         {
-            if (CallerIsClientServerExecutable)
+            if (OperationSuccessFlagName is string operationSuccessFlagName)
             {
                 // The parent is made by itself first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
                 using RegistryKey parent = Registry.CurrentUser.CreateSubKey(UserRegistrySubKey);
                 using RegistryKey data = parent.CreateSubKey(UserDataRegistryName, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
-                data.SetValue(OperationSuccessRegistryProperty, 1, RegistryValueKind.DWord);
+                data.SetValue(operationSuccessFlagName, 1, RegistryValueKind.DWord);
             }
         }
 
@@ -286,7 +282,8 @@ namespace PSADT.Foundation
         public const string UserDataRegistryPath = $"{UserRegistryPath}\\{UserDataRegistryName}";
 
         /// <summary>
-        /// Specifies the registry value name, beneath <see cref="UserDataRegistryPath"/>, used to indicate that the operation should not wait for success.
+        /// Specifies the start of each registry value name, beneath <see cref="UserDataRegistryPath"/>, that a client sets to
+        /// report that its no-wait operation has started. The server completes the name for each operation and hands it to the client.
         /// </summary>
         public const string OperationSuccessRegistryProperty = "ClientServerOperationSuccess";
 
@@ -308,19 +305,11 @@ namespace PSADT.Foundation
         internal static readonly bool ClientServerOnNetworkPath;
 
         /// <summary>
-        /// Indicates whether the current caller is the client component of the client-server architecture.
+        /// The name of the value, beneath <see cref="UserDataRegistryPath"/>, that the server is watching for this client's no-wait
+        /// operation to start, as its command line gives it, or <see langword="null"/> when it gives none, as when the server is
+        /// waiting for the operation to finish instead.
         /// </summary>
-        internal static readonly bool CallerIsClientServerExecutable;
-
-        /// <summary>
-        /// Indicates whether the current caller is the command line executable component of the client-server architecture.
-        /// </summary>
-        internal static readonly bool CallerIsClientServerClient;
-
-        /// <summary>
-        /// Indicates whether the current caller is the GUI executable component of the client-server architecture.
-        /// </summary>
-        internal static readonly bool CallerIsClientServerClientLauncher;
+        internal static readonly string? OperationSuccessFlagName;
 
         /// <summary>
         /// Specifies the default elevation type to use when requesting an elevated token.

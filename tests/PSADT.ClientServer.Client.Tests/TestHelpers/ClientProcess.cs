@@ -36,12 +36,23 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <returns>What the client exited with and wrote.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the client is absent or could not be started.</exception>
         /// <exception cref="TimeoutException">Thrown if the client did not exit within the time allowed.</exception>
-        public static async Task<ClientResult> RunAsync(params string[] arguments)
+        public static Task<ClientResult> RunAsync(params string[] arguments)
         {
-            if (TestEnvironment.ClientExecutable is not FileInfo executable)
-            {
-                throw new InvalidOperationException("The client executable was not found beside the test assembly.");
-            }
+            return TestEnvironment.ClientExecutable is not FileInfo executable
+                ? throw new InvalidOperationException("The client executable was not found beside the test assembly.")
+                : RunAsync(executable, arguments);
+        }
+
+        /// <summary>
+        /// Runs the given copy of the client with the given arguments and waits for it to exit.
+        /// </summary>
+        /// <param name="executable">The client to run.</param>
+        /// <param name="arguments">The arguments to pass.</param>
+        /// <returns>What the client exited with and wrote.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the client could not be started.</exception>
+        /// <exception cref="TimeoutException">Thrown if the client did not exit within the time allowed.</exception>
+        public static async Task<ClientResult> RunAsync(FileInfo executable, params string[] arguments)
+        {
             using Process process = Process.Start(new ProcessStartInfo(executable.FullName, Quote(arguments))
             {
                 RedirectStandardOutput = true,

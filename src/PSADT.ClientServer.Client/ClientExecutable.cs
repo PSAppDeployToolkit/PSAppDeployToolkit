@@ -1144,7 +1144,7 @@ namespace PSADT.ClientServer
         /// returns the HResult of the exception.</returns>
         private static int InvokeMainErrorHandler(Exception exception, string message, ClientExitCode? exitCode = null)
         {
-            if (ClientServerUtilities.CallerIsClientServerClientLauncher)
+            if (CallerIsClientServerClientLauncher)
             {
                 Environment.FailFast($"{message.TrimEnd('.')}.{Environment.NewLine}Exception Info: {exception}", exception);
             }
@@ -1158,6 +1158,21 @@ namespace PSADT.ClientServer
                 throw;
             }
             return (int?)exitCode ?? exception.HResult;
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the current caller is the GUI executable component of the client-server architecture.
+        /// </summary>
+        /// <remarks>Worked out when read rather than as this type is initialised, so that nothing more runs before
+        /// <c language="csharp">Main</c>.</remarks>
+        private static bool CallerIsClientServerClientLauncher
+        {
+            get
+            {
+                string callingProcessPath = AssemblyManager.CallingProcessPath.FullName;
+                return callingProcessPath.Equals(ClientServerUtilities.ClientLauncherDefaultPath.FullName, StringComparison.OrdinalIgnoreCase)
+                    || callingProcessPath.Equals(ClientServerUtilities.ClientLauncherCompatiblePath.FullName, StringComparison.OrdinalIgnoreCase);
+            }
         }
 
         /// <summary>

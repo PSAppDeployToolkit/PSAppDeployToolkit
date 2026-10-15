@@ -163,6 +163,22 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Reads a static property.
+        /// </summary>
+        /// <typeparam name="TValue">The property's type.</typeparam>
+        /// <param name="declaring">The type declaring the property.</param>
+        /// <param name="name">The property's name.</param>
+        /// <returns>The property's value.</returns>
+        /// <exception cref="MissingMemberException">Thrown if the type declares no such property.</exception>
+        public static TValue? StaticProperty<TValue>(Type declaring, string name)
+        {
+            ArgumentNullException.ThrowIfNull(declaring);
+            PropertyInfo property = declaring.GetProperty(name, Any)
+                ?? throw new MissingMemberException(declaring.FullName, name);
+            return (TValue?)Unwrap(() => property.GetValue(obj: null));
+        }
+
+        /// <summary>
         /// Runs a reflection call and rethrows whatever it wrapped.
         /// </summary>
         /// <param name="call">The reflection call to run.</param>

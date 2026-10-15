@@ -567,17 +567,24 @@ function Private:Invoke-ADTClientServerOperation
             "/$($PSCmdlet.ParameterSetName)"
         }
 
+        # A -NoWait client reports its start in a flag of its own, named as the arguments are and on its command line, so
+        # that operations running at once for the same user can neither take nor clear each other's report.
+        if ($NoWait)
+        {
+            $arkSuccessParams = $arkBaseParams.Clone()
+            $arkSuccessParams.LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath
+            $arkSuccessParams.Add('Name', "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_$([System.DateTime]::UtcNow.ToString('O'))_$PID")
+            $argumentList += '-OperationSuccessFlagName', $arkSuccessParams.Name
+        }
+
         # For -NoWait operations, we want to ensure the operation was successful before continuing.
         # Some platforms clean up the local cache before a dialog can appears, causing breaks.
         $return = try
         {
             if ($NoWait)
             {
-                # Remove any previous success flags before starting the process.
-                $arkSuccessParams = $arkBaseParams.Clone()
-                $arkSuccessParams.LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath
-                $arkSuccessParams.Add('Name', [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)
-                Remove-ADTRegistryKey @arkSuccessParams; $cspHandle = [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $User, $elevatedTokenType)
+                # Start the process. Its success flag is named afresh, so there is none to remove beforehand.
+                $cspHandle = [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $User, $elevatedTokenType)
 
                 # Wait for the success flag. When found, remove it to clean up house and break to continue.
                 $noWaitTimer = [System.Diagnostics.Stopwatch]::StartNew()

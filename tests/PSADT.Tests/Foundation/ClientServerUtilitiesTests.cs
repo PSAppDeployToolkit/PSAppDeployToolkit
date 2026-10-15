@@ -1,7 +1,12 @@
 ﻿using System;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using PSADT.Foundation;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32;
 using Xunit;
 
 namespace PSADT.Tests.Foundation
@@ -12,8 +17,8 @@ namespace PSADT.Tests.Foundation
     /// <remarks>
     /// Launching a client is not exercised: it starts a process, and where a user is involved it registers
     /// a scheduled task to broker a token first. What is covered is everything decided before that - which
-    /// paths are derived, which of the signed and compatible pairs is selected, and whether the caller is
-    /// recognised as one of the clients itself.
+    /// paths are derived, and which of the signed and compatible pairs is selected - and the success flag a
+    /// client sets, which is set in a Windows PowerShell started for it, against a private hive of its own.
     /// <para>
     /// The type initialises without the client executables, but choosing between the pairs asks whether the
     /// default build is Authenticode trusted, and that question throws rather than answering false for a file
@@ -91,30 +96,6 @@ namespace PSADT.Tests.Foundation
             {
                 Assert.Same(ClientServerUtilities.ClientLauncherCompatiblePath, ClientServerUtilities.ClientLauncherAutoPath);
             }
-        }
-
-        /// <summary>
-        /// Verifies that the test host is not mistaken for one of the clients, since that flag decides
-        /// whether the success marker is written to the user's registry on exit.
-        /// </summary>
-        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
-        public void CallerIsClientServerExecutable_IsFalseForTheTestHost()
-        {
-            Assert.False(ClientServerUtilities.CallerIsClientServerExecutable);
-            Assert.False(ClientServerUtilities.CallerIsClientServerClient);
-            Assert.False(ClientServerUtilities.CallerIsClientServerClientLauncher);
-        }
-
-        /// <summary>
-        /// Verifies that the combined flag is exactly the two it is derived from, so neither can be set
-        /// without it.
-        /// </summary>
-        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
-        public void CallerIsClientServerExecutable_IsTheUnionOfTheTwoKinds()
-        {
-            Assert.Equal(
-                ClientServerUtilities.CallerIsClientServerClient || ClientServerUtilities.CallerIsClientServerClientLauncher,
-                ClientServerUtilities.CallerIsClientServerExecutable);
         }
 
         /// <summary>
@@ -199,6 +180,97 @@ namespace PSADT.Tests.Foundation
         public void GetPathIsNetworked_IsTrueForAnExtendedLengthShare()
         {
             Assert.True(ClientServerUtilities.GetPathIsNetworked(@"\\?\UNC\server\share\dir"), "An extended-length share was reported as a local path.");
+        }
+
+        /// <summary>
+        /// Verifies that the success flag goes in a data key created volatile, so that a flag nothing cleared is gone once
+        /// the user logs off, beneath a parent created stable, so that the stable keys kept there can stay.
+        /// </summary>
+        /// <remarks>
+        /// Only a client given a flag name on its command line sets a flag, and the name is read once, so this runs in
+        /// Windows PowerShell started with one, which loads this host's build as the module does. Its current user's hive
+        /// is mapped onto a new private one first, as a key name once held stable in the real hive can come back stable
+        /// whatever is asked for. A volatile key is told apart by its refusing a stable child.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if Windows PowerShell could not be started.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending, so the source file's choice cannot change what this does.")]
+        [Fact]
+        public async Task SetOperationSuccessFlag_SetsItInAVolatileKeyBeneathAStableOneAsync()
+        {
+            // Arrange: a fresh flag name, and a script that maps the current user's hive onto a new one before setting it
+            Assert.SkipUnless(RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal), "Requires the net472 test host, whose build Windows PowerShell can load.");
+            using TempDirectory directory = new();
+            string name = $"{ClientServerUtilities.OperationSuccessRegistryProperty}_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            string script = directory.WriteFile("SetOperationSuccessFlag.ps1", $$"""
+                param ([System.String]$OperationSuccessFlagName)
+                $ErrorActionPreference = 'Stop'
+                Add-Type -Namespace PSADTTests -Name HiveRedirect -MemberDefinition @'
+                [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+                public static extern int RegLoadAppKeyW(string lpFile, out IntPtr phkResult, int samDesired, int dwOptions, int Reserved);
+                [DllImport("advapi32.dll", ExactSpelling = true)]
+                public static extern int RegOverridePredefKey(IntPtr hKey, IntPtr hNewHKey);
+                '@
+                $hive = [System.IntPtr]::Zero
+                if (($result = [PSADTTests.HiveRedirect]::RegLoadAppKeyW('{{directory.GetPath("User.dat").Replace("'", "''", StringComparison.Ordinal)}}', [ref]$hive, 0xF003F, 0, 0)))
+                {
+                    throw "RegLoadAppKey failed with $result."
+                }
+                if (($result = [PSADTTests.HiveRedirect]::RegOverridePredefKey([System.IntPtr][System.Int32]-2147483647, $hive)))
+                {
+                    throw "RegOverridePredefKey failed with $result."
+                }
+                foreach ($assembly in 'System.Collections.Immutable.dll', 'PSADT.Interop.dll', 'PSADT.dll')
+                {
+                    $null = [System.Reflection.Assembly]::UnsafeLoadFrom([System.IO.Path]::Combine('{{AppContext.BaseDirectory.Replace("'", "''", StringComparison.Ordinal)}}', $assembly))
+                }
+                $null = [PSADT.Foundation.ClientServerUtilities].GetMethod('SetOperationSuccessFlag', [System.Reflection.BindingFlags]'NonPublic, Static').Invoke($null, $null)
+                $parent = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('SOFTWARE\PSAppDeployToolkit', $true)
+                $data = $parent.OpenSubKey('ClientServerData', $true)
+                $answers = foreach ($key in $data, $parent)
+                {
+                    try
+                    {
+                        $key.CreateSubKey('StableChild').Dispose()
+                        'stable'
+                    }
+                    catch [System.IO.IOException]
+                    {
+                        "refused $($_.Exception.HResult -band 0xFFFF)"
+                    }
+                }
+                "$($data.GetValue($OperationSuccessFlagName))`t$($answers -join "`t")"
+                """);
+            ProcessStartInfo startInfo = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), $"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" -OperationSuccessFlagName {name}")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+
+            // Module paths inherited from PowerShell 7 can break Windows PowerShell, and nothing here needs a module.
+            startInfo.EnvironmentVariables.Remove("PSModulePath");
+
+            // Act
+            using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Failed to start [{startInfo.FileName}].");
+            try
+            {
+                HelperProcessJob.Add(process.SafeHandle);
+                Task<string> standardOutput = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+                Task<string> standardError = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+                Assert.True(await Task.Run(() => process.WaitForExit(60_000), TestContext.Current.CancellationToken).ConfigureAwait(true), "Windows PowerShell did not finish within a minute.");
+
+                // Assert: the flag is set, in a key that refuses a stable child, beneath one that takes one
+                string error = await standardError.ConfigureAwait(true);
+                Assert.True(error.Length is 0, error);
+                Assert.Equal("1\trefused 1021\tstable", (await standardOutput.ConfigureAwait(true)).Trim());
+            }
+            finally
+            {
+                // Not checked, as one that has finished refuses to be ended.
+                _ = PInvoke.TerminateProcess(process.SafeHandle, 1);
+            }
         }
 
         /// <summary>

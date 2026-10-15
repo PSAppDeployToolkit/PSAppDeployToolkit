@@ -81,7 +81,7 @@ namespace PSADT.ProcessManagement
                 int exitCode = ProcessManager.TimeoutExitCode; bool processFinished = false;
 
                 // Set the client/server success flag if the client started a ShellExecuteEx process invocation.
-                if (ClientServerUtilities.CallerIsClientServerExecutable && launchInfo.UseShellExecute)
+                if (launchInfo.UseShellExecute)
                 {
                     ClientServerUtilities.SetOperationSuccessFlag();
                 }

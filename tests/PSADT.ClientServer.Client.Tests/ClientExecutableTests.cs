@@ -402,6 +402,16 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.Equal("boom", DataSerialization.DeserializeFromString<Exception>(captured.ToString().Trim()).Message);
         }
 
+        /// <summary>
+        /// Confirms the test host is not mistaken for the launcher, as the handler would end the host at once rather than
+        /// report a failure.
+        /// </summary>
+        [Fact]
+        public void CallerIsClientServerClientLauncher_IsFalseForTheTestHost()
+        {
+            Assert.False(NonPublic.StaticProperty<bool>(Subject, "CallerIsClientServerClientLauncher"));
+        }
+
         #endregion InvokeMainErrorHandler
 
         #region Type initialisation
@@ -632,20 +642,78 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms a ShellExecute launch is reported in the data key, which is where a caller not waiting on the
-        /// client looks to learn it has started what it was asked to.
+        /// Confirms a ShellExecute launch is reported in the data key under the name the caller gave, which is where a
+        /// caller not waiting on the client looks to learn it has started what it was asked to.
         /// </summary>
         /// <remarks>
-        /// The key is only ever opened here, never created: created stable, its name would come back stable
-        /// for the rest of the logon however the client asked for it.
+        /// The name is given beside an arguments dictionary, as the module gives it, where the client's own parsing of its
+        /// arguments discards it. The key is only ever opened here, never created: created stable, its name would come back
+        /// stable for the rest of the logon however the client asked for it.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
-        public async Task Client_ReportsAShellExecuteLaunchInTheDataKey()
+        public async Task Client_ReportsAShellExecuteLaunchInTheDataKeyUnderTheNameItIsGiven()
         {
             // Arrange
-            ClearOperationSuccess();
+            string name = NewOperationSuccessFlagName();
+            Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase) { ["Options"] = DataSerialization.SerializeToString(new UserShellExecuteOptions("cmd.exe", ["/c", "exit 0"], createNoWindow: true)) };
+            string arguments = DataSerialization.SerializeToString(new ReadOnlyDictionary<string, string>(values));
+            try
+            {
+                // Act
+                ClientResult result = await ClientProcess.RunAsync("/ShellExecuteProcess", "-ArgumentsDictionary", arguments, "-OperationSuccessFlagName", name).ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
+                Assert.Equal(1, Registry.GetValue(ClientServerUtilities.UserDataRegistryPath, name, defaultValue: null));
+            }
+            finally
+            {
+                ClearOperationSuccess(name);
+            }
+        }
+
+        /// <summary>
+        /// Confirms a ShellExecute launch is reported under the name the caller gave by a client that doesn't recognise its own
+        /// path, as one started through a junction or by a short name doesn't, since the name alone says a caller is watching.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_ReportsAShellExecuteLaunchUnderTheNameItIsGivenWithoutRecognisingItsOwnPath()
+        {
+            // Arrange. Copied into a directory not named for its framework, the client can't find itself where it looks.
+            string name = NewOperationSuccessFlagName();
+            using TempDirectory directory = new();
+            FileInfo client = CopyClient(directory);
+            Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase) { ["Options"] = DataSerialization.SerializeToString(new UserShellExecuteOptions("cmd.exe", ["/c", "exit 0"], createNoWindow: true)) };
+            string arguments = DataSerialization.SerializeToString(new ReadOnlyDictionary<string, string>(values));
+            try
+            {
+                // Act
+                ClientResult result = await ClientProcess.RunAsync(client, "/ShellExecuteProcess", "-ArgumentsDictionary", arguments, "-OperationSuccessFlagName", name).ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
+                Assert.Equal(1, Registry.GetValue(ClientServerUtilities.UserDataRegistryPath, name, defaultValue: null));
+            }
+            finally
+            {
+                ClearOperationSuccess(name);
+            }
+        }
+
+        /// <summary>
+        /// Confirms a ShellExecute launch is reported nowhere when the caller gave no name to report it under, as such a
+        /// caller waits for the client to finish rather than watching for it to start.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_ReportsAShellExecuteLaunchNowhereWhenGivenNoName()
+        {
+            // Arrange. A report already under the name every operation once shared would hide a new one made there.
             string options = DataSerialization.SerializeToString(new UserShellExecuteOptions("cmd.exe", ["/c", "exit 0"], createNoWindow: true));
+            ClearOperationSuccess(ClientServerUtilities.OperationSuccessRegistryProperty);
+            string[] before = GetOperationSuccessFlagNames();
             try
             {
                 // Act
@@ -653,11 +721,11 @@ namespace PSADT.ClientServer.Client.Tests
 
                 // Assert
                 Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
-                Assert.Equal(1, Registry.GetValue(ClientServerUtilities.UserDataRegistryPath, ClientServerUtilities.OperationSuccessRegistryProperty, defaultValue: null));
+                Assert.Equal(before, GetOperationSuccessFlagNames());
             }
             finally
             {
-                ClearOperationSuccess();
+                ClearOperationSuccess(ClientServerUtilities.OperationSuccessRegistryProperty);
             }
         }
 
@@ -950,13 +1018,54 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Takes away any report of a started operation from the data key, if the key is there, so that one found
+        /// Takes away the named report of a started operation from the data key, if the key is there, so that one found
         /// afterwards was made by the test.
         /// </summary>
-        private static void ClearOperationSuccess()
+        /// <param name="name">The name of the report.</param>
+        private static void ClearOperationSuccess(string name)
         {
             using RegistryKey? data = Registry.CurrentUser.OpenSubKey(ClientServerUtilities.UserDataRegistryPath[(Registry.CurrentUser.Name.Length + 1)..], writable: true);
-            data?.DeleteValue(ClientServerUtilities.OperationSuccessRegistryProperty, throwOnMissingValue: false);
+            data?.DeleteValue(name, throwOnMissingValue: false);
+        }
+
+        /// <summary>
+        /// Lists the reports of started operations in the data key, if the key is there.
+        /// </summary>
+        /// <returns>The names of the reports, in order.</returns>
+        private static string[] GetOperationSuccessFlagNames()
+        {
+            using RegistryKey? data = Registry.CurrentUser.OpenSubKey(ClientServerUtilities.UserDataRegistryPath[(Registry.CurrentUser.Name.Length + 1)..]);
+            return data is null ? [] : [.. data.GetValueNames().Where(static name => name.StartsWith(ClientServerUtilities.OperationSuccessRegistryProperty, StringComparison.Ordinal)).OrderBy(static name => name, StringComparer.Ordinal)];
+        }
+
+        /// <summary>
+        /// Copies the client, and everything beside it, into the given directory.
+        /// </summary>
+        /// <param name="directory">The directory to copy it into.</param>
+        /// <returns>The copy of the client.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the client executable is not beside the test assembly.</exception>
+        private static FileInfo CopyClient(TempDirectory directory)
+        {
+            FileInfo client = TestEnvironment.ClientExecutable ?? throw new InvalidOperationException("The client executable was not found beside the test assembly.");
+            string source = client.DirectoryName ?? throw new InvalidOperationException("The client executable has no directory.");
+            foreach (string subdirectory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+            {
+                _ = Directory.CreateDirectory(Path.Join(directory.Directory.FullName, subdirectory[(source.Length + 1)..]));
+            }
+            foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+            {
+                File.Copy(file, Path.Join(directory.Directory.FullName, file[(source.Length + 1)..]));
+            }
+            return new(Path.Join(directory.Directory.FullName, client.Name));
+        }
+
+        /// <summary>
+        /// Makes a name to report an operation's start under that no other report has.
+        /// </summary>
+        /// <returns>The name.</returns>
+        private static string NewOperationSuccessFlagName()
+        {
+            return $"{ClientServerUtilities.OperationSuccessRegistryProperty}_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
         }
 
         /// <summary>
