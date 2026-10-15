@@ -98,6 +98,11 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
             { Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -WriteAgain -ErrorAction Stop } | Should -Throw -ErrorId 'SecondFailure,Test-Probe'
         }
 
+        It 'Leaves the caller its own preference once the failure is written, when it was given no error action' {
+            # The probe's own preference is the Stop that Initialize-ADTFunction sets, so its second failure stops it.
+            { Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -WriteAgain } | Should -Throw -ErrorId 'SecondFailure,Test-Probe'
+        }
+
         It 'Writes nothing when told to ignore the failure' {
             # Windows PowerShell refuses Ignore as a preference variable unless it is held as a string.
             Test-Probe -HandlerSplat @{ ErrorAction = 'Ignore' } 2>&1 | Should -BeExactly 'reached the end'

@@ -175,22 +175,28 @@ function Invoke-ADTFunctionErrorHandler
     }
     elseif (!(Test-ADTSessionActive) -or ($ErrorActionPreference -notmatch '^(SilentlyContinue|Ignore)$'))
     {
-        # WriteError follows an -ErrorAction the calling command was given ahead of $ErrorActionPreference, so one
-        # given to this function is lent to the command's runtime for the write. Those members are internal.
+        # WriteError follows an -ErrorAction the calling command was given ahead of $ErrorActionPreference, so one given to this
+        # function is lent to the command's runtime for the write, then its fields, private and named per edition, are put back.
         $commandRuntime = $Cmdlet.CommandRuntime; [System.Reflection.BindingFlags]$bindingFlags = 'Instance, NonPublic'
-        $isErrorActionSetProperty = $commandRuntime.GetType().GetProperty('IsErrorActionSet', $bindingFlags)
-        $errorActionProperty = $commandRuntime.GetType().GetProperty('ErrorAction', $bindingFlags)
-        if ($PSBoundParameters.ContainsKey('ErrorAction') -and $errorActionProperty -and $isErrorActionSetProperty -and $isErrorActionSetProperty.GetValue($commandRuntime))
+        $errorActionField, $isErrorActionSetField = if ($PSVersionTable.PSEdition.Equals('Desktop'))
         {
-            $callerErrorAction = $errorActionProperty.GetValue($commandRuntime)
-            $errorActionProperty.SetValue($commandRuntime, $PSBoundParameters.ErrorAction)
+            $commandRuntime.GetType().GetField('errorAction', $bindingFlags), $commandRuntime.GetType().GetField('isErrorActionSet', $bindingFlags)
+        }
+        else
+        {
+            $commandRuntime.GetType().GetField('_errorAction', $bindingFlags), $commandRuntime.GetType().GetField('<IsErrorActionSet>k__BackingField', $bindingFlags)
+        }
+        if ($PSBoundParameters.ContainsKey('ErrorAction') -and $errorActionField -and $isErrorActionSetField)
+        {
+            $callerErrorAction = $errorActionField.GetValue($commandRuntime); $callerErrorActionSet = $isErrorActionSetField.GetValue($commandRuntime)
+            $errorActionField.SetValue($commandRuntime, $PSBoundParameters.ErrorAction); $isErrorActionSetField.SetValue($commandRuntime, $true)
             try
             {
                 $Cmdlet.WriteError($ErrorRecord)
             }
             finally
             {
-                $errorActionProperty.SetValue($commandRuntime, $callerErrorAction)
+                $errorActionField.SetValue($commandRuntime, $callerErrorAction); $isErrorActionSetField.SetValue($commandRuntime, $callerErrorActionSet)
             }
         }
         else
