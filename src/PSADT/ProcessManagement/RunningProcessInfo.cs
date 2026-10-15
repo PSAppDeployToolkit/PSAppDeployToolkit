@@ -24,8 +24,8 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Retrieves a list of running processes that match the specified process definitions.
         /// </summary>
-        /// <remarks>This method identifies running processes by comparing their names and command-line arguments against the provided process definitions. If a process definition includes a filter, only processes that satisfy the filter are included in the result. Processes that cannot be accessed due to insufficient privileges are skipped, as are those that have begun exiting. A process whose command line cannot be read is described by its image alone, as one with none is.</remarks>
-        /// <param name="processDefinitions">An array of <see cref="ProcessDefinition"/> objects that define the processes to search for. Each definition specifies the name, optional description, and an optional filter to match processes.</param>
+        /// <remarks>This method identifies running processes by comparing their names, and their paths where a definition gives a fully qualified one, against the provided process definitions. Processes that cannot be accessed due to insufficient privileges are skipped, as are those that have begun exiting. A process whose command line cannot be read is described by its image alone, as one with none is.</remarks>
+        /// <param name="processDefinitions">An array of <see cref="ProcessDefinition"/> objects that define the processes to search for. Each definition specifies the name to match processes by, and optionally a description for them.</param>
         /// <returns>A read-only list of <see cref="RunningProcessInfo"/> objects representing the processes that match the given definitions, or <see langword="null"/> if none do. The list is ordered by the description of the running processes. Each one holds an open handle and is the caller's to dispose of.</returns>
         /// <exception cref="ArgumentException">Thrown when the <paramref name="processDefinitions"/> parameter is null or empty.</exception>
         /// <exception cref="InvalidProgramException">Thrown when an invalid program state is encountered.</exception>

@@ -23,7 +23,7 @@ namespace PSADT.ProcessManagement
     /// <summary>
     /// Provides functionality to manage and retrieve information about running processes.
     /// </summary>
-    /// <remarks>The <see cref="ProcessUtilities"/> class offers methods to identify and retrieve details about processes running on the system. It allows filtering and matching processes based on user-defined criteria, such as process names, command-line arguments, and custom filters. Processes that cannot be accessed due to insufficient privileges are automatically skipped.</remarks>
+    /// <remarks>The <see cref="ProcessUtilities"/> class offers methods to identify and retrieve details about processes running on the system.</remarks>
     public static class ProcessUtilities
     {
         /// <summary>
