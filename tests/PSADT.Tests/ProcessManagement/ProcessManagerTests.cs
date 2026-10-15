@@ -188,8 +188,8 @@ namespace PSADT.Tests.ProcessManagement
         /// context down to what it launches.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "The variable has to be seeded on this process without the wrapper, since what is under test is that the launch carries this process's environment down.")]
+        [Fact]
         public async Task LaunchAsync_PassesTheCallersEnvironmentDownAsync()
         {
             // Arrange
