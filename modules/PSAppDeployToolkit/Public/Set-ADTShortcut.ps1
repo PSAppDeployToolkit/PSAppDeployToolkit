@@ -162,10 +162,10 @@ function Set-ADTShortcut
 
     begin
     {
-        # Neither the common parameters nor -Force and -PassThru change the shortcut.
+        # Naming the shortcut changes nothing, however it is named, and neither do the common parameters, -Force or -PassThru.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        $boundCount = @($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_) -and ($_ -notin 'Force', 'PassThru')) { return $_ } } }).Count
-        if ((($PSCmdlet.ParameterSetName -eq 'LiteralPath') -and ($boundCount -eq 1)) -or $boundCount -eq 0)
+        $boundCount = @($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_) -and ($_ -notin 'LiteralPath', 'InputObject', 'Force', 'PassThru')) { return $_ } } }).Count
+        if ($boundCount -eq 0)
         {
             $naerParams = @{
                 Exception = [System.InvalidOperationException]::new("At least one change must be specified.")
