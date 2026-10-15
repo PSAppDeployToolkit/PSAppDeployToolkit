@@ -1704,6 +1704,42 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that an empty buffer is a sizing call, which comes back as the length mismatch along with the size to
+        /// allocate, rather than being raised.
+        /// </summary>
+        [Fact]
+        public void NtQueryInformationProcess_ReturnsALengthMismatchForASizingCall()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+
+            // Act
+            NTSTATUS status = NativeMethods.NtQueryInformationProcess(process, PROCESSINFOCLASS.ProcessCommandLineInformation, [], out uint returnLength);
+
+            // Assert
+            Assert.Equal(NTSTATUS.STATUS_INFO_LENGTH_MISMATCH, status);
+            Assert.True(returnLength > 0);
+        }
+
+        /// <summary>
+        /// Verifies that a buffer too small for the information is raised as the length mismatch, as only an empty one
+        /// asks for the size.
+        /// </summary>
+        [Fact]
+        public void NtQueryInformationProcess_RaisesALengthMismatchForABufferTooSmall()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            byte[] buffer = new byte[1];
+
+            // Act
+            Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.NtQueryInformationProcess(process, PROCESSINFOCLASS.ProcessCommandLineInformation, buffer, out _));
+
+            // Assert
+            Assert.Equal(NTSTATUS.STATUS_INFO_LENGTH_MISMATCH, Assert.IsType<NtStatusException>(thrown.InnerException).NtStatus);
+        }
+
+        /// <summary>
         /// Verifies that querying the process of an invalid handle is refused as a bad argument.
         /// </summary>
         [Fact]

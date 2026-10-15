@@ -3221,11 +3221,11 @@ namespace PSADT.Interop
         /// information.</param>
         /// <param name="ProcessInformationClass">The type of process information to retrieve. Specifies the class of information to be queried.</param>
         /// <param name="ProcessInformation">A span of bytes that receives the requested process information. The format and required size depend on the
-        /// value of the ProcessInformationClass parameter. Must not be empty.</param>
+        /// value of the ProcessInformationClass parameter. An empty span asks only for the size, as a caller sizing a buffer does.</param>
         /// <param name="ReturnLength">When this method returns, contains the number of bytes written to ProcessInformation or, if the buffer was
         /// too small, the number of bytes required. Some information classes leave it unwritten.</param>
         /// <returns>An NTSTATUS code that indicates the result of the operation. STATUS_SUCCESS indicates success;
-        /// STATUS_INFO_LENGTH_MISMATCH indicates that the buffer was too small.</returns>
+        /// STATUS_INFO_LENGTH_MISMATCH is returned only for an empty ProcessInformation, and thrown for a buffer too small.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if ProcessHandle has already been closed.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if ProcessHandle is invalid.</exception>
