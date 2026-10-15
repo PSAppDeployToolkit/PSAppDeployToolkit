@@ -133,14 +133,12 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            string? imagePath = current.MainModule?.FileName;
-            Assert.NotNull(imagePath);
 
             // Act
             ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
 
             // Assert
-            Assert.Equal(imagePath, info.FileName.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(TestEnvironment.TestHostExecutable.FullName, info.FileName.FullName, StringComparer.OrdinalIgnoreCase);
             Assert.True(info.FileName.Exists, $"The reported image {info.FileName.FullName} does not exist.");
         }
 

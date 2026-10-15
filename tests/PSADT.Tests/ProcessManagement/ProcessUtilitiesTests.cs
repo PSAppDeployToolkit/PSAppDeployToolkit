@@ -615,14 +615,12 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            string? moduleFileName = current.MainModule?.FileName;
-            Assert.NotNull(moduleFileName);
 
             // Act
             System.IO.FileInfo fromProcess = ProcessUtilities.GetProcessImageName((uint)current.Id);
 
             // Assert
-            Assert.Equal(moduleFileName, fromProcess.FullName, ignoreCase: true);
+            Assert.Equal(TestEnvironment.TestHostExecutable.FullName, fromProcess.FullName, ignoreCase: true);
         }
 
         /// <summary>
@@ -671,14 +669,12 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            string? moduleFileName = current.MainModule?.FileName;
-            Assert.NotNull(moduleFileName);
 
             // Act
             System.IO.FileInfo imageName = QuerySystemProcessIdInformationImageName((uint)current.Id);
 
             // Assert
-            Assert.Equal(moduleFileName, imageName.FullName, ignoreCase: true);
+            Assert.Equal(TestEnvironment.TestHostExecutable.FullName, imageName.FullName, ignoreCase: true);
         }
 
         /// <summary>
@@ -700,15 +696,13 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using Process current = Process.GetCurrentProcess();
-            string? moduleFileName = current.MainModule?.FileName;
-            Assert.NotNull(moduleFileName);
 
             // Act
             Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync(QuerySystemProcessIdInformationImageNameScript(current.Id)).ConfigureAwait(true);
 
             // Assert
             Assert.True(result.Value is not null, result.Describe());
-            Assert.Equal(moduleFileName, result.Value, ignoreCase: true);
+            Assert.Equal(TestEnvironment.TestHostExecutable.FullName, result.Value, ignoreCase: true);
         }
 
         /// <summary>

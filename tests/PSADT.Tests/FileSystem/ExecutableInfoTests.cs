@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using PSADT.FileSystem;
@@ -31,9 +30,7 @@ namespace PSADT.Tests.FileSystem
         public void Get_ReadsTheTestHostAsAManagedConsoleApplication()
         {
             // Arrange
-            using Process current = Process.GetCurrentProcess();
-            string? testHost = current.MainModule?.FileName;
-            Assert.NotNull(testHost);
+            string testHost = TestEnvironment.TestHostExecutable.FullName;
 
             // Act
             ExecutableInfo info = ExecutableInfo.Get(testHost);

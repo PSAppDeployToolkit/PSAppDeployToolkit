@@ -1,6 +1,6 @@
 ﻿using System;
-using System.Diagnostics;
 using PSADT.Foundation;
+using PSADT.Tests.TestHelpers;
 using Xunit;
 
 namespace PSADT.Tests.Foundation
@@ -23,9 +23,7 @@ namespace PSADT.Tests.Foundation
         public void CallingProcessPath_IsTheHostingExecutable()
         {
             // Arrange
-            using Process current = Process.GetCurrentProcess();
-            string? expected = current.MainModule?.FileName;
-            Assert.NotNull(expected);
+            string expected = TestEnvironment.TestHostExecutable.FullName;
 
             // Assert
             Assert.Equal(expected, AssemblyManager.CallingProcessPath.FullName, StringComparer.OrdinalIgnoreCase);

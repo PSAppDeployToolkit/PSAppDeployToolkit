@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Principal;
@@ -67,6 +68,16 @@ namespace PSADT.Tests.TestHelpers
             Path.GetDirectoryName(typeof(TestEnvironment).Assembly.Location),
             "TestAssets",
             "PSAppDeployToolkit Test MSI.msi"));
+
+        /// <summary>
+        /// The executable hosting the tests, named as PSADT names a path.
+        /// </summary>
+        /// <remarks>
+        /// The framework names it as the host was started, so a host started from a short path is named by that. PSADT's
+        /// paths are <see cref="FileInfo"/>s, whose full name expands a short one, so this is one too, and a test comparing
+        /// the two compares like with like.
+        /// </remarks>
+        public static FileInfo TestHostExecutable { get; } = GetTestHostExecutable();
 
         /// <summary>
         /// The directory holding the machine's installed fonts.
@@ -325,6 +336,17 @@ namespace PSADT.Tests.TestHelpers
         private static bool HasDdeDefaultCommand(ASSOCF flags, string association)
         {
             return NativeMethods.AssocQueryString(flags, ASSOCSTR.ASSOCSTR_DDECOMMAND, association, pszExtra: null, default, out _) == HRESULT.S_FALSE;
+        }
+
+        /// <summary>
+        /// Determines the executable hosting the tests.
+        /// </summary>
+        /// <returns>The executable.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the framework reports no main module for the test host.</exception>
+        private static FileInfo GetTestHostExecutable()
+        {
+            using Process current = Process.GetCurrentProcess();
+            return new(current.MainModule?.FileName ?? throw new InvalidOperationException("The test host has no main module."));
         }
 
         /// <summary>
