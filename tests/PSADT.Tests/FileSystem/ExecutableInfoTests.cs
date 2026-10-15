@@ -147,15 +147,18 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that the image the truncation cases cut down is read whole, so that each of them is
+        /// Verifies that the images the truncation cases cut down are read whole, so that each of them is
         /// refused for where it ends rather than for anything else about it.
         /// </summary>
-        [Fact]
-        public void Get_ReadsAnImageWhoseHeadersAreComplete()
+        /// <param name="magic">The optional header magic number, for a 32-bit or a 64-bit image.</param>
+        [Theory]
+        [InlineData((ushort)0x010B)]
+        [InlineData((ushort)0x020B)]
+        public void Get_ReadsAnImageWhoseHeadersAreComplete(ushort magic)
         {
             // Arrange
             using TempDirectory temp = new();
-            string path = WriteImage(temp, "complete.bin", NewCompleteImage());
+            string path = WriteImage(temp, "complete.bin", NewCompleteImage(magic));
 
             // Act
             ExecutableInfo info = ExecutableInfo.Get(path);
@@ -165,22 +168,49 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that a file ending anywhere within its headers is refused as a bad image, rather than with
-        /// whatever the read that ran past its end happened to throw.
+        /// Verifies that a CLR header is found only in a data directory the image declares, as the bytes where an
+        /// undeclared one would be belong to whatever follows the optional header.
         /// </summary>
-        /// <param name="length">How many bytes of a complete image the file keeps.</param>
+        /// <param name="magic">The optional header magic number, for a 32-bit or a 64-bit image.</param>
+        /// <param name="numberOfRvaAndSizes">How many data directories the image declares.</param>
+        /// <param name="expected">Whether the image should read as a .NET executable.</param>
         [Theory]
-        [InlineData(0)]
-        [InlineData(DosHeaderSize - 1)]
-        [InlineData(DosHeaderSize + 2)]
-        [InlineData(DosHeaderSize + 4 + FileHeaderSize - 1)]
-        [InlineData(DosHeaderSize + 4 + FileHeaderSize + 1)]
-        [InlineData(DosHeaderSize + 4 + FileHeaderSize + OptionalHeader32Size - 1)]
-        public void Get_RejectsAFileThatEndsWithinItsHeaders(int length)
+        [InlineData((ushort)0x010B, 15u, true)]
+        [InlineData((ushort)0x010B, 14u, false)]
+        [InlineData((ushort)0x020B, 15u, true)]
+        [InlineData((ushort)0x020B, 14u, false)]
+        public void Get_FindsAClrHeaderOnlyInADataDirectoryTheImageDeclares(ushort magic, uint numberOfRvaAndSizes, bool expected)
         {
             // Arrange
             using TempDirectory temp = new();
-            byte[] image = NewCompleteImage();
+            string path = WriteImage(temp, "clr.bin", NewImageWithClrDirectory(magic, numberOfRvaAndSizes));
+
+            // Act
+            ExecutableInfo info = ExecutableInfo.Get(path);
+
+            // Assert
+            Assert.Equal(expected, info.IsDotNetExecutable);
+        }
+
+        /// <summary>
+        /// Verifies that a file ending anywhere within its headers is refused as a bad image, rather than with
+        /// whatever the read that ran past its end happened to throw.
+        /// </summary>
+        /// <param name="magic">The optional header magic number of the image cut down, for a 32-bit or a 64-bit image.</param>
+        /// <param name="length">How many bytes of a complete image the file keeps.</param>
+        [Theory]
+        [InlineData((ushort)0x010B, 0)]
+        [InlineData((ushort)0x010B, DosHeaderSize - 1)]
+        [InlineData((ushort)0x010B, DosHeaderSize + 2)]
+        [InlineData((ushort)0x010B, DosHeaderSize + 4 + FileHeaderSize - 1)]
+        [InlineData((ushort)0x010B, DosHeaderSize + 4 + FileHeaderSize + 1)]
+        [InlineData((ushort)0x010B, DosHeaderSize + 4 + FileHeaderSize + OptionalHeader32Size - 1)]
+        [InlineData((ushort)0x020B, DosHeaderSize + 4 + FileHeaderSize + OptionalHeader64Size - 1)]
+        public void Get_RejectsAFileThatEndsWithinItsHeaders(ushort magic, int length)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            byte[] image = NewCompleteImage(magic);
             Array.Resize(ref image, length);
             string path = WriteImage(temp, "truncated.bin", image);
 
@@ -261,6 +291,16 @@ namespace PSADT.Tests.FileSystem
         private const int OptionalHeader32Size = 224;
 
         /// <summary>
+        /// The size of the optional header of a 64-bit image, which follows the file header.
+        /// </summary>
+        private const int OptionalHeader64Size = 240;
+
+        /// <summary>
+        /// The size of each of the sixteen data directories that end an optional header.
+        /// </summary>
+        private const int DataDirectorySize = 8;
+
+        /// <summary>
         /// Builds a DOS header carrying the expected signature and pointing straight past itself.
         /// </summary>
         /// <returns>The header bytes.</returns>
@@ -292,14 +332,35 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Builds a 32-bit image whose headers are complete and otherwise zeroed, which is the smallest file the
-        /// reader accepts.
+        /// Builds an image whose headers are complete and otherwise zeroed, which is the smallest file the reader accepts.
         /// </summary>
+        /// <param name="magic">The optional header magic number, for a 32-bit or a 64-bit image.</param>
         /// <returns>The image bytes.</returns>
-        private static byte[] NewCompleteImage()
+        private static byte[] NewCompleteImage(ushort magic)
         {
-            byte[] image = NewImageWithOptionalHeaderMagic(0x010B);
-            Array.Resize(ref image, DosHeaderSize + 4 + FileHeaderSize + OptionalHeader32Size);
+            byte[] image = NewImageWithOptionalHeaderMagic(magic);
+            Array.Resize(ref image, DosHeaderSize + 4 + FileHeaderSize + (magic is 0x020B ? OptionalHeader64Size : OptionalHeader32Size));
+            return image;
+        }
+
+        /// <summary>
+        /// Builds an image whose headers are complete and otherwise zeroed, declaring the given number of data directories,
+        /// with a CLR header described where the fifteenth would be, whether it is declared or not.
+        /// </summary>
+        /// <param name="magic">The optional header magic number, for a 32-bit or a 64-bit image.</param>
+        /// <param name="numberOfRvaAndSizes">How many data directories the image declares.</param>
+        /// <returns>The image bytes.</returns>
+        private static byte[] NewImageWithClrDirectory(ushort magic, uint numberOfRvaAndSizes)
+        {
+            int optionalHeaderEnd = DosHeaderSize + 4 + FileHeaderSize + (magic is 0x020B ? OptionalHeader64Size : OptionalHeader32Size);
+            int dataDirectories = optionalHeaderEnd - (16 * DataDirectorySize);
+            byte[] image = NewImageWithOptionalHeaderMagic(magic);
+            Array.Resize(ref image, optionalHeaderEnd);
+
+            // The count of data directories comes just before them, and the CLR header's is the fifteenth.
+            BitConverter.GetBytes(numberOfRvaAndSizes).CopyTo(image, dataDirectories - 4);
+            BitConverter.GetBytes(0x2000u).CopyTo(image, dataDirectories + (14 * DataDirectorySize));
+            BitConverter.GetBytes(0x48u).CopyTo(image, dataDirectories + (14 * DataDirectorySize) + 4);
             return image;
         }
 
