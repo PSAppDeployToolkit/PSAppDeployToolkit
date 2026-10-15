@@ -21,7 +21,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
     /// <remarks>
     /// The client ends whatever it was asked to close that has no window left, so each of these is started from a copy
     /// under a name of its own. The program <see cref="Build"/> makes shows one window, which closes when asked unless
-    /// disabled, and can close another window first, as a user might. Its process outlives the window, so the client
+    /// disabled or made to stay open, and can close another window first, as a user might. Its process outlives the window, so the client
     /// always finds it there to end rather than racing it to exit. Each is put in <see cref="HelperProcessJob"/> as it
     /// starts, so one a test leaves running ends once the test host has gone.
     /// </remarks>
@@ -85,13 +85,14 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <param name="title">The window's title.</param>
         /// <param name="closeFirst">The title of a window to close before closing this one, if any.</param>
         /// <param name="disabled">When the window is disabled.</param>
+        /// <param name="staysOpen">Whether the window stays open when asked to close, as one asking whether to save first does.</param>
         /// <returns>The started process.</returns>
         /// <exception cref="TimeoutException">Thrown if the window was not shown in time.</exception>
-        internal static TargetProcess StartWindowed(string imagePath, string desktop, string title, string? closeFirst = null, DisabledWhen disabled = DisabledWhen.Never)
+        internal static TargetProcess StartWindowed(string imagePath, string desktop, string title, string? closeFirst = null, DisabledWhen disabled = DisabledWhen.Never, bool staysOpen = false)
         {
             string readyName = $@"Local\PSADT.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             using EventWaitHandle ready = new(initialState: false, EventResetMode.ManualReset, readyName);
-            TargetProcess process = Start(imagePath, string.Create(CultureInfo.InvariantCulture, $"{readyName} {title} {closeFirst ?? "-"} {disabled}"), desktop, PROCESS_CREATION_FLAGS.CREATE_DEFAULT_ERROR_MODE);
+            TargetProcess process = Start(imagePath, string.Create(CultureInfo.InvariantCulture, $"{readyName} {title} {closeFirst ?? "-"} {disabled} {(staysOpen ? "StaysOpen" : "Closes")}"), desktop, PROCESS_CREATION_FLAGS.CREATE_DEFAULT_ERROR_MODE);
             if (!ready.WaitOne(TimeSpan.FromSeconds(30)))
             {
                 process.Dispose();
@@ -197,7 +198,8 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// The program each windowed process runs, written for the C# 5 compiler that ships with .NET Framework.
         /// </summary>
         /// <remarks>Arguments: the event to set once the window is shown, the window's title, the title of a window to close
-        /// first or "-" for none, and when to disable the window as a <see cref="DisabledWhen"/> name. It runs until ended.</remarks>
+        /// first or "-" for none, when to disable the window as a <see cref="DisabledWhen"/> name, and "StaysOpen" or
+        /// "Closes" for what the window does when asked to close. It runs until ended.</remarks>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is C# source, which compiles from either line ending, so the source file's choice cannot change what this does.")]
         private const string Source = """
             using System;
@@ -289,6 +291,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
 
                 private static readonly WindowProcedure Procedure = Handle;
                 private static string closeFirst;
+                private static bool staysOpen;
                 private static IntPtr child;
 
                 [STAThread]
@@ -299,6 +302,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                         // The text services otherwise add visible windows of their own.
                         ImmDisableIME(0);
                         closeFirst = args[2] == "-" ? null : args[2];
+                        staysOpen = args[4] == "StaysOpen";
                         IntPtr instance = Marshal.GetHINSTANCE(typeof(Program).Module);
                         WNDCLASSW windowClass = new WNDCLASSW();
                         windowClass.lpfnWndProc = Procedure;
@@ -361,6 +365,11 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     {
                         // Disabled on being given the focus, as a window opening a modal dialog on being brought to the front is.
                         EnableWindow(hWnd, false);
+                        return IntPtr.Zero;
+                    }
+                    if (msg == WM_CLOSE && staysOpen)
+                    {
+                        // Left open, as a window asking whether to save first is until its user answers.
                         return IntPtr.Zero;
                     }
                     if (msg == WM_CLOSE)

@@ -908,6 +908,36 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.True(windowlessProcess.IsStillRunning());
         }
 
+        /// <summary>
+        /// Confirms a window still open when its time is up is reported once and not asked again, and keeps a process left
+        /// without a window from being ended.
+        /// </summary>
+        /// <remarks>The window stays open when asked to close, as one asking whether to save first does until its user
+        /// answers.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_EndsNothingWhenAWindowOutlastsItsTimeout()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = TargetProcess.Build(directory);
+            string lingering = NewProcessName();
+            string windowless = NewProcessName();
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            using TargetProcess lingeringProcess = TargetProcess.StartWindowed(CopyAs(image, directory, lingering), client.Desktop, lingering, staysOpen: true);
+            using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(image, directory, windowless));
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(lingering), new ProcessDefinition(windowless)).ConfigureAwait(true));
+
+            // Act, with a short timeout, as the window outlasts any
+            bool result = await client.PromptToCloseAppsAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(true);
+
+            // Assert: the timeout reported once, and nothing ended
+            Assert.True(result);
+            _ = Assert.Single(client.Messages, message => message.Equals($"Timed out waiting for window [{lingering}] for process [{lingering}] to close.", StringComparison.Ordinal));
+            Assert.True(lingeringProcess.IsStillRunning());
+            Assert.True(windowlessProcess.IsStillRunning());
+        }
+
         #endregion Closing applications, reached through a client on a desktop of its own
 
         #region Helpers
