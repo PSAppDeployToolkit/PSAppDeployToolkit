@@ -1,11 +1,17 @@
 ﻿using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Linq;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+using PSADT.AccountManagement;
 using PSADT.Foundation;
 using PSADT.Security;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.Foundation;
 using Windows.Win32.Security;
+using Windows.Win32.System.Threading;
 using Xunit;
 
 namespace PSADT.Tests.Security
@@ -15,7 +21,8 @@ namespace PSADT.Tests.Security
     /// </summary>
     /// <remarks>
     /// Everything exercised here operates on this process's own token. Duplicating it produces a handle
-    /// private to this process which is closed when the test ends, so nothing outlives the run.
+    /// private to this process which is closed when the test ends, so nothing outlives the run. One test
+    /// borrows the local system account's token from Winlogon, impersonated for a single call.
     /// <para>
     /// Brokering another user's token is deliberately not exercised. Doing so registers a scheduled task
     /// to launch a broker as the local system account, which is a change to the machine; and it cannot
@@ -231,8 +238,8 @@ namespace PSADT.Tests.Security
         /// A token has a linked counterpart only where it was split: an elevated process is linked to its
         /// filtered token and an unelevated member of the administrators group to its elevated one. A
         /// process running as an account that was never split has none at all, and asking throws - which
-        /// is why this reports rather than fails when there is no link, and why
-        /// <see cref="TokenManager.GetHighestPrimaryToken"/> exists to paper over the difference.
+        /// is why this is skipped for a token never split, and why <see cref="TokenManager.GetHighestPrimaryToken"/>
+        /// exists to paper over the difference.
         /// <para>
         /// The two halves belong to the same account, so the identifier is what ties them together; what
         /// differs between them is whether they are administrative, which is the whole point of the split.
@@ -243,46 +250,72 @@ namespace PSADT.Tests.Security
         {
             // Arrange
             using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
-            SafeAccessTokenHandle? linked = null;
-            if (Record.Exception(() => linked = TokenManager.GetLinkedToken(token)) is not null)
-            {
-                // This account's token was never split, so there is no other half to compare against.
-                return;
-            }
+            TOKEN_ELEVATION_TYPE elevationType = SkipUnlessSplit(token);
+
+            // Act
+            using SafeAccessTokenHandle linked = TokenManager.GetLinkedToken(token);
 
             // Assert
-            using (linked)
-            {
-                Assert.NotNull(linked);
-                Assert.False(linked.IsInvalid);
-                Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(linked));
-                Assert.Equal(TokenUtilities.GetTokenSessionId(token), TokenUtilities.GetTokenSessionId(linked));
-            }
+            Assert.False(linked.IsInvalid);
+            Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(linked));
+            Assert.Equal(TokenUtilities.GetTokenSessionId(token), TokenUtilities.GetTokenSessionId(linked));
+            Assert.Equal(elevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeFull ? TOKEN_ELEVATION_TYPE.TokenElevationTypeLimited : TOKEN_ELEVATION_TYPE.TokenElevationTypeFull, TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(linked, TOKEN_INFORMATION_CLASS.TokenElevationType));
         }
 
         /// <summary>
         /// Verifies that the linked token can be turned into a usable primary one, which is the form a
         /// process is actually started with.
         /// </summary>
+        /// <remarks>
+        /// Only a caller with SeTcbPrivilege enabled is handed the linked token as a primary one; any other
+        /// is handed an identification-level copy, which cannot be made primary. In practice that is the
+        /// local system account, whose own token is never split, asking for a user's. So this host asks for
+        /// its own split token's other half while impersonating that account, as the kernel checks the token
+        /// the thread acts with.
+        /// </remarks>
         [Fact]
         public void GetLinkedPrimaryToken_ProducesAUsableTokenForTheSameAccount()
         {
             // Arrange
             using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
-            SafeAccessTokenHandle? primary = null;
-            if (Record.Exception(() => primary = TokenManager.GetLinkedPrimaryToken(token)) is not null)
-            {
-                // This account's token was never split, which the fallback above covers instead.
-                return;
-            }
+            _ = SkipUnlessSplit(token);
+            Assert.SkipUnless(TestEnvironment.IsElevated, "Requires elevation, to borrow the local system account's token from Winlogon.");
+            using SafeAccessTokenHandle localSystem = GetLocalSystemImpersonationToken();
+
+            // Act
+            using SafeAccessTokenHandle primary = WindowsIdentity.RunImpersonated(localSystem, () => TokenManager.GetLinkedPrimaryToken(token));
 
             // Assert
-            using (primary)
+            Assert.False(primary.IsInvalid);
+            Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(primary));
+            Assert.Equal(TOKEN_TYPE.TokenPrimary, TokenUtilities.GetTokenInformation<TOKEN_TYPE>(primary, TOKEN_INFORMATION_CLASS.TokenType));
+            Assert.Equal(TOKEN_ELEVATION_TYPE.TokenElevationTypeLimited, TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(primary, TOKEN_INFORMATION_CLASS.TokenElevationType));
+        }
+
+        /// <summary>
+        /// Verifies that a caller without SeTcbPrivilege enabled is refused a primary token from the linked
+        /// one, as it is handed only an identification-level copy of it.
+        /// </summary>
+        /// <remarks>
+        /// That refusal is what <see cref="TokenManager.GetHighestPrimaryToken"/> falls back from, for every
+        /// caller but one with that privilege.
+        /// </remarks>
+        [Fact]
+        public void GetLinkedPrimaryToken_RefusesACallerWithoutSeTcbPrivilege()
+        {
+            // Arrange
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
+            _ = SkipUnlessSplit(token);
+            Assert.SkipWhen(PrivilegeManager.IsPrivilegeEnabled(Interop.SE_PRIVILEGE.SeTcbPrivilege), "Requires a caller without SeTcbPrivilege enabled.");
+
+            // Act
+            Win32Exception refusal = Assert.Throws<Win32Exception>(() =>
             {
-                Assert.NotNull(primary);
-                Assert.False(primary.IsInvalid);
-                Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(primary));
-            }
+                using SafeAccessTokenHandle primary = TokenManager.GetLinkedPrimaryToken(token);
+            });
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_BAD_IMPERSONATION_LEVEL, refusal.NativeErrorCode);
         }
 
         /// <summary>
@@ -331,6 +364,48 @@ namespace PSADT.Tests.Security
             {
                 using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(user).ConfigureAwait(false);
             });
+        }
+
+        /// <summary>
+        /// Gets the local system account's token from this session's Winlogon, duplicated as one a thread can impersonate.
+        /// </summary>
+        /// <remarks>Winlogon's process and token grant administrators this access, so an elevated host needs no privilege enabled.</remarks>
+        /// <returns>An impersonation token for the local system account.</returns>
+        private static SafeAccessTokenHandle GetLocalSystemImpersonationToken()
+        {
+            Process[] winlogons = Process.GetProcessesByName("winlogon");
+            try
+            {
+                Process winlogon = winlogons.Single(static process => (uint)process.SessionId == AccountUtilities.CallerSessionId);
+                using SafeProcessHandle hWinlogon = Interop.NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, (uint)winlogon.Id);
+                _ = Interop.NativeMethods.OpenProcessToken(hWinlogon, TOKEN_ACCESS_MASK.TOKEN_DUPLICATE | TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle localSystem);
+                using (localSystem)
+                {
+                    _ = Interop.NativeMethods.DuplicateTokenEx(localSystem, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE | TOKEN_ACCESS_MASK.TOKEN_IMPERSONATE, lpTokenAttributes: null, SECURITY_IMPERSONATION_LEVEL.SecurityImpersonation, TOKEN_TYPE.TokenImpersonation, out SafeAccessTokenHandle impersonation);
+                    return impersonation;
+                }
+            }
+            finally
+            {
+                foreach (Process process in winlogons)
+                {
+                    process.Dispose();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Skips the test unless user account control split the given token.
+        /// </summary>
+        /// <remarks>Judged from the token's elevation type rather than from whether asking for its other half throws, so
+        /// that a call failing for a token that was split fails the test instead of quietly passing it.</remarks>
+        /// <param name="token">The token, opened for query.</param>
+        /// <returns>The token's elevation type, which is one of the two a split token has.</returns>
+        private static TOKEN_ELEVATION_TYPE SkipUnlessSplit(SafeAccessTokenHandle token)
+        {
+            TOKEN_ELEVATION_TYPE elevationType = TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType);
+            Assert.SkipWhen(elevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault, "Requires a token user account control split, as one never split has no other half.");
+            return elevationType;
         }
     }
 }
