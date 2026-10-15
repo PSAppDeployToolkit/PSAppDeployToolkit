@@ -38,26 +38,6 @@ namespace PSADT.Tests.ProcessManagement
     public sealed class ProcessUtilitiesTests
     {
         /// <summary>
-        /// Verifies that the three ways of asking for a parent identifier agree for this process.
-        /// </summary>
-        [Fact]
-        public void GetParentProcessId_AgreesAcrossItsOverloads()
-        {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-
-            // Act
-            int fromNothing = ProcessUtilities.GetParentProcessId();
-            int fromId = ProcessUtilities.GetParentProcessId(current.Id);
-            int fromProcess = ProcessUtilities.GetParentProcessId(current);
-
-            // Assert
-            Assert.Equal(fromNothing, fromId);
-            Assert.Equal(fromNothing, fromProcess);
-            Assert.True(fromNothing > 0, "Expected a parent process identifier.");
-        }
-
-        /// <summary>
         /// Verifies that the parent identifier names a process that is really there, which is what makes
         /// it usable for anything.
         /// </summary>
@@ -102,6 +82,26 @@ namespace PSADT.Tests.ProcessManagement
             // The immediate parent heads the chain, so whatever else is on it, that much is known
             Assert.NotEmpty(ancestorIds);
             Assert.Equal(ProcessUtilities.GetParentProcessId(), ancestorIds[0]);
+        }
+
+        /// <summary>
+        /// Verifies that the three ways of asking for a parent identifier agree for this process.
+        /// </summary>
+        [Fact]
+        public void GetParentProcessId_AgreesAcrossItsOverloads()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+
+            // Act
+            int fromNothing = ProcessUtilities.GetParentProcessId();
+            int fromId = ProcessUtilities.GetParentProcessId(current.Id);
+            int fromProcess = ProcessUtilities.GetParentProcessId(current);
+
+            // Assert
+            Assert.Equal(fromNothing, fromId);
+            Assert.Equal(fromNothing, fromProcess);
+            Assert.True(fromNothing > 0, "Expected a parent process identifier.");
         }
 
         /// <summary>
@@ -281,6 +281,43 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process the caller cannot open is still named, since the kernel query needs no handle and
+        /// every route after it does.
+        /// </summary>
+        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetProcessImageName_NamesAProcessTheCallerCannotOpen()
+        {
+            // Arrange: csrss runs as the system account, so only the kernel query can name it
+            int processId = GetCsrssProcessId();
+            Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This account can open csrss, so the routes after the kernel query could answer instead.");
+
+            // Act
+            System.IO.FileInfo imageName = ProcessUtilities.GetProcessImageName(processId);
+
+            // Assert
+            Assert.Equal(CsrssImage, imageName.FullName, ignoreCase: true);
+        }
+
+        /// <summary>
+        /// Verifies that a 32-bit caller names a process it cannot open, which only the WOW64 branch of the kernel
+        /// query makes possible.
+        /// </summary>
+        [Fact(Skip = Wow64WithoutDebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64WithoutDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public async Task GetProcessImageName_NamesAProcessA32BitCallerCannotOpenAsync()
+        {
+            // Arrange: csrss runs as the system account, so only the kernel query can name it
+            int processId = GetCsrssProcessId();
+            Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This account can open csrss, so the routes after the kernel query could answer instead.");
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessUtilities]::GetProcessImageName([int]{processId.ToString(System.Globalization.CultureInfo.InvariantCulture)}).FullName").ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal(CsrssImage, result.Value, ignoreCase: true);
+        }
+
+        /// <summary>
         /// Verifies that the kernel query names the test host by itself, in one call with a buffer large enough for
         /// any name.
         /// </summary>
@@ -344,43 +381,6 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.True(result.Value is not null, result.Describe());
             Assert.Equal(TestEnvironment.Wow64PingExecutable.FullName, result.Value, ignoreCase: true);
-        }
-
-        /// <summary>
-        /// Verifies that a process the caller cannot open is still named, since the kernel query needs no handle and
-        /// every route after it does.
-        /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetProcessImageName_NamesAProcessTheCallerCannotOpen()
-        {
-            // Arrange: csrss runs as the system account, so only the kernel query can name it
-            int processId = GetCsrssProcessId();
-            Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This account can open csrss, so the routes after the kernel query could answer instead.");
-
-            // Act
-            System.IO.FileInfo imageName = ProcessUtilities.GetProcessImageName(processId);
-
-            // Assert
-            Assert.Equal(CsrssImage, imageName.FullName, ignoreCase: true);
-        }
-
-        /// <summary>
-        /// Verifies that a 32-bit caller names a process it cannot open, which only the WOW64 branch of the kernel
-        /// query makes possible.
-        /// </summary>
-        [Fact(Skip = Wow64WithoutDebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.CanRunUnderWow64WithoutDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public async Task GetProcessImageName_NamesAProcessA32BitCallerCannotOpenAsync()
-        {
-            // Arrange: csrss runs as the system account, so only the kernel query can name it
-            int processId = GetCsrssProcessId();
-            Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This account can open csrss, so the routes after the kernel query could answer instead.");
-
-            // Act
-            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessUtilities]::GetProcessImageName([int]{processId.ToString(System.Globalization.CultureInfo.InvariantCulture)}).FullName").ConfigureAwait(true);
-
-            // Assert
-            Assert.True(result.Value is not null, result.Describe());
-            Assert.Equal(CsrssImage, result.Value, ignoreCase: true);
         }
 
         /// <summary>
