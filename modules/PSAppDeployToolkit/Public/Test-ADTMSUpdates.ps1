@@ -82,9 +82,11 @@ function Test-ADTMSUpdates
                             if (($updateHistoryCount = $updateSearcher.GetTotalHistoryCount()) -le 0)
                             {
                                 Write-ADTLogEntry -Message 'Unable to detect Windows Update history via COM object.'
-                                return
                             }
-                            $kbFound = !!($updateSearcher.QueryHistory(0, $updateHistoryCount) | & { process { if (($_.Operation -ne 'Other') -and ($_.Title -match "\($KBNumber\)") -and ($_.Operation -eq 1) -and ($_.ResultCode -eq 2)) { return $_ } } } | Select-Object -First 1)
+                            else
+                            {
+                                $kbFound = !!($updateSearcher.QueryHistory(0, $updateHistoryCount) | & { process { if (($_.Operation -ne 'Other') -and ($_.Title -match "\($KBNumber\)") -and ($_.Operation -eq 1) -and ($_.ResultCode -eq 2)) { return $_ } } } | Select-Object -First 1)
+                            }
                         }
                         finally
                         {

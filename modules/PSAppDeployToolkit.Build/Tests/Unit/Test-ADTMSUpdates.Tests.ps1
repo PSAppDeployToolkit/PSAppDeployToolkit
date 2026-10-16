@@ -37,6 +37,28 @@ Describe 'Test-ADTMSUpdates' {
             $result[0] | Should -BeTrue
         }
 
+        It 'Answers $false just the once when the hotfix lookup misses and the update history is empty' {
+            # The update session is stood in for by a real COM object, as it is released as one, dressed up so that its
+            # searcher reports no history.
+            Mock -ModuleName PSAppDeployToolkit Get-HotFix { }
+            Mock -ModuleName PSAppDeployToolkit New-Object {
+                $session = [System.Management.Automation.PSObject]::AsPSObject((Microsoft.PowerShell.Utility\New-Object -ComObject WScript.Network))
+                $session | Add-Member -MemberType ScriptMethod -Name CreateUpdateSearcher -Value {
+                    $searcher = [System.Management.Automation.PSObject]::AsPSObject((Microsoft.PowerShell.Utility\New-Object -ComObject WScript.Network))
+                    $searcher | Add-Member -MemberType NoteProperty -Name Online -Value $true
+                    $searcher | Add-Member -MemberType NoteProperty -Name IncludePotentiallySupersededUpdates -Value $true
+                    $searcher | Add-Member -MemberType ScriptMethod -Name GetTotalHistoryCount -Value { 0 }
+                    $searcher
+                }
+                $session
+            } -ParameterFilter { $ComObject -eq 'Microsoft.Update.Session' }
+            $result = @(Test-ADTMSUpdates -KbNumber 'KB0000000' -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Boolean])
+            $result[0] | Should -BeFalse
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -eq 'Unable to detect Windows Update history via COM object.' } -Times 1 -Exactly
+        }
+
         It 'Finds an update this machine actually has' {
             # Read from the machine rather than hard-coded, so the positive case holds anywhere. Skipped by
             # its own guard where nothing is installed, which is legitimate on a fresh image.
