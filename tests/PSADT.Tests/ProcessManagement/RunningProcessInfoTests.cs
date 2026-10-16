@@ -802,6 +802,35 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process whose image's version resource leads back to itself, or claims more data than an int can hold,
+        /// is described by its name, as Windows' own reader finds no version resource there either, rather than the whole call
+        /// never returning or failing.
+        /// </summary>
+        /// <param name="edit">How the image's version resource strays.</param>
+        [Theory(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [InlineData(VersionResourceEdit.NameLeadsBackToItself)]
+        [InlineData(VersionResourceEdit.SizeOverflowsAnInt)]
+        public async Task Get_DescribesAProcessWithAMisshapenVersionResourceByItsNameAsync(VersionResourceEdit edit)
+        {
+            // Arrange: a copy with the edit, created suspended so that it never runs
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, edit);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act: on a task of its own, so that a walk that never ends fails this test rather than stalling the run
+            Task<DisposableList<RunningProcessInfo>?> getting = Task.Run(() => RunningProcessInfo.Get([new(image)]), TestContext.Current.CancellationToken);
+            Task finished = await Task.WhenAny(getting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            Assert.True(ReferenceEquals(finished, getting), "The call was still running after thirty seconds.");
+            using DisposableList<RunningProcessInfo>? running = await getting.ConfigureAwait(true);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running);
+            Assert.Equal(process.Id, (uint)info.Process.Id);
+            Assert.Equal(Path.GetFileNameWithoutExtension(image), info.Description);
+        }
+
+        /// <summary>
         /// Verifies that a process a wildcard matches is passed over where it cannot be read, rather than failing the whole call.
         /// </summary>
         /// <remarks>A protected process that may be ended refuses an elevated caller its memory. A suspended copy of PING stands in,

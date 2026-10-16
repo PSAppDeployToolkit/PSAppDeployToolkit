@@ -263,6 +263,7 @@ namespace PSADT.ProcessManagement
         /// <param name="baseAddress">The base address of the module in the process's memory.</param>
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="FileFormatException">Thrown if the process does not contain an RT_VERSION resource in its Level 1 data.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the version resource is not laid out as names, then languages, then data no larger than a version resource can be.</exception>
         private static byte[] FindVersionResource(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress)
         {
             // Read the resource directory
@@ -281,7 +282,8 @@ namespace PSADT.ProcessManagement
                 nint entryAddress = unchecked(entriesAddress + (i * entrySize));
                 _ = NativeMethods.ReadProcessMemory(hProcess, entryAddress, entryBuf, out _);
                 ref readonly IMAGE_RESOURCE_DIRECTORY_ENTRY entry = ref entryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY_ENTRY>();
-                if (entry.Anonymous1.Id == (uint)RESOURCE_TYPE.RT_VERSION)
+                // The whole of Name, as a named type's offset could end in the same word as RT_VERSION.
+                if (entry.Anonymous1.Name == (uint)RESOURCE_TYPE.RT_VERSION)
                 {
                     return ReadVersionResourceData(hProcess, resourceDirectoryAddress, baseAddress, entry.Anonymous2.OffsetToData);
                 }
@@ -292,39 +294,58 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Reads the actual version resource data.
         /// </summary>
+        /// <remarks>Below its type, a resource has a directory of names, then one of languages, then its data, so the walk goes
+        /// exactly that far, as Windows' own lookup does, rather than following directories wherever they lead.</remarks>
         /// <param name="hProcess">A handle to the process.</param>
         /// <param name="resourceDirectoryAddress">The memory address of the resource directory.</param>
         /// <param name="baseAddress">The base address of the module in the process's memory.</param>
         /// <param name="offsetToData">The offset to the version resource data.</param>
         /// <returns>A byte array containing the version resource data.</returns>
-        /// <exception cref="BadImageFormatException">Thrown if the process does not have a valid PE header or resource directory.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the version resource is not laid out as names, then languages, then data no larger than a version resource can be.</exception>
         private static byte[] ReadVersionResourceData(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
         {
-            // Navigate through the directory levels using a do/while loop.
-            Span<byte> currentEntryBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY_ENTRY>()];
-            uint currentOffsetToData = offsetToData;
-            do
+            // The type's entry leads to its names, and the first name's to its languages, the first of which must be data.
+            uint dataEntryOffset = ReadFirstEntryOffsetToData(hProcess, resourceDirectoryAddress, ReadFirstEntryOffsetToData(hProcess, resourceDirectoryAddress, offsetToData));
+            if ((dataEntryOffset & PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY) != 0)
             {
-                nint currentAddress = unchecked(resourceDirectoryAddress + (int)(currentOffsetToData & IMAGE_RESOURCE_RVA_MASK));
-                nint currentEntryAddress = currentAddress + Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
-                _ = NativeMethods.ReadProcessMemory(hProcess, currentEntryAddress, currentEntryBuf, out _);
-                ref readonly IMAGE_RESOURCE_DIRECTORY_ENTRY currentEntry = ref currentEntryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY_ENTRY>();
-                currentOffsetToData = currentEntry.Anonymous2.OffsetToData;
+                throw new BadImageFormatException("The specified process has a version resource directory where its data belongs.");
             }
-            while ((currentOffsetToData & PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY) != 0);
 
-            // At this point, currentEntry points to a data entry, not a directory.
-            nint dataEntryAddress = unchecked(resourceDirectoryAddress + (int)currentOffsetToData);
+            // A version resource is a VS_VERSIONINFO block, whose length is a WORD.
+            nint dataEntryAddress = unchecked(resourceDirectoryAddress + (int)dataEntryOffset);
             Span<byte> dataEntryBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_RESOURCE_DATA_ENTRY>()];
             _ = NativeMethods.ReadProcessMemory(hProcess, dataEntryAddress, dataEntryBuf, out _);
             ref readonly IMAGE_RESOURCE_DATA_ENTRY dataEntry = ref dataEntryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DATA_ENTRY>();
-            if (dataEntry.Size > 0)
+            if (dataEntry.Size is 0 or > ushort.MaxValue)
             {
-                byte[] buffer = new byte[(int)dataEntry.Size];
-                _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer, out _);
-                return buffer;
+                throw new BadImageFormatException($"Invalid data entry size: {dataEntry.Size} at address 0x{(long)dataEntryAddress:X}");
             }
-            throw new BadImageFormatException($"Invalid data entry size: {dataEntry.Size} at address 0x{(long)dataEntryAddress:X}");
+            byte[] buffer = new byte[dataEntry.Size];
+            _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer, out _);
+            return buffer;
+        }
+
+        /// <summary>
+        /// Reads where the first entry of a version resource directory leads.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process.</param>
+        /// <param name="resourceDirectoryAddress">The memory address of the resource directory.</param>
+        /// <param name="offsetToData">The offset to the directory, from the entry that leads to it.</param>
+        /// <returns>The first entry's offset to its data, or to the directory below.</returns>
+        /// <exception cref="BadImageFormatException">Thrown if the offset is not to a directory, or the directory has no entries.</exception>
+        private static uint ReadFirstEntryOffsetToData(SafeProcessHandle hProcess, nint resourceDirectoryAddress, uint offsetToData)
+        {
+            if ((offsetToData & PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY) == 0)
+            {
+                throw new BadImageFormatException("The specified process has version resource data where a directory belongs.");
+            }
+            int directorySize = Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
+            Span<byte> directoryBuf = stackalloc byte[directorySize + Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY_ENTRY>()];
+            _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(resourceDirectoryAddress + (int)(offsetToData & IMAGE_RESOURCE_RVA_MASK)), directoryBuf, out _);
+            ref readonly IMAGE_RESOURCE_DIRECTORY directory = ref directoryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY>();
+            return directory.NumberOfNamedEntries + directory.NumberOfIdEntries is 0
+                ? throw new BadImageFormatException("The specified process has an empty version resource directory.")
+                : directoryBuf[directorySize..].AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY_ENTRY>().Anonymous2.OffsetToData;
         }
 
         /// <summary>

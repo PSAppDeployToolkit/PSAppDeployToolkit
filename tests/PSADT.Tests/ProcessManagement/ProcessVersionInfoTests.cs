@@ -316,6 +316,56 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that an image whose version resource strays from the layout Windows' own lookup needs is described by nothing,
+        /// rather than its directories being followed wherever they lead, or its data read at whatever size it claims.
+        /// </summary>
+        /// <param name="edit">How the image's version resource strays.</param>
+        [Theory(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [InlineData(VersionResourceEdit.NameLeadsBackToItself)]
+        [InlineData(VersionResourceEdit.SizeOverflowsAnInt)]
+        [InlineData(VersionResourceEdit.SizeBeyondAWord)]
+        [InlineData(VersionResourceEdit.TypeIsNotADirectory)]
+        [InlineData(VersionResourceEdit.NameIsNotADirectory)]
+        [InlineData(VersionResourceEdit.NamesDirectoryIsEmpty)]
+        [InlineData(VersionResourceEdit.VersionTypeNamed)]
+        public async Task GetVersionInfo_DescribesNothingForAMisshapenVersionResourceAsync(VersionResourceEdit edit)
+        {
+            // Arrange: a copy with the edit, created suspended so that it never runs
+            using TempDirectory directory = new();
+            using SuspendedProcess process = SuspendedProcess.Start(EditedVersionResourceImage.Write(directory, edit));
+
+            // Act: on a task of its own, so that a walk that never ends fails this test rather than stalling the run
+            Task<ProcessVersionInfo> reading = Task.Run(() => ProcessVersionInfo.GetVersionInfo(process.Id), TestContext.Current.CancellationToken);
+            Task finished = await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            Assert.True(ReferenceEquals(finished, reading), "The version resource was still being read after thirty seconds.");
+            ProcessVersionInfo actual = await reading.ConfigureAwait(true);
+
+            // Assert
+            Assert.Null(actual.FileDescription);
+            Assert.Equal(new Version(0, 0, 0, 0), actual.FileVersionRaw);
+        }
+
+        /// <summary>
+        /// Verifies that an unedited copy of the image the misshapen ones are made from is read in full, so that what they lack
+        /// is down to their edits.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetVersionInfo_ReadsTheImageTheMisshapenOnesAreMadeFrom()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, edit: null);
+            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
+
+            // Assert
+            AssertDescribes(expected, actual);
+        }
+
+        /// <summary>
         /// Verifies that the description put in a log names the image and its version, since that is what
         /// it is read for.
         /// </summary>
