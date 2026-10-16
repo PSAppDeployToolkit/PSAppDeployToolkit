@@ -343,10 +343,16 @@ Describe 'Open-ADTSession' {
         }
     }
 
-    Context 'Started by a process with no command line' {
-        It 'Opens without looking for /32 on a command line that is not there' {
+    Context 'Started by a process with no command line to read' {
+        It 'Opens without looking for /32 on a command line that is <Description>' -ForEach @(
+            @{ Description = 'not there'; Edit = '[Runtime.InteropServices.Marshal]::WriteInt16($parameters, 16 + 12 * [IntPtr]::Size, 0)'; Reported = 'The parent has no command line.' }
+            @{ Description = 'in memory nothing has mapped'; Edit = '[Runtime.InteropServices.Marshal]::WriteIntPtr($parameters, 16 + 13 * [IntPtr]::Size, [IntPtr]16)'; Reported = "Reading the parent's command line raised Win32Exception." }
+            @{ Description = 'above any memory user code may read'; Edit = '[Runtime.InteropServices.Marshal]::WriteIntPtr($parameters, 16 + 13 * [IntPtr]::Size, [IntPtr]::new([long]-1 -shl (8 * [IntPtr]::Size - 1)))'; Reported = "Reading the parent's command line raised BadImageFormatException." }
+            @{ Description = 'out of alignment'; Edit = '[Runtime.InteropServices.Marshal]::WriteIntPtr($parameters, 16 + 13 * [IntPtr]::Size, [IntPtr]::Add([Runtime.InteropServices.Marshal]::ReadIntPtr($parameters, 16 + 13 * [IntPtr]::Size), 1))'; Reported = "Reading the parent's command line raised BadImageFormatException." }
+        ) {
             # The check for the launcher's /32 switch reads the parent's command line, which a process can empty, as one
-            # hiding a secret may. So the session is opened in a child of a Windows PowerShell that has emptied its own.
+            # hiding a secret may, or point somewhere it cannot be read from. So the session is opened in a child of a
+            # Windows PowerShell that has done that to its own.
             $sessionScript = @'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -356,7 +362,7 @@ try
     Import-ADTModuleUnderTest
     Initialize-ADTTestModule -Path '<Path>'
     $parent = [PSADT.ProcessManagement.ProcessUtilities]::GetParentProcess()
-    try { if ($null -eq [PSADT.ProcessManagement.ProcessUtilities]::GetProcessCommandLine($parent.Id)) { 'The parent has no command line.' } } finally { $parent.Dispose() }
+    try { if ($null -eq [PSADT.ProcessManagement.ProcessUtilities]::GetProcessCommandLine($parent.Id)) { 'The parent has no command line.' } } catch { "Reading the parent's command line raised $($_.Exception.InnerException.GetType().Name)." } finally { $parent.Dispose() }
 
     # Opened from a script block, as a call straight from the command line resets the module, and with it the paths redirected above.
     & {
@@ -384,8 +390,9 @@ $type.DefinePInvokeMethod('SetInformationJobObject', 'kernel32.dll', 'Public, St
 $type.DefinePInvokeMethod('AssignProcessToJobObject', 'kernel32.dll', 'Public, Static, PinvokeImpl', 'Standard', [bool], [Type[]]@([IntPtr], [IntPtr]), 'Winapi', 'Auto').SetImplementationFlags('PreserveSig')
 $native = $type.CreateType()
 
-# Zero the length of its own command line, at PEB.ProcessParameters and then RTL_USER_PROCESS_PARAMETERS.CommandLine.
-[Runtime.InteropServices.Marshal]::WriteInt16([Runtime.InteropServices.Marshal]::ReadIntPtr($native::RtlGetCurrentPeb(), 4 * [IntPtr]::Size), 16 + 12 * [IntPtr]::Size, 0)
+# Edit its own command line, at PEB.ProcessParameters and then RTL_USER_PROCESS_PARAMETERS.CommandLine.
+$parameters = [Runtime.InteropServices.Marshal]::ReadIntPtr($native::RtlGetCurrentPeb(), 4 * [IntPtr]::Size)
+<Edit>
 
 # Join a job only this process holds, set to end what it holds once closed, so ending this process ends the child too.
 $limits = [byte[]]::new($(if ([IntPtr]::Size -eq 8) { 144 } else { 112 }))
@@ -401,7 +408,7 @@ exit $LASTEXITCODE
             $encode = { [System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($args[0])) }
             $sessionScript = $sessionScript.Replace('<Helper>', [System.IO.Path]::GetFullPath("$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1").Replace("'", "''")).Replace('<Path>', $TestDrive.Replace("'", "''"))
             $readyName = "Local\ADTNoParentCommandLine$([System.Guid]::NewGuid().ToString('N'))"
-            $parentScript = $parentScript.Replace('<PowerShell>', [System.IO.Path]::Combine($PSHOME, $(if ($PSVersionTable.PSEdition.Equals('Core')) { 'pwsh.exe' } else { 'powershell.exe' })).Replace("'", "''")).Replace('<Session>', (& $encode $sessionScript)).Replace('<Ready>', $readyName)
+            $parentScript = $parentScript.Replace('<PowerShell>', [System.IO.Path]::Combine($PSHOME, $(if ($PSVersionTable.PSEdition.Equals('Core')) { 'pwsh.exe' } else { 'powershell.exe' })).Replace("'", "''")).Replace('<Session>', (& $encode $sessionScript)).Replace('<Ready>', $readyName).Replace('<Edit>', $Edit)
 
             # Module paths inherited from PowerShell 7 can break Windows PowerShell, and the parent needs no module.
             $startInfo = [System.Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoLogo -NoProfile -NonInteractive -EncodedCommand $(& $encode $parentScript)")
@@ -423,7 +430,7 @@ exit $LASTEXITCODE
                 $process.WaitForExit(120000) | Should -BeTrue -Because 'the session should open within two minutes'
                 $process.WaitForExit()
                 $lines = $output.Result -split '\r?\n'
-                $lines | Should -Contain 'The parent has no command line.' -Because $errors.Result
+                $lines | Should -Contain $Reported -Because $errors.Result
                 $lines | Should -Contain 'The session opened.' -Because $errors.Result
             }
             finally
