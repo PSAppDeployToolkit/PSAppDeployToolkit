@@ -98,7 +98,6 @@ namespace PSADT.TerminalServices
         /// <param name="session">A managed snapshot containing information about the session to query.</param>
         /// <returns>A SessionInfo object containing user, session, and client details if the session is valid; otherwise, null.</returns>
         /// <exception cref="InvalidOperationException">Thrown if a required process to retrieve idle time information cannot be launched.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S6561:Avoid using \"DateTime.Now\" for benchmarking or timing operations", Justification = "This is not benchmarking code.")]
         private static async ValueTask<SessionInfo?> GetAsync(WTS_SESSION_INFO_1W session)
         {
             // Internal helpers for retrieving session information values.
@@ -170,7 +169,7 @@ namespace PSADT.TerminalServices
                 {
                     disconnectTime = DateTime.FromFileTime(sessionInfo.DisconnectTime);
                 }
-                idleTime = DateTime.Now - DateTime.FromFileTime(sessionInfo.LastInputTime);
+                idleTime = DateTime.UtcNow - DateTime.FromFileTimeUtc(sessionInfo.LastInputTime);
                 logonTime = DateTime.FromFileTime(sessionInfo.LogonTime);
             }
 

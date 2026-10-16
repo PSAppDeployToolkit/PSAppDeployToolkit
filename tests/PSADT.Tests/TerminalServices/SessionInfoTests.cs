@@ -5,8 +5,10 @@ using System.Linq;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using PSADT.AccountManagement;
+using PSADT.Interop.SafeHandles;
 using PSADT.TerminalServices;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.System.RemoteDesktop;
 using Xunit;
 
 namespace PSADT.Tests.TerminalServices
@@ -310,6 +312,66 @@ namespace PSADT.Tests.TerminalServices
 
             // Act & Assert
             Assert.Equal(session.SID, (SecurityIdentifier)session.NTAccount.Translate(typeof(SecurityIdentifier)));
+        }
+
+        /// <summary>
+        /// Tests that a session's idle time is measured between instants rather than between local times, which a change of
+        /// offset between its last input and now would skew.
+        /// </summary>
+        /// <remarks>
+        /// The session is described with the zone half a day behind UTC, and again with it fourteen hours ahead, as clearing the
+        /// cache once the machine's zone has changed does. This is nested to keep the class's tests in its file, and in a
+        /// collection of its own because every other test would see the zone move.
+        /// </remarks>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class AcrossAZoneChange
+        {
+            /// <summary>
+            /// Verifies that the session's idle time comes out the same whatever the local zone, as one taken between local times
+            /// would not where the offset changed between its last input and now.
+            /// </summary>
+            /// <remarks>The idle time of the console's own session comes from GetLastInputInfo instead, so this needs the test host
+            /// in another session, as a remote one is. <c language="csharp">DateTime.Now</c> keeps the machine's offset where
+            /// <c language="csharp">DateTime.FromFileTime</c> takes the moved one, so arithmetic on the two is hours out under one
+            /// zone or the other.</remarks>
+            /// <returns>A task that represents the asynchronous test.</returns>
+            [Fact]
+            public async Task GetAsync_MeasuresIdleTimeWhateverTheLocalZoneAsync()
+            {
+                // Arrange
+                uint sessionId = AccountUtilities.CallerSessionId;
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Behind);
+
+                // Act
+                DateTime before = DateTime.UtcNow;
+                DateTime firstInput = GetLastInputTime(sessionId);
+                SessionInfo? behind = await SessionInfo.GetAsync(sessionId).ConfigureAwait(true);
+                zone.MoveTo(CachedLocalTimeZone.Ahead);
+                SessionInfo? ahead = await SessionInfo.GetAsync(sessionId).ConfigureAwait(true);
+                DateTime lastInput = GetLastInputTime(sessionId);
+                DateTime after = DateTime.UtcNow;
+
+                // Assert: input may arrive throughout, so each is bounded by the reads either side
+                Assert.NotNull(behind);
+                Assert.NotNull(ahead);
+                Assert.SkipWhen(behind.IsConsoleSession, "The console's own session is given its idle time by GetLastInputInfo.");
+                Assert.InRange(Assert.NotNull(behind.IdleTime), before - lastInput, after - firstInput);
+                Assert.InRange(Assert.NotNull(ahead.IdleTime), before - lastInput, after - firstInput);
+            }
+
+            /// <summary>
+            /// Gets when the session last had input, as Windows records it.
+            /// </summary>
+            /// <param name="sessionId">The session to ask about.</param>
+            /// <returns>The time of the session's last input, in UTC.</returns>
+            private static DateTime GetLastInputTime(uint sessionId)
+            {
+                _ = Interop.NativeMethods.WTSQuerySessionInformation(sessionId, WTS_INFO_CLASS.WTSSessionInfoEx, out SafeWtsHandle pBuffer);
+                using (pBuffer)
+                {
+                    return DateTime.FromFileTimeUtc(pBuffer.AsReadOnlyStructure<WTSINFOEXW>().Data.WTSInfoExLevel1.LastInputTime);
+                }
+            }
         }
     }
 }
