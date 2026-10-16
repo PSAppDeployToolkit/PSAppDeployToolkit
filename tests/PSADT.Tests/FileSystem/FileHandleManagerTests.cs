@@ -71,6 +71,30 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that every file one process holds open is found, as all of them are named through the one handle to that
+        /// process.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_FindsEveryFileOneProcessHolds()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string[] paths = [temp.WriteFile("first.txt", "content"), temp.WriteFile("second.txt", "content"), temp.WriteFile("third.txt", "content")];
+
+            // Act
+            using FileStream heldFirst = new(paths[0], FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream heldSecond = new(paths[1], FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream heldThird = new(paths[2], FileMode.Open, FileAccess.Read, FileShare.Read);
+            IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(temp.FullName);
+
+            // Assert
+            string[] found = [.. handles.Where(static h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId()).Select(static h => h.FilePath)];
+            Array.Sort(paths, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(found, StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(paths, found, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Verifies that the same file is no longer reported once the handle is released, so the result
         /// reflects the machine now rather than a cached view.
         /// </summary>

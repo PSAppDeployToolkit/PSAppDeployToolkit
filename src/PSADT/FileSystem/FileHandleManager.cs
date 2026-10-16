@@ -243,43 +243,52 @@ namespace PSADT.FileSystem
                 trackAllValues: true
             );
 
-            // Loop through all handles and return list of open file handles.
+            // Each process holding a file handle is opened once, however many it holds, and kept open until they are all named.
+            Dictionary<uint, SafeProcessHandle?> fileProcessHandles = [];
             try
             {
                 ref readonly SYSTEM_HANDLE_INFORMATION_EX handleInfo = ref handleBuffer.AsReadOnlyStructure<SYSTEM_HANDLE_INFORMATION_EX>();
                 Dictionary<uint, SystemProcessInformation> runningProcesses = SystemProcessInformation.Enumerate().ToDictionary(static p => p.ProcessId);
                 ReadOnlyDictionary<string, string> ntPathLookupTable = FileSystemUtilities.MakeNtPathLookupTable();
                 using SafeProcessHandle currentProcessHandle = NativeMethods.GetCurrentProcess();
-                ConcurrentBag<FileHandleInfo> openFileHandleInfoList = [];
-                _ = Parallel.For(0, (int)handleInfo.NumberOfHandles, i =>
+                List<(int Index, SafeProcessHandle FileProcessHandle, string ProcessName)> fileHandles = [];
+                for (int i = 0; i < (int)handleInfo.NumberOfHandles; i++)
                 {
                     // Read the handle information into a structure, skipping over if the handle's value is not valid or it's not a file handle.
                     ref readonly SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX sysHandle = ref handleBuffer.AsSpan(handleInfoExSize + (handleEntryExSize * i)).AsReadOnlyStructure<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>();
                     if (sysHandle.HandleValue is 0 || !ObjectTypeLookupTable.TryGetValue(sysHandle.ObjectTypeIndex, out string? objectType) || !"File".Equals(objectType, StringComparison.Ordinal))
                     {
-                        return;
+                        continue;
                     }
 
                     // Retrieve the owning process as the snapshot describes it, skipping to the next iteration if it has exited since the handles were read.
                     uint processId = (uint)sysHandle.UniqueProcessId;
                     if (!runningProcesses.TryGetValue(processId, out SystemProcessInformation? processInfo) || processInfo.ProcessName.Length is 0)
                     {
-                        return;
+                        continue;
                     }
 
-                    // Get the handle's name to check if it's a disk handle and a hard drive path.
-                    string objectName;
-                    using (SafeProcessHandle? fileProcessHandle = OpenProcessForDuplication(processInfo))
+                    // Open the process at its first file handle, skipping all of them if it cannot be opened, or is no longer the one the snapshot describes.
+                    if (!fileProcessHandles.TryGetValue(processId, out SafeProcessHandle? fileProcessHandle))
                     {
-                        // Skip to the next iteration if the process cannot be opened, or is no longer the one the snapshot describes.
-                        if (fileProcessHandle is null)
-                        {
-                            return;
-                        }
+                        fileProcessHandles.Add(processId, fileProcessHandle = OpenProcessForDuplication(processInfo));
+                    }
+                    if (fileProcessHandle is not null)
+                    {
+                        fileHandles.Add((i, fileProcessHandle, processInfo.ProcessName));
+                    }
+                }
 
-                        // Duplicate the handle into our process.
-                        using SafeFileHandle fileOpenHandle = new((HANDLE)sysHandle.HandleValue, ownsHandle: false);
-                        using SafeFileHandle? fileDupHandle = DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+                // Name each file handle through the handle to its process.
+                ConcurrentBag<FileHandleInfo> openFileHandleInfoList = [];
+                _ = Parallel.ForEach(fileHandles, fileHandle =>
+                {
+                    // Duplicate the handle into our process, and get its name to check if it's a disk handle and a hard drive path.
+                    ref readonly SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX sysHandle = ref handleBuffer.AsSpan(handleInfoExSize + (handleEntryExSize * fileHandle.Index)).AsReadOnlyStructure<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>();
+                    string objectName;
+                    using (SafeFileHandle fileOpenHandle = new((HANDLE)sysHandle.HandleValue, ownsHandle: false))
+                    using (SafeFileHandle? fileDupHandle = DuplicateHandle(fileHandle.FileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS))
+                    {
                         if (fileDupHandle is null || (objectName = GetHandleNtPath(fileDupHandle, currentProcessHandle, threadBuffers.Value) ?? string.Empty).Length is 0)
                         {
                             return;
@@ -296,7 +305,7 @@ namespace PSADT.FileSystem
                     string objectNameKey = $@"\{string.Join('\\', objectName.Split(['\\'], StringSplitOptions.RemoveEmptyEntries).Take(2))}";
                     if (ntPathLookupTable.TryGetValue(objectNameKey, out string? driveLetter) && objectName.Replace(objectNameKey, driveLetter, StringComparison.OrdinalIgnoreCase) is string dosPath && (pathToMatch is null || IsPathOrWithin(dosPath, pathToMatch)))
                     {
-                        openFileHandleInfoList.Add(new(in sysHandle, processInfo.ProcessName, dosPath, objectName, objectType));
+                        openFileHandleInfoList.Add(new(in sysHandle, fileHandle.ProcessName, dosPath, objectName, "File"));
                     }
                 });
 
@@ -305,6 +314,10 @@ namespace PSADT.FileSystem
             }
             finally
             {
+                foreach (SafeProcessHandle? fileProcessHandle in fileProcessHandles.Values)
+                {
+                    fileProcessHandle?.Dispose();
+                }
                 foreach ((SafePinnedGCHandle objectBuffer, SafeVirtualAllocHandle startRoutineBuffer) in threadBuffers.Values)
                 {
                     using (startRoutineBuffer)
