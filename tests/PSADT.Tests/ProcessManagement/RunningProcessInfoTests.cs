@@ -802,14 +802,16 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process whose image's version resource leads back to itself, or claims more data than an int can hold,
-        /// is described by its name, as Windows' own reader finds no version resource there either, rather than the whole call
-        /// never returning or failing.
+        /// Verifies that a process whose image's version resource leads back to itself, claims more data than an int can hold, or
+        /// holds no block that can be read, is described by its name, as Windows' own reader finds no description there either,
+        /// rather than the whole call never returning or failing.
         /// </summary>
         /// <param name="edit">How the image's version resource strays.</param>
         [Theory(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
         [InlineData(VersionResourceEdit.NameLeadsBackToItself)]
         [InlineData(VersionResourceEdit.SizeOverflowsAnInt)]
+        [InlineData(VersionResourceEdit.DataIsNotAVersionBlock)]
+        [InlineData(VersionResourceEdit.FixedInfoEmpty)]
         public async Task Get_DescribesAProcessWithAMisshapenVersionResourceByItsNameAsync(VersionResourceEdit edit)
         {
             // Arrange: a copy with the edit, created suspended so that it never runs

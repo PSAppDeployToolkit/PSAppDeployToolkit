@@ -316,8 +316,9 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that an image whose version resource strays from the layout Windows' own lookup needs is described by nothing,
-        /// rather than its directories being followed wherever they lead, or its data read at whatever size it claims.
+        /// Verifies that an image whose version resource strays from the layout Windows' own lookup needs, or holds no block that
+        /// can be read, is described by nothing, rather than its directories being followed wherever they lead, its data read at
+        /// whatever size it claims, or its block's failure escaping.
         /// </summary>
         /// <param name="edit">How the image's version resource strays.</param>
         [Theory(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
@@ -328,6 +329,9 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData(VersionResourceEdit.NameIsNotADirectory)]
         [InlineData(VersionResourceEdit.NamesDirectoryIsEmpty)]
         [InlineData(VersionResourceEdit.VersionTypeNamed)]
+        [InlineData(VersionResourceEdit.DataIsNotAVersionBlock)]
+        [InlineData(VersionResourceEdit.FixedInfoEmpty)]
+        [InlineData(VersionResourceEdit.BlockReachesPastItsData)]
         public async Task GetVersionInfo_DescribesNothingForAMisshapenVersionResourceAsync(VersionResourceEdit edit)
         {
             // Arrange: a copy with the edit, created suspended so that it never runs
@@ -343,6 +347,27 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Null(actual.FileDescription);
             Assert.Equal(new Version(0, 0, 0, 0), actual.FileVersionRaw);
+        }
+
+        /// <summary>
+        /// Verifies that a version resource with no translation table is still read in full, through the language and code page
+        /// pairs most version resources use, as the framework reads it.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetVersionInfo_ReadsAVersionResourceWithoutATranslationTable()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.TranslationMissing);
+            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
+            Assert.False(string.IsNullOrWhiteSpace(expected.FileDescription), "The framework found no description to compare against.");
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
+
+            // Assert
+            AssertDescribes(expected, actual);
         }
 
         /// <summary>

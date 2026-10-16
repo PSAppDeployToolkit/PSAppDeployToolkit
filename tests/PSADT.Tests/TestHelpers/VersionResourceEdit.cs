@@ -1,8 +1,8 @@
 ﻿namespace PSADT.Tests.TestHelpers
 {
     /// <summary>
-    /// How <see cref="EditedVersionResourceImage"/> edits the version resource of its copy of RUNDLL32. Windows' own reader
-    /// finds no version resource after any of them.
+    /// How <see cref="EditedVersionResourceImage"/> edits the version resource of its copy of RUNDLL32: its layout, after which
+    /// Windows' own reader finds no version resource, or its VS_VERSIONINFO block.
     /// </summary>
     public enum VersionResourceEdit
     {
@@ -40,5 +40,26 @@
         /// The type's entry given a name, whose offset ends in the same word as RT_VERSION.
         /// </summary>
         VersionTypeNamed = 6,
+
+        /// <summary>
+        /// The data entry pointed at the resource directory itself, which is no VS_VERSIONINFO block.
+        /// </summary>
+        DataIsNotAVersionBlock = 7,
+
+        /// <summary>
+        /// The block's fixed file information given a length of zero.
+        /// </summary>
+        FixedInfoEmpty = 8,
+
+        /// <summary>
+        /// The block, and its last child, each made to end four bytes past the data, so that every value still lies within the
+        /// data while the block says it ends beyond it.
+        /// </summary>
+        BlockReachesPastItsData = 9,
+
+        /// <summary>
+        /// The block's VarFileInfo renamed, which leaves it no translation table, as a version resource need not have one.
+        /// </summary>
+        TranslationMissing = 10,
     }
 }

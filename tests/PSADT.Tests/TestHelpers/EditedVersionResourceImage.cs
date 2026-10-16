@@ -40,14 +40,16 @@ namespace PSADT.Tests.TestHelpers
             uint resourceRva = At<IMAGE_OPTIONAL_HEADER_MAGIC>(image, optionalHeader) is IMAGE_OPTIONAL_HEADER_MAGIC.IMAGE_NT_OPTIONAL_HDR64_MAGIC
                 ? At<IMAGE_OPTIONAL_HEADER64>(image, optionalHeader).DataDirectory._2.VirtualAddress
                 : At<IMAGE_OPTIONAL_HEADER32>(image, optionalHeader).DataDirectory._2.VirtualAddress;
-            int root = FindFileOffset(image, optionalHeader + header.SizeOfOptionalHeader, header.NumberOfSections, resourceRva);
+            int sectionTable = optionalHeader + header.SizeOfOptionalHeader;
+            int root = FindFileOffset(image, sectionTable, header.NumberOfSections, resourceRva);
 
-            // RT_VERSION's entry, its first name's, that name's first language's, then the data's.
+            // RT_VERSION's entry, its first name's, that name's first language's, then the data's and its block.
             int typeEntry = FindVersionTypeEntry(image, root);
             int names = root + (int)(At<IMAGE_RESOURCE_DIRECTORY_ENTRY>(image, typeEntry).Anonymous2.OffsetToData & ~PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY);
             int nameEntry = names + Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
             int languages = root + (int)(At<IMAGE_RESOURCE_DIRECTORY_ENTRY>(image, nameEntry).Anonymous2.OffsetToData & ~PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY);
             uint dataOffset = At<IMAGE_RESOURCE_DIRECTORY_ENTRY>(image, languages + Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>()).Anonymous2.OffsetToData;
+            int block = FindFileOffset(image, sectionTable, header.NumberOfSections, At<IMAGE_RESOURCE_DATA_ENTRY>(image, root + (int)dataOffset).OffsetToData);
             switch (edit)
             {
                 case null:
@@ -87,6 +89,30 @@ namespace PSADT.Tests.TestHelpers
                 case VersionResourceEdit.VersionTypeNamed:
                     {
                         At<IMAGE_RESOURCE_DIRECTORY_ENTRY>(image, typeEntry).Anonymous1.Name = 0x80010000 | (uint)RESOURCE_TYPE.RT_VERSION;
+                        break;
+                    }
+                case VersionResourceEdit.DataIsNotAVersionBlock:
+                    {
+                        At<IMAGE_RESOURCE_DATA_ENTRY>(image, root + (int)dataOffset).OffsetToData = resourceRva;
+                        break;
+                    }
+                case VersionResourceEdit.FixedInfoEmpty:
+                    {
+                        At<ushort>(image, block + sizeof(ushort)) = 0;
+                        break;
+                    }
+                case VersionResourceEdit.BlockReachesPastItsData:
+                    {
+                        // The data entry's size can include padding past the block, so the lengths grow to four bytes past that.
+                        ushort growth = (ushort)(At<IMAGE_RESOURCE_DATA_ENTRY>(image, root + (int)dataOffset).Size + 4 - At<ushort>(image, block));
+                        At<ushort>(image, FindVersionBlockChild(image, block, "VarFileInfo")) += growth;
+                        At<ushort>(image, block) += growth;
+                        break;
+                    }
+                case VersionResourceEdit.TranslationMissing:
+                    {
+                        // VarFileInfo becomes VarFileInfX, a child nothing looks for.
+                        At<char>(image, FindVersionBlockChild(image, block, "VarFileInfo") + (3 * sizeof(ushort)) + (10 * sizeof(char))) = 'X';
                         break;
                     }
                 default:
@@ -140,6 +166,35 @@ namespace PSADT.Tests.TestHelpers
                 }
             }
             throw new InvalidOperationException($"[{SourcePath}] has no version resource.");
+        }
+
+        /// <summary>
+        /// Finds a child of the version resource's VS_VERSIONINFO block by its key.
+        /// </summary>
+        /// <param name="image">The image's bytes.</param>
+        /// <param name="block">Where the block lies in the file.</param>
+        /// <param name="key">The child's key.</param>
+        /// <returns>Where the child lies in the file.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the block has no such child.</exception>
+        private static int FindVersionBlockChild(byte[] image, int block, string key)
+        {
+            // The children follow the header of three WORDs, the 16-character key and the fixed file information, each aligned
+            // to a DWORD, and each child is aligned the same way.
+            int end = block + At<ushort>(image, block);
+            int child = block + Align(Align((3 * sizeof(ushort)) + (16 * sizeof(char))) + At<ushort>(image, block + sizeof(ushort)));
+            while (child < end && At<ushort>(image, child) is ushort length and not 0)
+            {
+                if (MemoryMarshal.Cast<byte, char>(image.AsSpan(child + (3 * sizeof(ushort)), key.Length * sizeof(char))).SequenceEqual(key.AsSpan()))
+                {
+                    return child;
+                }
+                child += Align(length);
+            }
+            throw new InvalidOperationException($"The version resource of [{SourcePath}] has no {key}.");
+            static int Align(int offset)
+            {
+                return (offset + 3) & ~3;
+            }
         }
 
         /// <summary>

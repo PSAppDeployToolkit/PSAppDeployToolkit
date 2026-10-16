@@ -133,26 +133,28 @@ namespace PSADT.ProcessManagement
             }
 
             // If we got a valid version resource, parse it.
-            // Read the version information from the resource.
-            _ = NativeMethods.VerQueryValue(versionResource, @"\", out nint fixedInfoPtr, out _);
-            ref readonly VS_FIXEDFILEINFO fixedFileInfo = ref fixedInfoPtr.AsReadOnlyStructure<VS_FIXEDFILEINFO>();
-            FileMajorPart = PInvoke.HIWORD(fixedFileInfo.dwFileVersionMS);
-            FileMinorPart = PInvoke.LOWORD(fixedFileInfo.dwFileVersionMS);
-            FileBuildPart = PInvoke.HIWORD(fixedFileInfo.dwFileVersionLS);
-            FilePrivatePart = PInvoke.LOWORD(fixedFileInfo.dwFileVersionLS);
-            ProductMajorPart = PInvoke.HIWORD(fixedFileInfo.dwProductVersionMS);
-            ProductMinorPart = PInvoke.LOWORD(fixedFileInfo.dwProductVersionMS);
-            ProductBuildPart = PInvoke.HIWORD(fixedFileInfo.dwProductVersionLS);
-            ProductPrivatePart = PInvoke.LOWORD(fixedFileInfo.dwProductVersionLS);
-            FileVersionRaw = new(FileMajorPart, FileMinorPart, FileBuildPart, FilePrivatePart);
-            ProductVersionRaw = new(ProductMajorPart, ProductMinorPart, ProductBuildPart, ProductPrivatePart);
+            // Read the version information from the resource, which can lack it, leaving every part zero as FileVersionInfo does.
+            if (TryFindVersionValue(versionResource, @"\", out int fixedInfoOffset, out int fixedInfoLength) && fixedInfoLength >= Unsafe.SizeOf<VS_FIXEDFILEINFO>())
+            {
+                ref readonly VS_FIXEDFILEINFO fixedFileInfo = ref versionResource.AsSpan(fixedInfoOffset).AsReadOnlyStructure<VS_FIXEDFILEINFO>();
+                FileMajorPart = PInvoke.HIWORD(fixedFileInfo.dwFileVersionMS);
+                FileMinorPart = PInvoke.LOWORD(fixedFileInfo.dwFileVersionMS);
+                FileBuildPart = PInvoke.HIWORD(fixedFileInfo.dwFileVersionLS);
+                FilePrivatePart = PInvoke.LOWORD(fixedFileInfo.dwFileVersionLS);
+                ProductMajorPart = PInvoke.HIWORD(fixedFileInfo.dwProductVersionMS);
+                ProductMinorPart = PInvoke.LOWORD(fixedFileInfo.dwProductVersionMS);
+                ProductBuildPart = PInvoke.HIWORD(fixedFileInfo.dwProductVersionLS);
+                ProductPrivatePart = PInvoke.LOWORD(fixedFileInfo.dwProductVersionLS);
+                FileVersionRaw = new(FileMajorPart, FileMinorPart, FileBuildPart, FilePrivatePart);
+                ProductVersionRaw = new(ProductMajorPart, ProductMinorPart, ProductBuildPart, ProductPrivatePart);
 
-            // Set the flags based on the fixed file info.
-            IsDebug = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_DEBUG);
-            IsPatched = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PATCHED);
-            IsPrivateBuild = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRIVATEBUILD);
-            IsPreRelease = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRERELEASE);
-            IsSpecialBuild = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_SPECIALBUILD);
+                // Set the flags based on the fixed file info.
+                IsDebug = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_DEBUG);
+                IsPatched = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PATCHED);
+                IsPrivateBuild = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRIVATEBUILD);
+                IsPreRelease = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRERELEASE);
+                IsSpecialBuild = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_SPECIALBUILD);
+            }
 
             // Read the version resource strings.
             bool success = false; foreach (string codepage in GetTranslationTableCombinations(versionResource))
@@ -320,9 +322,15 @@ namespace PSADT.ProcessManagement
             {
                 throw new BadImageFormatException($"Invalid data entry size: {dataEntry.Size} at address 0x{(long)dataEntryAddress:X}");
             }
-            byte[] buffer = new byte[dataEntry.Size];
-            _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer, out _);
-            return buffer;
+
+            // VerQueryValue reads a few bytes past where a block ends, so the data is followed by zeroed room, as GetFileVersionInfo
+            // leaves, and a block that says it ends beyond its data is refused.
+            const uint slack = 8;
+            byte[] buffer = new byte[dataEntry.Size + slack];
+            _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer.AsSpan(0, (int)dataEntry.Size), out _);
+            return buffer.AsSpan().AsReadOnlyStructure<ushort>() > dataEntry.Size
+                ? throw new BadImageFormatException("The specified process has a version resource longer than its data.")
+                : buffer;
         }
 
         /// <summary>
@@ -349,6 +357,35 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Finds where a binary value lies within a version resource, as VerQueryValue finds it.
+        /// </summary>
+        /// <remarks>VerQueryValue answers with a pointer into the resource, good only while the resource stays pinned, so it is
+        /// turned into an offset before the resource is let go.</remarks>
+        /// <param name="versionResource">A byte array containing the version resource data.</param>
+        /// <param name="subBlock">The path of the binary value, such as the root's or the translation table's.</param>
+        /// <param name="offset">Where the value starts within the version resource.</param>
+        /// <param name="length">The value's length, in bytes.</param>
+        /// <returns><see langword="true"/> if the version resource holds the value; otherwise, <see langword="false"/>.</returns>
+        private static bool TryFindVersionValue(byte[] versionResource, string subBlock, out int offset, out int length)
+        {
+            unsafe
+            {
+                fixed (byte* block = versionResource)
+                {
+                    if (!PInvoke.VerQueryValue(block, subBlock, out void* found, out uint foundLength))
+                    {
+                        offset = 0;
+                        length = 0;
+                        return false;
+                    }
+                    offset = (int)((byte*)found - block);
+                    length = (int)foundLength;
+                    return true;
+                }
+            }
+        }
+
+        /// <summary>
         /// Gets language/codepage combinations from the Translation table.
         /// </summary>
         /// <param name="versionResource">A byte array containing the version resource data.</param>
@@ -358,13 +395,15 @@ namespace PSADT.ProcessManagement
             // Internal implementation to yield a list of language/codepage combinations from the version resource.
             static IEnumerable<string> GetTranslationTableCombinationsImpl(byte[] versionResource)
             {
-                // Return any translation pairs found in the version resource.
-                _ = NativeMethods.VerQueryValue(versionResource, @"\VarFileInfo\Translation", out nint translationPtr, out uint translationLength);
-                int langAndCodepageSize = Unsafe.SizeOf<LANGANDCODEPAGE>();
-                for (int i = 0; i < translationLength / langAndCodepageSize; i++)
+                // Return any translation pairs found in the version resource, which need not have a table of them.
+                if (TryFindVersionValue(versionResource, @"\VarFileInfo\Translation", out int translationOffset, out int translationLength))
                 {
-                    ref readonly LANGANDCODEPAGE langAndCodePage = ref (translationPtr + (i * langAndCodepageSize)).AsReadOnlyStructure<LANGANDCODEPAGE>();
-                    yield return langAndCodePage.ToString();
+                    int langAndCodepageSize = Unsafe.SizeOf<LANGANDCODEPAGE>();
+                    for (int i = 0; i < translationLength / langAndCodepageSize; i++)
+                    {
+                        ref readonly LANGANDCODEPAGE langAndCodePage = ref versionResource.AsSpan(translationOffset + (i * langAndCodepageSize)).AsReadOnlyStructure<LANGANDCODEPAGE>();
+                        yield return langAndCodePage.ToString();
+                    }
                 }
 
                 // Add some common fallback combinations that are known to work in many cases.
