@@ -28,8 +28,8 @@ namespace PSADT.Tests.TestHelpers
         /// <param name="edit">The edit to make, or <see langword="null"/> for none.</param>
         /// <returns>The copy's path.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the edit is not one of those defined.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the image keeps its resources outside its sections, or has no
-        /// version resource.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the image keeps its resources outside its sections, has no
+        /// version resource, or has one laid out other than the edit needs.</exception>
         public static string Write(TempDirectory directory, VersionResourceEdit? edit)
         {
             // The resource directory, by where it lies in the file rather than in memory.
@@ -115,6 +115,21 @@ namespace PSADT.Tests.TestHelpers
                         At<char>(image, FindVersionBlockChild(image, block, "VarFileInfo") + (3 * sizeof(ushort)) + (10 * sizeof(char))) = 'X';
                         break;
                     }
+                case VersionResourceEdit.StringClaimsPastTheData:
+                    {
+                        // The block and the data end where the strings do, which must be where ProductVersion does.
+                        int strings = FindVersionBlockChild(image, block, "StringFileInfo");
+                        int productVersion = FindVersionBlockChild(image, FindVersionBlockChild(image, strings, "040904B0"), "ProductVersion");
+                        int end = productVersion + At<ushort>(image, productVersion);
+                        if (end != strings + At<ushort>(image, strings))
+                        {
+                            throw new InvalidOperationException($"ProductVersion is not the last string in the version resource of [{SourcePath}].");
+                        }
+                        At<IMAGE_RESOURCE_DATA_ENTRY>(image, root + (int)dataOffset).Size = (uint)(end - block);
+                        At<ushort>(image, block) = (ushort)(end - block);
+                        At<ushort>(image, productVersion + sizeof(ushort)) = (ushort)(end - FindVersionBlockValue(image, productVersion));
+                        break;
+                    }
                 default:
                     throw new ArgumentOutOfRangeException(nameof(edit), edit, "The edit is not one of those defined.");
             }
@@ -169,7 +184,7 @@ namespace PSADT.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Finds a child of the version resource's VS_VERSIONINFO block by its key.
+        /// Finds a child of a block in the version resource by its key.
         /// </summary>
         /// <param name="image">The image's bytes.</param>
         /// <param name="block">Where the block lies in the file.</param>
@@ -178,10 +193,9 @@ namespace PSADT.Tests.TestHelpers
         /// <exception cref="InvalidOperationException">Thrown if the block has no such child.</exception>
         private static int FindVersionBlockChild(byte[] image, int block, string key)
         {
-            // The children follow the header of three WORDs, the 16-character key and the fixed file information, each aligned
-            // to a DWORD, and each child is aligned the same way.
+            // The children follow the block's value, which a string counts in characters, and each is aligned to a DWORD.
             int end = block + At<ushort>(image, block);
-            int child = block + Align(Align((3 * sizeof(ushort)) + (16 * sizeof(char))) + At<ushort>(image, block + sizeof(ushort)));
+            int child = block + Align(FindVersionBlockValue(image, block) - block + (At<ushort>(image, block + sizeof(ushort)) * (At<ushort>(image, block + (2 * sizeof(ushort))) is 1 ? sizeof(char) : 1)));
             while (child < end && At<ushort>(image, child) is ushort length and not 0)
             {
                 if (MemoryMarshal.Cast<byte, char>(image.AsSpan(child + (3 * sizeof(ushort)), key.Length * sizeof(char))).SequenceEqual(key.AsSpan()))
@@ -191,10 +205,29 @@ namespace PSADT.Tests.TestHelpers
                 child += Align(length);
             }
             throw new InvalidOperationException($"The version resource of [{SourcePath}] has no {key}.");
-            static int Align(int offset)
-            {
-                return (offset + 3) & ~3;
-            }
+        }
+
+        /// <summary>
+        /// Finds the value of a block in the version resource.
+        /// </summary>
+        /// <param name="image">The image's bytes.</param>
+        /// <param name="block">Where the block lies in the file.</param>
+        /// <returns>Where the block's value lies in the file.</returns>
+        private static int FindVersionBlockValue(byte[] image, int block)
+        {
+            // The value follows the header of three WORDs and the key, aligned to a DWORD.
+            int keyLength = (MemoryMarshal.Cast<byte, char>(image.AsSpan(block + (3 * sizeof(ushort)))).IndexOf('\0') + 1) * sizeof(char);
+            return block + Align((3 * sizeof(ushort)) + keyLength);
+        }
+
+        /// <summary>
+        /// Aligns an offset from where a block in the version resource starts to a DWORD, as the block's value and children are.
+        /// </summary>
+        /// <param name="offset">The offset to align.</param>
+        /// <returns>The offset, rounded up to the next multiple of four.</returns>
+        private static int Align(int offset)
+        {
+            return (offset + 3) & ~3;
         }
 
         /// <summary>

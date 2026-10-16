@@ -61,5 +61,12 @@
         /// The block's VarFileInfo renamed, which leaves it no translation table, as a version resource need not have one.
         /// </summary>
         TranslationMissing = 10,
+
+        /// <summary>
+        /// The block's VarFileInfo cut from it and from the data, which leaves ProductVersion the last string, and that string
+        /// made to claim as many characters as its value has bytes of room, which VerQueryValue allows, and which reach past the
+        /// data.
+        /// </summary>
+        StringClaimsPastTheData = 11,
     }
 }

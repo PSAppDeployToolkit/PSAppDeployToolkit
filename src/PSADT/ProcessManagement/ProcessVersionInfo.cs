@@ -357,14 +357,14 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Finds where a binary value lies within a version resource, as VerQueryValue finds it.
+        /// Finds where a value lies within a version resource, as VerQueryValue finds it.
         /// </summary>
         /// <remarks>VerQueryValue answers with a pointer into the resource, good only while the resource stays pinned, so it is
         /// turned into an offset before the resource is let go.</remarks>
         /// <param name="versionResource">A byte array containing the version resource data.</param>
-        /// <param name="subBlock">The path of the binary value, such as the root's or the translation table's.</param>
+        /// <param name="subBlock">The path of the value, such as the root's, the translation table's or a string's.</param>
         /// <param name="offset">Where the value starts within the version resource.</param>
-        /// <param name="length">The value's length, in bytes.</param>
+        /// <param name="length">The value's length as its block records it: in bytes, or for a string, in characters with its terminator.</param>
         /// <returns><see langword="true"/> if the version resource holds the value; otherwise, <see langword="false"/>.</returns>
         private static bool TryFindVersionValue(byte[] versionResource, string subBlock, out int offset, out int length)
         {
@@ -436,31 +436,22 @@ namespace PSADT.ProcessManagement
         /// <remarks>This method queries the specified version resource for the version information
         /// associated with the given name. If the information is found and is not empty or whitespace, it returns the
         /// version string; otherwise, it returns <see langword="null"/>.</remarks>
-        /// <param name="versionResource">A handle to the version resource from which to retrieve the version string.</param>
+        /// <param name="versionResource">A byte array containing the version resource data.</param>
         /// <param name="codepage">The codepage string used to locate the version information.</param>
         /// <param name="name">The name of the version information to query.</param>
         /// <param name="success">A reference boolean that indicates whether the retrieval was successful.</param>
         /// <returns>A string containing the version information if found and not empty; otherwise, <see langword="null"/>.</returns>
-        private static string? GetFileVersionString(ReadOnlySpan<byte> versionResource, string codepage, string name, ref bool success)
+        private static string? GetFileVersionString(byte[] versionResource, string codepage, string name, ref bool success)
         {
-            // Attempt to query the version resource for the specified name.
-            try
+            // VerQueryValue checks a string's length as though it counted bytes, so a string claiming more than the resource holds is refused.
+            if (TryFindVersionValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out int offset, out int length) && length > 1 && offset + ((length - 1) * sizeof(char)) <= versionResource.Length)
             {
-                _ = NativeMethods.VerQueryValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out nint lplpBuffer, out uint puLen);
-                if (puLen > 1 && lplpBuffer != IntPtr.Zero)
+                ReadOnlySpan<char> result = MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset, (length - 1) * sizeof(char)));
+                if (!result.IsWhiteSpace())
                 {
-                    string result = Marshal.PtrToStringUni(lplpBuffer, (int)(puLen - 1));
-                    if (!string.IsNullOrWhiteSpace(result))
-                    {
-                        success = true;
-                        return result;
-                    }
+                    success = true;
+                    return result.ToString();
                 }
-            }
-            catch
-            {
-                return null;
-                throw;
             }
             return null;
         }

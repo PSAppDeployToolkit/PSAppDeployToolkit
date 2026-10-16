@@ -371,6 +371,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a string claiming more characters than the resource holds is left out, rather than read past the
+        /// resource, while the rest is read as the framework reads it: VerQueryValue checks a string's length as though it
+        /// counted bytes, so allows a claim of twice the room the string has.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetVersionInfo_LeavesOutAStringThatClaimsMoreThanTheResourceHolds()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.StringClaimsPastTheData);
+            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
+
+            // Assert
+            Assert.Null(actual.ProductVersion);
+            AssertDescribes(expected, actual);
+        }
+
+        /// <summary>
         /// Verifies that an unedited copy of the image the misshapen ones are made from is read in full, so that what they lack
         /// is down to their edits.
         /// </summary>

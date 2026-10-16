@@ -4230,39 +4230,6 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Queries version information from the specified version-information resource.
-        /// </summary>
-        /// <param name="pBlock">A handle to the memory block containing the version-information resource. This handle must be valid and not
-        /// null.</param>
-        /// <param name="lpSubBlock">The version-information value to be retrieved. This string must specify a valid sub-block within the
-        /// version-information resource.</param>
-        /// <param name="lplpBuffer">When this method returns, contains a pointer to the requested version-information value. This parameter is
-        /// passed uninitialized.</param>
-        /// <param name="puLen">When this method returns, contains the length, in bytes, of the data pointed to by <paramref
-        /// name="lplpBuffer"/>. This parameter is passed uninitialized.</param>
-        /// <returns><see langword="true"/> if the specified version-information value is successfully retrieved; otherwise, <see
-        /// langword="false"/>.</returns>
-        /// <exception cref="Win32Exception">Thrown if the version-information value cannot be queried.</exception>
-        internal static BOOL VerQueryValue(ReadOnlySpan<byte> pBlock, string lpSubBlock, out nint lplpBuffer, out uint puLen)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(lpSubBlock);
-            BOOL res;
-            unsafe
-            {
-                fixed (byte* pBlockPtr = pBlock)
-                {
-                    if (!(res = PInvoke.VerQueryValue(pBlockPtr, lpSubBlock, out void* lplpBufferLocal, out puLen)))
-                    {
-                        throw ExceptionUtilities.GetException(WIN32_ERROR.ERROR_GEN_FAILURE, $"Failed to query [{lpSubBlock}] version value.");
-                    }
-                    InvalidOperationException.ThrowIfZeroOrInvalid(lplpBuffer = (nint)lplpBufferLocal, $"The version value for [{lpSubBlock}] is null or invalid.");
-                    InvalidOperationException.ThrowIfZero(puLen, $"The length of the version value for [{lpSubBlock}] is zero.");
-                }
-            }
-            return res;
-        }
-
-        /// <summary>
         /// Verifies the trustworthiness of a specified object using the provided action identifier and verification
         /// data.
         /// </summary>
