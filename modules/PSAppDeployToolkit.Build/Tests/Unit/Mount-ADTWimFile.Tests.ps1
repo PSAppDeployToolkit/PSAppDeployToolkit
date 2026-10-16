@@ -71,6 +71,56 @@ Describe 'Mount-ADTWimFile' {
         }
     }
 
+    Context 'A mount path that is not empty' {
+        BeforeAll {
+            # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
+            Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { }
+            Mock -ModuleName PSAppDeployToolkit Mount-WindowsImage { [pscustomobject]@{ Path = 'Pester' } }
+            $script:NotEmptyImage = "$TestDrive\NotEmpty.wim"
+            Set-Content -LiteralPath $script:NotEmptyImage -Value 'not an image'
+
+            # Somewhere a junction in the mount path points, with something in it that has to survive.
+            $script:Outside = (New-Item -Path "$TestDrive\Outside" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$script:Outside\Sentinel.txt" -Value 'keep'
+        }
+
+        It 'Refuses it without -Force' {
+            $mountPath = (New-Item -Path "$TestDrive\NotEmptyRefused" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$mountPath\Leftover.txt" -Value 'x'
+            { Mount-ADTWimFile -ImagePath $script:NotEmptyImage -Path $mountPath -Index 1 -ErrorAction Stop } | Should -Throw -ErrorId 'NonEmptyMountPathError,Mount-ADTWimFile'
+            Test-Path -LiteralPath "$mountPath\Leftover.txt" | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 0 -Exactly
+        }
+
+        It 'Empties it with -Force, taking a junction in it as a link and leaving what it points at' {
+            # A read-only file and a subfolder go too, and the junction is the kind of thing a standard user can leave in a
+            # folder they can write to.
+            $mountPath = (New-Item -Path "$TestDrive\NotEmptyForced" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$mountPath\Leftover.txt" -Value 'x'
+            Set-Content -LiteralPath "$mountPath\ReadOnly.txt" -Value 'x'
+            (Get-Item -LiteralPath "$mountPath\ReadOnly.txt").Attributes = [System.IO.FileAttributes]::ReadOnly
+            $null = New-Item -Path "$mountPath\Subfolder" -ItemType Directory
+            Set-Content -LiteralPath "$mountPath\Subfolder\Nested.txt" -Value 'x'
+            $null = cmd.exe /c mklink /J "$mountPath\Junction" "$script:Outside"
+            try
+            {
+                Mount-ADTWimFile -ImagePath $script:NotEmptyImage -Path $mountPath -Index 1 -Force -ErrorAction Stop
+                @(Get-ChildItem -LiteralPath $mountPath -Force).Count | Should -Be 0
+                Test-Path -LiteralPath "$script:Outside\Sentinel.txt" | Should -BeTrue
+                Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly
+            }
+            finally
+            {
+                # Removed through cmd.exe if it is still there, so that the link goes and its target stays.
+                if (Test-Path -LiteralPath "$mountPath\Junction")
+                {
+                    $null = cmd.exe /c rmdir "$mountPath\Junction"
+                }
+            }
+        }
+    }
+
     Context 'Handing back its result' {
         BeforeAll {
             # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
