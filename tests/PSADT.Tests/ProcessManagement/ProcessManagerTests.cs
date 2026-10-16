@@ -249,6 +249,59 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a launch that kills child processes with the parent, without waiting for them, ends once the parent exits
+        /// and takes its children with it, whatever code the parent exits with.
+        /// </summary>
+        /// <remarks>
+        /// Windows reports an exit code it counts as abnormal, such as an access violation's or Ctrl+C's, as a message of its own
+        /// in place of the usual one. The interpreter starts a ping that would run for two minutes, waits long enough for it to be
+        /// found, then exits, so a launch that ends well inside that is one that ended with its parent.
+        /// </remarks>
+        /// <param name="exitCode">The code the parent exits with.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(unchecked((int)0xC0000005))]
+        [InlineData(unchecked((int)0xC000013A))]
+        public async Task LaunchAsync_KillsChildProcessesOnceTheParentExitsAsync(int exitCode)
+        {
+            // Arrange
+            using CancellationTokenSource cancellation = new(LaunchTimeout);
+
+            // Unique, as waitfor fails at once on a signal another instance waits on, such as the other framework's run of this test.
+            string signal = $"PSADTNeverSignalled{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            ProcessLaunchInfo launchInfo = new(
+                CommandInterpreter,
+                ["/c", $"start /b ping -n 120 127.0.0.1 >nul 2>&1 & waitfor /t 3 {signal} >nul 2>&1 & exit {exitCode.ToString(CultureInfo.InvariantCulture)}"],
+                createNoWindow: true,
+                killChildProcessesWithParent: true,
+                cancellationToken: cancellation.Token);
+
+            // Act
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
+            Assert.NotNull(handle);
+            using Process ping = await FindChildAsync(handle.Process.Id, "PING").ConfigureAwait(true);
+            try
+            {
+                using ProcessResult result = await handle.Task.ConfigureAwait(true);
+                TimeSpan elapsed = stopwatch.Elapsed;
+
+                // Assert
+                Assert.Equal(exitCode, result.ExitCode);
+                Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end, so it waited on the ping rather than ending with its parent.");
+                Assert.True(ping.WaitForExit(10000), "The ping outlived the launch it belonged to.");
+            }
+            finally
+            {
+                if (!ping.WaitForExit(0))
+                {
+                    ping.Kill();
+                }
+            }
+        }
+
+        /// <summary>
         /// Verifies that a launch with nothing to launch is refused.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]

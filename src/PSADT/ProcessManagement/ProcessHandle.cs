@@ -113,7 +113,8 @@ namespace PSADT.ProcessManagement
                                     }
                                     _ = NativeMethods.TerminateJobObject(jobObject, timeoutExitCode);
                                 }
-                                else if ((lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_EXIT_PROCESS && (uint)lpOverlapped == Process.Id && !launchInfo.WaitForChildProcesses) || (lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO))
+                                // An exit code Windows counts as abnormal, such as a crash's or Ctrl+C's, comes as its own message in place of the usual one.
+                                else if ((lpCompletionCode is (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_EXIT_PROCESS or (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS && (uint)lpOverlapped == Process.Id && !launchInfo.WaitForChildProcesses) || (lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO))
                                 {
                                     _ = NativeMethods.GetExitCodeProcess(Process.SafeHandle, out uint lpExitCode);
                                     exitCode = unchecked((int)lpExitCode);
