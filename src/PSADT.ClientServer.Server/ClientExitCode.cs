@@ -67,7 +67,7 @@
         UnsupportedDialog = 12,
 
         /// <summary>
-        /// The client operation failed due to an invalid dialog style being specified.
+        /// The client operation failed because no dialog style was specified.
         /// </summary>
         NoDialogStyle = 13,
 

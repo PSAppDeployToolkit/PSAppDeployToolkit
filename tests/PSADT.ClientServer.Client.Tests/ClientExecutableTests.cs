@@ -628,14 +628,14 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms a dialog style the client cannot parse is refused.
+        /// Confirms a dialog style the client cannot parse is refused as invalid, rather than as missing.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_RefusesAModalDialogWithAStyleItCannotIdentify()
         {
             ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-DialogType", "InputDialog", "-DialogStyle", "NotAStyle").ConfigureAwait(true);
-            Assert.Equal(ClientExitCode.NoDialogStyle, result.ExitCodeAsEnum);
+            Assert.Equal(ClientExitCode.InvalidDialogStyle, result.ExitCodeAsEnum);
         }
 
         /// <summary>

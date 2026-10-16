@@ -714,7 +714,7 @@ namespace PSADT.ClientServer
                     }
                     if (!Enum.TryParse(dialogStyleStr, ignoreCase: true, out DialogStyle dialogStyle))
                     {
-                        throw new ClientException($"The specified DialogStyle of [{dialogStyleStr}] is invalid.", ClientExitCode.NoDialogStyle);
+                        throw new ClientException($"The specified DialogStyle of [{dialogStyleStr}] is invalid.", ClientExitCode.InvalidDialogStyle);
                     }
 
                     // Deserialize the options to the correct type based on DialogType and show the dialog.
