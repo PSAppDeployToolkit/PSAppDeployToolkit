@@ -142,24 +142,10 @@ namespace PSADT.ProcessManagement
                 throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
             }
 
-            // The PEB records the image base, and the loader's data once the loader has started. A caller under WOW64 is given
-            // the 32-bit one, laid out as it reads it.
-            Span<byte> basicInformationBuffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
-            _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, basicInformationBuffer, out _);
-            nint pebAddress;
-            unsafe
+            // Nothing to name before the loader has started, or where the process has cleared its own image base.
+            nint imageBase = GetImageBaseAddress(hProcess, out nint loaderData);
+            if (imageBase == 0 || loaderData == 0)
             {
-                pebAddress = (nint)basicInformationBuffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>().PebBaseAddress;
-            }
-
-            // The image base and the loader's data are the third and fourth pointers in, after the flags and Mutant. They are
-            // read by offset, as .NET Framework lays PEB_unmanaged out in an order of its own.
-            Span<byte> pebFields = stackalloc byte[2 * IntPtr.Size];
-            _ = NativeMethods.ReadProcessMemory(hProcess, pebAddress + (2 * IntPtr.Size), pebFields, out _);
-            nint imageBase = pebFields.AsReadOnlyStructure<nint>();
-            if (imageBase == 0 || pebFields[IntPtr.Size..].AsReadOnlyStructure<nint>() == 0)
-            {
-                // Nothing to name before the loader has started, or where the process has cleared its own image base.
                 return null;
             }
             HMODULE hModule = (HMODULE)imageBase;
@@ -181,6 +167,33 @@ namespace PSADT.ProcessManagement
             {
                 ArrayPool<char>.Shared.Return(fileNameBuffer);
             }
+        }
+
+        /// <summary>
+        /// Retrieves the address the specified process's image is mapped at, and where its loader's data is, as its PEB records them.
+        /// </summary>
+        /// <remarks>The kernel records the image base as it maps the image, before the process first runs, so it is there before the
+        /// loader has listed any module. A caller under WOW64 is given the 32-bit PEB, laid out as it reads it.</remarks>
+        /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION and PROCESS_VM_READ access rights.</param>
+        /// <param name="loaderData">The address of the loader's data, or zero if the loader has yet to start.</param>
+        /// <returns>The image base, or zero if the process has cleared it.</returns>
+        /// <exception cref="Win32Exception">Thrown with ERROR_PARTIAL_COPY if the process has begun exiting.</exception>
+        internal static nint GetImageBaseAddress(SafeProcessHandle hProcess, out nint loaderData)
+        {
+            Span<byte> basicInformationBuffer = stackalloc byte[Unsafe.SizeOf<PROCESS_BASIC_INFORMATION>()];
+            _ = NativeMethods.NtQueryInformationProcess(hProcess, PROCESSINFOCLASS.ProcessBasicInformation, basicInformationBuffer, out _);
+            nint pebAddress;
+            unsafe
+            {
+                pebAddress = (nint)basicInformationBuffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>().PebBaseAddress;
+            }
+
+            // The image base and the loader's data are the third and fourth pointers in, after the flags and Mutant. They are
+            // read by offset, as .NET Framework lays PEB_unmanaged out in an order of its own.
+            Span<byte> pebFields = stackalloc byte[2 * IntPtr.Size];
+            _ = NativeMethods.ReadProcessMemory(hProcess, pebAddress + (2 * IntPtr.Size), pebFields, out _);
+            loaderData = pebFields[IntPtr.Size..].AsReadOnlyStructure<nint>();
+            return pebFields.AsReadOnlyStructure<nint>();
         }
 
         /// <summary>

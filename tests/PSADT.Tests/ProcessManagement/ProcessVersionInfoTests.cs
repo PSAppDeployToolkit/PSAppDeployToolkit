@@ -26,6 +26,8 @@ namespace PSADT.Tests.ProcessManagement
     /// <para>
     /// The subject is the test host, which is certain to be running and whose image is known, except where a
     /// 32-bit process is needed: a copy of the 32-bit PING to read, or 32-bit Windows PowerShell to read from.
+    /// A process whose loader has listed nothing, or ntdll first, is a second test host held suspended, or a
+    /// Windows PowerShell that has edited its loader's data, read against a copy of its image.
     /// </para>
     /// </remarks>
     public sealed class ProcessVersionInfoTests
@@ -238,6 +240,82 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process that has yet to run is read from the image base its PEB records, though its loader has listed
+        /// no module yet.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetVersionInfo_ReadsAProcessThatHasYetToRun()
+        {
+            // Arrange: a second test host, suspended before its loader starts
+            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(TestEnvironment.TestHostExecutable.FullName);
+            using SuspendedProcess process = SuspendedProcess.Start(TestEnvironment.TestHostExecutable.FullName);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
+
+            // Assert
+            AssertDescribes(expected, actual);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose loader lists no modules, as a starting process's does at first, is read from the image
+        /// base its PEB records.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public async Task GetVersionInfo_ReadsAProcessWhoseLoaderListsNoModulesAsync()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            FileVersionInfo expected = EditedLoaderProcess.GetImageVersionInfo(directory);
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NoModulesListed).ConfigureAwait(true);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id);
+
+            // Assert
+            AssertDescribes(expected, actual);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose loader lists ntdll ahead of the image, as a starting process's can, is described by its
+        /// image rather than by ntdll.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public async Task GetVersionInfo_ReadsTheImageOfAProcessWhoseLoaderListsNtdllFirstAsync()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            FileVersionInfo expected = EditedLoaderProcess.GetImageVersionInfo(directory);
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NtdllListedFirst).ConfigureAwait(true);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id);
+
+            // Assert
+            AssertDescribes(expected, actual);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has cleared the image base its PEB records still names its image, but describes nothing,
+        /// as there is no image left to read.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public async Task GetVersionInfo_DescribesNothingForAProcessThatClearedItsImageBaseAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.ImageBaseCleared).ConfigureAwait(true);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id);
+
+            // Assert
+            Assert.Equal(EditedLoaderProcess.ImagePath, actual.FileName.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.Null(actual.FileDescription);
+            Assert.Null(actual.OriginalFilename);
+            Assert.Equal(new Version(0, 0, 0, 0), actual.FileVersionRaw);
+        }
+
+        /// <summary>
         /// Verifies that the description put in a log names the image and its version, since that is what
         /// it is read for.
         /// </summary>
@@ -278,6 +356,18 @@ namespace PSADT.Tests.ProcessManagement
             FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(image);
             RunningPing.CopyMessageResources(TestEnvironment.Wow64PingExecutable.FullName, image);
             return versionInfo;
+        }
+
+        /// <summary>
+        /// Asserts that what was read out of a process describes the image the framework read: its description, original name and version.
+        /// </summary>
+        /// <param name="expected">The image's version information, as the framework reads it.</param>
+        /// <param name="actual">The version information read out of the process.</param>
+        private static void AssertDescribes(FileVersionInfo expected, ProcessVersionInfo actual)
+        {
+            Assert.Equal(expected.FileDescription, actual.FileDescription);
+            Assert.Equal(expected.OriginalFilename, actual.OriginalFilename);
+            Assert.Equal(new Version(expected.FileMajorPart, expected.FileMinorPart, expected.FileBuildPart, expected.FilePrivatePart), actual.FileVersionRaw);
         }
 
         /// <summary>

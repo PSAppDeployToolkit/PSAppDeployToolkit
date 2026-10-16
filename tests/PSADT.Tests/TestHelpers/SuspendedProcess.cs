@@ -86,18 +86,6 @@ namespace PSADT.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Creates a suspended process from the given image as a child of this one, with the given command line and no console,
-        /// so that a console program resumed by the test shows no window.
-        /// </summary>
-        /// <param name="imagePath">The image to create the process from, which may be a copy under another name.</param>
-        /// <param name="commandLine">The command line to give it, which need not name the image at all.</param>
-        /// <returns>The created process.</returns>
-        public static SuspendedProcess StartWithoutConsole(string imagePath, string commandLine)
-        {
-            return Create(imagePath, commandLine, PROCESS_CREATION_FLAGS.CREATE_SUSPENDED | PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW);
-        }
-
-        /// <summary>
         /// Creates suspended processes until Windows gives one the given identifier, terminating the rest as it goes.
         /// </summary>
         /// <remarks>Windows gives out a freed identifier again only after many others. When measured, that took 700 to

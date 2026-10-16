@@ -175,7 +175,7 @@ namespace PSADT.ProcessManagement
             // Inline lambda to get the description from the given process's memory.
             static string? GetProcessVersionDescription(ValueProcess valueProcess, string filePath)
             {
-                // A process that has yet to load its image, or has begun exiting, has none to read, so its file is read instead.
+                // A process that has begun exiting has no image left to read, so its file is read instead.
                 try
                 {
                     return ProcessVersionInfo.GetVersionInfo((uint)valueProcess.Id, filePath).FileDescription;

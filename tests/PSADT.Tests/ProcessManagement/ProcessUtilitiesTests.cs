@@ -377,32 +377,19 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a starting process gives no loader's path until its loader has listed its image, rather than failing,
-        /// and then gives it.
+        /// Verifies that a process whose loader lists no modules, as a starting process's does at first, gives no loader's path
+        /// rather than failing.
         /// </summary>
         /// <remarks>For some tens of microseconds after a process starts, its loader's data is there but does not list the image
-        /// yet. Measured, nearly every process resumed and asked as fast as possible landed in that window, so several are.</remarks>
+        /// yet. This one's loader's data is pointed at a copy that lists nothing, which holds it there.</remarks>
         [Fact]
-        public void GetMainModuleFileName_ReportsNoneUntilAStartingProcessHasListedItsImage()
+        public async Task GetMainModuleFileName_ReportsNoneForAProcessWhoseLoaderListsNoModulesAsync()
         {
-            string image = System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE");
-            for (int i = 0; i < 10; i++)
-            {
-                // Arrange: created suspended without a console, so that resuming it shows nothing
-                using SuspendedProcess process = SuspendedProcess.StartWithoutConsole(image, $"\"{image}\" -n 30 127.0.0.1");
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NoModulesListed).ConfigureAwait(true);
 
-                // Act: asked from the moment it is resumed until it gives its path
-                _ = NativeMethods.NtResumeProcess(process.Handle);
-                Stopwatch stopwatch = Stopwatch.StartNew();
-                string? fileName;
-                while ((fileName = ProcessUtilities.GetMainModuleFileName(process.Handle)) is null)
-                {
-                    Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The process never listed its image.");
-                }
-
-                // Assert
-                Assert.Equal(image, fileName, ignoreCase: true);
-            }
+            // Act & Assert
+            Assert.Null(ProcessUtilities.GetMainModuleFileName(process.Process.SafeHandle));
         }
 
         /// <summary>
@@ -463,6 +450,78 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal((int)WIN32_ERROR.ERROR_NOACCESS, Assert.IsType<Win32Exception>(refusal.InnerException).NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that this process's image base is where the framework has its main module, with its loader's data found too.
+        /// </summary>
+        [Fact]
+        public void GetImageBaseAddress_FindsTheImageOfThisProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)current.Id);
+
+            // Act
+            nint imageBase = ProcessUtilities.GetImageBaseAddress(hProcess, out nint loaderData);
+
+            // Assert
+            Assert.Equal(current.MainModule?.BaseAddress, imageBase);
+            Assert.NotEqual(0, loaderData);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has yet to run already has the image base its PEB records, where its image's headers are,
+        /// though its loader has yet to start.
+        /// </summary>
+        [Fact]
+        public void GetImageBaseAddress_FindsTheImageOfAProcessThatHasYetToRun()
+        {
+            // Arrange
+            using SuspendedProcess process = SuspendedProcess.Start();
+
+            // Act
+            nint imageBase = ProcessUtilities.GetImageBaseAddress(process.Handle, out nint loaderData);
+
+            // Assert: the image's DOS header is there, while the loader's data is not
+            Span<byte> signature = stackalloc byte[2];
+            _ = NativeMethods.ReadProcessMemory(process.Handle, imageBase, signature, out _);
+            Assert.Equal((byte)'M', signature[0]);
+            Assert.Equal((byte)'Z', signature[1]);
+            Assert.Equal(0, loaderData);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has cleared the image base its PEB records gives zero for it, while its loader's data is
+        /// still found.
+        /// </summary>
+        [Fact]
+        public async Task GetImageBaseAddress_ReportsZeroForAProcessThatClearedItAsync()
+        {
+            // Arrange
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.ImageBaseCleared).ConfigureAwait(true);
+
+            // Act
+            nint imageBase = ProcessUtilities.GetImageBaseAddress(process.Process.SafeHandle, out nint loaderData);
+
+            // Assert
+            Assert.Equal(0, imageBase);
+            Assert.NotEqual(0, loaderData);
+        }
+
+        /// <summary>
+        /// Verifies that a process that has exited refuses its image base with ERROR_PARTIAL_COPY, as its memory has gone.
+        /// </summary>
+        [Fact]
+        public void GetImageBaseAddress_RefusesAProcessThatHasExited()
+        {
+            // Arrange: ended, but still held open
+            using SuspendedProcess process = SuspendedProcess.Start();
+            Assert.True(PInvoke.TerminateProcess(process.Handle, 1));
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(process.Handle, 30_000));
+
+            // Act & Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_PARTIAL_COPY, Assert.Throws<Win32Exception>(() => ProcessUtilities.GetImageBaseAddress(process.Handle, out _)).NativeErrorCode);
         }
 
         /// <summary>

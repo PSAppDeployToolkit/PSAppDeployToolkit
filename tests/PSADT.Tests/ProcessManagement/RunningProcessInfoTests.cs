@@ -762,6 +762,46 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process whose loader lists no modules, as a starting process's does at first, is described by its image
+        /// rather than failing the whole call.
+        /// </summary>
+        [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public async Task Get_DescribesAProcessWhoseLoaderListsNoModulesAsync()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string? expected = EditedLoaderProcess.GetImageVersionInfo(directory).FileDescription;
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NoModulesListed).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(EditedLoaderProcess.ImagePath)]);
+
+            // Assert
+            Assert.NotNull(running);
+            Assert.Equal(expected, Assert.Single(running, info => info.Process.Id == process.Process.Id).Description);
+        }
+
+        /// <summary>
+        /// Verifies that a process whose loader lists ntdll ahead of the image, as a starting process's can, is described by its
+        /// image rather than by ntdll.
+        /// </summary>
+        [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public async Task Get_DescribesTheImageOfAProcessWhoseLoaderListsNtdllFirstAsync()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string? expected = EditedLoaderProcess.GetImageVersionInfo(directory).FileDescription;
+            using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NtdllListedFirst).ConfigureAwait(true);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(EditedLoaderProcess.ImagePath)]);
+
+            // Assert
+            Assert.NotNull(running);
+            Assert.Equal(expected, Assert.Single(running, info => info.Process.Id == process.Process.Id).Description);
+        }
+
+        /// <summary>
         /// Verifies that a process a wildcard matches is passed over where it cannot be read, rather than failing the whole call.
         /// </summary>
         /// <remarks>A protected process that may be ended refuses an elevated caller its memory. A suspended copy of PING stands in,

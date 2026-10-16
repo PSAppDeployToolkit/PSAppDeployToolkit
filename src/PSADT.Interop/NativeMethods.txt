@@ -31,7 +31,6 @@ DuplicateTokenEx
 DWriteCreateFactory
 E_NOINTERFACE
 EnableMenuItem
-EnumProcessModules
 EnumWindows
 FACILITY_CODE
 FILE_RENAME_INFO
@@ -54,7 +53,6 @@ GetForegroundWindow
 GetLastInputInfo
 GetModuleFileNameEx
 GetModuleHandle
-GetModuleInformation
 GetNamedSecurityInfo
 GetPriorityClass
 GetPrivateProfileSection

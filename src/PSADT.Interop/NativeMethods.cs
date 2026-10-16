@@ -29,7 +29,6 @@ using Windows.Win32.System.Diagnostics.Debug;
 using Windows.Win32.System.JobObjects;
 using Windows.Win32.System.LibraryLoader;
 using Windows.Win32.System.Power;
-using Windows.Win32.System.ProcessStatus;
 using Windows.Win32.System.Registry;
 using Windows.Win32.System.RemoteDesktop;
 using Windows.Win32.System.Services;
@@ -3324,39 +3323,6 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Enumerates the modules in the specified process.
-        /// </summary>
-        /// <param name="hProcess">A handle to the process whose modules are to be enumerated. This handle must have the
-        /// PROCESS_QUERY_INFORMATION and PROCESS_VM_READ access rights.</param>
-        /// <param name="lphModule">When this method returns, contains a handle to the module. This parameter is passed uninitialized.</param>
-        /// <param name="lpcbNeeded">When this method returns, contains the number of bytes required to store all module handles in the lphModule
-        /// buffer.</param>
-        /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        internal static BOOL EnumProcessModules(SafeProcessHandle hProcess, Span<byte> lphModule, out uint lpcbNeeded)
-        {
-            ArgumentException.ThrowIfNullOrInvalid(hProcess);
-            bool hProcessAddRef = false;
-            BOOL res;
-            try
-            {
-                hProcess.DangerousAddRef(ref hProcessAddRef);
-                if (!(res = PInvoke.EnumProcessModules(hProcess, lphModule, out lpcbNeeded)))
-                {
-                    throw ExceptionUtilities.GetExceptionForLastWin32Error();
-                }
-            }
-            finally
-            {
-                if (hProcessAddRef)
-                {
-                    hProcess.DangerousRelease();
-                }
-            }
-            InvalidOperationException.ThrowIfZero(lpcbNeeded, "The return length from 'EnumProcessModules()' is zero.");
-            return res;
-        }
-
-        /// <summary>
         /// Retrieves the fully qualified path of the file containing the specified module, as the specified process's loader has it.
         /// </summary>
         /// <param name="hProcess">A handle to the process that contains the module. This handle must have the PROCESS_QUERY_LIMITED_INFORMATION
@@ -3391,45 +3357,6 @@ namespace PSADT.Interop
                     {
                         uint res = PInvoke.GetModuleFileNameEx((HANDLE)hProcess.DangerousGetHandle(), hModule, pFilename, (uint)lpFilename.Length);
                         return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
-                    }
-                }
-            }
-            finally
-            {
-                if (hProcessAddRef)
-                {
-                    hProcess.DangerousRelease();
-                }
-            }
-        }
-
-        /// <summary>
-        /// Retrieves information about a specified module in the context of a given process.
-        /// </summary>
-        /// <param name="hProcess">A handle to the process that contains the module. This handle must have the PROCESS_QUERY_INFORMATION and
-        /// PROCESS_VM_READ access rights.</param>
-        /// <param name="hModule">A handle to the module whose information is to be retrieved.</param>
-        /// <param name="lpmodinfo">When this method returns, contains a <see cref="MODULEINFO"/> structure that receives the module
-        /// information.</param>
-        /// <returns><see langword="true"/> if the function succeeds; otherwise, <see langword="false"/>.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
-        internal static BOOL GetModuleInformation(SafeProcessHandle hProcess, in HMODULE hModule, out MODULEINFO lpmodinfo)
-        {
-            unsafe
-            {
-                ArgumentNullException.ThrowIfNull(hModule.Value, nameof(hModule));
-            }
-            ArgumentException.ThrowIfNullOrInvalid(hProcess);
-            bool hProcessAddRef = false;
-            try
-            {
-                hProcess.DangerousAddRef(ref hProcessAddRef);
-                unsafe
-                {
-                    fixed (MODULEINFO* pModuleInfo = &lpmodinfo)
-                    {
-                        BOOL res = PInvoke.GetModuleInformation((HANDLE)hProcess.DangerousGetHandle(), hModule, pModuleInfo, (uint)Unsafe.SizeOf<MODULEINFO>());
-                        return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
                     }
                 }
             }

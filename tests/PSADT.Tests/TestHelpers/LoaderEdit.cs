@@ -21,5 +21,17 @@
         /// may read, which cannot be read from at all.
         /// </summary>
         NameOutOfUserSpace = 2,
+
+        /// <summary>
+        /// PEB.Ldr pointed at a copy of the loader's data that lists no modules, as a process's does before its loader has listed
+        /// any. The loader keeps its own.
+        /// </summary>
+        NoModulesListed = 3,
+
+        /// <summary>
+        /// PEB.Ldr pointed at a copy of the loader's data that lists ntdll ahead of the image, as a process's can while its loader
+        /// is starting. The loader keeps its own.
+        /// </summary>
+        NtdllListedFirst = 4,
     }
 }

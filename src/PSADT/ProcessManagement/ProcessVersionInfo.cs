@@ -12,10 +12,8 @@ using PSADT.FileSystem;
 using PSADT.Interop;
 using PSADT.Security;
 using Windows.Win32;
-using Windows.Win32.Foundation;
 using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Diagnostics.Debug;
-using Windows.Win32.System.ProcessStatus;
 using Windows.Win32.System.SystemServices;
 using Windows.Win32.System.Threading;
 
@@ -124,13 +122,8 @@ namespace PSADT.ProcessManagement
                 }
                 try
                 {
-                    // Get all process modules, then return the first one (main module).
-                    _ = NativeMethods.EnumProcessModules(hProcess, lphModule: null, out uint bytesNeeded);
-                    Span<byte> moduleBuffer = stackalloc byte[(int)bytesNeeded];
-                    _ = NativeMethods.EnumProcessModules(hProcess, moduleBuffer, out bytesNeeded);
-                    ref readonly HMODULE hModule = ref moduleBuffer.AsReadOnlyStructure<HMODULE>();
-                    _ = NativeMethods.GetModuleInformation(hProcess, in hModule, out MODULEINFO moduleInfo);
-                    versionResource = ReadVersionResource(hProcess, in moduleInfo);
+                    // The image base the PEB records is there before the loader lists any module, and the loader may list ntdll first.
+                    versionResource = ReadVersionResource(hProcess, ProcessUtilities.GetImageBaseAddress(hProcess, out _));
                 }
                 catch (Exception ex) when (ex is BadImageFormatException or FileFormatException)
                 {
@@ -189,14 +182,19 @@ namespace PSADT.ProcessManagement
         /// Reads the version resource from the process memory.
         /// </summary>
         /// <param name="hProcess">A handle to the process.</param>
-        /// <param name="moduleInfo">Information about the module from which to read the version resource.</param>
+        /// <param name="baseAddress">The address the process's image is mapped at, as its PEB records it.</param>
         /// <returns>A byte array containing the version resource data.</returns>
-        /// <exception cref="BadImageFormatException">Thrown if the process does not have a valid PE header or resource directory.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the process has cleared its image base, or does not have a valid PE header or resource directory.</exception>
         /// <exception cref="FileFormatException">Thrown if the process does not contain a valid RT_VERSION resource.</exception>
-        private static byte[] ReadVersionResource(SafeProcessHandle hProcess, in MODULEINFO moduleInfo)
+        private static byte[] ReadVersionResource(SafeProcessHandle hProcess, nint baseAddress)
         {
+            // A process can clear the image base its PEB records, which leaves no image to read.
+            if (baseAddress == 0)
+            {
+                throw new BadImageFormatException("The specified process has cleared the image base its PEB records.");
+            }
+
             // Read the DOS header to make sure we have a valid PE header.
-            nint baseAddress; unsafe { baseAddress = (nint)moduleInfo.lpBaseOfDll; }
             Span<byte> dosHeaderBuf = stackalloc byte[Unsafe.SizeOf<IMAGE_DOS_HEADER>()];
             _ = NativeMethods.ReadProcessMemory(hProcess, baseAddress, dosHeaderBuf, out _);
             ref readonly IMAGE_DOS_HEADER dosHeader = ref dosHeaderBuf.AsReadOnlyStructure<IMAGE_DOS_HEADER>();

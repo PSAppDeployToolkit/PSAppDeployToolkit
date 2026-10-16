@@ -238,36 +238,6 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
-        /// Verifies that listing the modules of an invalid handle is refused as a bad argument.
-        /// </summary>
-        [Fact]
-        public void EnumProcessModules_RefusesAnInvalidHandle()
-        {
-            // Arrange
-            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
-            byte[] modules = new byte[IntPtr.Size];
-
-            // Act & Assert
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.EnumProcessModules(invalid, modules, out _));
-        }
-
-        /// <summary>
-        /// Verifies that reading a module's information through an invalid handle is refused as a bad argument.
-        /// </summary>
-        [Fact]
-        public void GetModuleInformation_RefusesAnInvalidHandle()
-        {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-            Assert.NotNull(current.MainModule);
-            HMODULE module = (HMODULE)current.MainModule.BaseAddress;
-            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
-
-            // Act & Assert
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.GetModuleInformation(invalid, in module, out _));
-        }
-
-        /// <summary>
         /// Verifies that opening the token of an invalid handle is refused as a bad argument.
         /// </summary>
         [Fact]
