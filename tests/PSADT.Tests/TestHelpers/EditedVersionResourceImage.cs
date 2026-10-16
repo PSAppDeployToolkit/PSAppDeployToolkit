@@ -119,7 +119,7 @@ namespace PSADT.Tests.TestHelpers
                     {
                         // The block and the data end where the strings do, which must be where ProductVersion does.
                         int strings = FindVersionBlockChild(image, block, "StringFileInfo");
-                        int productVersion = FindVersionBlockChild(image, FindVersionBlockChild(image, strings, "040904B0"), "ProductVersion");
+                        int productVersion = FindProductVersion(image, block);
                         int end = productVersion + At<ushort>(image, productVersion);
                         if (end != strings + At<ushort>(image, strings))
                         {
@@ -128,6 +128,16 @@ namespace PSADT.Tests.TestHelpers
                         At<IMAGE_RESOURCE_DATA_ENTRY>(image, root + (int)dataOffset).Size = (uint)(end - block);
                         At<ushort>(image, block) = (ushort)(end - block);
                         At<ushort>(image, productVersion + sizeof(ushort)) = (ushort)(end - FindVersionBlockValue(image, productVersion));
+                        break;
+                    }
+                case VersionResourceEdit.StringClaimedInBytes:
+                    {
+                        At<ushort>(image, FindProductVersion(image, block) + sizeof(ushort)) *= sizeof(char);
+                        break;
+                    }
+                case VersionResourceEdit.StringClaimedWithoutItsTerminator:
+                    {
+                        At<ushort>(image, FindProductVersion(image, block) + sizeof(ushort))--;
                         break;
                     }
                 default:
@@ -205,6 +215,18 @@ namespace PSADT.Tests.TestHelpers
                 child += Align(length);
             }
             throw new InvalidOperationException($"The version resource of [{SourcePath}] has no {key}.");
+        }
+
+        /// <summary>
+        /// Finds the ProductVersion string in the version resource's US English Unicode table.
+        /// </summary>
+        /// <param name="image">The image's bytes.</param>
+        /// <param name="block">Where the version resource's VS_VERSIONINFO block lies in the file.</param>
+        /// <returns>Where the string lies in the file.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the version resource has no such string.</exception>
+        private static int FindProductVersion(byte[] image, int block)
+        {
+            return FindVersionBlockChild(image, FindVersionBlockChild(image, FindVersionBlockChild(image, block, "StringFileInfo"), "040904B0"), "ProductVersion");
         }
 
         /// <summary>

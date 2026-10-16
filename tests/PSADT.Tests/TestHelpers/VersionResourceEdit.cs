@@ -68,5 +68,15 @@
         /// data.
         /// </summary>
         StringClaimsPastTheData = 11,
+
+        /// <summary>
+        /// ProductVersion made to claim its length in bytes, twice its characters, as some resource compilers write it.
+        /// </summary>
+        StringClaimedInBytes = 12,
+
+        /// <summary>
+        /// ProductVersion made to claim its characters without its terminator, one fewer than it holds.
+        /// </summary>
+        StringClaimedWithoutItsTerminator = 13,
     }
 }

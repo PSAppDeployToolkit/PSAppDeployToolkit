@@ -443,10 +443,12 @@ namespace PSADT.ProcessManagement
         /// <returns>A string containing the version information if found and not empty; otherwise, <see langword="null"/>.</returns>
         private static string? GetFileVersionString(byte[] versionResource, string codepage, string name, ref bool success)
         {
-            // VerQueryValue checks a string's length as though it counted bytes, so a string claiming more than the resource holds is refused.
-            if (TryFindVersionValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out int offset, out int length) && length > 1 && offset + ((length - 1) * sizeof(char)) <= versionResource.Length)
+            // Read to the terminator, as FileVersionInfo does, since a string's length can count bytes, or more than it holds.
+            // The zeroed room after the data ends any string.
+            if (TryFindVersionValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out int offset, out _))
             {
-                ReadOnlySpan<char> result = MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset, (length - 1) * sizeof(char)));
+                ReadOnlySpan<char> value = MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset));
+                ReadOnlySpan<char> result = value[..value.IndexOf('\0')];
                 if (!result.IsWhiteSpace())
                 {
                     success = true;

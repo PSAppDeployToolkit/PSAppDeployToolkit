@@ -371,24 +371,29 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a string claiming more characters than the resource holds is left out, rather than read past the
-        /// resource, while the rest is read as the framework reads it: VerQueryValue checks a string's length as though it
-        /// counted bytes, so allows a claim of twice the room the string has.
+        /// Verifies that a string is read to its terminator, as the framework reads it, whatever length it claims: some resource
+        /// compilers count it in bytes, and VerQueryValue checks it as though it did, so allows a claim of twice the room the
+        /// string has, past the resource for the last string in it.
         /// </summary>
-        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetVersionInfo_LeavesOutAStringThatClaimsMoreThanTheResourceHolds()
+        /// <param name="edit">The length the string claims.</param>
+        [Theory(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [InlineData(VersionResourceEdit.StringClaimsPastTheData)]
+        [InlineData(VersionResourceEdit.StringClaimedInBytes)]
+        [InlineData(VersionResourceEdit.StringClaimedWithoutItsTerminator)]
+        public void GetVersionInfo_ReadsAStringToItsTerminatorWhateverLengthItClaims(VersionResourceEdit edit)
         {
             // Arrange
             using TempDirectory directory = new();
-            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.StringClaimsPastTheData);
+            string image = EditedVersionResourceImage.Write(directory, edit);
             FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
+            Assert.False(string.IsNullOrWhiteSpace(expected.ProductVersion), "The framework found no product version to compare against.");
             using SuspendedProcess process = SuspendedProcess.Start(image);
 
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
 
             // Assert
-            Assert.Null(actual.ProductVersion);
+            Assert.Equal(expected.ProductVersion, actual.ProductVersion);
             AssertDescribes(expected, actual);
         }
 
