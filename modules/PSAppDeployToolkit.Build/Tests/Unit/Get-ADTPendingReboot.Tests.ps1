@@ -41,6 +41,11 @@ Describe 'Get-ADTPendingReboot' {
                 Kind = 'Key'
             }
             @{
+                Property = 'IsAppVRebootPending'
+                RegistryPath = 'HKLM:\SOFTWARE\Microsoft\AppV\Client\PendingTasks'
+                Kind = 'Key'
+            }
+            @{
                 Property = 'IsFileRenameRebootPending'
                 RegistryPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
                 Kind = 'Value'
@@ -62,6 +67,15 @@ Describe 'Get-ADTPendingReboot' {
                 ($null -ne $registryValue) -and ($null -ne $registryValue.$ValueName)
             }
             $script:Reboot.$Property | Should -Be $expected
+        }
+
+        It 'Reports a reboot pending from a global App-V task' {
+            # The App-V client's key for global pending tasks is stood in for, as nothing here may write to HKLM, and a
+            # machine with none pending reads the same from the right key and from one that is never there. Every other path
+            # is tested as it is.
+            Mock -ModuleName PSAppDeployToolkit Test-Path { Microsoft.PowerShell.Management\Test-Path @PesterBoundParameters }
+            Mock -ModuleName PSAppDeployToolkit Test-Path { $true } -ParameterFilter { $LiteralPath -eq 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AppV\Client\PendingTasks' }
+            (Get-ADTPendingReboot -ErrorAction Stop).IsAppVRebootPending | Should -BeTrue
         }
 
         It 'Sets the overall flag when any individual one is set' {
