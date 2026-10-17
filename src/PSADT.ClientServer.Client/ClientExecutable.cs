@@ -171,7 +171,7 @@ namespace PSADT.ClientServer
                     throw new ClientException("No arguments were provided to the display server.", ClientExitCode.NoArguments);
                 }
                 return argv.Any(static arg => arg.Equals("/ClientServer", StringComparison.Ordinal) || arg.Equals("/cs", StringComparison.Ordinal))
-                    ? await EnterClientServerModeAsync(ArgvToDictionary(argv)).ConfigureAwait(false)
+                    ? await EnterClientServerModeAsync(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)).ConfigureAwait(false)
                     : await EnterStandaloneModeAsync(argv).ConfigureAwait(false);
             }
             catch (ClientException ex)
@@ -695,7 +695,7 @@ namespace PSADT.ClientServer
                     }
 
                     // Read only the client's own arguments, as a block's intercepted command follows them with arguments of its own.
-                    ReadOnlyDictionary<string, string> arguments = ArgvToDictionary(GetOwnArguments(argv));
+                    ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(GetOwnArguments(argv)).ConfigureAwait(false);
 
                     // Return early if this is a BlockExecution dialog and we're running as SYSTEM.
                     if (AccountUtilities.CallerIsLocalSystem && arguments.TryGetValue("BlockExecution", out string? blockExecutionStr) && bool.TryParse(blockExecutionStr, out bool blockExecution) && blockExecution)
@@ -738,7 +738,7 @@ namespace PSADT.ClientServer
                 }
                 if (arg.Equals("/GetProcessWindowInfo", StringComparison.Ordinal) || arg.Equals("/gpwi", StringComparison.Ordinal))
                 {
-                    Console.WriteLine(SerializeToString(new ReadOnlyCollection<WindowInfo>([.. WindowInfo.Get(DeserializeString<WindowInfoOptions>(GetOptionsFromArguments(ArgvToDictionary(argv))))])));
+                    Console.WriteLine(SerializeToString(new ReadOnlyCollection<WindowInfo>([.. WindowInfo.Get(DeserializeString<WindowInfoOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false))))])));
                     return (int)ClientExitCode.Success;
                 }
                 if (arg.Equals("/GetUserNotificationState", StringComparison.Ordinal) || arg.Equals("/guns", StringComparison.Ordinal))
@@ -771,13 +771,13 @@ namespace PSADT.ClientServer
                 }
                 if (arg.Equals("/SendKeys", StringComparison.Ordinal) || arg.Equals("/sk", StringComparison.Ordinal))
                 {
-                    await DialogManager.SendKeysAsync(DeserializeString<SendKeysOptions>(GetOptionsFromArguments(ArgvToDictionary(argv)))).ConfigureAwait(false);
+                    await DialogManager.SendKeysAsync(DeserializeString<SendKeysOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)))).ConfigureAwait(false);
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
                 if (arg.Equals("/GetEnvironmentVariable", StringComparison.Ordinal) || arg.Equals("/gev", StringComparison.Ordinal))
                 {
-                    if (ArgvToDictionary(argv) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
+                    if (await ArgvToDictionaryAsync(argv).ConfigureAwait(false) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
                     {
                         throw new ClientException("A required Variable was not specified on the command line.", ClientExitCode.InvalidArguments);
                     }
@@ -786,7 +786,7 @@ namespace PSADT.ClientServer
                 }
                 if (arg.Equals("/SetEnvironmentVariable", StringComparison.Ordinal) || arg.Equals("/sev", StringComparison.Ordinal))
                 {
-                    if (ArgvToDictionary(argv) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
+                    if (await ArgvToDictionaryAsync(argv).ConfigureAwait(false) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
                     {
                         throw new ClientException("A required Variable was not specified on the command line.", ClientExitCode.InvalidArguments);
                     }
@@ -812,7 +812,7 @@ namespace PSADT.ClientServer
                 }
                 if (arg.Equals("/RemoveEnvironmentVariable", StringComparison.Ordinal) || arg.Equals("/rev", StringComparison.Ordinal))
                 {
-                    if (!ArgvToDictionary(argv).TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
+                    if (!(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)).TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
                     {
                         throw new ClientException("A required Variable was not specified on the command line.", ClientExitCode.InvalidArguments);
                     }
@@ -823,7 +823,7 @@ namespace PSADT.ClientServer
                 if (arg.Equals("/SilentRestart", StringComparison.Ordinal) || arg.Equals("/sr", StringComparison.Ordinal))
                 {
                     // Parse the command line arguments and perform the requested operation.
-                    RestartOnExitOptions restartOnExitData = DeserializeString<RestartOnExitOptions>(GetOptionsFromArguments(ArgvToDictionary(argv)));
+                    RestartOnExitOptions restartOnExitData = DeserializeString<RestartOnExitOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)));
                     ClientServerUtilities.SetOperationSuccessFlag();
                     await Task.Delay(restartOnExitData.Countdown, default).ConfigureAwait(false);
                     await DeviceUtilities.RestartComputerAsync(restartOnExitData.Reason, restartOnExitData.NoForceCloseApps).ConfigureAwait(false);
@@ -844,7 +844,7 @@ namespace PSADT.ClientServer
                     }
 
                     // Read our arguments and make sure they're all valid.
-                    if (ArgvToDictionary(argv) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("PipeName", out string? pipeName) || string.IsNullOrWhiteSpace(pipeName))
+                    if (await ArgvToDictionaryAsync(argv).ConfigureAwait(false) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("PipeName", out string? pipeName) || string.IsNullOrWhiteSpace(pipeName))
                     {
                         throw new ClientException("The 'PipeName' argument is required and cannot be null or whitespace.", ClientExitCode.InvalidArguments);
                     }
@@ -908,7 +908,7 @@ namespace PSADT.ClientServer
                 }
                 if (arg.Equals("/ShellExecuteProcess", StringComparison.Ordinal) || arg.Equals("/sep", StringComparison.Ordinal))
                 {
-                    using ProcessResult result = await ShellExecuteProcessAsync(DeserializeString<UserShellExecuteOptions>(GetOptionsFromArguments(ArgvToDictionary(argv)))).ConfigureAwait(false);
+                    using ProcessResult result = await ShellExecuteProcessAsync(DeserializeString<UserShellExecuteOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)))).ConfigureAwait(false);
                     Console.WriteLine(SerializeToString(result));
                     return (int)ClientExitCode.Success;
                 }
@@ -980,19 +980,33 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Converts an array of command-line arguments into a read-only dictionary of key-value pairs.
         /// </summary>
-        /// <remarks>Each switch is paired with its value as <see cref="ParseArguments"/> pairs them. An
-        /// ArgumentsDictionary or ArgV switch then names a dictionary to read in their place: a registry value, a
-        /// file, or the value itself.</remarks>
+        /// <remarks>Each switch is paired with its value as <see cref="ParseArguments"/> pairs them. A dictionary is then read in
+        /// their place: from standard input, when the <see cref="ClientServerUtilities.ArgumentsFromStandardInputSwitch"/> switch
+        /// says to, or else from wherever an ArgV switch names, which is a registry value, a file, or the value itself.</remarks>
         /// <param name="argv">An array of strings representing command-line arguments. Each key must be prefixed with a hyphen ('-') and
         /// followed by its corresponding value as a separate argument.</param>
         /// <returns>A <see cref="ReadOnlyDictionary{TKey, TValue}"/> containing the parsed key-value pairs from the input
         /// arguments.</returns>
-        /// <exception cref="ClientException">Thrown if any argument key is not followed by a valid value, such as when the value is null, empty, whitespace, or resembles another key.</exception>
-        private static ReadOnlyDictionary<string, string> ArgvToDictionary(string[] argv)
+        /// <exception cref="ClientException">Thrown if any argument key is not followed by a valid value, such as when the value is null, empty, whitespace, or resembles another key, or if
+        /// the switch saying whether to read standard input is given neither true nor false.</exception>
+        private static async ValueTask<ReadOnlyDictionary<string, string>> ArgvToDictionaryAsync(string[] argv)
         {
-            // Check whether an ArgumentsDictionary was provided.
+            // Read the arguments from standard input when told to, as only the process that started this one can write there.
             ReadOnlyDictionary<string, string> arguments = ParseArguments(argv);
-            if (arguments.TryGetValue("ArgumentsDictionary", out string? argvDictValue) || arguments.TryGetValue("ArgV", out argvDictValue))
+            if (arguments.TryGetValue(ClientServerUtilities.ArgumentsFromStandardInputSwitch, out string? argumentsFromStandardInputStr))
+            {
+                if (!bool.TryParse(argumentsFromStandardInputStr, out bool argumentsFromStandardInput))
+                {
+                    throw new ClientException($"The specified {ClientServerUtilities.ArgumentsFromStandardInputSwitch} of [{argumentsFromStandardInputStr}] is invalid.", ClientExitCode.InvalidArguments);
+                }
+                if (argumentsFromStandardInput)
+                {
+                    return DeserializeString<ReadOnlyDictionary<string, string>>(await Console.In.ReadToEndAsync(CancellationToken.None).ConfigureAwait(false));
+                }
+            }
+
+            // Check whether an ArgV was provided.
+            if (arguments.TryGetValue("ArgV", out string? argvDictValue))
             {
                 // Assume it's a registry key if it starts with HKEY, otherwise assume it's a file path or literal string.
                 if (argvDictValue.StartsWith("HKEY", StringComparison.Ordinal))
@@ -1007,12 +1021,12 @@ namespace PSADT.ClientServer
                     }
                     catch (Exception ex)
                     {
-                        throw new ClientException($"The specified ArgumentsDictionary registry key [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments, ex);
+                        throw new ClientException($"The specified ArgV registry key [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments, ex);
                     }
                     using (registryKey)
                     {
                         return registryKey.GetValue(argvDictValue[(lastBackslashIndex + 1)..], defaultValue: null) is not string argvDictContent
-                            ? throw new ClientException($"The specified ArgumentsDictionary registry key [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments)
+                            ? throw new ClientException($"The specified ArgV registry key [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments)
                             : DeserializeString<ReadOnlyDictionary<string, string>>(argvDictContent);
                     }
                 }

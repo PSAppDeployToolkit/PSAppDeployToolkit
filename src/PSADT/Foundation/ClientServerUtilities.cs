@@ -99,6 +99,27 @@ namespace PSADT.Foundation
         }
 
         /// <summary>
+        /// Launches the client process with the specified arguments and security context, handing it the operation's
+        /// arguments on its standard input, and returns a handle to the created process.
+        /// </summary>
+        /// <remarks>Only this process can write to the client's standard input, so the user can't change the arguments before
+        /// a client started above the user's own level reads them. The client is told on its command line to read them.</remarks>
+        /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
+        /// <param name="argumentsDictionary">The operation's arguments, as a serialized dictionary.</param>
+        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
+        /// <returns>A handle to the launched client process.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="argumentList"/> or <paramref name="argumentsDictionary"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="argumentsDictionary"/> is empty or consists only of white-space characters.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        public static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, string argumentsDictionary, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
+        {
+            ArgumentNullException.ThrowIfNull(argumentList);
+            ArgumentException.ThrowIfNullOrWhiteSpace(argumentsDictionary);
+            return InvokeClientOperationImplAsync(ClientAutoPath, [.. argumentList, $"-{ArgumentsFromStandardInputSwitch}", bool.TrueString], runAsActiveUser, elevatedTokenType, standardInput: [argumentsDictionary]);
+        }
+
+        /// <summary>
         /// Launches the client process with the specified arguments and security context, returning a handle to the
         /// created process.
         /// </summary>
@@ -151,12 +172,13 @@ namespace PSADT.Foundation
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
         /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
+        /// <param name="standardInput">The lines to write to the client process's standard input. May be null if there are none.</param>
         /// <param name="handlesToInherit">A collection of native handles to inherit by the client process. May be null if no handles are to be
         /// inherited.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
-        private static ProcessHandle InvokeClientOperationImplAsync(FileInfo filePath, IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, ElevatedTokenType? elevatedTokenType = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
+        private static ProcessHandle InvokeClientOperationImplAsync(FileInfo filePath, IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, ElevatedTokenType? elevatedTokenType = null, IReadOnlyList<string>? standardInput = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
             bool denyUserTermination = true; bool runAsInvoker = false;
             if (runAsActiveUser?.Equals(AccountUtilities.CallerRunAsActiveUser) is not false)
@@ -180,6 +202,7 @@ namespace PSADT.Foundation
                 elevatedTokenType: elevatedTokenType ?? DefaultElevationType,
                 runAsInvoker: runAsInvoker,
                 uiAccess: UseUiAccess,
+                standardInput: standardInput,
                 handlesToInherit: handlesToInherit,
                 createNoWindow: !filePath.Name.Contains("Launcher", StringComparison.Ordinal),
                 cancellationToken: cancellationToken
@@ -277,7 +300,7 @@ namespace PSADT.Foundation
 
         /// <summary>
         /// Specifies the volatile registry key, beneath <see cref="UserRegistryPath"/>, that holds the client/server
-        /// arguments and success flag, so that anything left in it is discarded when the user logs off.
+        /// success flags, so that anything left in it is discarded when the user logs off.
         /// </summary>
         public const string UserDataRegistryPath = $"{UserRegistryPath}\\{DataRegistryName}";
 
@@ -321,6 +344,11 @@ namespace PSADT.Foundation
         /// waiting for the operation to finish instead.
         /// </summary>
         internal static readonly string? OperationSuccessFlagName;
+
+        /// <summary>
+        /// The switch telling a client to read its operation's arguments from its standard input, as a serialized dictionary.
+        /// </summary>
+        internal const string ArgumentsFromStandardInputSwitch = "ArgumentsFromStandardInput";
 
         /// <summary>
         /// Specifies the default elevation type to use when requesting an elevated token.

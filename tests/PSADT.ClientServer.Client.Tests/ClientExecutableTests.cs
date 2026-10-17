@@ -57,15 +57,16 @@ namespace PSADT.ClientServer.Client.Tests
         /// </summary>
         private const string LauncherName = "PSADT.ClientServer.Client.Launcher.Compatible.exe";
 
-        #region ArgvToDictionary
+        #region ArgvToDictionaryAsync
 
         /// <summary>
         /// Confirms each switch takes the argument after it as its value.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_PairsEachSwitchWithTheValueThatFollowsIt()
+        public async Task ArgvToDictionaryAsync_PairsEachSwitchWithTheValueThatFollowsIt()
         {
-            ReadOnlyDictionary<string, string> arguments = ArgvToDictionary(["-Alpha", "one", "-Beta", "two"]);
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-Beta", "two"]).ConfigureAwait(true);
             Assert.Equal(2, arguments.Count);
             Assert.Equal("one", arguments["Alpha"]);
             Assert.Equal("two", arguments["Beta"]);
@@ -74,135 +75,211 @@ namespace PSADT.ClientServer.Client.Tests
         /// <summary>
         /// Confirms keys are matched without regard to case.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_MatchesKeysWithoutRegardToCase()
+        public async Task ArgvToDictionaryAsync_MatchesKeysWithoutRegardToCase()
         {
-            Assert.Equal("value", ArgvToDictionary(["-Options", "value"])["oPtIoNs"]);
+            Assert.Equal("value", (await ArgvToDictionaryAsync(["-Options", "value"]).ConfigureAwait(true))["oPtIoNs"]);
         }
 
         /// <summary>
         /// Confirms an operation switch is passed over rather than treated as a key.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_IgnoresArgumentsThatAreNotSwitches()
+        public async Task ArgvToDictionaryAsync_IgnoresArgumentsThatAreNotSwitches()
         {
-            ReadOnlyDictionary<string, string> arguments = ArgvToDictionary(["/GetLastInputTime", "-Alpha", "one"]);
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["/GetLastInputTime", "-Alpha", "one"]).ConfigureAwait(true);
             Assert.Equal("one", Assert.Single(arguments).Value);
         }
 
         /// <summary>
         /// Confirms surrounding whitespace is trimmed from both halves of a pair.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_TrimsSurroundingWhitespaceFromBothHalves()
+        public async Task ArgvToDictionaryAsync_TrimsSurroundingWhitespaceFromBothHalves()
         {
-            Assert.Equal("one", ArgvToDictionary(["-Alpha ", " one "])["Alpha"]);
+            Assert.Equal("one", (await ArgvToDictionaryAsync(["-Alpha ", " one "]).ConfigureAwait(true))["Alpha"]);
         }
 
         /// <summary>
         /// Confirms an empty argument list parses to an empty dictionary rather than failing.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_ReturnsNothingForAnEmptyArgumentList()
+        public async Task ArgvToDictionaryAsync_ReturnsNothingForAnEmptyArgumentList()
         {
-            Assert.Empty(ArgvToDictionary([]));
+            Assert.Empty(await ArgvToDictionaryAsync([]).ConfigureAwait(true));
         }
 
         /// <summary>
         /// Confirms a trailing switch with nothing after it is refused.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_RefusesASwitchWithNoValueAfterIt()
+        public Task ArgvToDictionaryAsync_RefusesASwitchWithNoValueAfterIt()
         {
-            AssertRefused(ClientExitCode.InvalidArguments, static () => ArgvToDictionary(["-Alpha"]));
+            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-Alpha"]));
         }
 
         /// <summary>
         /// Confirms a value that is blank or reads as another switch is refused.
         /// </summary>
         /// <param name="value">The value to offer.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData("-Beta")]
         [InlineData("/GetLastInputTime")]
         [InlineData("   ")]
-        public void ArgvToDictionary_RefusesAValueThatIsBlankOrAnotherSwitch(string value)
+        public Task ArgvToDictionaryAsync_RefusesAValueThatIsBlankOrAnotherSwitch(string value)
         {
-            AssertRefused(ClientExitCode.InvalidArguments, () => ArgvToDictionary(["-Alpha", value]));
+            return AssertRefusedAsync(ClientExitCode.InvalidArguments, () => ArgvToDictionaryAsync(["-Alpha", value]));
         }
 
         /// <summary>
         /// Confirms the same switch given twice is refused, rather than throwing something the caller
         /// cannot map to an exit code.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_RefusesTheSameSwitchTwice()
+        public Task ArgvToDictionaryAsync_RefusesTheSameSwitchTwice()
         {
-            AssertRefused(ClientExitCode.InvalidArguments, static () => ArgvToDictionary(["-Alpha", "one", "-Alpha", "two"]));
+            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-Alpha", "one", "-Alpha", "two"]));
         }
 
         /// <summary>
         /// Confirms a bare hyphen, which names no argument, is refused.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_RefusesASwitchWithNoName()
+        public Task ArgvToDictionaryAsync_RefusesASwitchWithNoName()
         {
-            AssertRefused(ClientExitCode.InvalidArguments, static () => ArgvToDictionary(["-", "one"]));
+            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-", "one"]));
         }
 
         /// <summary>
-        /// Confirms an arguments dictionary supplied inline is read, under either switch name.
+        /// Confirms an arguments dictionary supplied inline is read.
         /// </summary>
-        /// <param name="switchName">The switch naming the dictionary.</param>
-        [Theory]
-        [InlineData("ArgumentsDictionary")]
-        [InlineData("ArgV")]
-        public void ArgvToDictionary_ReadsAnArgumentsDictionaryGivenAsALiteral(string switchName)
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ArgvToDictionaryAsync_ReadsAnArgumentsDictionaryGivenAsALiteral()
         {
-            ReadOnlyDictionary<string, string> arguments = ArgvToDictionary([$"-{switchName}", SerializedDictionary()]);
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-ArgV", SerializedDictionary()]).ConfigureAwait(true);
             Assert.Equal("PATH", Assert.Single(arguments).Value);
         }
 
         /// <summary>
         /// Confirms an arguments dictionary given as a file path is read from that file.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_ReadsAnArgumentsDictionaryFromAFile()
+        public async Task ArgvToDictionaryAsync_ReadsAnArgumentsDictionaryFromAFile()
         {
             using TempDirectory directory = new();
             string path = directory.WriteFile("arguments.txt", SerializedDictionary());
-            Assert.Equal("PATH", Assert.Single(ArgvToDictionary(["-ArgumentsDictionary", path])).Value);
+            Assert.Equal("PATH", Assert.Single(await ArgvToDictionaryAsync(["-ArgV", path]).ConfigureAwait(true)).Value);
         }
 
         /// <summary>
         /// Confirms an arguments dictionary replaces the switches parsed alongside it.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_DiscardsTheSwitchesAlongsideAnArgumentsDictionary()
+        public async Task ArgvToDictionaryAsync_DiscardsTheSwitchesAlongsideAnArgumentsDictionary()
         {
-            ReadOnlyDictionary<string, string> arguments = ArgvToDictionary(["-Alpha", "one", "-ArgumentsDictionary", SerializedDictionary()]);
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-ArgV", SerializedDictionary()]).ConfigureAwait(true);
             Assert.Equal("PATH", Assert.Single(arguments).Value);
         }
 
         /// <summary>
         /// Confirms an arguments dictionary naming a registry value that is not there is refused.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_RefusesAnArgumentsDictionaryRegistryValueThatDoesNotExist()
+        public async Task ArgvToDictionaryAsync_RefusesAnArgumentsDictionaryRegistryValueThatDoesNotExist()
         {
             string path = string.Create(CultureInfo.InvariantCulture, $@"HKEY_CURRENT_USER\Software\PSADT.ClientServer.Client.Tests\{Guid.NewGuid():N}\Value");
-            AssertRefused(ClientExitCode.InvalidArguments, () => ArgvToDictionary(["-ArgumentsDictionary", path]));
+            await AssertRefusedAsync(ClientExitCode.InvalidArguments, () => ArgvToDictionaryAsync(["-ArgV", path])).ConfigureAwait(true);
         }
 
         /// <summary>
         /// Confirms an arguments dictionary that is not serialized content is refused.
         /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void ArgvToDictionary_RefusesAnArgumentsDictionaryThatIsNotSerializedContent()
+        public Task ArgvToDictionaryAsync_RefusesAnArgumentsDictionaryThatIsNotSerializedContent()
         {
-            AssertRefused(ClientExitCode.InvalidOptions, static () => ArgvToDictionary(["-ArgumentsDictionary", "not serialized content"]));
+            return AssertRefusedAsync(ClientExitCode.InvalidOptions, static () => ArgvToDictionaryAsync(["-ArgV", "not serialized content"]));
         }
 
-        #endregion ArgvToDictionary
+        /// <summary>
+        /// Confirms an arguments dictionary is read from standard input when the client is told to read it there, in place
+        /// of the switches alongside.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ArgvToDictionaryAsync_ReadsAnArgumentsDictionaryFromStandardInputWhenToldTo()
+        {
+            using StringReader standardInput = new(SerializedDictionary());
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-ArgumentsFromStandardInput", "True"], standardInput).ConfigureAwait(true);
+            Assert.Equal("PATH", Assert.Single(arguments).Value);
+        }
+
+        /// <summary>
+        /// Confirms standard input is left unread when the client is told its arguments aren't there, so they come from the
+        /// command line.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ArgvToDictionaryAsync_LeavesStandardInputUnreadWhenToldNotToReadIt()
+        {
+            string serialized = SerializedDictionary();
+            using StringReader standardInput = new(serialized);
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-ArgumentsFromStandardInput", "False"], standardInput).ConfigureAwait(true);
+            Assert.Equal("one", arguments["Alpha"]);
+            Assert.Equal(serialized, await standardInput.ReadToEndAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+        }
+
+        /// <summary>
+        /// Confirms being told whether to read standard input with neither true nor false is refused.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ArgvToDictionaryAsync_RefusesBeingToldWhetherToReadStandardInputWithNeitherTrueNorFalse()
+        {
+            using StringReader standardInput = new(SerializedDictionary());
+            await AssertRefusedAsync(ClientExitCode.InvalidArguments, () => ArgvToDictionaryAsync(["-ArgumentsFromStandardInput", "Yes"], standardInput)).ConfigureAwait(true);
+        }
+
+        /// <summary>
+        /// Confirms standard input holding anything but serialized content is refused, nothing at all included.
+        /// </summary>
+        /// <param name="content">What standard input holds.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData("not serialized content")]
+        [InlineData("")]
+        public async Task ArgvToDictionaryAsync_RefusesStandardInputThatIsNotSerializedContent(string content)
+        {
+            using StringReader standardInput = new(content);
+            await AssertRefusedAsync(ClientExitCode.InvalidOptions, () => ArgvToDictionaryAsync(["-ArgumentsFromStandardInput", "True"], standardInput)).ConfigureAwait(true);
+        }
+
+        /// <summary>
+        /// Confirms the arguments on standard input are read rather than those an ArgV switch alongside names.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ArgvToDictionaryAsync_ReadsStandardInputRatherThanAnArgV()
+        {
+            Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase) { ["Variable"] = "TEMP" };
+            using StringReader standardInput = new(DataSerialization.SerializeToString(new ReadOnlyDictionary<string, string>(values)));
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-ArgV", SerializedDictionary(), "-ArgumentsFromStandardInput", "True"], standardInput).ConfigureAwait(true);
+            Assert.Equal("TEMP", Assert.Single(arguments).Value);
+        }
+
+        #endregion ArgvToDictionaryAsync
 
         #region GetOptionsFromArguments
 
@@ -559,6 +636,19 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms the launcher, told to read its arguments from a standard input it was started without, finds nothing there
+        /// and fails fast rather than waiting.
+        /// </summary>
+        /// <remarks>Nothing starts the launcher with the switch: its debugger command line is fixed, and an intercepted command's
+        /// own arguments aren't read. Started with no handles to inherit, as here, a windowed process has no standard input.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public async Task Launcher_FailsFastWhenToldToReadAStandardInputItWasStartedWithout()
+        {
+            Assert.Equal(FailFastExitCode, await DebuggedProcess.RunAsync(ClientServerUtilities.ClientLauncherCompatiblePath.FullName, "/GetEnvironmentVariable -ArgumentsFromStandardInput True").ConfigureAwait(true));
+        }
+
+        /// <summary>
         /// Confirms client/server mode names which pipe handle it is missing.
         /// </summary>
         /// <param name="expected">The exit code the missing handle should produce.</param>
@@ -759,15 +849,15 @@ namespace PSADT.ClientServer.Client.Tests
         /// <remarks>
         /// The block names arguments that are there but are not a serialized dictionary, so reading them fails before any
         /// dialog could be shown, and that failure is the proof they were the ones read. Read with the intercepted command's
-        /// arguments, a switch with no value is refused, an ArgV of its own is refused as given twice, and an
-        /// ArgumentsDictionary of its own is read in the block's place.
+        /// arguments, a switch with no value is refused, an ArgV of its own is refused as given twice, and being told to read
+        /// standard input has the arguments there, which name no dialog, read in the block's place.
         /// </remarks>
         /// <param name="commandArguments">The intercepted command's arguments.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData("-nosplash")]
         [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\Elsewhere")]
-        [InlineData("-ArgumentsDictionary", @"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\Elsewhere")]
+        [InlineData("-ArgumentsFromStandardInput", "True")]
         public async Task Client_ReadsABlocksArgumentsOnlyFromBeforeTheCommandItIntercepted(params string[] commandArguments)
         {
             // Arrange
@@ -776,7 +866,7 @@ namespace PSADT.ClientServer.Client.Tests
             string target = TargetProcess.Build(temp);
 
             // Act
-            ClientResult result = await ClientProcess.RunAsync(["/ShowModalDialog", "-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName", target, .. commandArguments]).ConfigureAwait(true);
+            ClientResult result = await ClientProcess.RunWithStandardInputAsync(SerializedDictionary(), ["/ShowModalDialog", "-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName", target, .. commandArguments]).ConfigureAwait(true);
 
             // Assert
             Assert.Equal(ClientExitCode.InvalidOptions, result.ExitCodeAsEnum);
@@ -844,15 +934,29 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the arguments dictionary indirection works through the real executable, which is
-        /// how arguments too long for a command line reach the client.
+        /// Confirms the client reads its arguments from its real standard input when told to, which is how a standalone
+        /// client is handed arguments that only the process starting it can write.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
-        public async Task Client_TakesItsArgumentsFromAnArgumentsDictionary()
+        public async Task Client_TakesItsArgumentsFromStandardInput()
         {
-            ClientResult result = await ClientProcess.RunAsync("/GetEnvironmentVariable", "-ArgumentsDictionary", SerializedDictionary()).ConfigureAwait(true);
+            ClientResult result = await ClientProcess.RunWithStandardInputAsync(SerializedDictionary(), "/GetEnvironmentVariable", "-ArgumentsFromStandardInput", "True").ConfigureAwait(true);
             Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
+            Assert.NotEmpty(result.StandardOutput.Trim());
+        }
+
+        /// <summary>
+        /// Confirms the client reads the arguments a standalone launch hands it on its standard input, told to on its command
+        /// line by the launch, as the module's standalone operations start it.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_TakesTheArgumentsAStandaloneLaunchHandsItOnStandardInput()
+        {
+            using ProcessResult result = await ClientProcess.WaitAsync(ClientServerUtilities.StartClientOperationAsync(["/GetEnvironmentVariable"], SerializedDictionary(), runAsActiveUser: null, elevatedTokenType: null)).ConfigureAwait(true);
+            Assert.Equal((int)ClientExitCode.Success, result.ExitCode);
+            Assert.NotEmpty(result.StdOut);
         }
 
         /// <summary>
@@ -860,7 +964,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// caller not waiting on the client looks to learn it has started what it was asked to.
         /// </summary>
         /// <remarks>
-        /// The name is given beside an arguments dictionary, as the module gives it, where the client's own parsing of its
+        /// The name is given beside arguments on standard input, as the module gives it, where the client's own parsing of its
         /// arguments discards it. The key is only ever opened here, never created: created stable, its name would come back
         /// stable for the rest of the logon however the client asked for it.
         /// </remarks>
@@ -875,7 +979,7 @@ namespace PSADT.ClientServer.Client.Tests
             try
             {
                 // Act
-                ClientResult result = await ClientProcess.RunAsync("/ShellExecuteProcess", "-ArgumentsDictionary", arguments, "-OperationSuccessFlagName", name).ConfigureAwait(true);
+                ClientResult result = await ClientProcess.RunWithStandardInputAsync(arguments, "/ShellExecuteProcess", "-ArgumentsFromStandardInput", "True", "-OperationSuccessFlagName", name).ConfigureAwait(true);
 
                 // Assert
                 Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
@@ -904,7 +1008,7 @@ namespace PSADT.ClientServer.Client.Tests
             try
             {
                 // Act
-                ClientResult result = await ClientProcess.RunAsync(client, "/ShellExecuteProcess", "-ArgumentsDictionary", arguments, "-OperationSuccessFlagName", name).ConfigureAwait(true);
+                ClientResult result = await ClientProcess.RunWithStandardInputAsync(client, arguments, "/ShellExecuteProcess", "-ArgumentsFromStandardInput", "True", "-OperationSuccessFlagName", name).ConfigureAwait(true);
 
                 // Assert
                 Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
@@ -1167,6 +1271,17 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Asserts that an asynchronous operation is refused with a particular exit code.
+        /// </summary>
+        /// <param name="expected">The exit code the client exception should carry.</param>
+        /// <param name="operation">The operation to run.</param>
+        /// <returns>A task that represents the asynchronous assertion.</returns>
+        private static async Task AssertRefusedAsync(ClientExitCode expected, Func<Task> operation)
+        {
+            Assert.Equal(expected, (ClientExitCode)(await Assert.ThrowsAsync<ClientException>(operation).ConfigureAwait(false)).HResult);
+        }
+
+        /// <summary>
         /// Calls the private argument parser.
         /// </summary>
         /// <remarks>
@@ -1177,9 +1292,29 @@ namespace PSADT.ClientServer.Client.Tests
         /// </remarks>
         /// <param name="argv">The arguments to parse.</param>
         /// <returns>The parsed arguments.</returns>
-        private static ReadOnlyDictionary<string, string> ArgvToDictionary(string[] argv)
+        private static Task<ReadOnlyDictionary<string, string>> ArgvToDictionaryAsync(string[] argv)
         {
-            return NonPublic.CallStatic<ReadOnlyDictionary<string, string>>(Subject, "ArgvToDictionary", [argv]);
+            return NonPublic.CallStatic<ValueTask<ReadOnlyDictionary<string, string>>>(Subject, "ArgvToDictionaryAsync", [argv]).AsTask();
+        }
+
+        /// <summary>
+        /// Calls the private argument parser with standard input reading from the given reader, and puts it back after.
+        /// </summary>
+        /// <param name="argv">The arguments to parse.</param>
+        /// <param name="standardInput">What standard input reads from while the parser runs.</param>
+        /// <returns>The parsed arguments.</returns>
+        private static async Task<ReadOnlyDictionary<string, string>> ArgvToDictionaryAsync(string[] argv, TextReader standardInput)
+        {
+            TextReader original = Console.In;
+            Console.SetIn(standardInput);
+            try
+            {
+                return await ArgvToDictionaryAsync(argv).ConfigureAwait(false);
+            }
+            finally
+            {
+                Console.SetIn(original);
+            }
         }
 
         /// <summary>

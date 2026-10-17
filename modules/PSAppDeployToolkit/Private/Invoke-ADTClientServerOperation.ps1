@@ -517,14 +517,6 @@ function Private:Invoke-ADTClientServerOperation
             }
         }
 
-        # Define base parameters used for all registry operations. We've got a few here.
-        $arkBaseParams = @{
-            InformationAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
-            WarningAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
-            LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserRegistryPath
-            SID = $User.SID
-        }
-
         # Ensure any ShellExecute actions happen with no elevation specified.
         $elevatedTokenType = if ($PSCmdlet.ParameterSetName.Equals('ShellExecuteProcess'))
         {
@@ -540,8 +532,9 @@ function Private:Invoke-ADTClientServerOperation
             $PSBoundParameters.Options = [PSADT.ClientServer.DataSerialization]::SerializeToString($Options)
         }
 
-        # Build out parameters to store in the user's registry if we have any. When using Base64 logos, the path length can easily by exceeded.
-        $arkArgsParams = $null; [System.String[]]$argumentList = if ($PSBoundParameters.Count -gt 0)
+        # Tell the client its operation on its command line, and serialise any arguments for its standard input, which only this process can write to.
+        [System.String[]]$argumentList = "/$($PSCmdlet.ParameterSetName)"
+        $argumentsDictionary = if ($PSBoundParameters.Count -gt 0)
         {
             $PSBoundParameters.GetEnumerator() | & {
                 begin
@@ -554,77 +547,70 @@ function Private:Invoke-ADTClientServerOperation
                 }
                 end
                 {
-                    # Kept apart in a volatile subkey so any left behind go at logoff, and named for when and by which process they were written.
-                    # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
-                    (Get-Variable -Name arkArgsParams).Value = $arkBaseParams.Clone(); $arkArgsParams.LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath; $arkArgsParams.Add('Name', "$([System.DateTime]::UtcNow.ToString('O'))_$PID")
-                    Set-ADTRegistryKey @arkBaseParams; Set-ADTRegistryKey @arkArgsParams -RegistryOptions Volatile -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$dict))
-                    return "/$($PSCmdlet.ParameterSetName)", "-ArgumentsDictionary", "$($arkArgsParams.LiteralPath)\$($arkArgsParams.Name)"
+                    return [PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$dict)
                 }
             }
         }
-        else
-        {
-            "/$($PSCmdlet.ParameterSetName)"
-        }
 
-        # A -NoWait client reports its start in a flag of its own, named as the arguments are and on its command line, so
-        # that operations running at once for the same user can neither take nor clear each other's report.
+        # A -NoWait client reports its start in a flag of its own, named on its command line for when and by which process it
+        # was asked for, so that operations running at once for the same user can neither take nor clear each other's report.
         if ($NoWait)
         {
-            $arkSuccessParams = $arkBaseParams.Clone()
-            $arkSuccessParams.LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath
-            $arkSuccessParams.Add('Name', "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_$([System.DateTime]::UtcNow.ToString('O'))_$PID")
+            $arkSuccessParams = @{
+                InformationAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+                WarningAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+                LiteralPath = [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath
+                Name = "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_$([System.DateTime]::UtcNow.ToString('O'))_$PID"
+                SID = $User.SID
+            }
             $argumentList += '-OperationSuccessFlagName', $arkSuccessParams.Name
+        }
+
+        # Start the client, handing it any arguments. A -NoWait success flag is named afresh, so there is none to remove beforehand.
+        $cspHandle = if ($argumentsDictionary)
+        {
+            [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $argumentsDictionary, $User, $elevatedTokenType)
+        }
+        else
+        {
+            [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $User, $elevatedTokenType)
         }
 
         # For -NoWait operations, we want to ensure the operation was successful before continuing.
         # Some platforms clean up the local cache before a dialog can appears, causing breaks.
-        $return = try
+        $return = if ($NoWait)
         {
-            if ($NoWait)
+            # Wait for the success flag. When found, remove it to clean up house and break to continue.
+            $noWaitTimer = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($true)
             {
-                # Start the process. Its success flag is named afresh, so there is none to remove beforehand.
-                $cspHandle = [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $User, $elevatedTokenType)
-
-                # Wait for the success flag. When found, remove it to clean up house and break to continue.
-                $noWaitTimer = [System.Diagnostics.Stopwatch]::StartNew()
-                while ($true)
+                if ((Get-ADTRegistryKey @arkSuccessParams) -eq 1)
                 {
-                    if ((Get-ADTRegistryKey @arkSuccessParams) -eq 1)
-                    {
-                        Remove-ADTRegistryKey @arkSuccessParams
-                        return
-                    }
-                    if ($cspHandle.IsCompleted)
-                    {
-                        $cspHandle.ConfigureAwait($false).GetAwaiter().GetResult()
-                        break
-                    }
-                    if ($noWaitTimer.Elapsed -ge [PSADT.Foundation.ClientServerUtilities]::ClientOperationTimeout)
-                    {
-                        $naerParams = @{
-                            Exception = [System.TimeoutException]::new("Timed out waiting for the -NoWait client/server operation to report success.")
-                            Category = [System.Management.Automation.ErrorCategory]::InvalidResult
-                            ErrorId = 'ClientServerNoWaitTimeoutExceeded'
-                            TargetObject = $cspHandle
-                            RecommendedAction = "Please raise an issue with the PSAppDeployToolkit team for further review."
-                        }
-                        $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
-                    }
-                    [System.Threading.Thread]::Sleep(1)
+                    Remove-ADTRegistryKey @arkSuccessParams
+                    return
                 }
-            }
-            else
-            {
-                [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $User, $elevatedTokenType).ConfigureAwait($false).GetAwaiter().GetResult()
+                if ($cspHandle.IsCompleted)
+                {
+                    $cspHandle.ConfigureAwait($false).GetAwaiter().GetResult()
+                    break
+                }
+                if ($noWaitTimer.Elapsed -ge [PSADT.Foundation.ClientServerUtilities]::ClientOperationTimeout)
+                {
+                    $naerParams = @{
+                        Exception = [System.TimeoutException]::new("Timed out waiting for the -NoWait client/server operation to report success.")
+                        Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+                        ErrorId = 'ClientServerNoWaitTimeoutExceeded'
+                        TargetObject = $cspHandle
+                        RecommendedAction = "Please raise an issue with the PSAppDeployToolkit team for further review."
+                    }
+                    $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
+                }
+                [System.Threading.Thread]::Sleep(1)
             }
         }
-        finally
+        else
         {
-            if ($arkArgsParams)
-            {
-                Remove-ADTRegistryKey @arkArgsParams
-            }
+            $cspHandle.ConfigureAwait($false).GetAwaiter().GetResult()
         }
 
         # Deserialise the result for returning to the caller.

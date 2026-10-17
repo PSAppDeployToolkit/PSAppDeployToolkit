@@ -17,8 +17,9 @@ namespace PSADT.Tests.Foundation
     /// <remarks>
     /// Launching a client is not exercised: it starts a process, and where a user is involved it registers
     /// a scheduled task to broker a token first. What is covered is everything decided before that - which
-    /// paths are derived, and which of the signed and compatible pairs is selected - and the success flag a
-    /// client sets, which is set in a Windows PowerShell started for it, against a private hive of its own.
+    /// paths are derived, which of the signed and compatible pairs is selected, and which arguments a launch
+    /// refuses - and the success flag a client sets, which is set in a Windows PowerShell started for it,
+    /// against a private hive of its own.
     /// <para>
     /// The type initialises without the client executables, but choosing between the pairs asks whether the
     /// default build is Authenticode trusted, and that question throws rather than answering false for a file
@@ -180,6 +181,40 @@ namespace PSADT.Tests.Foundation
         public void GetPathIsNetworked_IsTrueForAnExtendedLengthShare()
         {
             Assert.True(ClientServerUtilities.GetPathIsNetworked(@"\\?\UNC\server\share\dir"), "An extended-length share was reported as a local path.");
+        }
+
+        /// <summary>
+        /// Verifies that a launch handing the client its arguments on standard input refuses blank arguments, before
+        /// starting anything, rather than starting a client that would fail to read them.
+        /// </summary>
+        /// <param name="argumentsDictionary">The arguments to hand over.</param>
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void StartClientOperationAsync_RefusesBlankArgumentsForStandardInput(string argumentsDictionary)
+        {
+            _ = Assert.Throws<ArgumentException>(() => ClientServerUtilities.StartClientOperationAsync(["/GetLastInputTime"], argumentsDictionary, runAsActiveUser: null, elevatedTokenType: null));
+        }
+
+        /// <summary>
+        /// Verifies that a launch handing the client its arguments on standard input refuses null for them, before starting anything.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void StartClientOperationAsync_RefusesNullArgumentsForStandardInput()
+        {
+            _ = Assert.Throws<ArgumentNullException>(static () => ClientServerUtilities.StartClientOperationAsync(["/GetLastInputTime"], argumentsDictionary: null!, runAsActiveUser: null, elevatedTokenType: null));
+        }
+
+        /// <summary>
+        /// Verifies that a launch handing the client its arguments on standard input refuses a null argument list, which it
+        /// adds the switch telling the client to read them to, before starting anything.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void StartClientOperationAsync_RefusesANullArgumentListWhenHandingArgumentsOnStandardInput()
+        {
+            _ = Assert.Throws<ArgumentNullException>(static () => ClientServerUtilities.StartClientOperationAsync(argumentList: null!, "arguments", runAsActiveUser: null, elevatedTokenType: null));
         }
 
         /// <summary>

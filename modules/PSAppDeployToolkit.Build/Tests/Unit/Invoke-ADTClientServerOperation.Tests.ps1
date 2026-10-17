@@ -10,50 +10,25 @@ Describe 'Invoke-ADTClientServerOperation' {
     # ones worth asserting against are covered through the functions that call it: Test-ADTNotifyIconOpen,
     # Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them. Here is only the handover and the report back.
     Context 'Functionality' {
-        It 'Hands a standalone client its arguments in a subkey, named for when and by which process they were written' {
-            # Without a session the operation goes to a standalone client, which reads its arguments from
-            # the user's registry. The name lets anything left behind be traced to the run that wrote it.
-            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Set-ADTRegistryKey') @PesterBoundParameters }
-            $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
-            $before = [System.DateTime]::UtcNow
-            InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user } { Invoke-ADTClientServerOperation -GetEnvironmentVariable -User $User -Variable 'TEMP' -ErrorAction Stop } | Should -Not -BeNullOrEmpty
-            $after = [System.DateTime]::UtcNow
-
-            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
-                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath) -and ($Name -match "^(?<Written>.+)_$PID`$") -and
-                ($written = [System.DateTime]::ParseExact($Matches.Written, 'O', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)).Kind.Equals([System.DateTimeKind]::Utc) -and
-                ($written -ge $before) -and ($written -le $after)
-            }
-
-            # The client has read them by the time the operation returns, so they are gone by then.
-            $key = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath -replace '^HKEY_CURRENT_USER\\')")
-            try
-            {
-                $key.GetValueNames() | Where-Object { $_.EndsWith("_$PID") } | Should -BeNullOrEmpty
-            }
-            finally
-            {
-                $key.Dispose()
-            }
+        It 'Hands a standalone client its arguments on its standard input, writing nothing to the registry' {
+            # Without a session the operation goes to a standalone client. Its arguments once went through the user's registry,
+            # where the user could rewrite them before a client started above the user's own level read them.
+            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { }
+            InModuleScope -ModuleName PSAppDeployToolkit { Invoke-ADTClientServerOperation -GetEnvironmentVariable -User (Get-ADTClientServerUser -ErrorAction Stop) -Variable 'TEMP' -ErrorAction Stop } | Should -Not -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 0 -Exactly
         }
 
-        It 'Asks for the data subkey volatile, beneath a parent it makes stable first' {
-            # Volatile so any left behind go at logoff; made in the same call, a missing parent would be volatile too and refuse
-            # the stable keys kept beneath it. Not probed: in a loaded hive, a name once held stable comes back stable regardless.
-            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Set-ADTRegistryKey') @PesterBoundParameters }
-            InModuleScope -ModuleName PSAppDeployToolkit { Invoke-ADTClientServerOperation -GetEnvironmentVariable -User (Get-ADTClientServerUser -ErrorAction Stop) -Variable 'TEMP' -ErrorAction Stop } | Should -Not -BeNullOrEmpty
-
-            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
-                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserRegistryPath) -and !$PesterBoundParameters.ContainsKey('Name') -and !$PesterBoundParameters.ContainsKey('RegistryOptions')
-            }
-            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 1 -Exactly -ParameterFilter {
-                ($LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath) -and ($RegistryOptions -eq [Microsoft.Win32.RegistryOptions]::Volatile)
-            }
+        It 'Starts a standalone client with nothing to hand it for an operation that takes no arguments' {
+            # The client then reads only its command line, so it has no standard input to be told about. Called as the module
+            # calls it, without common parameters, as any bound one would be handed over as an argument.
+            $result = @(InModuleScope -ModuleName PSAppDeployToolkit { Invoke-ADTClientServerOperation -GetUserNotificationState -User (Get-ADTClientServerUser -ErrorAction Stop) })
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE])
         }
 
         It 'Waits for the client to report a -NoWait operation started, in the data subkey under a name of its own, and takes the report away' {
             # A ShellExecute launch has the client report back without any UI, and nothing else ends the wait early.
-            # The name is for when and by which process the operation was asked for, as the arguments' is.
+            # The name is for when and by which process the operation was asked for.
             Mock -ModuleName PSAppDeployToolkit Get-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTRegistryKey') @PesterBoundParameters }
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $options = [PSADT.ProcessManagement.UserShellExecuteOptions]::new('cmd.exe', [System.String[]]('/c', 'exit 0'), [NullString]::Value, $false, [NullString]::Value, $true)
