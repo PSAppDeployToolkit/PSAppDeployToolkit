@@ -694,14 +694,17 @@ namespace PSADT.ClientServer
                         return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
                     }
 
+                    // Read only the client's own arguments, as a block's intercepted command follows them with arguments of its own.
+                    ReadOnlyDictionary<string, string> arguments = ArgvToDictionary(GetOwnArguments(argv));
+
                     // Return early if this is a BlockExecution dialog and we're running as SYSTEM.
-                    if (AccountUtilities.CallerIsLocalSystem && ArgvToDictionary(argv).TryGetValue("BlockExecution", out string? blockExecutionStr) && bool.TryParse(blockExecutionStr, out bool blockExecution) && blockExecution)
+                    if (AccountUtilities.CallerIsLocalSystem && arguments.TryGetValue("BlockExecution", out string? blockExecutionStr) && bool.TryParse(blockExecutionStr, out bool blockExecution) && blockExecution)
                     {
                         return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
                     }
 
                     // Confirm we have a DialogType and that it's valid.
-                    if (ArgvToDictionary(argv) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("DialogType", out string? dialogTypeStr) || string.IsNullOrWhiteSpace(dialogTypeStr))
+                    if (!arguments.TryGetValue("DialogType", out string? dialogTypeStr) || string.IsNullOrWhiteSpace(dialogTypeStr))
                     {
                         throw new ClientException("A required DialogType was not specified on the command line.", ClientExitCode.NoDialogType);
                     }
@@ -1060,6 +1063,17 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
+        /// Gets the arguments the client was given for itself, which end where any command an Image File Execution Options
+        /// block intercepted begins.
+        /// </summary>
+        /// <param name="argv">The arguments the client was given.</param>
+        /// <returns>The arguments before the first that names an existing file, or all of them when none does.</returns>
+        private static string[] GetOwnArguments(string[] argv)
+        {
+            return [.. argv.TakeWhile(static arg => !File.Exists(arg))];
+        }
+
+        /// <summary>
         /// Determines whether the client was started by an Image File Execution Options block whose arguments have gone.
         /// </summary>
         /// <remarks>A block keeps its arguments in <see cref="ClientServerUtilities.MachineDataRegistryPath"/>, a volatile key, so
@@ -1072,7 +1086,7 @@ namespace PSADT.ClientServer
         private static bool IsLapsedBlockExecution(string[] argv)
         {
             const string valuePrefix = $"{ClientServerUtilities.MachineDataRegistryPath}\\";
-            string[] ownArguments = [.. argv.TakeWhile(static arg => !File.Exists(arg))];
+            string[] ownArguments = GetOwnArguments(argv);
             if (ownArguments.Length == argv.Length || !ParseArguments(ownArguments).TryGetValue("ArgV", out string? argvDictValue) || !argvDictValue.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
             {
                 return false;

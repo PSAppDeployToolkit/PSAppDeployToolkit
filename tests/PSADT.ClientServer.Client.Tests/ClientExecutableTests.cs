@@ -753,6 +753,36 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a block reads its dialog's arguments only from the switches before the command it intercepted, so that
+        /// command's own arguments can neither stop the dialog nor stand in for the block's.
+        /// </summary>
+        /// <remarks>
+        /// The block names arguments that are there but are not a serialized dictionary, so reading them fails before any
+        /// dialog could be shown, and that failure is the proof they were the ones read. Read with the intercepted command's
+        /// arguments, a switch with no value is refused, an ArgV of its own is refused as given twice, and an
+        /// ArgumentsDictionary of its own is read in the block's place.
+        /// </remarks>
+        /// <param name="commandArguments">The intercepted command's arguments.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData("-nosplash")]
+        [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\Elsewhere")]
+        [InlineData("-ArgumentsDictionary", @"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\Elsewhere")]
+        public async Task Client_ReadsABlocksArgumentsOnlyFromBeforeTheCommandItIntercepted(params string[] commandArguments)
+        {
+            // Arrange
+            Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
+            using TempDirectory temp = new();
+            string target = TargetProcess.Build(temp);
+
+            // Act
+            ClientResult result = await ClientProcess.RunAsync(["/ShowModalDialog", "-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName", target, .. commandArguments]).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(ClientExitCode.InvalidOptions, result.ExitCodeAsEnum);
+        }
+
+        /// <summary>
         /// Confirms an operation needing options refuses to run without them.
         /// </summary>
         /// <param name="operation">The operation switch to run.</param>
