@@ -493,6 +493,23 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that asking for delete access shares delete, so a file another handle holds open for deleting
+        /// still opens, where asking only to read it does not.
+        /// </summary>
+        [Fact]
+        public void TestFileAccess_SharesDeleteWhenAskedForIt()
+        {
+            // Arrange: held open with delete access, sharing everything
+            using TempDirectory temp = new();
+            FileInfo file = new(temp.WriteFile("held.txt", "content"));
+            using SafeFileHandle held = OpenForRename(file.FullName);
+
+            // Act & Assert
+            Assert.True(FileSystemUtilities.TestFileAccess(file, FileSystemRights.Delete));
+            Assert.False(FileSystemUtilities.TestFileAccess(file, FileSystemRights.Read));
+        }
+
+        /// <summary>
         /// Verifies that a file that is not there is reported as missing rather than as inaccessible, so a
         /// caller can tell the two apart.
         /// </summary>
