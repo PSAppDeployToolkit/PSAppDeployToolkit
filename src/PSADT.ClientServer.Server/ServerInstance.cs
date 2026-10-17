@@ -786,24 +786,25 @@ namespace PSADT.ClientServer
         /// <exception cref="ServerException">Thrown when the client returns an error or no data.</exception>
         private async ValueTask<TResult> InvokeAsync<TPayload, TResult>(PipeCommand command, TPayload payload) where TPayload : IClientServerPayload
         {
-            // Build and send the request: [1-byte command][serialized payload]
+            // Build and send the request: [1-byte command][serialized payload], the payload serialized straight after the command.
             ObjectDisposedException.ThrowIf(_disposed, this);
-            byte[] payloadBytes = DataSerialization.SerializeToBytes(payload);
-            byte[] request = new byte[payloadBytes.Length + 1];
-            request[0] = (byte)command;
-            payloadBytes.CopyTo(request.AsSpan(1));
-            CryptographicUtilities.SecureZeroMemory(payloadBytes);
+            using MemoryStream request = new();
             try
             {
-                await _ioEncryption.WriteEncryptedAsync(_outputServer, request).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                throw new ServerException("An error occurred while writing to the output stream.", ex, _clientProcess!);
+                request.WriteByte((byte)command);
+                DataSerialization.SerializeTo(request, payload);
+                try
+                {
+                    await _ioEncryption.WriteEncryptedAsync(_outputServer, request.GetBuffer().AsSpan(0, (int)request.Length)).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    throw new ServerException("An error occurred while writing to the output stream.", ex, _clientProcess!);
+                }
             }
             finally
             {
-                CryptographicUtilities.SecureZeroMemory(request);
+                CryptographicUtilities.SecureZeroMemory(request.GetBuffer());
             }
             return await ReadResponseAsync<TResult>().ConfigureAwait(false);
         }

@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -67,9 +69,19 @@ namespace PSADT.ClientServer
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
         internal byte[] ReadEncryptedBlocking(Stream stream)
         {
-            // Read and decrypt.
+            // Read and decrypt, holding the frame in a rented buffer only until it is decrypted.
             ArgumentNullException.ThrowIfNull(stream);
-            return Decrypt(ReadLengthPrefixedBytesBlocking(stream));
+            int length = ReadLengthPrefixBlocking(stream);
+            byte[] frame = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                ReadExactlyBlocking(stream, frame, length, "Unexpected end of stream while reading data.");
+                return Decrypt(frame.AsSpan(0, length));
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(frame);
+            }
         }
 
         /// <summary>
@@ -95,10 +107,23 @@ namespace PSADT.ClientServer
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> or <paramref name="plaintext"/> is null.</exception>
         internal ValueTask WriteEncryptedAsync(Stream stream, byte[] plaintext)
         {
-            // Encrypt and write.
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(plaintext);
-            return WriteLengthPrefixedBytesAsync(stream, Encrypt(plaintext));
+            return WriteEncryptedAsync(stream, plaintext.AsSpan());
+        }
+
+        /// <summary>
+        /// Writes encrypted data to the stream, as one frame that carries its own length prefix.
+        /// </summary>
+        /// <param name="stream">The output stream.</param>
+        /// <param name="plaintext">The plaintext bytes to encrypt and write, all of them encrypted before this returns. Left as
+        /// they were found; whoever built them overwrites them once this returns.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
+        internal ValueTask WriteEncryptedAsync(Stream stream, ReadOnlySpan<byte> plaintext)
+        {
+            // Encrypt and write.
+            ArgumentNullException.ThrowIfNull(stream);
+            return WriteFrameAsync(stream, EncryptFrame(plaintext));
         }
 
         /// <summary>
@@ -107,35 +132,48 @@ namespace PSADT.ClientServer
         /// <param name="stream">The stream to read from.</param>
         /// <returns>The message, without its length prefix.</returns>
         /// <exception cref="EndOfStreamException">Thrown if the stream ends before the prefix or the message has been read in full.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls, even when the calling method must become async", Justification = "The read is meant to block: the anonymous pipes this carries have no overlapped mode, so the caller gives it a thread of its own rather than park one of the pool's.")]
-        private protected static byte[] ReadLengthPrefixedBytesBlocking(Stream stream)
+        private protected byte[] ReadLengthPrefixedBytesBlocking(Stream stream)
         {
-            // Read the 4-byte length prefix
-            byte[] lengthBytes = new byte[4]; int bytesRead = 0;
-            while (bytesRead < 4)
-            {
-                int read = stream.Read(lengthBytes, bytesRead, 4 - bytesRead);
-                if (read is 0)
-                {
-                    throw new EndOfStreamException("Unexpected end of stream while reading length prefix.");
-                }
-                bytesRead += read;
-            }
-
-            // Read the data
-            byte[] data = new byte[ValidateLengthPrefix(lengthBytes)];
-            bytesRead = 0;
-            while (bytesRead < data.Length)
-            {
-                int read = stream.Read(data, bytesRead, data.Length - bytesRead);
-                if (read is 0)
-                {
-                    throw new EndOfStreamException("Unexpected end of stream while reading data.");
-                }
-                bytesRead += read;
-            }
+            byte[] data = new byte[ReadLengthPrefixBlocking(stream)];
+            ReadExactlyBlocking(stream, data, data.Length, "Unexpected end of stream while reading data.");
             return data;
+        }
+
+        /// <summary>
+        /// Reads and checks a message's length prefix on the calling thread, blocking until all of it has arrived.
+        /// </summary>
+        /// <param name="stream">The stream to read from.</param>
+        /// <returns>The length the prefix declares.</returns>
+        /// <exception cref="EndOfStreamException">Thrown if the stream ends before the prefix has been read in full.</exception>
+        /// <exception cref="InvalidDataException">Thrown if the prefix is not a positive length within the size allowed.</exception>
+        private int ReadLengthPrefixBlocking(Stream stream)
+        {
+            // The prefix is read into the one buffer kept for it, as a stream has one reader at a time.
+            ReadExactlyBlocking(stream, _lengthPrefix, _lengthPrefix.Length, "Unexpected end of stream while reading length prefix.");
+            return ValidateLengthPrefix(_lengthPrefix);
+        }
+
+        /// <summary>
+        /// Reads the given number of bytes into a buffer on the calling thread, blocking until all of them have arrived.
+        /// </summary>
+        /// <param name="stream">The stream to read from.</param>
+        /// <param name="buffer">The buffer to read into, from its start.</param>
+        /// <param name="count">The number of bytes to read.</param>
+        /// <param name="endOfStreamMessage">The message for the exception thrown if the stream ends first.</param>
+        /// <exception cref="EndOfStreamException">Thrown if the stream ends before all of the bytes have been read.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls, even when the calling method must become async", Justification = "The read is meant to block: the anonymous pipes this carries have no overlapped mode, so the caller gives it a thread of its own rather than park one of the pool's.")]
+        private static void ReadExactlyBlocking(Stream stream, byte[] buffer, int count, string endOfStreamMessage)
+        {
+            int bytesRead = 0;
+            while (bytesRead < count)
+            {
+                int read = stream.Read(buffer, bytesRead, count - bytesRead);
+                if (read is 0)
+                {
+                    throw new EndOfStreamException(endOfStreamMessage);
+                }
+                bytesRead += read;
+            }
         }
 
         /// <summary>
@@ -146,7 +184,7 @@ namespace PSADT.ClientServer
         /// <exception cref="InvalidDataException">Thrown if the prefix is not a positive length within the size allowed.</exception>
         private static int ValidateLengthPrefix(byte[] lengthBytes)
         {
-            int length = BitConverter.ToInt32(lengthBytes, 0);
+            int length = BinaryPrimitives.ReadInt32LittleEndian(lengthBytes);
             return length <= 0
                 ? throw new InvalidDataException("Invalid length prefix: negative or zero value.")
                 : length > MaxMessageSize
@@ -155,15 +193,13 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Writes a length-prefixed byte array to the stream.
+        /// Writes a frame, its length prefix included, to the stream in one write.
         /// </summary>
         /// <param name="stream">The output stream.</param>
-        /// <param name="data">The data to write.</param>
-        private protected static async ValueTask WriteLengthPrefixedBytesAsync(Stream stream, byte[] data)
+        /// <param name="frame">The frame to write.</param>
+        private static async ValueTask WriteFrameAsync(Stream stream, byte[] frame)
         {
-            byte[] lengthBytes = BitConverter.GetBytes(data.Length);
-            await stream.WriteAsync(lengthBytes, 0, 4, default).ConfigureAwait(false);
-            await stream.WriteAsync(data, 0, data.Length, default).ConfigureAwait(false);
+            await stream.WriteAsync(frame, 0, frame.Length, default).ConfigureAwait(false);
             await stream.FlushAsync(default).ConfigureAwait(false);
         }
 
@@ -186,28 +222,41 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <param name="plaintext">The plaintext bytes to encrypt.</param>
         /// <returns>A byte array containing the nonce, ciphertext, and authentication tag.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="plaintext"/> is null.</exception>
-        private protected byte[] Encrypt(byte[] plaintext)
+        private protected byte[] Encrypt(ReadOnlySpan<byte> plaintext)
         {
-            // Verify state and parameters.
+            // Verify state, then allocate output buffer: Nonce (12) + Ciphertext (same as plaintext) + Tag (16).
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
-            ArgumentNullException.ThrowIfNull(plaintext);
-
-            // Allocate output buffer: Nonce (12) + Ciphertext (same as plaintext) + Tag (16), each written in place.
             byte[] result = new byte[NonceSize + plaintext.Length + TagSize];
-
-            // Generate a unique nonce for this encryption operation.
-            using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(result, 0, NonceSize);
-            }
-
-            // Encrypt using AES-GCM
-            using (AesGcm aesGcm = new(_encryptionKey!, TagSize))
-            {
-                aesGcm.Encrypt(result.AsSpan(0, NonceSize), plaintext, result.AsSpan(NonceSize, plaintext.Length), result.AsSpan(NonceSize + plaintext.Length, TagSize));
-            }
+            Encrypt(plaintext, result, 0);
             return result;
+        }
+
+        /// <summary>
+        /// Encrypts raw bytes using AES-256-GCM authenticated encryption, into a frame ready to write to a stream.
+        /// </summary>
+        /// <param name="plaintext">The plaintext bytes to encrypt.</param>
+        /// <returns>A byte array containing the length prefix, then the nonce, ciphertext, and authentication tag.</returns>
+        private byte[] EncryptFrame(ReadOnlySpan<byte> plaintext)
+        {
+            // Verify state, then allocate the frame: Length (4) + Nonce (12) + Ciphertext (same as plaintext) + Tag (16).
+            ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
+            byte[] frame = new byte[sizeof(int) + NonceSize + plaintext.Length + TagSize];
+            BinaryPrimitives.WriteInt32LittleEndian(frame, frame.Length - sizeof(int));
+            Encrypt(plaintext, frame, sizeof(int));
+            return frame;
+        }
+
+        /// <summary>
+        /// Encrypts raw bytes using AES-256-GCM authenticated encryption, into a buffer at the given offset.
+        /// </summary>
+        /// <param name="plaintext">The plaintext bytes to encrypt.</param>
+        /// <param name="destination">The buffer to write the nonce, ciphertext, and authentication tag into.</param>
+        /// <param name="offset">Where in the buffer the nonce starts.</param>
+        private void Encrypt(ReadOnlySpan<byte> plaintext, byte[] destination, int offset)
+        {
+            // Generate a unique nonce for this encryption operation, then encrypt using AES-GCM, each part written in place.
+            _random.GetBytes(destination, offset, NonceSize);
+            _aesGcm!.Encrypt(destination.AsSpan(offset, NonceSize), plaintext, destination.AsSpan(offset + NonceSize, plaintext.Length), destination.AsSpan(offset + NonceSize + plaintext.Length, TagSize));
         }
 
         /// <summary>
@@ -216,11 +265,10 @@ namespace PSADT.ClientServer
         /// <param name="encryptedData">The encrypted data containing nonce, ciphertext, and authentication tag.</param>
         /// <returns>The decrypted plaintext bytes.</returns>
         /// <exception cref="CryptographicException">Thrown if the encrypted data is too short to hold a nonce, a tag and one byte of ciphertext.</exception>
-        private protected byte[] Decrypt(byte[] encryptedData)
+        private protected byte[] Decrypt(ReadOnlySpan<byte> encryptedData)
         {
-            // Verify state and parameters.
+            // Verify state.
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
-            ArgumentNullException.ThrowIfNull(encryptedData);
 
             // Validate minimum input length: Nonce (12) + Tag (16) + at least 1 byte of ciphertext
             if (encryptedData.Length < NonceSize + TagSize + 1)
@@ -231,10 +279,7 @@ namespace PSADT.ClientServer
             // Decrypt and verify authentication tag, reading the nonce, ciphertext, and tag where they lie
             int ciphertextLength = encryptedData.Length - NonceSize - TagSize;
             byte[] plaintext = new byte[ciphertextLength];
-            using (AesGcm aesGcm = new(_encryptionKey!, TagSize))
-            {
-                aesGcm.Decrypt(encryptedData.AsSpan(0, NonceSize), encryptedData.AsSpan(NonceSize, ciphertextLength), encryptedData.AsSpan(NonceSize + ciphertextLength, TagSize), plaintext);
-            }
+            _aesGcm!.Decrypt(encryptedData[..NonceSize], encryptedData.Slice(NonceSize, ciphertextLength), encryptedData.Slice(NonceSize + ciphertextLength, TagSize), plaintext);
             return plaintext;
         }
 
@@ -311,10 +356,12 @@ namespace PSADT.ClientServer
             byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remotePubKey);
 #endif
 
-            // Derive encryption key using HKDF (only need encryption key for GCM, no separate MAC key)
-            _encryptionKey = DeriveKeyMaterial(sharedSecret, AesKeySize);
+            // Derive encryption key using HKDF (only need encryption key for GCM, no separate MAC key), kept only in the cipher.
+            byte[] encryptionKey = DeriveKeyMaterial(sharedSecret, AesKeySize);
+            _aesGcm = new(encryptionKey, TagSize);
 
             // Clear sensitive data
+            CryptographicUtilities.SecureZeroMemory(encryptionKey);
             CryptographicUtilities.SecureZeroMemory(sharedSecret);
         }
 
@@ -355,7 +402,7 @@ namespace PSADT.ClientServer
         /// <exception cref="InvalidOperationException">Thrown if the key exchange process has already been completed.</exception>
         private protected void ThrowIfKeyExchangeCompleted()
         {
-            if (_encryptionKey is not null)
+            if (_aesGcm is not null)
             {
                 throw new InvalidOperationException("Key exchange has already been completed. The shared key has already been derived.");
             }
@@ -369,7 +416,7 @@ namespace PSADT.ClientServer
         [StackTraceHidden]
         private void ThrowIfKeyExchangeNotComplete()
         {
-            InvalidOperationException.ThrowIfNull(_encryptionKey, "Key exchange has not been completed. Call PerformKeyExchange first.");
+            InvalidOperationException.ThrowIfNull(_aesGcm, "Key exchange has not been completed. Call PerformKeyExchange first.");
         }
 
         /// <summary>
@@ -436,20 +483,18 @@ namespace PSADT.ClientServer
                 return;
             }
             using (_ecdh)
+            using (_random)
             {
-                if (_encryptionKey is not null)
-                {
-                    CryptographicUtilities.SecureZeroMemory(_encryptionKey);
-                    _encryptionKey = null;
-                }
+                _aesGcm?.Dispose();
+                _aesGcm = null;
             }
             _disposed = true;
         }
 
         /// <summary>
-        /// The AES-256 encryption key used for AES-GCM authenticated encryption.
+        /// The AES-256-GCM cipher holding the key the exchange derived, used for every message once it is set.
         /// </summary>
-        private byte[]? _encryptionKey;
+        private AesGcm? _aesGcm;
 
         /// <summary>
         /// Specifies whether the instance has been disposed.
@@ -473,6 +518,16 @@ namespace PSADT.ClientServer
             HashAlgorithm = CngAlgorithm.Sha256,
         };
 #endif
+
+        /// <summary>
+        /// The random number generator every message's nonce is drawn from.
+        /// </summary>
+        private readonly RandomNumberGenerator _random = RandomNumberGenerator.Create();
+
+        /// <summary>
+        /// The buffer every length prefix read from the stream is read into.
+        /// </summary>
+        private readonly byte[] _lengthPrefix = new byte[sizeof(int)];
 
         /// <summary>
         /// Specifies the size, in bytes, of the challenge used in mutual authentication.

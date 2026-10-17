@@ -356,9 +356,11 @@ namespace PSADT.ClientServer.Client.Tests
         /// Confirms a value survives the byte round trip.
         /// </summary>
         [Fact]
-        public void SerializeToBytes_RoundTripsThroughDeserializeBytes()
+        public void SerializeTo_RoundTripsThroughDeserializeBytes()
         {
-            Assert.Equal("a value", DeserializeBytes<string>(SerializeToBytes("a value"), 0));
+            using MemoryStream stream = new();
+            SerializeTo(stream, "a value");
+            Assert.Equal("a value", DeserializeBytes<string>(stream.ToArray(), 0));
         }
 
         /// <summary>
@@ -367,11 +369,10 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact]
         public void DeserializeBytes_ReadsFromTheGivenOffset()
         {
-            byte[] serialized = SerializeToBytes("a value");
-            byte[] prefixed = new byte[serialized.Length + 1];
-            prefixed[0] = 0xFF;
-            serialized.CopyTo(prefixed, 1);
-            Assert.Equal("a value", DeserializeBytes<string>(prefixed, 1));
+            using MemoryStream prefixed = new();
+            prefixed.WriteByte(0xFF);
+            SerializeTo(prefixed, "a value");
+            Assert.Equal("a value", DeserializeBytes<string>(prefixed.ToArray(), 1));
         }
 
         /// <summary>
@@ -439,9 +440,10 @@ namespace PSADT.ClientServer.Client.Tests
         /// input, because at that point it is the client's own output that is wrong.
         /// </summary>
         [Fact]
-        public void SerializeToBytes_ReportsInvalidResultForSomethingItCannotWrite()
+        public void SerializeTo_ReportsInvalidResultForSomethingItCannotWrite()
         {
-            AssertRefused(ClientExitCode.InvalidResult, static () => SerializeToBytes("   "));
+            using MemoryStream stream = new();
+            AssertRefused(ClientExitCode.InvalidResult, () => SerializeTo(stream, "   "));
         }
 
         /// <summary>
@@ -1370,14 +1372,14 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Calls the private byte serializer.
+        /// Calls the private serializer, onto the end of the given stream.
         /// </summary>
         /// <typeparam name="T">The type to serialize.</typeparam>
+        /// <param name="stream">The stream to serialize onto.</param>
         /// <param name="value">The value to serialize.</param>
-        /// <returns>The serialized bytes.</returns>
-        private static byte[] SerializeToBytes<T>(T value)
+        private static void SerializeTo<T>(MemoryStream stream, T value)
         {
-            return NonPublic.CallStaticGeneric<byte[]>(Subject, "SerializeToBytes", typeof(T), value);
+            _ = NonPublic.CallStaticGeneric<object?>(Subject, "SerializeTo", typeof(T), stream, value);
         }
 
         /// <summary>

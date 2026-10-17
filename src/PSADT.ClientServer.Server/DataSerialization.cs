@@ -28,29 +28,46 @@ namespace PSADT.ClientServer
         /// <returns>A byte array containing the binary XML representation of the object.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="obj"/> is null.</exception>
         /// <exception cref="SerializationException">Thrown if serialization fails.</exception>
-        [SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is deliberate.")]
         public static byte[] SerializeToBytes<T>(T obj)
+        {
+            using MemoryStream ms = new();
+            try
+            {
+                SerializeTo(ms, obj);
+                return ms.ToArray();
+            }
+            finally
+            {
+                // The stream's own buffer holds everything just written, and disposing it does not scrub it.
+                CryptographicUtilities.SecureZeroMemory(ms.GetBuffer());
+            }
+        }
+
+        /// <summary>
+        /// Serializes the specified object onto the end of a stream, after whatever the stream already holds.
+        /// </summary>
+        /// <remarks>The stream is left open, and its buffer is left for the caller to scrub once it is done with it.</remarks>
+        /// <typeparam name="T">The type of the object to serialize.</typeparam>
+        /// <param name="stream">The stream to write the binary XML representation of the object to.</param>
+        /// <param name="obj">The object to serialize. Cannot be null.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="obj"/> is null.</exception>
+        /// <exception cref="SerializationException">Thrown if serialization fails.</exception>
+        [SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is deliberate.")]
+        internal static void SerializeTo<T>(MemoryStream stream, T obj)
         {
             ArgumentNullException.ThrowIfNull(obj);
             if (obj is string str)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(str, nameof(obj));
             }
-            using MemoryStream ms = new();
-            try
+            long start = stream.Length;
+            using (XmlDictionaryWriter writer = XmlDictionaryWriter.CreateBinaryWriter(stream, dictionary: null, session: null, ownsStream: false))
             {
-                using (XmlDictionaryWriter writer = XmlDictionaryWriter.CreateBinaryWriter(ms))
-                {
-                    GetSerializer(typeof(T)).WriteObject(writer, obj);
-                }
-                return ms.ToArray() is not { Length: > 0 } result
-                    ? throw new SerializationException("Serialization returned an empty result.")
-                    : result;
+                GetSerializer(typeof(T)).WriteObject(writer, obj);
             }
-            finally
+            if (stream.Length == start)
             {
-                // The stream's own buffer holds everything just written, and disposing it does not scrub it.
-                CryptographicUtilities.SecureZeroMemory(ms.GetBuffer());
+                throw new SerializationException("Serialization returned an empty result.");
             }
         }
 

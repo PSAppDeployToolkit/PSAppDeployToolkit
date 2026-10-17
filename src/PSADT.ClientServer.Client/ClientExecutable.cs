@@ -266,46 +266,43 @@ namespace PSADT.ClientServer
                     // Set up writer helper methods.
                     async ValueTask WriteSuccessAsync<T>(T result)
                     {
-                        byte[] data = SerializeToBytes(result);
-                        byte[] response = new byte[data.Length + 1];
-                        response[0] = (byte)ResponseMarker.Success;
-                        data.CopyTo(response.AsSpan(1));
-                        CryptographicUtilities.SecureZeroMemory(data);
+                        using MemoryStream response = new();
                         try
                         {
-                            await ioEncryption.WriteEncryptedAsync(outputPipeClient, response).ConfigureAwait(false);
+                            response.WriteByte((byte)ResponseMarker.Success);
+                            SerializeTo(response, result);
+                            await ioEncryption.WriteEncryptedAsync(outputPipeClient, response.GetBuffer().AsSpan(0, (int)response.Length)).ConfigureAwait(false);
                         }
                         finally
                         {
-                            CryptographicUtilities.SecureZeroMemory(response);
+                            CryptographicUtilities.SecureZeroMemory(response.GetBuffer());
                         }
                     }
                     async ValueTask WriteErrorAsync(Exception ex)
                     {
-                        byte[] data = SerializeToBytes(ex);
-                        byte[] response = new byte[data.Length + 1];
-                        response[0] = (byte)ResponseMarker.Error;
-                        data.CopyTo(response.AsSpan(1));
-                        CryptographicUtilities.SecureZeroMemory(data);
+                        using MemoryStream response = new();
                         try
                         {
-                            await ioEncryption.WriteEncryptedAsync(outputPipeClient, response).ConfigureAwait(false);
+                            response.WriteByte((byte)ResponseMarker.Error);
+                            SerializeTo(response, ex);
+                            await ioEncryption.WriteEncryptedAsync(outputPipeClient, response.GetBuffer().AsSpan(0, (int)response.Length)).ConfigureAwait(false);
                         }
                         finally
                         {
-                            CryptographicUtilities.SecureZeroMemory(response);
+                            CryptographicUtilities.SecureZeroMemory(response.GetBuffer());
                         }
                     }
                     async ValueTask WriteLogAsync(string message, LogSeverity severity, string source)
                     {
-                        byte[] data = SerializeToBytes(new LogMessagePayload(message, severity, source));
+                        using MemoryStream data = new();
                         try
                         {
-                            await logEncryption.WriteEncryptedAsync(logPipeClient, data).ConfigureAwait(false);
+                            SerializeTo(data, new LogMessagePayload(message, severity, source));
+                            await logEncryption.WriteEncryptedAsync(logPipeClient, data.GetBuffer().AsSpan(0, (int)data.Length)).ConfigureAwait(false);
                         }
                         finally
                         {
-                            CryptographicUtilities.SecureZeroMemory(data);
+                            CryptographicUtilities.SecureZeroMemory(data.GetBuffer());
                         }
                     }
 
@@ -1171,18 +1168,18 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Serializes the specified object into a UTF-8 encoded byte array.
+        /// Serializes the specified object onto the end of a stream, after whatever the stream already holds.
         /// </summary>
         /// <typeparam name="T">The type of the object to serialize.</typeparam>
+        /// <param name="stream">The stream to write the serialized object to.</param>
         /// <param name="result">The object to be serialized. Cannot be null.</param>
-        /// <returns>A UTF-8 encoded byte array representation of the serialized object.</returns>
         /// <exception cref="ClientException">Thrown if an error occurs during serialization. The exception includes details about the failure.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
-        private static byte[] SerializeToBytes<T>(T result)
+        private static void SerializeTo<T>(MemoryStream stream, T result)
         {
             try
             {
-                return DataSerialization.SerializeToBytes(result);
+                DataSerialization.SerializeTo(stream, result);
             }
             catch (Exception ex)
             {
