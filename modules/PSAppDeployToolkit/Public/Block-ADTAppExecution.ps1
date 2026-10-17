@@ -187,7 +187,7 @@ function Block-ADTAppExecution
                 # Store the BlockExection command in the registry due to IFEO length issues when > 255 chars. The key is volatile, so a reboot
                 # takes the command along with the deployment, and the client then starts whatever the block still intercepts.
                 $blockExecRegPath = [PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath; $blockExecRegName = [PSADT.UserInterface.BlockExecution]::RegistryKeyName
-                $blockExecDbgPath = "`"$([PSADT.Foundation.ClientServerUtilities]::ClientLauncherCompatiblePath)`" /ShowModalDialog -ArgV $blockExecRegPath\$blockExecRegName"
+                $blockExecDbgPath = "`"$([PSADT.Foundation.ClientServerUtilities]::ClientLauncherCompatiblePath)`" /ShowModalDialog -BlockExecution True"
 
                 # If the IFEO path is > 255 characters, warn about it and bomb out.
                 if ($blockExecDbgPath.Length -gt 255)

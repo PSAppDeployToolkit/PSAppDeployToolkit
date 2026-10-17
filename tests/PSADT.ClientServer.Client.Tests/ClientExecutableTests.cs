@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using PSADT.ClientServer.Client.Tests.TestHelpers;
 using PSADT.Foundation;
 using PSADT.ProcessManagement;
+using PSADT.UserInterface;
 using PSAppDeployToolkit.Foundation;
 using Xunit;
 
@@ -41,6 +42,11 @@ namespace PSADT.ClientServer.Client.Tests
         /// members from there.
         /// </summary>
         private static readonly Type Subject = typeof(ClientExecutable);
+
+        /// <summary>
+        /// The reason a test is skipped when a block in place on this machine holds the arguments it would write or need gone.
+        /// </summary>
+        private const string BlockInPlace = "A block is in place on this machine, so its arguments are left alone.";
 
         /// <summary>
         /// The reason a test is skipped when the client executables are not beside the assembly.
@@ -164,85 +170,85 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the arguments an ArgV switch names in the machine's volatile client/server key are read, as an application
-        /// block's dialog reads them.
+        /// Confirms an application block's arguments are read from the machine's volatile client/server key when the client
+        /// is told it is a block's dialog, in place of the switches alongside.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ElevationRequired, SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
-        public async Task ArgvToDictionaryAsync_ReadsTheArgumentsAnArgVNamesInTheMachineKey()
+        public async Task ArgvToDictionaryAsync_ReadsABlocksArgumentsWhenToldItIsABlock()
         {
-            string path = WriteBlockArguments(SerializedDictionary());
+            WriteBlockArguments(SerializedDictionary());
             try
             {
-                ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-ArgV", path]).ConfigureAwait(true);
+                ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-BlockExecution", "True"]).ConfigureAwait(true);
                 Assert.Equal("PATH", Assert.Single(arguments).Value);
             }
             finally
             {
-                RemoveBlockArguments(path);
+                RemoveBlockArguments();
             }
         }
 
         /// <summary>
-        /// Confirms an ArgV switch naming anything but a value in the machine's volatile client/server key is refused, as are
-        /// the other registry values, files and inline dictionaries it was once read from.
-        /// </summary>
-        /// <param name="argv">What the switch names.</param>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [Theory]
-        [InlineData(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName")]
-        [InlineData(@"C:\Windows\System32\drivers\etc\hosts")]
-        [InlineData("not serialized content")]
-        public Task ArgvToDictionaryAsync_RefusesAnArgVNamingAnythingButAValueInTheMachineKey(string argv)
-        {
-            return AssertRefusedAsync(ClientExitCode.InvalidArguments, () => ArgvToDictionaryAsync(["-ArgV", argv]));
-        }
-
-        /// <summary>
-        /// Confirms an arguments dictionary replaces the switches parsed alongside it.
-        /// </summary>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact(Skip = ElevationRequired, SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
-        public async Task ArgvToDictionaryAsync_DiscardsTheSwitchesAlongsideAnArgumentsDictionary()
-        {
-            string path = WriteBlockArguments(SerializedDictionary());
-            try
-            {
-                ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-ArgV", path]).ConfigureAwait(true);
-                Assert.Equal("PATH", Assert.Single(arguments).Value);
-            }
-            finally
-            {
-                RemoveBlockArguments(path);
-            }
-        }
-
-        /// <summary>
-        /// Confirms an arguments dictionary naming a registry value that is not there is refused.
+        /// Confirms a block's arguments are left unread when the client is told it isn't a block's dialog, so its arguments
+        /// come from the command line.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public Task ArgvToDictionaryAsync_RefusesAnArgumentsDictionaryRegistryValueThatDoesNotExist()
+        public async Task ArgvToDictionaryAsync_LeavesABlocksArgumentsUnreadWhenToldItIsNoBlock()
         {
-            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-ArgV", NewBlockArgumentsPath()]));
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-BlockExecution", "False"]).ConfigureAwait(true);
+            Assert.Equal("one", arguments["Alpha"]);
         }
 
         /// <summary>
-        /// Confirms an arguments dictionary that is not serialized content is refused.
+        /// Confirms being told whether this is a block's dialog with neither true nor false is refused.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public Task ArgvToDictionaryAsync_RefusesBeingToldWhetherItIsABlockWithNeitherTrueNorFalse()
+        {
+            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-BlockExecution", "Yes"]));
+        }
+
+        /// <summary>
+        /// Confirms a block's dialog is refused when the block's arguments are not in the machine's key.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public Task ArgvToDictionaryAsync_RefusesABlockWhoseArgumentsAreNotThere()
+        {
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-BlockExecution", "True"]));
+        }
+
+        /// <summary>
+        /// Confirms a block's arguments that are not serialized content are refused.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ElevationRequired, SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
-        public async Task ArgvToDictionaryAsync_RefusesAnArgumentsDictionaryThatIsNotSerializedContent()
+        public async Task ArgvToDictionaryAsync_RefusesABlocksArgumentsThatAreNotSerializedContent()
         {
-            string path = WriteBlockArguments("not serialized content");
+            WriteBlockArguments("not serialized content");
             try
             {
-                await AssertRefusedAsync(ClientExitCode.InvalidOptions, () => ArgvToDictionaryAsync(["-ArgV", path])).ConfigureAwait(true);
+                await AssertRefusedAsync(ClientExitCode.InvalidOptions, static () => ArgvToDictionaryAsync(["-BlockExecution", "True"])).ConfigureAwait(true);
             }
             finally
             {
-                RemoveBlockArguments(path);
+                RemoveBlockArguments();
             }
+        }
+
+        /// <summary>
+        /// Confirms ArgV and ArgumentsDictionary no longer name arguments to read, and are kept as switches like any other.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ArgvToDictionaryAsync_ReadsNothingAnArgVOrArgumentsDictionaryNames()
+        {
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-ArgV", "not serialized content", "-ArgumentsDictionary", "not serialized content"]).ConfigureAwait(true);
+            Assert.Equal(2, arguments.Count);
         }
 
         /// <summary>
@@ -299,15 +305,15 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the arguments on standard input are read rather than those an ArgV switch alongside names.
+        /// Confirms the arguments on standard input are read rather than a block's, when the client is told to read both.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public async Task ArgvToDictionaryAsync_ReadsStandardInputRatherThanAnArgV()
+        public async Task ArgvToDictionaryAsync_ReadsStandardInputRatherThanABlocksArguments()
         {
             Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase) { ["Variable"] = "TEMP" };
             using StringReader standardInput = new(DataSerialization.SerializeToString(new ReadOnlyDictionary<string, string>(values)));
-            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-ArgV", NewBlockArgumentsPath(), "-ArgumentsFromStandardInput", "True"], standardInput).ConfigureAwait(true);
+            ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-BlockExecution", "True", "-ArgumentsFromStandardInput", "True"], standardInput).ConfigureAwait(true);
             Assert.Equal("TEMP", Assert.Single(arguments).Value);
         }
 
@@ -805,47 +811,29 @@ namespace PSADT.ClientServer.Client.Tests
         /// <remarks>
         /// The target exits at once with -2 when given too few arguments to make its window, so it shows nothing. What follows
         /// its executable is the intercepted command's own and is never read: a switch with no value, which reading would
-        /// refuse, and an ArgV of its own both leave the block lapsed, and a client/server switch of its own doesn't take the
-        /// client into client/server mode.
+        /// refuse, and a BlockExecution of its own both leave the block lapsed, and a client/server switch of its own doesn't
+        /// take the client into client/server mode. Skipped while a block is in place on this machine, as its arguments are
+        /// then there.
         /// </remarks>
         /// <param name="commandArguments">The intercepted command's arguments.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData("-nosplash")]
-        [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName")]
+        [InlineData("-BlockExecution", "False")]
         [InlineData("/ClientServer")]
         public async Task Client_StartsWhatALapsedBlockInterceptedAndExitsWithItsExitCode(params string[] commandArguments)
         {
             // Arrange
             Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
             using TempDirectory temp = new();
             string target = TargetProcess.Build(temp);
 
             // Act
-            ClientResult result = await ClientProcess.RunAsync(["/ShowModalDialog", "-ArgV", NewBlockArgumentsPath(), target, .. commandArguments]).ConfigureAwait(true);
+            ClientResult result = await ClientProcess.RunAsync(["/ShowModalDialog", "-BlockExecution", "True", target, .. commandArguments]).ConfigureAwait(true);
 
             // Assert
             Assert.Equal(-2, result.ExitCode);
-        }
-
-        /// <summary>
-        /// Confirms a block whose arguments have gone from anywhere but the volatile key is refused rather than taken as lapsed,
-        /// as only that key's go with a reboot, so what it intercepted is not started.
-        /// </summary>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
-        public async Task Client_RefusesABlockWhoseArgumentsAreGoneFromAStableKey()
-        {
-            // Arrange: the toolkit's own key, where blocks kept their arguments before they were made volatile
-            using TempDirectory temp = new();
-            string target = TargetProcess.Build(temp);
-            string path = $@"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
-
-            // Act
-            ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-ArgV", path, target).ConfigureAwait(true);
-
-            // Assert
-            Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
         }
 
         /// <summary>
@@ -856,7 +844,8 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_RefusesABlockWithoutArgumentsThatInterceptedNothing()
         {
-            ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-ArgV", NewBlockArgumentsPath()).ConfigureAwait(true);
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-BlockExecution", "True").ConfigureAwait(true);
             Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
         }
 
@@ -874,18 +863,18 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.SkipUnless(TestEnvironment.IsElevated, ElevationRequired);
             using TempDirectory temp = new();
             string target = TargetProcess.Build(temp);
-            string path = WriteBlockArguments("not serialized content");
+            WriteBlockArguments("not serialized content");
             try
             {
                 // Act
-                ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-ArgV", path, target).ConfigureAwait(true);
+                ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-BlockExecution", "True", target).ConfigureAwait(true);
 
                 // Assert
                 Assert.Equal(ClientExitCode.InvalidOptions, result.ExitCodeAsEnum);
             }
             finally
             {
-                RemoveBlockArguments(path);
+                RemoveBlockArguments();
             }
         }
 
@@ -894,16 +883,16 @@ namespace PSADT.ClientServer.Client.Tests
         /// command's own arguments can neither stop the dialog nor stand in for the block's.
         /// </summary>
         /// <remarks>
-        /// The block names arguments in the machine's key that are not a serialized dictionary, so reading them fails before
-        /// any dialog could be shown, and that failure is the proof they were the ones read. Read with the intercepted command's
-        /// arguments, a switch with no value is refused, an ArgV of its own is refused as given twice, and being told to read
-        /// standard input has the arguments there, which name no dialog, read in the block's place.
+        /// The block keeps arguments in the machine's key that are not a serialized dictionary, so reading them fails before any
+        /// dialog could be shown, and that failure is the proof they were the ones read. Read with the intercepted command's
+        /// arguments, a switch with no value is refused, a BlockExecution of its own is refused as given twice, and being told
+        /// to read standard input has the arguments there, which name no dialog, read in the block's place.
         /// </remarks>
         /// <param name="commandArguments">The intercepted command's arguments.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData("-nosplash")]
-        [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\Elsewhere")]
+        [InlineData("-BlockExecution", "False")]
         [InlineData("-ArgumentsFromStandardInput", "True")]
         public async Task Client_ReadsABlocksArgumentsOnlyFromBeforeTheCommandItIntercepted(params string[] commandArguments)
         {
@@ -912,18 +901,18 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.SkipUnless(TestEnvironment.IsElevated, ElevationRequired);
             using TempDirectory temp = new();
             string target = TargetProcess.Build(temp);
-            string path = WriteBlockArguments("not serialized content");
+            WriteBlockArguments("not serialized content");
             try
             {
                 // Act
-                ClientResult result = await ClientProcess.RunWithStandardInputAsync(SerializedDictionary(), ["/ShowModalDialog", "-ArgV", path, target, .. commandArguments]).ConfigureAwait(true);
+                ClientResult result = await ClientProcess.RunWithStandardInputAsync(SerializedDictionary(), ["/ShowModalDialog", "-BlockExecution", "True", target, .. commandArguments]).ConfigureAwait(true);
 
                 // Assert
                 Assert.Equal(ClientExitCode.InvalidOptions, result.ExitCodeAsEnum);
             }
             finally
             {
-                RemoveBlockArguments(path);
+                RemoveBlockArguments();
             }
         }
 
@@ -1510,40 +1499,40 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Names a value in the machine's volatile client/server key that is not there, as a block's arguments are once a
-        /// reboot has taken them.
+        /// Determines whether an application block's arguments are in the machine's volatile client/server key, as they are while
+        /// a block is in place on this machine.
         /// </summary>
-        /// <returns>The value's full registry path.</returns>
-        private static string NewBlockArgumentsPath()
+        /// <returns><see langword="true"/> if they are there; otherwise, <see langword="false"/>.</returns>
+        private static bool BlockArgumentsArePresent()
         {
-            return $@"{ClientServerUtilities.MachineDataRegistryPath}\{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            using RegistryKey? data = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistryPath[@"HKEY_LOCAL_MACHINE\".Length..]);
+            return data?.GetValue(BlockExecution.RegistryKeyName) is not null;
         }
 
         /// <summary>
-        /// Writes arguments to a value of their own in the machine's volatile client/server key, as an application block keeps
-        /// its dialog's, making the key as the module makes it, volatile beneath a stable parent.
+        /// Writes arguments where an application block keeps its dialog's, in the machine's volatile client/server key, making
+        /// the key as the module makes it, volatile beneath a stable parent.
         /// </summary>
+        /// <remarks>Skips the test when a block's arguments are there already, as they belong to a block in place on this
+        /// machine, which writing these would replace.</remarks>
         /// <param name="content">The arguments to write.</param>
-        /// <returns>The path naming the value, as an ArgV switch gives it.</returns>
-        private static string WriteBlockArguments(string content)
+        private static void WriteBlockArguments(string content)
         {
-            string path = NewBlockArgumentsPath();
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
             string dataSubKey = ClientServerUtilities.MachineDataRegistryPath[@"HKEY_LOCAL_MACHINE\".Length..];
             int split = dataSubKey.LastIndexOf('\\');
             using RegistryKey parent = Registry.LocalMachine.CreateSubKey(dataSubKey[..split]);
             using RegistryKey data = parent.CreateSubKey(dataSubKey[(split + 1)..], RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
-            data.SetValue(path[(ClientServerUtilities.MachineDataRegistryPath.Length + 1)..], content);
-            return path;
+            data.SetValue(BlockExecution.RegistryKeyName, content);
         }
 
         /// <summary>
         /// Takes away the arguments <see cref="WriteBlockArguments"/> wrote.
         /// </summary>
-        /// <param name="path">The path naming their value.</param>
-        private static void RemoveBlockArguments(string path)
+        private static void RemoveBlockArguments()
         {
             using RegistryKey? data = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistryPath[@"HKEY_LOCAL_MACHINE\".Length..], writable: true);
-            data?.DeleteValue(path[(ClientServerUtilities.MachineDataRegistryPath.Length + 1)..], throwOnMissingValue: false);
+            data?.DeleteValue(BlockExecution.RegistryKeyName, throwOnMissingValue: false);
         }
 
         /// <summary>

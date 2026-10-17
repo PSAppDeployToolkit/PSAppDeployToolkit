@@ -696,10 +696,11 @@ namespace PSADT.ClientServer
                     }
 
                     // Read only the client's own arguments, as a block's intercepted command follows them with arguments of its own.
-                    ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(GetOwnArguments(argv)).ConfigureAwait(false);
+                    string[] ownArguments = GetOwnArguments(argv);
+                    ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(ownArguments).ConfigureAwait(false);
 
                     // Return early if this is a BlockExecution dialog and we're running as SYSTEM.
-                    if (AccountUtilities.CallerIsLocalSystem && arguments.TryGetValue("BlockExecution", out string? blockExecutionStr) && bool.TryParse(blockExecutionStr, out bool blockExecution) && blockExecution)
+                    if (AccountUtilities.CallerIsLocalSystem && IsBlockExecution(ownArguments))
                     {
                         return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
                     }
@@ -983,13 +984,14 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <remarks>Each switch is paired with its value as <see cref="ParseArguments"/> pairs them. A dictionary is then read in
         /// their place: from standard input, when the <see cref="ClientServerUtilities.ArgumentsFromStandardInputSwitch"/> switch
-        /// says to, or else from the value an ArgV switch names in the machine's volatile client/server key.</remarks>
+        /// says to, or else, when the BlockExecution switch says this is an application block's dialog, from the arguments the
+        /// block keeps in the machine's volatile client/server key.</remarks>
         /// <param name="argv">An array of strings representing command-line arguments. Each key must be prefixed with a hyphen ('-') and
         /// followed by its corresponding value as a separate argument.</param>
         /// <returns>A <see cref="ReadOnlyDictionary{TKey, TValue}"/> containing the parsed key-value pairs from the input
         /// arguments.</returns>
         /// <exception cref="ClientException">Thrown if any argument key is not followed by a valid value, such as when the value is null, empty, whitespace, or resembles another key, if
-        /// the switch saying whether to read standard input is given neither true nor false, or if an ArgV switch names no value in that key.</exception>
+        /// either switch is given neither true nor false, or if a block's arguments are not in that key.</exception>
         private static async ValueTask<ReadOnlyDictionary<string, string>> ArgvToDictionaryAsync(string[] argv)
         {
             // Read the arguments from standard input when told to, as only the process that started this one can write there.
@@ -1006,17 +1008,20 @@ namespace PSADT.ClientServer
                 }
             }
 
-            // An ArgV names the value an application block keeps its dialog's arguments in, in the machine's volatile key.
-            if (arguments.TryGetValue("ArgV", out string? argvDictValue))
+            // An application block's dialog is told so, and reads the arguments the block keeps in the machine's volatile key.
+            if (arguments.TryGetValue("BlockExecution", out string? blockExecutionStr))
             {
-                if (!argvDictValue.StartsWith(MachineDataValuePrefix, StringComparison.OrdinalIgnoreCase))
+                if (!bool.TryParse(blockExecutionStr, out bool blockExecution))
                 {
-                    throw new ClientException($"The specified ArgV value [{argvDictValue}] is not in the machine's client/server key.", ClientExitCode.InvalidArguments);
+                    throw new ClientException($"The specified BlockExecution of [{blockExecutionStr}] is invalid.", ClientExitCode.InvalidArguments);
                 }
-                using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
-                return dataKey?.GetValue(argvDictValue[MachineDataValuePrefix.Length..]) is not string argvDictContent
-                    ? throw new ClientException($"The specified ArgV value [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments)
-                    : DeserializeString<ReadOnlyDictionary<string, string>>(argvDictContent);
+                if (blockExecution)
+                {
+                    using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
+                    return dataKey?.GetValue(BlockExecution.RegistryKeyName) is not string blockExecutionContent
+                        ? throw new ClientException($"The block's arguments are not in [{ClientServerUtilities.MachineDataRegistryPath}\\{BlockExecution.RegistryKeyName}].", ClientExitCode.InvalidArguments)
+                        : DeserializeString<ReadOnlyDictionary<string, string>>(blockExecutionContent);
+                }
             }
             return arguments;
         }
@@ -1072,24 +1077,35 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
+        /// Determines whether the client's own arguments say it is an application block's dialog.
+        /// </summary>
+        /// <param name="ownArguments">The client's own arguments, as <see cref="GetOwnArguments"/> gives them.</param>
+        /// <returns><see langword="true"/> if the BlockExecution switch is given true; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ClientException">Thrown if the arguments are not well formed.</exception>
+        private static bool IsBlockExecution(string[] ownArguments)
+        {
+            return ParseArguments(ownArguments).TryGetValue("BlockExecution", out string? blockExecutionStr) && bool.TryParse(blockExecutionStr, out bool blockExecution) && blockExecution;
+        }
+
+        /// <summary>
         /// Determines whether the client was started by an Image File Execution Options block whose arguments have gone.
         /// </summary>
         /// <remarks>A block keeps its arguments in <see cref="ClientServerUtilities.MachineDataRegistryPath"/>, a volatile key, so
         /// finding them gone means a reboot has ended the deployment that set it. Only the switches before the intercepted
         /// command are read, as everything from its executable on is that command's own.</remarks>
         /// <param name="argv">The arguments the client was given.</param>
-        /// <returns><see langword="true"/> if a command was intercepted and the value its ArgV switch names in that key is not
-        /// there; otherwise, <see langword="false"/>.</returns>
+        /// <returns><see langword="true"/> if a command was intercepted, the BlockExecution switch says this is a block, and the
+        /// block's arguments are not in that key; otherwise, <see langword="false"/>.</returns>
         /// <exception cref="ClientException">Thrown if the switches before the intercepted command are not well formed.</exception>
         private static bool IsLapsedBlockExecution(string[] argv)
         {
             string[] ownArguments = GetOwnArguments(argv);
-            if (ownArguments.Length == argv.Length || !ParseArguments(ownArguments).TryGetValue("ArgV", out string? argvDictValue) || !argvDictValue.StartsWith(MachineDataValuePrefix, StringComparison.OrdinalIgnoreCase))
+            if (ownArguments.Length == argv.Length || !IsBlockExecution(ownArguments))
             {
                 return false;
             }
             using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
-            return dataKey?.GetValue(argvDictValue[MachineDataValuePrefix.Length..]) is null;
+            return dataKey?.GetValue(BlockExecution.RegistryKeyName) is null;
         }
 
         /// <summary>
@@ -1250,12 +1266,6 @@ namespace PSADT.ClientServer
         /// The <see cref="Assembly"/> containing the <see cref="ClientExecutable"/> type.
         /// </summary>
         private static readonly Assembly AssemblyInfo = typeof(ClientExecutable).Assembly;
-
-        /// <summary>
-        /// The start of each path an ArgV switch can name: a value in the machine's volatile client/server key, where an
-        /// application block keeps its dialog's arguments.
-        /// </summary>
-        private const string MachineDataValuePrefix = $"{ClientServerUtilities.MachineDataRegistryPath}\\";
 
         /// <summary>
         /// Owns the current close applications dialog state for the client-server command loop.
