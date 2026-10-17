@@ -23,6 +23,39 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
     }
 
+    Context "Arguments the block's dialog reads" {
+        # Driven through mocked registry cmdlets, as the real ones would be the machine's own keys. The path is built from
+        # the module's constant, so the one the function writes out cannot drift from where the module stores them.
+        BeforeEach {
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $Path }
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $LiteralPath }
+            Mock -ModuleName PSAppDeployToolkit Remove-ItemProperty { }
+            Mock -ModuleName PSAppDeployToolkit Get-ScheduledTask { }
+        }
+
+        It 'Removes them from the volatile key the module stores them in' {
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath)" -and $Name -eq 'BlockExecutionCommand' } -MockWith {
+                [pscustomobject]@{ BlockExecutionCommand = 'serialized arguments' }
+            }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath)" -and $Name -eq 'BlockExecutionCommand' }
+        }
+
+        It 'Removes those 4.0.4 to 4.1.8 left beside the toolkit''s other settings' {
+            # Every stable release from 4.0.4 wrote them to a stable value there, and none removed it.
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath)" -and $Name -eq 'BlockExecutionCommand' } -MockWith {
+                [pscustomobject]@{ BlockExecutionCommand = 'serialized arguments' }
+            }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath)" -and $Name -eq 'BlockExecutionCommand' }
+        }
+
+        It 'Removes nothing when there are none' {
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 0 -Exactly
+        }
+    }
+
     Context 'Running as its startup task does' {
         It 'Binds its parameters in a PowerShell that has not loaded the module' {
             # The task runs this function's script block in a PowerShell of its own, where none of the toolkit's

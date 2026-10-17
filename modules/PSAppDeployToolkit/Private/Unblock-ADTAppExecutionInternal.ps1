@@ -54,6 +54,18 @@ function Private:Unblock-ADTAppExecutionInternal
         }
     }
 
+    # Remove the arguments the block's dialog read, which would otherwise stay until a reboot, and those 4.0.4 to 4.1.8 kept in a
+    # stable value beside the toolkit's other settings and never removed. The first path is the module's
+    # ClientServerUtilities.MachineDataRegistryPath, written out as the startup task runs this without the toolkit's types.
+    foreach ($blockExecRegPath in 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\ClientServerData', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit')
+    {
+        if (Get-ItemProperty -LiteralPath $blockExecRegPath -Name BlockExecutionCommand -ErrorAction Ignore)
+        {
+            Write-Verbose -Message "Removing the block execution arguments from [$blockExecRegPath]."
+            Remove-ItemProperty -LiteralPath $blockExecRegPath -Name BlockExecutionCommand -Verbose:$false
+        }
+    }
+
     # Remove the scheduled task if it exists.
     switch ($PSCmdlet.ParameterSetName)
     {

@@ -184,9 +184,10 @@ function Block-ADTAppExecution
                 $blockExecArgs.Add('DialogStyle', $adtConfig.UI.DialogStyle)
                 $blockExecArgs.Add('BlockExecution', $true)
 
-                # Store the BlockExection command in the registry due to IFEO length issues when > 255 chars.
-                $blockExecRegPath = "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\$($adtEnv.appDeployToolkitName)"; $blockExecRegName = [PSADT.UserInterface.BlockExecution]::RegistryKeyName
-                $blockExecDbgPath = "`"$([PSADT.Foundation.ClientServerUtilities]::ClientLauncherCompatiblePath)`" /smd -ArgV $($blockExecRegPath.Split('::', [System.StringSplitOptions]::RemoveEmptyEntries)[1])\$blockExecRegName"
+                # Store the BlockExection command in the registry due to IFEO length issues when > 255 chars. The key is volatile, so a reboot
+                # takes the command along with the deployment, and the client then starts whatever the block still intercepts.
+                $blockExecRegPath = [PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath; $blockExecRegName = [PSADT.UserInterface.BlockExecution]::RegistryKeyName
+                $blockExecDbgPath = "`"$([PSADT.Foundation.ClientServerUtilities]::ClientLauncherCompatiblePath)`" /smd -ArgV $blockExecRegPath\$blockExecRegName"
 
                 # If the IFEO path is > 255 characters, warn about it and bomb out.
                 if ($blockExecDbgPath.Length -gt 255)
@@ -194,7 +195,9 @@ function Block-ADTAppExecution
                     Write-ADTLogEntry -Message "The generated block execution command of [$blockExecDbgPath] exceeds the maximum allowable length of 255 characters; unable to block execution." -Severity Warning
                     return
                 }
-                Set-ADTRegistryKey -LiteralPath $blockExecRegPath -Name $blockExecRegName -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$blockExecArgs)) -InformationAction SilentlyContinue
+                # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
+                Set-ADTRegistryKey -LiteralPath ([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath) -InformationAction SilentlyContinue
+                Set-ADTRegistryKey -LiteralPath $blockExecRegPath -Name $blockExecRegName -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$blockExecArgs)) -RegistryOptions Volatile -InformationAction SilentlyContinue
 
                 # Create a scheduled task to run on startup to call this script and clean up blocked applications in case the installation is interrupted, e.g. user shuts down during installation"
                 Write-ADTLogEntry -Message 'Creating scheduled task to cleanup blocked applications in case the installation is interrupted.'
