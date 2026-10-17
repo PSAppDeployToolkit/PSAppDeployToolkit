@@ -171,7 +171,7 @@ namespace PSADT.ClientServer
                     throw new ClientException("No arguments were provided to the display server.", ClientExitCode.NoArguments);
                 }
                 // Only the client's own arguments choose the mode, as a block's intercepted command follows them with its own.
-                return GetOwnArguments(argv).Any(static arg => arg.Equals("/ClientServer", StringComparison.Ordinal) || arg.Equals("/cs", StringComparison.Ordinal))
+                return GetOwnArguments(argv).Any(static arg => arg.Equals("/ClientServer", StringComparison.Ordinal))
                     ? await EnterClientServerModeAsync(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)).ConfigureAwait(false)
                     : await EnterStandaloneModeAsync(argv).ConfigureAwait(false);
             }
@@ -687,7 +687,7 @@ namespace PSADT.ClientServer
             // Parse the arguments and execute the requested operation.
             foreach (string arg in argv)
             {
-                if (arg.Equals("/ShowModalDialog", StringComparison.Ordinal) || arg.Equals("/smd", StringComparison.Ordinal))
+                if (arg.Equals("/ShowModalDialog", StringComparison.Ordinal))
                 {
                     // Start what a block intercepted once its arguments are gone, as only a reboot since it was set takes them.
                     if (IsLapsedBlockExecution(argv))
@@ -737,46 +737,46 @@ namespace PSADT.ClientServer
                     }));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetProcessWindowInfo", StringComparison.Ordinal) || arg.Equals("/gpwi", StringComparison.Ordinal))
+                if (arg.Equals("/GetProcessWindowInfo", StringComparison.Ordinal))
                 {
                     Console.WriteLine(SerializeToString(new ReadOnlyCollection<WindowInfo>([.. WindowInfo.Get(DeserializeString<WindowInfoOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false))))])));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetUserNotificationState", StringComparison.Ordinal) || arg.Equals("/guns", StringComparison.Ordinal))
+                if (arg.Equals("/GetUserNotificationState", StringComparison.Ordinal))
                 {
                     Console.WriteLine(SerializeToString(DesktopUtilities.GetUserNotificationState()));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetForegroundWindowProcessId", StringComparison.Ordinal) || arg.Equals("/gfwpi", StringComparison.Ordinal))
+                if (arg.Equals("/GetForegroundWindowProcessId", StringComparison.Ordinal))
                 {
                     Console.WriteLine(SerializeToString(DesktopUtilities.GetForegroundWindowProcessId()));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/RefreshDesktopAndEnvironmentVariables", StringComparison.Ordinal) || arg.Equals("/rdaev", StringComparison.Ordinal))
+                if (arg.Equals("/RefreshDesktopAndEnvironmentVariables", StringComparison.Ordinal))
                 {
                     DesktopUtilities.RefreshDesktopAndEnvironmentVariables();
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/MinimizeAllWindows", StringComparison.Ordinal) || arg.Equals("/maw", StringComparison.Ordinal))
+                if (arg.Equals("/MinimizeAllWindows", StringComparison.Ordinal))
                 {
                     DesktopUtilities.MinimizeAllWindows();
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/RestoreAllWindows", StringComparison.Ordinal) || arg.Equals("/raw", StringComparison.Ordinal))
+                if (arg.Equals("/RestoreAllWindows", StringComparison.Ordinal))
                 {
                     DesktopUtilities.RestoreAllWindows();
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/SendKeys", StringComparison.Ordinal) || arg.Equals("/sk", StringComparison.Ordinal))
+                if (arg.Equals("/SendKeys", StringComparison.Ordinal))
                 {
                     await DialogManager.SendKeysAsync(DeserializeString<SendKeysOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)))).ConfigureAwait(false);
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetEnvironmentVariable", StringComparison.Ordinal) || arg.Equals("/gev", StringComparison.Ordinal))
+                if (arg.Equals("/GetEnvironmentVariable", StringComparison.Ordinal))
                 {
                     if (await ArgvToDictionaryAsync(argv).ConfigureAwait(false) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
                     {
@@ -785,7 +785,7 @@ namespace PSADT.ClientServer
                     Console.WriteLine(SerializeToString(EnvironmentUtilities.GetEnvironmentVariable(variable, EnvironmentVariableTarget.User) ?? ServerInstance.SuccessSentinel));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/SetEnvironmentVariable", StringComparison.Ordinal) || arg.Equals("/sev", StringComparison.Ordinal))
+                if (arg.Equals("/SetEnvironmentVariable", StringComparison.Ordinal))
                 {
                     if (await ArgvToDictionaryAsync(argv).ConfigureAwait(false) is not ReadOnlyDictionary<string, string> arguments || !arguments.TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
                     {
@@ -811,7 +811,7 @@ namespace PSADT.ClientServer
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/RemoveEnvironmentVariable", StringComparison.Ordinal) || arg.Equals("/rev", StringComparison.Ordinal))
+                if (arg.Equals("/RemoveEnvironmentVariable", StringComparison.Ordinal))
                 {
                     if (!(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)).TryGetValue("Variable", out string? variable) || string.IsNullOrWhiteSpace(variable))
                     {
@@ -821,7 +821,7 @@ namespace PSADT.ClientServer
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/SilentRestart", StringComparison.Ordinal) || arg.Equals("/sr", StringComparison.Ordinal))
+                if (arg.Equals("/SilentRestart", StringComparison.Ordinal))
                 {
                     // Parse the command line arguments and perform the requested operation.
                     RestartOnExitOptions restartOnExitData = DeserializeString<RestartOnExitOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)));
@@ -831,12 +831,12 @@ namespace PSADT.ClientServer
                     Console.WriteLine(SerializeToString(result: true));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetLastInputTime", StringComparison.Ordinal) || arg.Equals("/glit", StringComparison.Ordinal))
+                if (arg.Equals("/GetLastInputTime", StringComparison.Ordinal))
                 {
                     Console.WriteLine(DesktopUtilities.GetLastInputTime().Ticks);
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/TokenBroker", StringComparison.Ordinal) || arg.Equals("/tb", StringComparison.Ordinal))
+                if (arg.Equals("/TokenBroker", StringComparison.Ordinal))
                 {
                     // Confirm we're running as the SYSTEM account before proceeding.
                     if (!AccountUtilities.CallerIsLocalSystem)
@@ -907,18 +907,18 @@ namespace PSADT.ClientServer
                     await pipe.FlushAsync(default).ConfigureAwait(false); pipe.WaitForPipeDrain();
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/ShellExecuteProcess", StringComparison.Ordinal) || arg.Equals("/sep", StringComparison.Ordinal))
+                if (arg.Equals("/ShellExecuteProcess", StringComparison.Ordinal))
                 {
                     using ProcessResult result = await ShellExecuteProcessAsync(DeserializeString<UserShellExecuteOptions>(GetOptionsFromArguments(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)))).ConfigureAwait(false);
                     Console.WriteLine(SerializeToString(result));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetUserFocusModeState", StringComparison.Ordinal) || arg.Equals("/gufms", StringComparison.Ordinal))
+                if (arg.Equals("/GetUserFocusModeState", StringComparison.Ordinal))
                 {
                     Console.WriteLine(SerializeToString(GetUserFocusModeState()));
                     return (int)ClientExitCode.Success;
                 }
-                if (arg.Equals("/GetUserToastNotificationMode", StringComparison.Ordinal) || arg.Equals("/gutnm", StringComparison.Ordinal))
+                if (arg.Equals("/GetUserToastNotificationMode", StringComparison.Ordinal))
                 {
                     Console.WriteLine(SerializeToString(GetUserToastNotificationMode()));
                     return (int)ClientExitCode.Success;

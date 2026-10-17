@@ -113,7 +113,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         It 'Removes a key the toolkit wrote' {
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
-                    Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /smd'
+                    Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
                     PSParentPath = 'TestRegistry:\Ours'
                     PSPath = 'TestRegistry:\Ours\app.exe'
                     PSChildName = 'app.exe'
@@ -128,7 +128,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             # them all as one name, so the test for its presence cannot be the one thing that does not.
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
-                    debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /smd'
+                    debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
                     PSParentPath = 'TestRegistry:\Ours'
                     PSPath = 'TestRegistry:\Ours\app.exe'
                     PSChildName = 'app.exe'
@@ -141,7 +141,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         It 'Removes the filter subkey of a key the toolkit wrote' {
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
-                    Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /smd'
+                    Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
                     FilterFullPath = 'C:\Program Files\Vendor\app.exe'
                     PSParentPath = 'TestRegistry:\Ours'
                     PSPath = 'TestRegistry:\Ours\MyFilter'

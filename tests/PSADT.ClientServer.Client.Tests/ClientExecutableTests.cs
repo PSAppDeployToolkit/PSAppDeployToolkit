@@ -717,14 +717,32 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the abbreviated form of a switch reaches the same operation as the long one.
+        /// Confirms the short forms the client's switches once had name nothing now, so each is refused as no operation.
         /// </summary>
+        /// <remarks>Three are left out, as each would act on the desktop were it still taken: /rdaev, /maw and /raw.</remarks>
+        /// <param name="shortForm">The short form.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
-        public async Task Client_AcceptsTheShortFormOfTheClientServerSwitch()
+        [Theory]
+        [InlineData("/cs")]
+        [InlineData("/smd")]
+        [InlineData("/gpwi")]
+        [InlineData("/guns")]
+        [InlineData("/gfwpi")]
+        [InlineData("/sk")]
+        [InlineData("/gev")]
+        [InlineData("/sev")]
+        [InlineData("/rev")]
+        [InlineData("/sr")]
+        [InlineData("/glit")]
+        [InlineData("/tb")]
+        [InlineData("/sep")]
+        [InlineData("/gufms")]
+        [InlineData("/gutnm")]
+        public async Task Client_RefusesTheShortFormsItsSwitchesOnceHad(string shortForm)
         {
-            ClientResult result = await ClientProcess.RunAsync("/cs").ConfigureAwait(true);
-            Assert.Equal(ClientExitCode.NoOutputPipe, result.ExitCodeAsEnum);
+            Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
+            ClientResult result = await ClientProcess.RunAsync(shortForm).ConfigureAwait(true);
+            Assert.Equal(ClientExitCode.InvalidMode, result.ExitCodeAsEnum);
         }
 
         /// <summary>
@@ -795,7 +813,6 @@ namespace PSADT.ClientServer.Client.Tests
         [Theory]
         [InlineData("-nosplash")]
         [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName")]
-        [InlineData("/cs")]
         [InlineData("/ClientServer")]
         public async Task Client_StartsWhatALapsedBlockInterceptedAndExitsWithItsExitCode(params string[] commandArguments)
         {
@@ -1117,18 +1134,14 @@ namespace PSADT.ClientServer.Client.Tests
         /// deliberately unreadable: options that read reach the restart.
         /// </summary>
         /// <remarks>
-        /// Both forms of the switch are named because this is the only place either one is reached. The
-        /// restart cannot be run at all, so nothing else would notice a form that stopped dispatching.
+        /// This is the only place the switch is reached. The restart cannot be run at all, so nothing else would notice the
+        /// switch stop dispatching.
         /// </remarks>
-        /// <param name="operation">The long or short form of the switch.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Theory]
-        [InlineData("/SilentRestart")]
-        [InlineData("/sr")]
-        public async Task Client_RefusesASilentRestartWhoseOptionsCannotBeRead(string operation)
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_RefusesASilentRestartWhoseOptionsCannotBeRead()
         {
-            Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
-            ClientResult result = await ClientProcess.RunAsync(operation, "-Options", "notserializedcontent").ConfigureAwait(true);
+            ClientResult result = await ClientProcess.RunAsync("/SilentRestart", "-Options", "notserializedcontent").ConfigureAwait(true);
             Assert.Equal(ClientExitCode.InvalidOptions, result.ExitCodeAsEnum);
         }
 
