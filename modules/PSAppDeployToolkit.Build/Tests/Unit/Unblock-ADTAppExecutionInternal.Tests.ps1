@@ -23,6 +23,18 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
     }
 
+    Context 'Running as its startup task does' {
+        It 'Binds its parameters in a PowerShell that has not loaded the module' {
+            # The task runs this function's script block in a PowerShell of its own, where none of the toolkit's
+            # types exist. Only the parameters are bound there, as the body would act on the machine's own keys.
+            $paramBlock = InModuleScope -ModuleName PSAppDeployToolkit { (Get-Command -Name Unblock-ADTAppExecutionInternal).ScriptBlock.Ast.Body.ParamBlock }
+            $command = "& { $($paramBlock.Attributes.Extent.Text -join ' ') $($paramBlock.Extent.Text) `$PSCmdlet.ParameterSetName } -TaskName 'ADTTestOnlyNeverRegistered'"
+            $output = & (Get-ADTCallerProcessPath) -NoProfile -NonInteractive -EncodedCommand ([System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))) 2>&1
+            $output | Should -Be 'TaskName'
+            $LASTEXITCODE | Should -Be 0
+        }
+    }
+
     Context 'Ownership of Image File Execution Options keys' {
         # The enumeration is a wildcard over the whole hive, so it returns keys other products wrote and
         # the Debugger test is the only thing keeping their configuration intact. Driven through mocked

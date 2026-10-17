@@ -6,16 +6,16 @@
 
 function Private:Unblock-ADTAppExecutionInternal
 {
+    # Built-in attributes only, as the startup task runs this in a PowerShell of its own that has none of the toolkit's types.
     [CmdletBinding(DefaultParameterSetName = 'None')]
     param
     (
         [Parameter(Mandatory = $true, ParameterSetName = 'Tasks')]
         [ValidateNotNullOrEmpty()]
-        [PSAppDeployToolkit.Attributes.ValidateUnique()]
         [Microsoft.Management.Infrastructure.CimInstance[]]$Tasks,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'TaskName')]
-        [PSAppDeployToolkit.Attributes.ValidateNotNullOrWhiteSpace()]
+        [ValidateScript({ ![System.String]::IsNullOrWhiteSpace($_) })]
         [System.String]$TaskName
     )
 
