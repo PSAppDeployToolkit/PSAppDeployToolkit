@@ -198,8 +198,8 @@ namespace PSADT.Foundation
             if (OperationSuccessFlagName is string operationSuccessFlagName)
             {
                 // The parent is made by itself first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
-                using RegistryKey parent = Registry.CurrentUser.CreateSubKey(UserRegistrySubKey);
-                using RegistryKey data = parent.CreateSubKey(UserDataRegistryName, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
+                using RegistryKey parent = Registry.CurrentUser.CreateSubKey(ToolkitRegistrySubKey);
+                using RegistryKey data = parent.CreateSubKey(DataRegistryName, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
                 data.SetValue(operationSuccessFlagName, 1, RegistryValueKind.DWord);
             }
         }
@@ -273,13 +273,24 @@ namespace PSADT.Foundation
         /// <summary>
         /// Specifies the registry path used for storing PSAppDeployToolkit configuration settings for the current user.
         /// </summary>
-        public const string UserRegistryPath = "HKEY_CURRENT_USER\\" + UserRegistrySubKey;
+        public const string UserRegistryPath = "HKEY_CURRENT_USER\\" + ToolkitRegistrySubKey;
 
         /// <summary>
         /// Specifies the volatile registry key, beneath <see cref="UserRegistryPath"/>, that holds the client/server
         /// arguments and success flag, so that anything left in it is discarded when the user logs off.
         /// </summary>
-        public const string UserDataRegistryPath = $"{UserRegistryPath}\\{UserDataRegistryName}";
+        public const string UserDataRegistryPath = $"{UserRegistryPath}\\{DataRegistryName}";
+
+        /// <summary>
+        /// Specifies the registry path used for storing PSAppDeployToolkit configuration settings for the machine.
+        /// </summary>
+        public const string MachineRegistryPath = "HKEY_LOCAL_MACHINE\\" + ToolkitRegistrySubKey;
+
+        /// <summary>
+        /// Specifies the volatile registry key, beneath <see cref="MachineRegistryPath"/>, that holds the arguments an
+        /// application block's dialog reads, so that a reboot discards them along with the deployment that set the block.
+        /// </summary>
+        public const string MachineDataRegistryPath = $"{MachineRegistryPath}\\{DataRegistryName}";
 
         /// <summary>
         /// Specifies the start of each registry value name, beneath <see cref="UserDataRegistryPath"/>, that a client sets to
@@ -320,18 +331,24 @@ namespace PSADT.Foundation
         internal const ElevatedTokenType DefaultElevationType = ElevatedTokenType.HighestAvailable;
 
         /// <summary>
+        /// The path of <see cref="MachineDataRegistryPath"/> beneath the local machine's hive.
+        /// </summary>
+        internal const string MachineDataRegistrySubKey = $"{ToolkitRegistrySubKey}\\{DataRegistryName}";
+
+        /// <summary>
         /// Indicates whether the client-server architecture should use UI access, which is determined by whether the Out-of-Box Experience (OOBE) has been completed on the device.
         /// </summary>
         private static readonly bool UseUiAccess = !DeviceUtilities.IsOOBEComplete();
 
         /// <summary>
-        /// The path of <see cref="UserRegistryPath"/> beneath the current user's hive.
+        /// The path of the toolkit's key beneath either hive, as <see cref="UserRegistryPath"/> and <see cref="MachineRegistryPath"/> hold it.
         /// </summary>
-        private const string UserRegistrySubKey = "SOFTWARE\\PSAppDeployToolkit";
+        private const string ToolkitRegistrySubKey = "SOFTWARE\\PSAppDeployToolkit";
 
         /// <summary>
-        /// The name of <see cref="UserDataRegistryPath"/> beneath <see cref="UserRegistryPath"/>.
+        /// The name of the volatile client/server key beneath the toolkit's key in either hive, as
+        /// <see cref="UserDataRegistryPath"/> and <see cref="MachineDataRegistryPath"/> name it.
         /// </summary>
-        private const string UserDataRegistryName = "ClientServerData";
+        private const string DataRegistryName = "ClientServerData";
     }
 }

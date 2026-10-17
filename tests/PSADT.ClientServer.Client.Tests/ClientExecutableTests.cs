@@ -659,6 +659,100 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a block whose arguments have gone starts the command it intercepted and exits with that command's exit
+        /// code, as only a reboot since the block was set takes them.
+        /// </summary>
+        /// <remarks>
+        /// The target exits at once with -2 when given too few arguments to make its window, so it shows nothing. What follows
+        /// its executable is the intercepted command's own and is never read: a switch with no value, which reading would
+        /// refuse, and an ArgV of its own both leave the block lapsed.
+        /// </remarks>
+        /// <param name="commandArguments">The intercepted command's arguments.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData("-nosplash")]
+        [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName")]
+        public async Task Client_StartsWhatALapsedBlockInterceptedAndExitsWithItsExitCode(params string[] commandArguments)
+        {
+            // Arrange
+            Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
+            using TempDirectory temp = new();
+            string target = TargetProcess.Build(temp);
+
+            // Act
+            ClientResult result = await ClientProcess.RunAsync(["/ShowModalDialog", "-ArgV", NewBlockArgumentsPath(), target, .. commandArguments]).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(-2, result.ExitCode);
+        }
+
+        /// <summary>
+        /// Confirms a block whose arguments have gone from anywhere but the volatile key is refused rather than taken as lapsed,
+        /// as only that key's go with a reboot, so what it intercepted is not started.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_RefusesABlockWhoseArgumentsAreGoneFromAStableKey()
+        {
+            // Arrange: the toolkit's own key, where blocks kept their arguments before they were made volatile
+            using TempDirectory temp = new();
+            string target = TargetProcess.Build(temp);
+            string path = $@"HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit\{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+
+            // Act
+            ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-ArgV", path, target).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
+        }
+
+        /// <summary>
+        /// Confirms a block whose arguments have gone but which intercepted nothing is refused, as there is nothing to start in
+        /// its place.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_RefusesABlockWithoutArgumentsThatInterceptedNothing()
+        {
+            ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-ArgV", NewBlockArgumentsPath()).ConfigureAwait(true);
+            Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
+        }
+
+        /// <summary>
+        /// Confirms a block whose arguments are still in the volatile key reads them as the dialog's rather than taking itself
+        /// as lapsed, so what it intercepted is not started.
+        /// </summary>
+        /// <remarks>The arguments are not a serialized dictionary, so reading them fails before any dialog could be shown. The
+        /// key is made as the module makes it, volatile beneath a stable parent, and the value is removed afterwards.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_ReadsABlocksArgumentsWhileTheyAreStillThere()
+        {
+            // Arrange
+            Assert.SkipUnless(TestEnvironment.IsElevated, "Writing the machine's client/server key needs elevation.");
+            using TempDirectory temp = new();
+            string target = TargetProcess.Build(temp);
+            string name = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string dataSubKey = ClientServerUtilities.MachineDataRegistryPath[@"HKEY_LOCAL_MACHINE\".Length..];
+            int split = dataSubKey.LastIndexOf('\\');
+            using RegistryKey parent = Registry.LocalMachine.CreateSubKey(dataSubKey[..split]);
+            using RegistryKey data = parent.CreateSubKey(dataSubKey[(split + 1)..], RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
+            data.SetValue(name, "not serialized content");
+            try
+            {
+                // Act
+                ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-ArgV", $@"{ClientServerUtilities.MachineDataRegistryPath}\{name}", target).ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(ClientExitCode.InvalidOptions, result.ExitCodeAsEnum);
+            }
+            finally
+            {
+                data.DeleteValue(name);
+            }
+        }
+
+        /// <summary>
         /// Confirms an operation needing options refuses to run without them.
         /// </summary>
         /// <param name="operation">The operation switch to run.</param>
@@ -1197,6 +1291,16 @@ namespace PSADT.ClientServer.Client.Tests
         private static string NewOperationSuccessFlagName()
         {
             return $"{ClientServerUtilities.OperationSuccessRegistryProperty}_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+        }
+
+        /// <summary>
+        /// Names a value in the machine's volatile client/server key that is not there, as a block's arguments are once a
+        /// reboot has taken them.
+        /// </summary>
+        /// <returns>The value's full registry path.</returns>
+        private static string NewBlockArgumentsPath()
+        {
+            return $@"{ClientServerUtilities.MachineDataRegistryPath}\{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
         }
 
         /// <summary>

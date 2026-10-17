@@ -688,13 +688,16 @@ namespace PSADT.ClientServer
             {
                 if (arg.Equals("/ShowModalDialog", StringComparison.Ordinal) || arg.Equals("/smd", StringComparison.Ordinal))
                 {
+                    // Start what a block intercepted once its arguments are gone, as only a reboot since it was set takes them.
+                    if (IsLapsedBlockExecution(argv))
+                    {
+                        return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
+                    }
+
                     // Return early if this is a BlockExecution dialog and we're running as SYSTEM.
                     if (AccountUtilities.CallerIsLocalSystem && ArgvToDictionary(argv).TryGetValue("BlockExecution", out string? blockExecutionStr) && bool.TryParse(blockExecutionStr, out bool blockExecution) && blockExecution)
                     {
-                        // Exit with the underlying process's exit code if available, otherwise exit with the BlockExecution button text.
-                        string[] command = [.. argv.SkipWhile(static arg => !File.Exists(arg))]; string filePath = command[0]; IEnumerable<string>? argumentList = command.Length > 1 ? command.Skip(1) : null;
-                        using ProcessResult result = await (ProcessManager.LaunchAsync(new(filePath, argumentList, Environment.CurrentDirectory, bypassIfeo: true)) ?? throw new InvalidOperationException("Failed to launch the process.")).ConfigureAwait(false);
-                        return result.ExitCode;
+                        return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
                     }
 
                     // Confirm we have a DialogType and that it's valid.
@@ -959,12 +962,24 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
+        /// Starts the command an Image File Execution Options block intercepted, past the block, and waits for it to exit.
+        /// </summary>
+        /// <param name="argv">The arguments the client was given, which end with the intercepted command from its executable on.</param>
+        /// <returns>The intercepted command's exit code.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the intercepted command could not be started.</exception>
+        private static async ValueTask<int> StartInterceptedCommandAsync(string[] argv)
+        {
+            string[] command = [.. argv.SkipWhile(static arg => !File.Exists(arg))]; string filePath = command[0]; IEnumerable<string>? argumentList = command.Length > 1 ? command.Skip(1) : null;
+            using ProcessResult result = await (ProcessManager.LaunchAsync(new(filePath, argumentList, Environment.CurrentDirectory, bypassIfeo: true)) ?? throw new InvalidOperationException("Failed to launch the process.")).ConfigureAwait(false);
+            return result.ExitCode;
+        }
+
+        /// <summary>
         /// Converts an array of command-line arguments into a read-only dictionary of key-value pairs.
         /// </summary>
-        /// <remarks>Each key in the input must start with a hyphen ('-'), and its value must immediately
-        /// follow as a separate argument. If a key is not followed by a valid value (e.g., null, empty, or another
-        /// key-like argument), the method writes an error message to the standard error stream and terminates the
-        /// application with an exit code indicating invalid arguments.</remarks>
+        /// <remarks>Each switch is paired with its value as <see cref="ParseArguments"/> pairs them. An
+        /// ArgumentsDictionary or ArgV switch then names a dictionary to read in their place: a registry value, a
+        /// file, or the value itself.</remarks>
         /// <param name="argv">An array of strings representing command-line arguments. Each key must be prefixed with a hyphen ('-') and
         /// followed by its corresponding value as a separate argument.</param>
         /// <returns>A <see cref="ReadOnlyDictionary{TKey, TValue}"/> containing the parsed key-value pairs from the input
@@ -972,32 +987,8 @@ namespace PSADT.ClientServer
         /// <exception cref="ClientException">Thrown if any argument key is not followed by a valid value, such as when the value is null, empty, whitespace, or resembles another key.</exception>
         private static ReadOnlyDictionary<string, string> ArgvToDictionary(string[] argv)
         {
-            // Loop through arguments and match argument names to their values.
-            Dictionary<string, string> arguments = new(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < argv.Length; i++)
-            {
-                if (!argv[i].StartsWith('-'))
-                {
-                    continue;
-                }
-                string key = argv[i][1..].Trim();
-                if (string.IsNullOrWhiteSpace(key))
-                {
-                    throw new ClientException($"The argument [{argv[i]}] does not name anything.", ClientExitCode.InvalidArguments);
-                }
-                string? value = (i + 1 < argv.Length) ? argv[i + 1].Trim() : null;
-                if (value is null || string.IsNullOrWhiteSpace(value) || value.StartsWith('-') || value.StartsWith('/'))
-                {
-                    throw new ClientException($"The argument [{argv[i]}] has an invalid value.", ClientExitCode.InvalidArguments);
-                }
-                if (arguments.ContainsKey(key))
-                {
-                    throw new ClientException($"The argument [{argv[i]}] was specified more than once.", ClientExitCode.InvalidArguments);
-                }
-                arguments.Add(key, value);
-            }
-
             // Check whether an ArgumentsDictionary was provided.
+            ReadOnlyDictionary<string, string> arguments = ParseArguments(argv);
             if (arguments.TryGetValue("ArgumentsDictionary", out string? argvDictValue) || arguments.TryGetValue("ArgV", out argvDictValue))
             {
                 // Assume it's a registry key if it starts with HKEY, otherwise assume it's a file path or literal string.
@@ -1026,9 +1017,68 @@ namespace PSADT.ClientServer
                     ? File.ReadAllText(argvDictValue)
                     : argvDictValue);
             }
+            return arguments;
+        }
+
+        /// <summary>
+        /// Pairs each switch in an array of command-line arguments with the value that follows it, reading nothing a switch names.
+        /// </summary>
+        /// <remarks>Each key in the input must start with a hyphen ('-'), and its value must immediately follow as a separate
+        /// argument. Arguments that are not switches are passed over.</remarks>
+        /// <param name="argv">An array of strings representing command-line arguments.</param>
+        /// <returns>A <see cref="ReadOnlyDictionary{TKey, TValue}"/> of each switch's name and value, matched without regard to case.</returns>
+        /// <exception cref="ClientException">Thrown if a switch names nothing, is not followed by a valid value, or is given more than once.</exception>
+        private static ReadOnlyDictionary<string, string> ParseArguments(string[] argv)
+        {
+            // Loop through arguments and match argument names to their values.
+            Dictionary<string, string> arguments = new(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < argv.Length; i++)
+            {
+                if (!argv[i].StartsWith('-'))
+                {
+                    continue;
+                }
+                string key = argv[i][1..].Trim();
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    throw new ClientException($"The argument [{argv[i]}] does not name anything.", ClientExitCode.InvalidArguments);
+                }
+                string? value = (i + 1 < argv.Length) ? argv[i + 1].Trim() : null;
+                if (value is null || string.IsNullOrWhiteSpace(value) || value.StartsWith('-') || value.StartsWith('/'))
+                {
+                    throw new ClientException($"The argument [{argv[i]}] has an invalid value.", ClientExitCode.InvalidArguments);
+                }
+                if (arguments.ContainsKey(key))
+                {
+                    throw new ClientException($"The argument [{argv[i]}] was specified more than once.", ClientExitCode.InvalidArguments);
+                }
+                arguments.Add(key, value);
+            }
 
             // This data should never change once read, so return read-only.
             return new(arguments);
+        }
+
+        /// <summary>
+        /// Determines whether the client was started by an Image File Execution Options block whose arguments have gone.
+        /// </summary>
+        /// <remarks>A block keeps its arguments in <see cref="ClientServerUtilities.MachineDataRegistryPath"/>, a volatile key, so
+        /// finding them gone means a reboot has ended the deployment that set it. Only the switches before the intercepted
+        /// command are read, as everything from its executable on is that command's own.</remarks>
+        /// <param name="argv">The arguments the client was given.</param>
+        /// <returns><see langword="true"/> if a command was intercepted and the value its ArgV switch names in that key is not
+        /// there; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ClientException">Thrown if the switches before the intercepted command are not well formed.</exception>
+        private static bool IsLapsedBlockExecution(string[] argv)
+        {
+            const string valuePrefix = $"{ClientServerUtilities.MachineDataRegistryPath}\\";
+            string[] ownArguments = [.. argv.TakeWhile(static arg => !File.Exists(arg))];
+            if (ownArguments.Length == argv.Length || !ParseArguments(ownArguments).TryGetValue("ArgV", out string? argvDictValue) || !argvDictValue.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
+            return dataKey?.GetValue(argvDictValue[valuePrefix.Length..]) is null;
         }
 
         /// <summary>
