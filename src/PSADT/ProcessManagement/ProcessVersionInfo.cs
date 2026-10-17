@@ -445,7 +445,7 @@ namespace PSADT.ProcessManagement
         {
             // Read to the terminator, as a string's length can count bytes, or more than it holds, and trim what FileVersionInfo
             // leaves padded. The zeroed room after the data ends any string.
-            if (TryFindVersionValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out int offset, out _) && MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset)).ToStringUni() is string result)
+            if (TryFindVersionValue(versionResource, $@"\StringFileInfo\{codepage}\{name}", out int offset, out _) && MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset)).ToStringUni() is string result)
             {
                 success = true;
                 return result;
