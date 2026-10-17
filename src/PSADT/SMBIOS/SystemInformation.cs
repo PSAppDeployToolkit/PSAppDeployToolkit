@@ -20,6 +20,7 @@
 
 using System;
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace PSADT.SMBIOS
 {
@@ -98,8 +99,8 @@ namespace PSADT.SMBIOS
                 }
             }
 
-            // Construct Guid directly from raw bytes (layout already matches Guid(byte[])).
-            return !allZero && !allFF ? new(raw16.ToArray()) : null;
+            // Read the Guid straight from the raw bytes, whose layout already matches Guid's own.
+            return !allZero && !allFF ? MemoryMarshal.Read<Guid>(raw16) : null;
         }
 
         /// <summary>
