@@ -78,5 +78,10 @@
         /// ProductVersion made to claim its characters without its terminator, one fewer than it holds.
         /// </summary>
         StringClaimedWithoutItsTerminator = 13,
+
+        /// <summary>
+        /// FileDescription given spaces in place of its first and last characters, so that its text is padded at both ends.
+        /// </summary>
+        DescriptionPadded = 14,
     }
 }

@@ -198,7 +198,7 @@ namespace PSADT.ProcessManagement
                     ? string.IsNullOrWhiteSpace(processVersionDescription)
                         ? throw new InvalidProgramException("The process description retrieved from the version resource cannot be null or whitespace.")
                         : processVersionDescription
-                    : File.Exists(filePath) && FileVersionInfo.GetVersionInfo(filePath).FileDescription is string fileVersionDescription && !string.IsNullOrWhiteSpace(fileVersionDescription)
+                    : File.Exists(filePath) && FileVersionInfo.GetVersionInfo(filePath).FileDescription?.Trim() is { Length: > 0 } fileVersionDescription
                     ? fileVersionDescription
                     : processName;
             }

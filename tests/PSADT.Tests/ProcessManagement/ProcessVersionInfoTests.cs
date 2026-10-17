@@ -48,7 +48,7 @@ namespace PSADT.Tests.ProcessManagement
 
         /// <summary>
         /// Verifies that the version information read out of the test host's memory is the same as the
-        /// version information the framework reads off its image.
+        /// version information the framework reads off its image, its strings trimmed.
         /// </summary>
         [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
         public void GetVersionInfo_MatchesWhatTheFrameworkReadsFromTheImage()
@@ -62,21 +62,20 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
 
-            // Assert: the strings. Blank is normalised on both sides because the two readers disagree
-            // about how to report a field the resource does not carry: this type reports null, while
-            // FileVersionInfo reports an empty string for some builds and null for others.
-            static string? Absent(string? value)
+            // Assert: the strings, trimmed as this type trims them, and blank as null, since FileVersionInfo reports a field
+            // the resource does not carry as an empty string for some builds and null for others, where this type reports null.
+            static string? Trimmed(string? value)
             {
-                return !string.IsNullOrWhiteSpace(value) ? value : null;
+                return value?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
             }
-            Assert.Equal(Absent(expected.CompanyName), Absent(actual.CompanyName));
-            Assert.Equal(Absent(expected.FileDescription), Absent(actual.FileDescription));
-            Assert.Equal(Absent(expected.FileVersion), Absent(actual.FileVersion));
-            Assert.Equal(Absent(expected.InternalName), Absent(actual.InternalName));
-            Assert.Equal(Absent(expected.LegalCopyright), Absent(actual.LegalCopyright));
-            Assert.Equal(Absent(expected.OriginalFilename), Absent(actual.OriginalFilename));
-            Assert.Equal(Absent(expected.ProductName), Absent(actual.ProductName));
-            Assert.Equal(Absent(expected.ProductVersion), Absent(actual.ProductVersion));
+            Assert.Equal(Trimmed(expected.CompanyName), actual.CompanyName);
+            Assert.Equal(Trimmed(expected.FileDescription), actual.FileDescription);
+            Assert.Equal(Trimmed(expected.FileVersion), actual.FileVersion);
+            Assert.Equal(Trimmed(expected.InternalName), actual.InternalName);
+            Assert.Equal(Trimmed(expected.LegalCopyright), actual.LegalCopyright);
+            Assert.Equal(Trimmed(expected.OriginalFilename), actual.OriginalFilename);
+            Assert.Equal(Trimmed(expected.ProductName), actual.ProductName);
+            Assert.Equal(Trimmed(expected.ProductVersion), actual.ProductVersion);
 
             // Assert: the numbers
             Assert.Equal(expected.FileMajorPart, actual.FileMajorPart);
@@ -89,11 +88,13 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Equal(expected.ProductPrivatePart, actual.ProductPrivatePart);
 
             // Assert: the strings a build only sometimes carries
-            Assert.Equal(Absent(expected.Comments), Absent(actual.Comments));
-            Assert.Equal(Absent(expected.LegalTrademarks), Absent(actual.LegalTrademarks));
-            Assert.Equal(Absent(expected.PrivateBuild), Absent(actual.PrivateBuild));
-            Assert.Equal(Absent(expected.SpecialBuild), Absent(actual.SpecialBuild));
-            Assert.Equal(Absent(expected.Language), Absent(actual.Language));
+            Assert.Equal(Trimmed(expected.Comments), actual.Comments);
+            Assert.Equal(Trimmed(expected.LegalTrademarks), actual.LegalTrademarks);
+            Assert.Equal(Trimmed(expected.PrivateBuild), actual.PrivateBuild);
+            Assert.Equal(Trimmed(expected.SpecialBuild), actual.SpecialBuild);
+
+            // Assert: the language, which VerLanguageName names rather than the resource, so is left as named
+            Assert.Equal(!string.IsNullOrWhiteSpace(expected.Language) ? expected.Language : null, actual.Language);
 
             // Assert: the flags
             Assert.Equal(expected.IsDebug, actual.IsDebug);
@@ -393,7 +394,27 @@ namespace PSADT.Tests.ProcessManagement
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
 
             // Assert
-            Assert.Equal(expected.ProductVersion, actual.ProductVersion);
+            Assert.Equal(expected.ProductVersion?.Trim(), actual.ProductVersion);
+            AssertDescribes(expected, actual);
+        }
+
+        /// <summary>
+        /// Verifies that a string is read without the white space around it, which the framework leaves in place.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetVersionInfo_TrimsTheWhiteSpaceAroundAString()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.DescriptionPadded);
+            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
+            Assert.True(expected.FileDescription is [' ', .., ' '], $"The framework read [{expected.FileDescription}], which is not padded at both ends.");
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
+
+            // Assert
             AssertDescribes(expected, actual);
         }
 
@@ -461,14 +482,15 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Asserts that what was read out of a process describes the image the framework read: its description, original name and version.
+        /// Asserts that what was read out of a process describes the image the framework read: its description and original
+        /// name, trimmed as this type trims them, and its version.
         /// </summary>
         /// <param name="expected">The image's version information, as the framework reads it.</param>
         /// <param name="actual">The version information read out of the process.</param>
         private static void AssertDescribes(FileVersionInfo expected, ProcessVersionInfo actual)
         {
-            Assert.Equal(expected.FileDescription, actual.FileDescription);
-            Assert.Equal(expected.OriginalFilename, actual.OriginalFilename);
+            Assert.Equal(expected.FileDescription?.Trim(), actual.FileDescription);
+            Assert.Equal(expected.OriginalFilename?.Trim(), actual.OriginalFilename);
             Assert.Equal(new Version(expected.FileMajorPart, expected.FileMinorPart, expected.FileBuildPart, expected.FilePrivatePart), actual.FileVersionRaw);
         }
 

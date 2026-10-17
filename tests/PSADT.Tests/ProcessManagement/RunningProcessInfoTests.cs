@@ -833,6 +833,56 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process whose description is padded with white space is described without it, as read from its memory.
+        /// </summary>
+        [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void Get_TrimsTheWhiteSpaceAroundADescriptionReadFromMemory()
+        {
+            // Arrange: a copy with its description padded, created suspended so that it never runs
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.DescriptionPadded);
+            string? padded = FileVersionInfo.GetVersionInfo(image).FileDescription;
+            Assert.True(padded is [' ', .., ' '], $"The framework read [{padded}], which is not padded at both ends.");
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(image)]);
+
+            // Assert
+            Assert.NotNull(running);
+            RunningProcessInfo info = Assert.Single(running);
+            Assert.Equal(process.Id, (uint)info.Process.Id);
+            Assert.Equal(padded.Trim(), info.Description);
+        }
+
+        /// <summary>
+        /// Verifies that a 32-bit caller, which reads a native process's description from its file, describes it without the
+        /// white space around it, as one read from the process's memory is.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending, so the source file's choice cannot change what this does.")]
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanReadProcessMemoryUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task Get_TrimsTheWhiteSpaceAroundADescriptionReadFromItsFileFromA32BitCallerAsync()
+        {
+            // Arrange: a copy with its description padded, created suspended so that it never runs
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.DescriptionPadded);
+            string? padded = FileVersionInfo.GetVersionInfo(image).FileDescription;
+            Assert.True(padded is [' ', .., ' '], $"The framework read [{padded}], which is not padded at both ends.");
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act: the description between bars, so that white space at either end shows
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($$"""
+                $running = [PSADT.ProcessManagement.RunningProcessInfo]::Get([PSADT.ProcessManagement.ProcessDefinition[]]@([PSADT.ProcessManagement.ProcessDefinition]::new({{Wow64PowerShell.ToLiteral(image)}})))
+                "$($running.Count)|$($running[0].Description)|"
+                $running.Dispose()
+                """).ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal($"1|{padded.Trim()}|", result.Value);
+        }
+
+        /// <summary>
         /// Verifies that a process a wildcard matches is passed over where it cannot be read, rather than failing the whole call.
         /// </summary>
         /// <remarks>A protected process that may be ended refuses an elevated caller its memory. A suspended copy of PING stands in,

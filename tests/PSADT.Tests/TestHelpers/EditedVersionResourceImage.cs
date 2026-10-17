@@ -119,7 +119,7 @@ namespace PSADT.Tests.TestHelpers
                     {
                         // The block and the data end where the strings do, which must be where ProductVersion does.
                         int strings = FindVersionBlockChild(image, block, "StringFileInfo");
-                        int productVersion = FindProductVersion(image, block);
+                        int productVersion = FindString(image, block, "ProductVersion");
                         int end = productVersion + At<ushort>(image, productVersion);
                         if (end != strings + At<ushort>(image, strings))
                         {
@@ -132,12 +132,21 @@ namespace PSADT.Tests.TestHelpers
                     }
                 case VersionResourceEdit.StringClaimedInBytes:
                     {
-                        At<ushort>(image, FindProductVersion(image, block) + sizeof(ushort)) *= sizeof(char);
+                        At<ushort>(image, FindString(image, block, "ProductVersion") + sizeof(ushort)) *= sizeof(char);
                         break;
                     }
                 case VersionResourceEdit.StringClaimedWithoutItsTerminator:
                     {
-                        At<ushort>(image, FindProductVersion(image, block) + sizeof(ushort))--;
+                        At<ushort>(image, FindString(image, block, "ProductVersion") + sizeof(ushort))--;
+                        break;
+                    }
+                case VersionResourceEdit.DescriptionPadded:
+                    {
+                        // The last character is the one before the terminator the length counts.
+                        int description = FindString(image, block, "FileDescription");
+                        int value = FindVersionBlockValue(image, description);
+                        At<char>(image, value) = ' ';
+                        At<char>(image, value + ((At<ushort>(image, description + sizeof(ushort)) - 2) * sizeof(char))) = ' ';
                         break;
                     }
                 default:
@@ -218,15 +227,16 @@ namespace PSADT.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Finds the ProductVersion string in the version resource's US English Unicode table.
+        /// Finds a string in the version resource's US English Unicode table by its key.
         /// </summary>
         /// <param name="image">The image's bytes.</param>
         /// <param name="block">Where the version resource's VS_VERSIONINFO block lies in the file.</param>
+        /// <param name="key">The string's key.</param>
         /// <returns>Where the string lies in the file.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the version resource has no such string.</exception>
-        private static int FindProductVersion(byte[] image, int block)
+        private static int FindString(byte[] image, int block, string key)
         {
-            return FindVersionBlockChild(image, FindVersionBlockChild(image, FindVersionBlockChild(image, block, "StringFileInfo"), "040904B0"), "ProductVersion");
+            return FindVersionBlockChild(image, FindVersionBlockChild(image, FindVersionBlockChild(image, block, "StringFileInfo"), "040904B0"), key);
         }
 
         /// <summary>

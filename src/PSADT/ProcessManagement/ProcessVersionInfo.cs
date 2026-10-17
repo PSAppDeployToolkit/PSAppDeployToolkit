@@ -435,7 +435,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This method queries the specified version resource for the version information
         /// associated with the given name. If the information is found and is not empty or whitespace, it returns the
-        /// version string; otherwise, it returns <see langword="null"/>.</remarks>
+        /// version string, trimmed of white space; otherwise, it returns <see langword="null"/>.</remarks>
         /// <param name="versionResource">A byte array containing the version resource data.</param>
         /// <param name="codepage">The codepage string used to locate the version information.</param>
         /// <param name="name">The name of the version information to query.</param>
@@ -443,17 +443,12 @@ namespace PSADT.ProcessManagement
         /// <returns>A string containing the version information if found and not empty; otherwise, <see langword="null"/>.</returns>
         private static string? GetFileVersionString(byte[] versionResource, string codepage, string name, ref bool success)
         {
-            // Read to the terminator, as FileVersionInfo does, since a string's length can count bytes, or more than it holds.
-            // The zeroed room after the data ends any string.
-            if (TryFindVersionValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out int offset, out _))
+            // Read to the terminator, as a string's length can count bytes, or more than it holds, and trim what FileVersionInfo
+            // leaves padded. The zeroed room after the data ends any string.
+            if (TryFindVersionValue(versionResource, string.Format(CultureInfo.InvariantCulture, @"\StringFileInfo\{0}\{1}", codepage, name), out int offset, out _) && MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset)).ToStringUni() is string result)
             {
-                ReadOnlySpan<char> value = MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset));
-                ReadOnlySpan<char> result = value[..value.IndexOf('\0')];
-                if (!result.IsWhiteSpace())
-                {
-                    success = true;
-                    return result.ToString();
-                }
+                success = true;
+                return result;
             }
             return null;
         }

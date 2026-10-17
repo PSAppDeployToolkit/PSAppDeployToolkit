@@ -46,7 +46,8 @@ namespace PSADT.ProcessManagement
                     {
                         try
                         {
-                            return FileVersionInfo.GetVersionInfo(process.GetFilePath().FullName).InternalName?.Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
+                            // Trimmed as ProcessVersionInfo trims what it reads, so that both match a padded name alike.
+                            return FileVersionInfo.GetVersionInfo(process.GetFilePath().FullName).InternalName?.Trim().Equals("ServiceUI", StringComparison.OrdinalIgnoreCase) is true;
                         }
                         catch
                         {
