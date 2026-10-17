@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers;
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -96,19 +97,25 @@ namespace PSADT.Utilities
                 throw new ArgumentOutOfRangeException(nameof(section), section, $"Section [{section}] was not found in the INI file. Sections found: {string.Join(", ", sections)}");
             }
 
-            Span<char> buffer = new char[65536];
-            uint res;
+            // The buffer is rented, as the most a section can return is too large to allocate for every read.
+            const int bufferLength = 65536;
+            char[] buffer = ArrayPool<char>.Shared.Rent(bufferLength);
+            string entries;
             try
             {
-                res = NativeMethods.GetPrivateProfileSection(section, buffer, filepath);
+                entries = buffer.AsSpan(0, (int)NativeMethods.GetPrivateProfileSection(section, buffer.AsSpan(0, bufferLength), filepath)).ToString();
             }
             catch (Exception ex)
             {
                 throw new InvalidDataException($"Failed to get section [{section}] from the INI file.", ex);
             }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(buffer);
+            }
 
             OrderedDictionary dictionary = [];
-            foreach (string entry in buffer[..(int)res].ToString().Split(['\0'], StringSplitOptions.RemoveEmptyEntries))
+            foreach (string entry in entries.Split(['\0'], StringSplitOptions.RemoveEmptyEntries))
             {
                 if (string.IsNullOrWhiteSpace(entry))
                 {
@@ -143,8 +150,19 @@ namespace PSADT.Utilities
         /// <exception cref="InvalidDataException">Thrown if the INI file is malformed or if there is an error reading the section names.</exception>
         private static ReadOnlyCollection<string> GetSectionNames(string filepath)
         {
-            Span<char> buffer = new char[65536]; uint len = NativeMethods.GetPrivateProfileSectionNames(buffer, filepath);
-            string[] sections = buffer[..(int)len].ToString().Split(['\0'], StringSplitOptions.RemoveEmptyEntries);
+            // The buffer is rented, as the most the names can fill is too large to allocate for every read.
+            const int bufferLength = 65536;
+            char[] buffer = ArrayPool<char>.Shared.Rent(bufferLength);
+            string names;
+            try
+            {
+                names = buffer.AsSpan(0, (int)NativeMethods.GetPrivateProfileSectionNames(buffer.AsSpan(0, bufferLength), filepath)).ToString();
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(buffer);
+            }
+            string[] sections = names.Split(['\0'], StringSplitOptions.RemoveEmptyEntries);
             return sections.Length is 0 ? throw new InvalidDataException("No sections found in the INI file.") : new(sections);
         }
 
