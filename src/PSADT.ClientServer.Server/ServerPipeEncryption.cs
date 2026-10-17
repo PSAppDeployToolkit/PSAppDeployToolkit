@@ -16,6 +16,13 @@ namespace PSADT.ClientServer
     /// </remarks>
     internal sealed class ServerPipeEncryption : PipeEncryption<ServerPipeEncryption>
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ServerPipeEncryption"/> class, whose messages travel to the client.
+        /// </summary>
+        internal ServerPipeEncryption() : base(ServerToClient, ClientToServer)
+        {
+        }
+
         /// <inheritdoc />
         /// <remarks>
         /// <para>The server key exchange protocol:</para>

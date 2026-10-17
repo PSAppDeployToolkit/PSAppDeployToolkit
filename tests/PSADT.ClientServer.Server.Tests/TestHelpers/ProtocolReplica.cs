@@ -55,14 +55,14 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
             // Read the server's challenge and answer it with both challenges encrypted together.
             byte[] serverChallenge = await ReadFrameAsync(input).ConfigureAwait(false);
             byte[] clientChallenge = RandomBytes(ChallengeSize);
-            await WriteFrameAsync(output, Encrypt(BuildResponse(behaviour, serverChallenge, clientChallenge))).ConfigureAwait(false);
+            await WriteFrameAsync(output, Encrypt(BuildResponse(behaviour, serverChallenge, clientChallenge), ClientToServer)).ConfigureAwait(false);
             if (behaviour is not ClientBehaviour.Faithful)
             {
                 return;
             }
 
             // Verify the server proved it holds the same key by returning our own challenge.
-            byte[] proof = Decrypt(await ReadFrameAsync(input).ConfigureAwait(false));
+            byte[] proof = Decrypt(await ReadFrameAsync(input).ConfigureAwait(false), ServerToClient);
             Assert.Equal(clientChallenge, proof);
         }
 
@@ -82,12 +82,12 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
             // Send a challenge in the clear and read back both challenges encrypted together.
             byte[] serverChallenge = RandomBytes(ChallengeSize);
             await WriteFrameAsync(output, serverChallenge).ConfigureAwait(false);
-            byte[] response = Decrypt(await ReadFrameAsync(input).ConfigureAwait(false));
+            byte[] response = Decrypt(await ReadFrameAsync(input).ConfigureAwait(false), ClientToServer);
             Assert.Equal(ChallengeSize * 2, response.Length);
             Assert.Equal(serverChallenge, Slice(response, 0, ChallengeSize));
 
             // Prove we hold the same key by returning the client's own challenge, or fail to.
-            await WriteFrameAsync(output, Encrypt(BuildProof(behaviour, Slice(response, ChallengeSize, ChallengeSize)))).ConfigureAwait(false);
+            await WriteFrameAsync(output, Encrypt(BuildProof(behaviour, Slice(response, ChallengeSize, ChallengeSize)), ServerToClient)).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -217,42 +217,51 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Encrypts a message into a nonce, a ciphertext and an authentication tag, one after the other.
+        /// Encrypts this party's next message into a ciphertext and an authentication tag, one after the other.
         /// </summary>
         /// <param name="plaintext">The message to encrypt.</param>
+        /// <param name="direction">The direction this party's messages travel in.</param>
         /// <returns>The encrypted message.</returns>
         /// <exception cref="InvalidOperationException">Thrown if no key has been agreed yet.</exception>
-        private byte[] Encrypt(byte[] plaintext)
+        private byte[] Encrypt(byte[] plaintext, uint direction)
         {
-            byte[] nonce = RandomBytes(NonceSize);
             byte[] ciphertext = new byte[plaintext.Length];
             byte[] tag = new byte[TagSize];
             using (AesGcm aes = new(_key ?? throw new InvalidOperationException("No key has been derived."), TagSize))
             {
-                aes.Encrypt(nonce, plaintext, ciphertext, tag);
+                aes.Encrypt(Nonce(direction, _sent++), plaintext, ciphertext, tag);
             }
-            byte[] message = new byte[NonceSize + ciphertext.Length + TagSize];
-            Buffer.BlockCopy(nonce, 0, message, 0, NonceSize);
-            Buffer.BlockCopy(ciphertext, 0, message, NonceSize, ciphertext.Length);
-            Buffer.BlockCopy(tag, 0, message, NonceSize + ciphertext.Length, TagSize);
-            return message;
+            return Concat(ciphertext, tag);
         }
 
         /// <summary>
-        /// Decrypts a message laid out as a nonce, a ciphertext and an authentication tag.
+        /// Decrypts the peer's next message, laid out as a ciphertext and an authentication tag.
         /// </summary>
         /// <param name="message">The encrypted message.</param>
+        /// <param name="direction">The direction the peer's messages travel in.</param>
         /// <returns>The message.</returns>
         /// <exception cref="InvalidOperationException">Thrown if no key has been agreed yet.</exception>
-        private byte[] Decrypt(byte[] message)
+        private byte[] Decrypt(byte[] message, uint direction)
         {
-            int ciphertextLength = message.Length - NonceSize - TagSize;
+            int ciphertextLength = message.Length - TagSize;
             byte[] plaintext = new byte[ciphertextLength];
             using (AesGcm aes = new(_key ?? throw new InvalidOperationException("No key has been derived."), TagSize))
             {
-                aes.Decrypt(Slice(message, 0, NonceSize), Slice(message, NonceSize, ciphertextLength), Slice(message, NonceSize + ciphertextLength, TagSize), plaintext);
+                aes.Decrypt(Nonce(direction, _received++), Slice(message, 0, ciphertextLength), Slice(message, ciphertextLength, TagSize), plaintext);
             }
             return plaintext;
+        }
+
+        /// <summary>
+        /// Builds a message's nonce, which is never sent: the direction it travels in as four little-endian bytes,
+        /// then its number in that direction as eight, counting from zero.
+        /// </summary>
+        /// <param name="direction">The direction the message travels in.</param>
+        /// <param name="number">The message's number in that direction.</param>
+        /// <returns>The nonce.</returns>
+        private static byte[] Nonce(uint direction, ulong number)
+        {
+            return Concat(BitConverter.GetBytes(direction), BitConverter.GetBytes(number));
         }
 
         /// <summary>
@@ -412,6 +421,16 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         private byte[]? _key;
 
         /// <summary>
+        /// The number the peer's next message carries.
+        /// </summary>
+        private ulong _received;
+
+        /// <summary>
+        /// The number this party's next message carries.
+        /// </summary>
+        private ulong _sent;
+
+        /// <summary>
         /// The magic number CNG puts at the front of a P-256 elliptic curve public key blob, being the
         /// characters <c language="csharp">ECK1</c> read as a little-endian integer.
         /// </summary>
@@ -420,7 +439,7 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         /// <summary>
         /// The string tying a derived key to this protocol and version.
         /// </summary>
-        private const string KeyDerivationInfo = "PSADT-Pipe-Encryption-v2-GCM";
+        private const string KeyDerivationInfo = "PSADT-Pipe-Encryption-v3-GCM";
 
         /// <summary>
         /// The size, in bytes, of a challenge.
@@ -428,9 +447,14 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         private const int ChallengeSize = 32;
 
         /// <summary>
-        /// The size, in bytes, of an AES-GCM nonce.
+        /// The direction of a message the client sends.
         /// </summary>
-        private const int NonceSize = 12;
+        private const uint ClientToServer = 2;
+
+        /// <summary>
+        /// The direction of a message the server sends.
+        /// </summary>
+        private const uint ServerToClient = 1;
 
         /// <summary>
         /// The size, in bytes, of an AES-GCM authentication tag.

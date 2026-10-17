@@ -17,6 +17,13 @@ namespace PSADT.ClientServer
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0182: Avoid unused internal types.", Justification = "This is used across InternalsVisibleTo boundaries.")]
     internal sealed class ClientPipeEncryption : PipeEncryption<ClientPipeEncryption>
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ClientPipeEncryption"/> class, whose messages travel to the server.
+        /// </summary>
+        internal ClientPipeEncryption() : base(ClientToServer, ServerToClient)
+        {
+        }
+
         /// <inheritdoc />
         /// <remarks>
         /// <para>The client key exchange protocol:</para>

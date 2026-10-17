@@ -27,16 +27,32 @@ namespace PSADT.ClientServer
     /// ensuring both confidentiality and integrity in a single cryptographic operation.
     /// </para>
     /// <para>
+    /// A message's nonce is the direction it travels in and its number in that direction. Both ends count rather than
+    /// send it, so a message replayed, out of turn, or sent back the way it came fails its tag as an altered one does.
+    /// </para>
+    /// <para>
     /// Instances must complete the key exchange via <see cref="PerformKeyExchangeBlocking"/>
     /// before encryption or decryption operations can be performed.
     /// </para>
     /// <para>
-    /// This class is not thread-safe; callers should ensure appropriate synchronization if used concurrently.
+    /// This class is not thread-safe; callers should ensure appropriate synchronization if used concurrently. Writes
+    /// in particular go one at a time, in the order they are to be read, as each is numbered when it is encrypted.
     /// Dispose the instance when finished to securely erase sensitive key material.
     /// </para>
     /// </remarks>
     internal abstract class PipeEncryption<TSelf> : IDisposable where TSelf : PipeEncryption<TSelf>
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PipeEncryption{TSelf}"/> class for one end of the channel.
+        /// </summary>
+        /// <param name="sendDirection">The direction this end's messages travel in, which their nonces carry.</param>
+        /// <param name="receiveDirection">The direction the far end's messages travel in.</param>
+        private protected PipeEncryption(uint sendDirection, uint receiveDirection)
+        {
+            _sendDirection = sendDirection;
+            _receiveDirection = receiveDirection;
+        }
+
         /// <summary>
         /// Performs the key exchange with the remote party using the role-specific protocol, on the calling thread,
         /// blocking at each step until the remote party has answered.
@@ -67,6 +83,8 @@ namespace PSADT.ClientServer
         /// <param name="stream">The stream to read the framed, encrypted message from.</param>
         /// <returns>The decrypted message.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
+        /// <exception cref="CryptographicException">Thrown if the message fails its tag: altered, under another key, or not the next
+        /// message in the far end's direction.</exception>
         internal byte[] ReadEncryptedBlocking(Stream stream)
         {
             // Read and decrypt, holding the frame in a rented buffer only until it is decrypted.
@@ -115,6 +133,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Writes encrypted data to the stream, as one frame that carries its own length prefix.
         /// </summary>
+        /// <remarks>Calls are made one at a time, as each frame is numbered when it is encrypted and must be read in that order.</remarks>
         /// <param name="stream">The output stream.</param>
         /// <param name="plaintext">The plaintext bytes to encrypt and write, all of them encrypted before this returns. Left as
         /// they were found; whoever built them overwrites them once this returns.</param>
@@ -221,12 +240,12 @@ namespace PSADT.ClientServer
         /// Encrypts raw bytes using AES-256-GCM authenticated encryption.
         /// </summary>
         /// <param name="plaintext">The plaintext bytes to encrypt.</param>
-        /// <returns>A byte array containing the nonce, ciphertext, and authentication tag.</returns>
+        /// <returns>A byte array containing the ciphertext and authentication tag.</returns>
         private protected byte[] Encrypt(ReadOnlySpan<byte> plaintext)
         {
-            // Verify state, then allocate output buffer: Nonce (12) + Ciphertext (same as plaintext) + Tag (16).
+            // Verify state, then allocate output buffer: Ciphertext (same as plaintext) + Tag (16).
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
-            byte[] result = new byte[NonceSize + plaintext.Length + TagSize];
+            byte[] result = new byte[plaintext.Length + TagSize];
             Encrypt(plaintext, result, 0);
             return result;
         }
@@ -235,52 +254,72 @@ namespace PSADT.ClientServer
         /// Encrypts raw bytes using AES-256-GCM authenticated encryption, into a frame ready to write to a stream.
         /// </summary>
         /// <param name="plaintext">The plaintext bytes to encrypt.</param>
-        /// <returns>A byte array containing the length prefix, then the nonce, ciphertext, and authentication tag.</returns>
+        /// <returns>A byte array containing the length prefix, then the ciphertext and authentication tag.</returns>
         private byte[] EncryptFrame(ReadOnlySpan<byte> plaintext)
         {
-            // Verify state, then allocate the frame: Length (4) + Nonce (12) + Ciphertext (same as plaintext) + Tag (16).
+            // Verify state, then allocate the frame: Length (4) + Ciphertext (same as plaintext) + Tag (16).
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
-            byte[] frame = new byte[sizeof(int) + NonceSize + plaintext.Length + TagSize];
+            byte[] frame = new byte[sizeof(int) + plaintext.Length + TagSize];
             BinaryPrimitives.WriteInt32LittleEndian(frame, frame.Length - sizeof(int));
             Encrypt(plaintext, frame, sizeof(int));
             return frame;
         }
 
         /// <summary>
-        /// Encrypts raw bytes using AES-256-GCM authenticated encryption, into a buffer at the given offset.
+        /// Encrypts raw bytes using AES-256-GCM authenticated encryption, into a buffer at the given offset, as the next
+        /// message in this end's direction.
         /// </summary>
         /// <param name="plaintext">The plaintext bytes to encrypt.</param>
-        /// <param name="destination">The buffer to write the nonce, ciphertext, and authentication tag into.</param>
-        /// <param name="offset">Where in the buffer the nonce starts.</param>
+        /// <param name="destination">The buffer to write the ciphertext and authentication tag into.</param>
+        /// <param name="offset">Where in the buffer the ciphertext starts.</param>
         private void Encrypt(ReadOnlySpan<byte> plaintext, byte[] destination, int offset)
         {
-            // Generate a unique nonce for this encryption operation, then encrypt using AES-GCM, each part written in place.
-            _random.GetBytes(destination, offset, NonceSize);
-            _aesGcm!.Encrypt(destination.AsSpan(offset, NonceSize), plaintext, destination.AsSpan(offset + NonceSize, plaintext.Length), destination.AsSpan(offset + NonceSize + plaintext.Length, TagSize));
+            // Number the message in this direction and encrypt it in place. The number is never sent, as each end counts for itself.
+            Span<byte> nonce = stackalloc byte[NonceSize];
+            WriteNonce(nonce, _sendDirection, _sendSequence);
+            _aesGcm!.Encrypt(nonce, plaintext, destination.AsSpan(offset, plaintext.Length), destination.AsSpan(offset + plaintext.Length, TagSize));
+            _sendSequence = checked(_sendSequence + 1);
         }
 
         /// <summary>
-        /// Decrypts raw bytes using AES-256-GCM authenticated encryption.
+        /// Decrypts raw bytes using AES-256-GCM authenticated encryption, as the next message in the far end's direction.
         /// </summary>
-        /// <param name="encryptedData">The encrypted data containing nonce, ciphertext, and authentication tag.</param>
+        /// <param name="encryptedData">The encrypted data containing the ciphertext and authentication tag.</param>
         /// <returns>The decrypted plaintext bytes.</returns>
-        /// <exception cref="CryptographicException">Thrown if the encrypted data is too short to hold a nonce, a tag and one byte of ciphertext.</exception>
+        /// <exception cref="CryptographicException">Thrown if the encrypted data is too short to hold a tag and one byte of ciphertext, or if it
+        /// fails its tag: altered, under another key, or not the next message in the far end's direction.</exception>
         private protected byte[] Decrypt(ReadOnlySpan<byte> encryptedData)
         {
             // Verify state.
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
 
-            // Validate minimum input length: Nonce (12) + Tag (16) + at least 1 byte of ciphertext
-            if (encryptedData.Length < NonceSize + TagSize + 1)
+            // Validate minimum input length: Tag (16) + at least 1 byte of ciphertext
+            if (encryptedData.Length < TagSize + 1)
             {
-                throw new CryptographicException($"Encrypted data is too short: {encryptedData.Length.ToString(CultureInfo.InvariantCulture)} bytes, but a nonce, a tag and one byte of ciphertext need {(NonceSize + TagSize + 1).ToString(CultureInfo.InvariantCulture)}.");
+                throw new CryptographicException($"Encrypted data is too short: {encryptedData.Length.ToString(CultureInfo.InvariantCulture)} bytes, but a tag and one byte of ciphertext need {(TagSize + 1).ToString(CultureInfo.InvariantCulture)}.");
             }
 
-            // Decrypt and verify authentication tag, reading the nonce, ciphertext, and tag where they lie
-            int ciphertextLength = encryptedData.Length - NonceSize - TagSize;
+            // Decrypt as the far end's next message, reading the ciphertext and tag where they lie. Only a message that
+            // passes is counted, so one refused leaves the same number still expected.
+            int ciphertextLength = encryptedData.Length - TagSize;
             byte[] plaintext = new byte[ciphertextLength];
-            _aesGcm!.Decrypt(encryptedData[..NonceSize], encryptedData.Slice(NonceSize, ciphertextLength), encryptedData.Slice(NonceSize + ciphertextLength, TagSize), plaintext);
+            Span<byte> nonce = stackalloc byte[NonceSize];
+            WriteNonce(nonce, _receiveDirection, _receiveSequence);
+            _aesGcm!.Decrypt(nonce, encryptedData[..ciphertextLength], encryptedData.Slice(ciphertextLength, TagSize), plaintext);
+            _receiveSequence = checked(_receiveSequence + 1);
             return plaintext;
+        }
+
+        /// <summary>
+        /// Writes a message's nonce: the direction it travels in, then its number in that direction.
+        /// </summary>
+        /// <param name="nonce">The nonce to write, of <see cref="NonceSize"/> bytes.</param>
+        /// <param name="direction">The direction the message travels in.</param>
+        /// <param name="sequence">The message's number in that direction, counting from zero.</param>
+        private static void WriteNonce(Span<byte> nonce, uint direction, ulong sequence)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(nonce, direction);
+            BinaryPrimitives.WriteUInt64LittleEndian(nonce[sizeof(uint)..], sequence);
         }
 
         /// <summary>
@@ -428,7 +467,7 @@ namespace PSADT.ClientServer
         private static byte[] DeriveKeyMaterial(byte[] sharedSecret, int outputLength)
         {
             // Use proper HKDF with a context-specific info parameter
-            byte[] info = DefaultEncoding.Value.GetBytes("PSADT-Pipe-Encryption-v2-GCM");
+            byte[] info = DefaultEncoding.Value.GetBytes("PSADT-Pipe-Encryption-v3-GCM");
             byte[] salt = new byte[32]; // Zero salt is acceptable per RFC 5869
 
             // HKDF-Extract: PRK = HMAC-Hash(salt, IKM)
@@ -483,7 +522,6 @@ namespace PSADT.ClientServer
                 return;
             }
             using (_ecdh)
-            using (_random)
             {
                 _aesGcm?.Dispose();
                 _aesGcm = null;
@@ -500,6 +538,16 @@ namespace PSADT.ClientServer
         /// Specifies whether the instance has been disposed.
         /// </summary>
         private bool _disposed;
+
+        /// <summary>
+        /// The number the far end's next message must carry to be read.
+        /// </summary>
+        private ulong _receiveSequence;
+
+        /// <summary>
+        /// The number this end's next message is sent with.
+        /// </summary>
+        private ulong _sendSequence;
 
         /// <summary>
         /// Provides the Elliptic Curve Diffie-Hellman (ECDH) cryptographic implementation used for key agreement
@@ -520,14 +568,19 @@ namespace PSADT.ClientServer
 #endif
 
         /// <summary>
-        /// The random number generator every message's nonce is drawn from.
-        /// </summary>
-        private readonly RandomNumberGenerator _random = RandomNumberGenerator.Create();
-
-        /// <summary>
         /// The buffer every length prefix read from the stream is read into.
         /// </summary>
         private readonly byte[] _lengthPrefix = new byte[sizeof(int)];
+
+        /// <summary>
+        /// The direction the far end's messages travel in, which their nonces carry.
+        /// </summary>
+        private readonly uint _receiveDirection;
+
+        /// <summary>
+        /// The direction this end's messages travel in, which their nonces carry.
+        /// </summary>
+        private readonly uint _sendDirection;
 
         /// <summary>
         /// Specifies the size, in bytes, of the challenge used in key confirmation.
@@ -539,6 +592,16 @@ namespace PSADT.ClientServer
         private protected const int ChallengeSize = 32;
 
         /// <summary>
+        /// The direction of a message the client sends, which opens its nonce.
+        /// </summary>
+        private protected const uint ClientToServer = 2;
+
+        /// <summary>
+        /// The direction of a message the server sends, which opens its nonce.
+        /// </summary>
+        private protected const uint ServerToClient = 1;
+
+        /// <summary>
         /// Specifies the size, in bytes, of the AES-256 encryption key.
         /// </summary>
         private const int AesKeySize = 32;
@@ -547,8 +610,8 @@ namespace PSADT.ClientServer
         /// Specifies the size, in bytes, of the GCM nonce (also known as IV).
         /// </summary>
         /// <remarks>
-        /// The recommended nonce size for AES-GCM is 12 bytes (96 bits). This is the most efficient
-        /// size and provides optimal security characteristics when using a random nonce.
+        /// The 12 bytes (96 bits) AES-GCM is designed around: four for the direction a message travels in and eight
+        /// for its number in that direction, so no two messages under one key share a nonce.
         /// </remarks>
         private const int NonceSize = 12;
 

@@ -47,8 +47,9 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
-        /// Verifies that the same message encrypted twice does not produce the same bytes, since a fresh
-        /// nonce is what stops an observer learning that a command has been repeated.
+        /// Verifies that the same message encrypted twice does not produce the same bytes, since each
+        /// message's nonce carries its own number, which is what stops an observer learning that a command
+        /// has been repeated.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -76,10 +77,10 @@ namespace PSADT.ClientServer.Server.Tests
         [Fact]
         public async Task ReadEncrypted_RefusesAlteredCiphertext()
         {
-            // Arrange: byte 16 is inside the ciphertext, which begins after the 4-byte length and 12-byte nonce
+            // Arrange: byte 4 is the first of the ciphertext, which follows the 4-byte length
             using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
             byte[] frame = await EncryptToBytesAsync(pair, [1, 2, 3, 4]).ConfigureAwait(true);
-            frame[16] ^= 0xFF;
+            frame[4] ^= 0xFF;
             using MemoryStream wire = new(frame);
 
             // Assert
@@ -122,13 +123,80 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
-        /// Verifies that a frame too short to hold a nonce, a tag and any ciphertext is refused as undecryptable.
+        /// Verifies that a message already read is refused if it arrives again, so anything able to write to
+        /// the pipe cannot repeat a command or an answer by sending its bytes a second time.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ReadEncrypted_RefusesAMessageAlreadyRead()
+        {
+            // Arrange
+            using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
+            byte[] frame = await EncryptToBytesAsync(pair, [1, 2, 3, 4]).ConfigureAwait(true);
+            using MemoryStream first = new(frame);
+            using MemoryStream again = new(frame);
+
+            // Act
+            byte[] read = pair.Client.ReadEncryptedBlocking(first);
+
+            // Assert
+            Assert.Equal([1, 2, 3, 4], read);
+            _ = Assert.ThrowsAny<CryptographicException>(() => pair.Client.ReadEncryptedBlocking(again));
+        }
+
+        /// <summary>
+        /// Verifies that a message arriving ahead of its turn is refused, and that the refusal leaves the
+        /// one before it still to be read, so a dropped or reordered message cannot pass unnoticed and a
+        /// refused one does not end the channel.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ReadEncrypted_RefusesAMessageAheadOfItsTurn()
+        {
+            // Arrange: two messages, the second offered first
+            using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
+            using MemoryStream first = new(await EncryptToBytesAsync(pair, [1]).ConfigureAwait(true));
+            using MemoryStream second = new(await EncryptToBytesAsync(pair, [2]).ConfigureAwait(true));
+
+            // Assert
+            _ = Assert.ThrowsAny<CryptographicException>(() => pair.Client.ReadEncryptedBlocking(second));
+            second.Position = 0;
+            Assert.Equal([1], pair.Client.ReadEncryptedBlocking(first));
+            Assert.Equal([2], pair.Client.ReadEncryptedBlocking(second));
+        }
+
+        /// <summary>
+        /// Verifies that each end refuses a message it sent itself, so none can be passed back as though it
+        /// had come the other way.
+        /// </summary>
+        /// <remarks>The two ends hold the same key and have each sent one message since the exchange, so the
+        /// direction its nonce carries is all that tells a message from its reflection.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ReadEncrypted_RefusesAMessageSentBackTheWayItCame()
+        {
+            // Arrange: one message each way
+            using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
+            using MemoryStream fromServer = new();
+            using MemoryStream fromClient = new();
+            await pair.Server.WriteEncryptedAsync(fromServer, [1]).ConfigureAwait(true);
+            await pair.Client.WriteEncryptedAsync(fromClient, [2]).ConfigureAwait(true);
+            fromServer.Position = 0;
+            fromClient.Position = 0;
+
+            // Assert
+            _ = Assert.ThrowsAny<CryptographicException>(() => pair.Server.ReadEncryptedBlocking(fromServer));
+            _ = Assert.ThrowsAny<CryptographicException>(() => pair.Client.ReadEncryptedBlocking(fromClient));
+        }
+
+        /// <summary>
+        /// Verifies that a frame too short to hold a tag and any ciphertext is refused as undecryptable.
         /// </summary>
         /// <param name="length">The length of the frame's content.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData(1)] // The shortest frame there is.
-        [InlineData(12 + 16)] // A nonce and a tag, with no ciphertext between them.
+        [InlineData(16)] // A tag, with no ciphertext before it.
         public async Task ReadEncrypted_RefusesAFrameTooShortToBeAMessage(int length)
         {
             // Arrange
@@ -260,12 +328,12 @@ namespace PSADT.ClientServer.Server.Tests
         /// </summary>
         /// <remarks>
         /// This is an asymmetry in the type rather than a property worth having. Encrypting nothing yields
-        /// a 28-byte frame - a 12-byte nonce and a 16-byte tag, with no ciphertext between them - and the
-        /// read side insists on at least one byte of ciphertext, so it refuses what the write side was
-        /// willing to produce. Nothing reaches it today: every frame a server sends carries at least a
-        /// command byte, and every frame a client sends carries at least a marker. Asserted so that the
-        /// behaviour is recorded rather than discovered, and so that closing the gap shows up here as a
-        /// test to update rather than passing unnoticed.
+        /// a 16-byte frame - a tag, with no ciphertext before it - and the read side insists on at least
+        /// one byte of ciphertext, so it refuses what the write side was willing to produce. Nothing
+        /// reaches it today: every frame a server sends carries at least a command byte, and every frame a
+        /// client sends carries at least a marker. Asserted so that the behaviour is recorded rather than
+        /// discovered, and so that closing the gap shows up here as a test to update rather than passing
+        /// unnoticed.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -280,7 +348,7 @@ namespace PSADT.ClientServer.Server.Tests
             wire.Position = 0;
 
             // Assert
-            Assert.Equal(4 + 12 + 16, wire.Length);
+            Assert.Equal(4 + 16, wire.Length);
             _ = Assert.Throws<CryptographicException>(() => pair.Client.ReadEncryptedBlocking(wire));
         }
 

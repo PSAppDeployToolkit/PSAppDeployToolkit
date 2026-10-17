@@ -251,6 +251,7 @@ namespace PSADT.ClientServer
                 using (outputPipeClient) using (inputPipeClient) using (logPipeClient)
                 using (ClientPipeEncryption ioEncryption = new())
                 using (ClientPipeEncryption logEncryption = new())
+                using (SemaphoreSlim logWriteLock = new(1, 1))
                 {
                     // Perform ECDH key exchange for encrypted communication, on a thread of its own as each step waits on the server.
                     try
@@ -297,8 +298,17 @@ namespace PSADT.ClientServer
                         using MemoryStream data = new();
                         try
                         {
+                            // Written in turn, as the dialogs log from threads of their own and each frame is numbered as it is encrypted.
                             SerializeTo(data, new LogMessagePayload(message, severity, source));
-                            await logEncryption.WriteEncryptedAsync(logPipeClient, data.GetBuffer().AsSpan(0, (int)data.Length)).ConfigureAwait(false);
+                            await logWriteLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                            try
+                            {
+                                await logEncryption.WriteEncryptedAsync(logPipeClient, data.GetBuffer().AsSpan(0, (int)data.Length)).ConfigureAwait(false);
+                            }
+                            finally
+                            {
+                                _ = logWriteLock.Release();
+                            }
                         }
                         finally
                         {
