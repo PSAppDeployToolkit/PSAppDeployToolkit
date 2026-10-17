@@ -53,52 +53,13 @@ namespace PSADT.TerminalServices
         /// Enumerates all active Windows Terminal Services (WTS) sessions and materializes the required data for each
         /// session.
         /// </summary>
+        /// <remarks>This method queries various session attributes, including user identity, session
+        /// state, client protocol, and idle time. Administrative privileges may be required to retrieve certain
+        /// information, such as idle time for sessions other than the current user. A session that does not represent a
+        /// valid user is passed over.</remarks>
         /// <param name="sessionId">Optional session identifier to filter the results. If null, all sessions are returned.</param>
         /// <returns>An enumerable sequence of managed session snapshots created from the native session buffer.</returns>
         private static async IAsyncEnumerable<SessionInfo> GetAllAsync(uint? sessionId = null)
-        {
-            // Enumerate the sessions and process each session in the returned buffer.
-            _ = NativeMethods.WTSEnumerateSessionsEx(out SafeWtsExHandle pSessionInfo);
-            using (pSessionInfo)
-            {
-                bool pSessionInfoAddRef = false;
-                try
-                {
-                    pSessionInfo.DangerousAddRef(ref pSessionInfoAddRef);
-                    nint pSessionInfoPtr = pSessionInfo.DangerousGetHandle();
-                    int objLength = Unsafe.SizeOf<WTS_SESSION_INFO_1W>();
-                    int objCount = pSessionInfo.Length / objLength;
-                    for (int i = 0; i < objCount; i++)
-                    {
-                        ref readonly WTS_SESSION_INFO_1W wtsSessionInfo = ref pSessionInfoPtr.AsReadOnlyStructure<WTS_SESSION_INFO_1W>(objLength * i);
-                        if (sessionId?.Equals(wtsSessionInfo.SessionId) is not false && await GetAsync(wtsSessionInfo).ConfigureAwait(false) is SessionInfo sessionInfo)
-                        {
-                            yield return sessionInfo;
-                        }
-                    }
-                }
-                finally
-                {
-                    if (pSessionInfoAddRef)
-                    {
-                        pSessionInfo.DangerousRelease();
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Retrieves detailed information about a Windows Terminal Services session based on the provided session
-        /// structure.
-        /// </summary>
-        /// <remarks>This method queries various session attributes, including user identity, session
-        /// state, client protocol, and idle time. Administrative privileges may be required to retrieve certain
-        /// information, such as idle time for sessions other than the current user. If the session does not represent a
-        /// valid user, the method returns null.</remarks>
-        /// <param name="session">A managed snapshot containing information about the session to query.</param>
-        /// <returns>A SessionInfo object containing user, session, and client details if the session is valid; otherwise, null.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if a required process to retrieve idle time information cannot be launched.</exception>
-        private static async ValueTask<SessionInfo?> GetAsync(WTS_SESSION_INFO_1W session)
         {
             // Internal helpers for retrieving session information values.
             static string? GetString(uint sessionId, WTS_INFO_CLASS infoClass)
@@ -118,107 +79,135 @@ namespace PSADT.TerminalServices
                 }
             }
 
-            // Set up an NTAccount object for the user first and foremost.
-            if (session.pUserName.ToString() is not string userName || string.IsNullOrWhiteSpace(userName))
+            // Enumerate the sessions and process each session in the returned buffer.
+            _ = NativeMethods.WTSEnumerateSessionsEx(out SafeWtsExHandle pSessionInfo);
+            using (pSessionInfo)
             {
-                return null;
-            }
-            string domainName = session.pDomainName.ToString();
-            NTAccount ntAccount = new(domainName, userName);
-
-            // Get the SID and whether the user is administrative.
-            SecurityIdentifier sid; bool? isLocalAdmin = null;
-            if (ntAccount != AccountUtilities.CallerUsername)
-            {
-                using SafeAccessTokenHandle? hPrimaryToken = await TokenManager.TryGetUserPrimaryTokenAsync(session.SessionId, ElevatedTokenType.HighestAvailable).ConfigureAwait(false);
-                if (hPrimaryToken is not null)
+                bool pSessionInfoAddRef = false;
+                try
                 {
-                    sid = TokenUtilities.GetTokenSid(hPrimaryToken); isLocalAdmin = TokenUtilities.IsTokenAdministrative(hPrimaryToken);
-                }
-                else
-                {
-                    sid = (SecurityIdentifier)ntAccount.Translate(typeof(SecurityIdentifier));
-                }
-            }
-            else
-            {
-                sid = AccountUtilities.CallerSid; isLocalAdmin = AccountUtilities.CallerIsAdmin;
-            }
-
-            // Set up the remaining session information values.
-            bool isCurrentSession = session.SessionId == AccountUtilities.CallerSessionId;
-            bool isConsoleSession = session.SessionId == PInvoke.WTSGetActiveConsoleSessionId();
-            bool isActiveUserSession = session.State is Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS.WTSActive;
-            bool isValidUserSession = isActiveUserSession || session.State is Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS.WTSDisconnected;
-            ushort clientProtocolType = GetValue<ushort>(session.SessionId, WTS_INFO_CLASS.WTSClientProtocolType);
-            string? clientName = GetString(session.SessionId, WTS_INFO_CLASS.WTSClientName);
-            string? pWinStationName = session.pSessionName.ToString();
-            if (string.IsNullOrWhiteSpace(pWinStationName))
-            {
-                pWinStationName = null;
-            }
-
-            // Get extended information about the session.
-            TimeSpan? idleTime; DateTime logonTime; DateTime? disconnectTime = null;
-            _ = NativeMethods.WTSQuerySessionInformation(session.SessionId, WTS_INFO_CLASS.WTSSessionInfoEx, out SafeWtsHandle pBuffer);
-            using (pBuffer)
-            {
-                ref readonly WTSINFOEXW wtsInfoEx = ref pBuffer.AsReadOnlyStructure<WTSINFOEXW>();
-                ref readonly WTSINFOEX_LEVEL1_W sessionInfo = ref wtsInfoEx.Data.WTSInfoExLevel1;
-                if (sessionInfo.DisconnectTime != 0 && !isActiveUserSession)
-                {
-                    disconnectTime = DateTime.FromFileTime(sessionInfo.DisconnectTime);
-                }
-                idleTime = DateTime.UtcNow - DateTime.FromFileTimeUtc(sessionInfo.LastInputTime);
-                logonTime = DateTime.FromFileTime(sessionInfo.LogonTime);
-            }
-
-            // If there's an active console session and we've got the privileges, get the idle time via GetLastInputInfo().
-            if (isConsoleSession)
-            {
-                if (isCurrentSession)
-                {
-                    idleTime = DesktopUtilities.GetLastInputTime();
-                }
-                else if (AccountUtilities.CallerIsAdmin && isValidUserSession)
-                {
-                    try
+                    pSessionInfo.DangerousAddRef(ref pSessionInfoAddRef);
+                    nint pSessionInfoPtr = pSessionInfo.DangerousGetHandle();
+                    int objLength = Unsafe.SizeOf<WTS_SESSION_INFO_1W>();
+                    int objCount = pSessionInfo.Length / objLength;
+                    for (int i = 0; i < objCount; i++)
                     {
-                        RunAsActiveUser user = new(ntAccount, sid, session.SessionId, isLocalAdmin); await ClientServerPermissions.RemediateAsync(user).ConfigureAwait(false);
-                        using ProcessResult result = await ClientServerUtilities.StartClientOperationAsync(["/GetLastInputTime"], user).ConfigureAwait(false);
-                        idleTime = new(long.Parse(result.StdOut[0], CultureInfo.InvariantCulture));
+                        // Read what is needed from the session's entry before anything is awaited, as no reference into it can live across an await.
+                        ref readonly WTS_SESSION_INFO_1W wtsSessionInfo = ref pSessionInfoPtr.AsReadOnlyStructure<WTS_SESSION_INFO_1W>(objLength * i);
+                        if (sessionId?.Equals(wtsSessionInfo.SessionId) is false || wtsSessionInfo.pUserName.ToString() is not string userName || string.IsNullOrWhiteSpace(userName))
+                        {
+                            continue;
+                        }
+                        uint wtsSessionId = wtsSessionInfo.SessionId;
+                        Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS connectState = wtsSessionInfo.State;
+                        string domainName = wtsSessionInfo.pDomainName.ToString();
+                        string? pWinStationName = wtsSessionInfo.pSessionName.ToString();
+
+                        // Set up an NTAccount object for the user first and foremost.
+                        NTAccount ntAccount = new(domainName, userName);
+
+                        // Get the SID and whether the user is administrative.
+                        SecurityIdentifier sid; bool? isLocalAdmin = null;
+                        if (ntAccount != AccountUtilities.CallerUsername)
+                        {
+                            using SafeAccessTokenHandle? hPrimaryToken = await TokenManager.TryGetUserPrimaryTokenAsync(wtsSessionId, ElevatedTokenType.HighestAvailable).ConfigureAwait(false);
+                            if (hPrimaryToken is not null)
+                            {
+                                sid = TokenUtilities.GetTokenSid(hPrimaryToken); isLocalAdmin = TokenUtilities.IsTokenAdministrative(hPrimaryToken);
+                            }
+                            else
+                            {
+                                sid = (SecurityIdentifier)ntAccount.Translate(typeof(SecurityIdentifier));
+                            }
+                        }
+                        else
+                        {
+                            sid = AccountUtilities.CallerSid; isLocalAdmin = AccountUtilities.CallerIsAdmin;
+                        }
+
+                        // Set up the remaining session information values.
+                        bool isCurrentSession = wtsSessionId == AccountUtilities.CallerSessionId;
+                        bool isConsoleSession = wtsSessionId == PInvoke.WTSGetActiveConsoleSessionId();
+                        bool isActiveUserSession = connectState is Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS.WTSActive;
+                        bool isValidUserSession = isActiveUserSession || connectState is Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS.WTSDisconnected;
+                        ushort clientProtocolType = GetValue<ushort>(wtsSessionId, WTS_INFO_CLASS.WTSClientProtocolType);
+                        string? clientName = GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientName);
+                        if (string.IsNullOrWhiteSpace(pWinStationName))
+                        {
+                            pWinStationName = null;
+                        }
+
+                        // Get extended information about the session.
+                        TimeSpan? idleTime; DateTime logonTime; DateTime? disconnectTime = null;
+                        _ = NativeMethods.WTSQuerySessionInformation(wtsSessionId, WTS_INFO_CLASS.WTSSessionInfoEx, out SafeWtsHandle pBuffer);
+                        using (pBuffer)
+                        {
+                            ref readonly WTSINFOEXW wtsInfoEx = ref pBuffer.AsReadOnlyStructure<WTSINFOEXW>();
+                            ref readonly WTSINFOEX_LEVEL1_W sessionInfo = ref wtsInfoEx.Data.WTSInfoExLevel1;
+                            if (sessionInfo.DisconnectTime != 0 && !isActiveUserSession)
+                            {
+                                disconnectTime = DateTime.FromFileTime(sessionInfo.DisconnectTime);
+                            }
+                            idleTime = DateTime.UtcNow - DateTime.FromFileTimeUtc(sessionInfo.LastInputTime);
+                            logonTime = DateTime.FromFileTime(sessionInfo.LogonTime);
+                        }
+
+                        // If there's an active console session and we've got the privileges, get the idle time via GetLastInputInfo().
+                        if (isConsoleSession)
+                        {
+                            if (isCurrentSession)
+                            {
+                                idleTime = DesktopUtilities.GetLastInputTime();
+                            }
+                            else if (AccountUtilities.CallerIsAdmin && isValidUserSession)
+                            {
+                                try
+                                {
+                                    RunAsActiveUser user = new(ntAccount, sid, wtsSessionId, isLocalAdmin); await ClientServerPermissions.RemediateAsync(user).ConfigureAwait(false);
+                                    using ProcessResult result = await ClientServerUtilities.StartClientOperationAsync(["/GetLastInputTime"], user).ConfigureAwait(false);
+                                    idleTime = new(long.Parse(result.StdOut[0], CultureInfo.InvariantCulture));
+                                }
+                                catch (Exception ex) when (ex.Message is not null)
+                                {
+                                    idleTime = null;
+                                }
+                            }
+                        }
+
+                        // Instantiate a SessionInfo object and return it to the caller.
+                        yield return new(
+                            ntAccount,
+                            sid,
+                            userName,
+                            domainName,
+                            wtsSessionId,
+                            pWinStationName,
+                            connectState,
+                            isCurrentSession,
+                            isConsoleSession,
+                            isActiveUserSession,
+                            isValidUserSession,
+                            pWinStationName is not "Services" and not "RDP-Tcp",
+                            clientProtocolType is not 0,
+                            isLocalAdmin,
+                            logonTime,
+                            idleTime,
+                            disconnectTime,
+                            clientName,
+                            (WTS_PROTOCOL_TYPE)clientProtocolType,
+                            GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientDirectory),
+                            (clientName is not null) ? GetValue<uint>(wtsSessionId, WTS_INFO_CLASS.WTSClientBuildNumber) : null
+                        );
                     }
-                    catch (Exception ex) when (ex.Message is not null)
+                }
+                finally
+                {
+                    if (pSessionInfoAddRef)
                     {
-                        idleTime = null;
+                        pSessionInfo.DangerousRelease();
                     }
                 }
             }
-
-            // Instantiate a SessionInfo object and return it to the caller.
-            return new(
-                ntAccount,
-                sid,
-                userName,
-                domainName,
-                session.SessionId,
-                pWinStationName,
-                session.State,
-                isCurrentSession,
-                isConsoleSession,
-                isActiveUserSession,
-                isValidUserSession,
-                pWinStationName is not "Services" and not "RDP-Tcp",
-                clientProtocolType is not 0,
-                isLocalAdmin,
-                logonTime,
-                idleTime,
-                disconnectTime,
-                clientName,
-                (WTS_PROTOCOL_TYPE)clientProtocolType,
-                GetString(session.SessionId, WTS_INFO_CLASS.WTSClientDirectory),
-                (clientName is not null) ? GetValue<uint>(session.SessionId, WTS_INFO_CLASS.WTSClientBuildNumber) : null
-            );
         }
 
         /// <summary>
