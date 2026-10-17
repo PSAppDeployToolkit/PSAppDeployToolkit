@@ -982,13 +982,13 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <remarks>Each switch is paired with its value as <see cref="ParseArguments"/> pairs them. A dictionary is then read in
         /// their place: from standard input, when the <see cref="ClientServerUtilities.ArgumentsFromStandardInputSwitch"/> switch
-        /// says to, or else from wherever an ArgV switch names, which is a registry value, a file, or the value itself.</remarks>
+        /// says to, or else from the value an ArgV switch names in the machine's volatile client/server key.</remarks>
         /// <param name="argv">An array of strings representing command-line arguments. Each key must be prefixed with a hyphen ('-') and
         /// followed by its corresponding value as a separate argument.</param>
         /// <returns>A <see cref="ReadOnlyDictionary{TKey, TValue}"/> containing the parsed key-value pairs from the input
         /// arguments.</returns>
-        /// <exception cref="ClientException">Thrown if any argument key is not followed by a valid value, such as when the value is null, empty, whitespace, or resembles another key, or if
-        /// the switch saying whether to read standard input is given neither true nor false.</exception>
+        /// <exception cref="ClientException">Thrown if any argument key is not followed by a valid value, such as when the value is null, empty, whitespace, or resembles another key, if
+        /// the switch saying whether to read standard input is given neither true nor false, or if an ArgV switch names no value in that key.</exception>
         private static async ValueTask<ReadOnlyDictionary<string, string>> ArgvToDictionaryAsync(string[] argv)
         {
             // Read the arguments from standard input when told to, as only the process that started this one can write there.
@@ -1005,34 +1005,17 @@ namespace PSADT.ClientServer
                 }
             }
 
-            // Check whether an ArgV was provided.
+            // An ArgV names the value an application block keeps its dialog's arguments in, in the machine's volatile key.
             if (arguments.TryGetValue("ArgV", out string? argvDictValue))
             {
-                // Assume it's a registry key if it starts with HKEY, otherwise assume it's a file path or literal string.
-                if (argvDictValue.StartsWith("HKEY", StringComparison.Ordinal))
+                if (!argvDictValue.StartsWith(MachineDataValuePrefix, StringComparison.OrdinalIgnoreCase))
                 {
-                    // Provided value is a registry key path. Opening it throws for a key that isn't there,
-                    // which is the same failure as a value that isn't there and is reported as such.
-                    int lastBackslashIndex = argvDictValue.LastIndexOf('\\');
-                    RegistryKey registryKey;
-                    try
-                    {
-                        registryKey = RegistryUtilities.GetRegistryKeyForPath(argvDictValue[..lastBackslashIndex]);
-                    }
-                    catch (Exception ex)
-                    {
-                        throw new ClientException($"The specified ArgV registry key [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments, ex);
-                    }
-                    using (registryKey)
-                    {
-                        return registryKey.GetValue(argvDictValue[(lastBackslashIndex + 1)..], defaultValue: null) is not string argvDictContent
-                            ? throw new ClientException($"The specified ArgV registry key [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments)
-                            : DeserializeString<ReadOnlyDictionary<string, string>>(argvDictContent);
-                    }
+                    throw new ClientException($"The specified ArgV value [{argvDictValue}] is not in the machine's client/server key.", ClientExitCode.InvalidArguments);
                 }
-                return DeserializeString<ReadOnlyDictionary<string, string>>(File.Exists(argvDictValue)
-                    ? File.ReadAllText(argvDictValue)
-                    : argvDictValue);
+                using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
+                return dataKey?.GetValue(argvDictValue[MachineDataValuePrefix.Length..]) is not string argvDictContent
+                    ? throw new ClientException($"The specified ArgV value [{argvDictValue}] does not exist or is invalid.", ClientExitCode.InvalidArguments)
+                    : DeserializeString<ReadOnlyDictionary<string, string>>(argvDictContent);
             }
             return arguments;
         }
@@ -1099,14 +1082,13 @@ namespace PSADT.ClientServer
         /// <exception cref="ClientException">Thrown if the switches before the intercepted command are not well formed.</exception>
         private static bool IsLapsedBlockExecution(string[] argv)
         {
-            const string valuePrefix = $"{ClientServerUtilities.MachineDataRegistryPath}\\";
             string[] ownArguments = GetOwnArguments(argv);
-            if (ownArguments.Length == argv.Length || !ParseArguments(ownArguments).TryGetValue("ArgV", out string? argvDictValue) || !argvDictValue.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
+            if (ownArguments.Length == argv.Length || !ParseArguments(ownArguments).TryGetValue("ArgV", out string? argvDictValue) || !argvDictValue.StartsWith(MachineDataValuePrefix, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
             using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
-            return dataKey?.GetValue(argvDictValue[valuePrefix.Length..]) is null;
+            return dataKey?.GetValue(argvDictValue[MachineDataValuePrefix.Length..]) is null;
         }
 
         /// <summary>
@@ -1267,6 +1249,12 @@ namespace PSADT.ClientServer
         /// The <see cref="Assembly"/> containing the <see cref="ClientExecutable"/> type.
         /// </summary>
         private static readonly Assembly AssemblyInfo = typeof(ClientExecutable).Assembly;
+
+        /// <summary>
+        /// The start of each path an ArgV switch can name: a value in the machine's volatile client/server key, where an
+        /// application block keeps its dialog's arguments.
+        /// </summary>
+        private const string MachineDataValuePrefix = $"{ClientServerUtilities.MachineDataRegistryPath}\\";
 
         /// <summary>
         /// Owns the current close applications dialog state for the client-server command loop.
