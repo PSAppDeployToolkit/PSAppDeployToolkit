@@ -227,7 +227,7 @@ namespace PSADT.SMBIOS
         /// <returns>True if UEFI is supported; otherwise, false.</returns>
         public bool IsUefiSupported()
         {
-            return CharacteristicsExt2.HasFlag(FirmwareCharacteristicsExtensionByte2.UefiSupported);
+            return (CharacteristicsExt2 & FirmwareCharacteristicsExtensionByte2.UefiSupported) is FirmwareCharacteristicsExtensionByte2.UefiSupported;
         }
 
         /// <summary>
@@ -236,7 +236,7 @@ namespace PSADT.SMBIOS
         /// <returns>True if the BIOS is upgradeable; otherwise, false.</returns>
         public bool IsUpgradeable()
         {
-            return Characteristics.HasFlag(FirmwareCharacteristics.BiosUpgradeable);
+            return (Characteristics & FirmwareCharacteristics.BiosUpgradeable) is FirmwareCharacteristics.BiosUpgradeable;
         }
 
         /// <summary>
@@ -245,7 +245,7 @@ namespace PSADT.SMBIOS
         /// <returns>True if running in a virtual machine; otherwise, false.</returns>
         public bool IsVirtualMachine()
         {
-            return CharacteristicsExt2.HasFlag(FirmwareCharacteristicsExtensionByte2.VirtualMachine);
+            return (CharacteristicsExt2 & FirmwareCharacteristicsExtensionByte2.VirtualMachine) is FirmwareCharacteristicsExtensionByte2.VirtualMachine;
         }
 
         /// <summary>
@@ -254,7 +254,7 @@ namespace PSADT.SMBIOS
         /// <returns>True if manufacturing mode is supported; otherwise, false.</returns>
         public bool IsManufacturingModeSupported()
         {
-            return CharacteristicsExt2.HasFlag(FirmwareCharacteristicsExtensionByte2.ManufacturingModeSupported);
+            return (CharacteristicsExt2 & FirmwareCharacteristicsExtensionByte2.ManufacturingModeSupported) is FirmwareCharacteristicsExtensionByte2.ManufacturingModeSupported;
         }
 
         /// <summary>
@@ -263,7 +263,7 @@ namespace PSADT.SMBIOS
         /// <returns>True if manufacturing mode is enabled; otherwise, false.</returns>
         public bool IsManufacturingModeEnabled()
         {
-            return CharacteristicsExt2.HasFlag(FirmwareCharacteristicsExtensionByte2.ManufacturingModeEnabled);
+            return (CharacteristicsExt2 & FirmwareCharacteristicsExtensionByte2.ManufacturingModeEnabled) is FirmwareCharacteristicsExtensionByte2.ManufacturingModeEnabled;
         }
 
         /// <summary>

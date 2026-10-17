@@ -198,7 +198,7 @@ namespace PSADT.UserInterface.Tests
         [Fact]
         public void FormattingRegex_IsCompiled()
         {
-            Assert.True(DialogText.FormattingRegex.Options.HasFlag(RegexOptions.Compiled));
+            Assert.Equal(RegexOptions.Compiled, DialogText.FormattingRegex.Options & RegexOptions.Compiled);
         }
     }
 }

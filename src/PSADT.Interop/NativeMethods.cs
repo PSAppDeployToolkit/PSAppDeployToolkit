@@ -3515,7 +3515,7 @@ namespace PSADT.Interop
                 {
                     throw ExceptionUtilities.GetException(res);
                 }
-                if (uFlags.HasFlag(SHGSI_FLAGS.SHGSI_ICON))
+                if ((uFlags & SHGSI_FLAGS.SHGSI_ICON) is SHGSI_FLAGS.SHGSI_ICON)
                 {
                     InvalidOperationException.ThrowIfZeroOrInvalid((nint)psii.hIcon, "The icon handle returned from 'SHGetStockIconInfo()' is null or invalid.");
                 }

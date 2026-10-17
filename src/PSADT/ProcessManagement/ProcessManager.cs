@@ -286,7 +286,7 @@ namespace PSADT.ProcessManagement
 
                     // Set up required stdio stuff if we're configured to capture these streams.
                     List<nint> handlesToInherit = [.. launchInfo.HandlesToInherit]; bool hasExternalHandles = handlesToInherit.Count > 0;
-                    if (startupInfo.dwFlags.HasFlag(STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES))
+                    if ((startupInfo.dwFlags & STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES) is STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES)
                     {
                         ConcurrentQueue<string> interleavedData = [];
                         if (launchInfo.StandardInput.Count > 0)
@@ -671,7 +671,7 @@ namespace PSADT.ProcessManagement
                 Span<byte> lpJobObjectInformation = stackalloc byte[Unsafe.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()];
                 _ = NativeMethods.QueryInformationJobObject(JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, lpJobObjectInformation, out _);
                 ref readonly JOBOBJECT_EXTENDED_LIMIT_INFORMATION jobObjectInfo = ref lpJobObjectInformation.AsReadOnlyStructure<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>();
-                if (!(jobObjectInfo.BasicLimitInformation.LimitFlags.HasFlag(JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK) || jobObjectInfo.BasicLimitInformation.LimitFlags.HasFlag(JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_BREAKAWAY_OK)))
+                if (!((jobObjectInfo.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK) is JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK || (jobObjectInfo.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_BREAKAWAY_OK) is JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_BREAKAWAY_OK))
                 {
                     return !callerPrivilges.Contains(SE_PRIVILEGE.SeTcbPrivilege) ? CreateProcessUsingTokenStatus.SeTcbPrivilege : CreateProcessUsingTokenStatus.JobBreakawayNotPermitted;
                 }

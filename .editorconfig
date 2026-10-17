@@ -104,6 +104,7 @@ dotnet_diagnostic.S3869.severity = none
 dotnet_analyzer_diagnostic.category-roslynator.severity = error
 roslynator_compiler_diagnostic_fixes.enabled = true
 roslynator_refactorings.enabled = true
+roslynator_enum_has_flag_style = operator
 
 # Disable Roslynator rules we don't want to deal with.
 dotnet_diagnostic.RCS1002.severity = none
@@ -150,6 +151,7 @@ dotnet_diagnostic.MA0168.severity = none
 dotnet_diagnostic.MA0175.severity = none
 dotnet_diagnostic.MA0177.severity = none
 dotnet_diagnostic.MA0181.severity = none
+dotnet_diagnostic.MA0192.severity = none
 dotnet_diagnostic.MA0214.severity = none
 
 

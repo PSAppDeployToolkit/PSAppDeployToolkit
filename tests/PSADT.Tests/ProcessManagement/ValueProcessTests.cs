@@ -331,7 +331,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert: every right over this process, and at least the query over each
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(Assert.Single(processes, process => process.Id == current.Id).SafeHandle));
-            Assert.All(processes, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle).HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened without the right to query it."));
+            Assert.All(processes, static process => Assert.True((ValueProcess.GetProcessAccessRights(process.SafeHandle) & PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION) is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened without the right to query it."));
         }
 
         /// <summary>
@@ -406,7 +406,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert: every right over this process, and at least the query over each
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, ValueProcess.GetProcessAccessRights(Assert.Single(found, process => process.Id == current.Id).SafeHandle));
-            Assert.All(found, static process => Assert.True(ValueProcess.GetProcessAccessRights(process.SafeHandle).HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened without the right to query it."));
+            Assert.All(found, static process => Assert.True((ValueProcess.GetProcessAccessRights(process.SafeHandle) & PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION) is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, $"Process {process.Id.ToString(CultureInfo.InvariantCulture)} was opened without the right to query it."));
         }
 
         /// <summary>
@@ -2727,7 +2727,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert: the framework opens its own process handle for everything, so querying is included
             Assert.NotEqual(default, rights);
-            Assert.True(rights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION));
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, rights & PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
         }
 
         /// <summary>

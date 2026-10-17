@@ -46,7 +46,7 @@ namespace PSADT.DeviceManagement
             Architecture = RuntimeInformation.OSArchitecture;
             ProductType = productType;
             Is64BitOperatingSystem = Environment.Is64BitOperatingSystem;
-            IsTerminalServer = suiteMask.HasFlag(SUITE_MASK.VER_SUITE_TERMINAL) && !suiteMask.HasFlag(SUITE_MASK.VER_SUITE_SINGLEUSERTS);
+            IsTerminalServer = (suiteMask & SUITE_MASK.VER_SUITE_TERMINAL) is SUITE_MASK.VER_SUITE_TERMINAL && (suiteMask & SUITE_MASK.VER_SUITE_SINGLEUSERTS) is not SUITE_MASK.VER_SUITE_SINGLEUSERTS;
             IsWorkstationEnterpriseMultiSessionOS = edition is OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH;
             IsWorkstation = productType is PRODUCT_TYPE.VER_NT_WORKSTATION;
             IsServer = productType is PRODUCT_TYPE.VER_NT_SERVER;

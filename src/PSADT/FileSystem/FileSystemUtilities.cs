@@ -273,10 +273,10 @@ namespace PSADT.FileSystem
                                 }
 
                                 // Check if this is a directory or a file. For directories, we add them to the queue for processing. For files, we add their size to the total.
-                                if (((FileAttributes)data.dwFileAttributes).HasFlag(FileAttributes.Directory))
+                                if (((FileAttributes)data.dwFileAttributes & FileAttributes.Directory) is FileAttributes.Directory)
                                 {
                                     // Skip reparse points (e.g. symbolic links, junctions, mount points) to avoid potential cycles.
-                                    if (((FileAttributes)data.dwFileAttributes).HasFlag(FileAttributes.ReparsePoint))
+                                    if (((FileAttributes)data.dwFileAttributes & FileAttributes.ReparsePoint) is FileAttributes.ReparsePoint)
                                     {
                                         continue;
                                     }
@@ -342,15 +342,15 @@ namespace PSADT.FileSystem
 
             // Set up the required flags for CreateFile, then see if we can open the file.
             FILE_SHARE_MODE dwShareMode = FILE_SHARE_MODE.FILE_SHARE_NONE;
-            if (desiredAccess.HasFlag(FileSystemRights.Read))
+            if ((desiredAccess & FileSystemRights.Read) is FileSystemRights.Read)
             {
                 dwShareMode |= FILE_SHARE_MODE.FILE_SHARE_READ;
             }
-            if (desiredAccess.HasFlag(FileSystemRights.Write))
+            if ((desiredAccess & FileSystemRights.Write) is FileSystemRights.Write)
             {
                 dwShareMode |= FILE_SHARE_MODE.FILE_SHARE_WRITE;
             }
-            if (desiredAccess.HasFlag(FileSystemRights.Delete))
+            if ((desiredAccess & FileSystemRights.Delete) is FileSystemRights.Delete)
             {
                 dwShareMode |= FILE_SHARE_MODE.FILE_SHARE_DELETE;
             }
@@ -380,7 +380,7 @@ namespace PSADT.FileSystem
         /// otherwise, <see langword="false"/>.</returns>
         public static bool TestEffectiveAccess(FileSystemInfo path, SecurityIdentifier sid, FileSystemRights desiredAccessMask)
         {
-            return GetEffectiveAccess(path, sid, desiredAccessMask).HasFlag(desiredAccessMask);
+            return (GetEffectiveAccess(path, sid, desiredAccessMask) & desiredAccessMask) == desiredAccessMask;
         }
 
         /// <summary>
@@ -398,7 +398,7 @@ namespace PSADT.FileSystem
         /// <see langword="false"/>.</returns>
         public static bool TestEffectiveAccess(FileSystemInfo path, SafeAccessTokenHandle token, FileSystemRights desiredAccessMask)
         {
-            return GetEffectiveAccess(path, token, desiredAccessMask).HasFlag(desiredAccessMask);
+            return (GetEffectiveAccess(path, token, desiredAccessMask) & desiredAccessMask) == desiredAccessMask;
         }
 
         /// <summary>

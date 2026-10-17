@@ -282,7 +282,7 @@ namespace PSADT.ProcessManagement
                 return;
             }
             ObjectDisposedException.ThrowIf(ProcessDisposed, this);
-            if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE) && NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode) && exitCode == (uint)NTSTATUS.STATUS_PENDING.Value)
+            if ((AccessRights & PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE) is not PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE && NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode) && exitCode == (uint)NTSTATUS.STATUS_PENDING.Value)
             {
                 throw new UnauthorizedAccessException("The process was opened without the right to end it, so its tree cannot be ended.");
             }
@@ -837,7 +837,7 @@ namespace PSADT.ProcessManagement
         /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
         private void ThrowIfCannotBeWaitedOn()
         {
-            if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+            if ((AccessRights & PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE) is not PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
             {
                 throw new UnauthorizedAccessException("The process was opened without the right to wait on it.");
             }
@@ -1046,7 +1046,7 @@ namespace PSADT.ProcessManagement
             get
             {
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
-                if (AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+                if ((AccessRights & PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE) is PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
                 {
                     // Held open while the base is asked, as on .NET it reads the raw value, which a handle closed meanwhile would free for reuse.
                     SafeProcessHandle hProcess = SafeHandle;
@@ -1347,7 +1347,7 @@ namespace PSADT.ProcessManagement
                 if (value)
                 {
                     ObjectDisposedException.ThrowIf(ProcessDisposed, this);
-                    if (!AccessRights.HasFlag(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE))
+                    if ((AccessRights & PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE) is not PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
                     {
                         throw new UnauthorizedAccessException("The process was opened without the right to wait on it, so it cannot raise Exited.");
                     }

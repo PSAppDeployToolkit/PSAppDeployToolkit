@@ -89,7 +89,7 @@ namespace PSADT.Tests.Foundation
             bool actual = ClientServerPermissions.SystemAccountHasAccess();
 
             // Assert
-            Assert.Equal(granted.HasFlag(FileSystemRights.ReadAndExecute), actual);
+            Assert.Equal((granted & FileSystemRights.ReadAndExecute) is FileSystemRights.ReadAndExecute, actual);
             foreach (KeyValuePair<FileInfo, string> entry in accessControl)
             {
                 Assert.Equal(entry.Value, FileSystemUtilities.GetAccessControl(entry.Key, AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access));

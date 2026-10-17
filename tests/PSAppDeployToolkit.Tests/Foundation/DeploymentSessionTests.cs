@@ -157,7 +157,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             DeploymentSettings settings = SettingsOf(session);
             Assert.Equal(
                 [.. SwitchedSettings.Select(static switched => $"{switched.Key} => set")],
-                [.. SwitchedSettings.Select(switched => $"{switched.Key} => {(settings.HasFlag(switched.Value) ? "set" : "unset")}")]);
+                [.. SwitchedSettings.Select(switched => $"{switched.Key} => {((settings & switched.Value) == switched.Value ? "set" : "unset")}")]);
 
             // Assert: the four that are also visible from outside agree with the field.
             Assert.True(session.SuppressRebootPassThru);
@@ -187,7 +187,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             DeploymentSettings settings = SettingsOf(session);
             Assert.Equal(
                 [.. SwitchedSettings.Select(static switched => $"{switched.Key} => unset")],
-                [.. SwitchedSettings.Select(switched => $"{switched.Key} => {(settings.HasFlag(switched.Value) ? "set" : "unset")}")]);
+                [.. SwitchedSettings.Select(switched => $"{switched.Key} => {((settings & switched.Value) == switched.Value ? "set" : "unset")}")]);
             Assert.False(session.SuppressRebootPassThru);
             Assert.False(session.TerminalServerMode);
             Assert.False(session.DisableLogging);
@@ -376,7 +376,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
 
             // Assert
-            Assert.False(SettingsOf(session).HasFlag(DeploymentSettings.NoProcessDetection));
+            Assert.Equal(DeploymentSettings.None, SettingsOf(session) & DeploymentSettings.NoProcessDetection);
         }
 
         /// <summary>

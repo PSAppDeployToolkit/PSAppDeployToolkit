@@ -33,7 +33,7 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Gets a value indicating whether the shell created its process with CREATE_SUSPENDED.
         /// </summary>
-        internal bool Suspended => Applied && CreationFlags.HasFlag(PROCESS_CREATION_FLAGS.CREATE_SUSPENDED);
+        internal bool Suspended => Applied && (CreationFlags & PROCESS_CREATION_FLAGS.CREATE_SUSPENDED) is PROCESS_CREATION_FLAGS.CREATE_SUSPENDED;
 
         /// <summary>
         /// Gets the reason the flags were not added, if the shell asked and then refused.

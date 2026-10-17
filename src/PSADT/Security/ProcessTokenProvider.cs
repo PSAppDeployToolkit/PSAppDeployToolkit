@@ -178,7 +178,7 @@ namespace PSADT.Security
         /// <returns>Whether the record can serve as a logon reference.</returns>
         private static bool IsReferenceCandidate(ProcessTokenSession session, ProcessTokenLogon logon)
         {
-            return logon.SessionId == session.SessionId && logon.Sid is not null && session.Sid.Equals(logon.Sid) && logon.UserFlags.HasFlag(Interop.MSV_SUB_AUTHENTICATION_FILTER.LOGON_WINLOGON)
+            return logon.SessionId == session.SessionId && logon.Sid is not null && session.Sid.Equals(logon.Sid) && (logon.UserFlags & Interop.MSV_SUB_AUTHENTICATION_FILTER.LOGON_WINLOGON) is Interop.MSV_SUB_AUTHENTICATION_FILTER.LOGON_WINLOGON
                 && logon.LogonType is SECURITY_LOGON_TYPE.Interactive or SECURITY_LOGON_TYPE.RemoteInteractive or SECURITY_LOGON_TYPE.CachedInteractive or SECURITY_LOGON_TYPE.CachedRemoteInteractive;
         }
 

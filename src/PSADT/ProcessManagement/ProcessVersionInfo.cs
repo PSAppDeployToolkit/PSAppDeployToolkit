@@ -109,11 +109,11 @@ namespace PSADT.ProcessManagement
                 ProductVersionRaw = new(ProductMajorPart, ProductMinorPart, ProductBuildPart, ProductPrivatePart);
 
                 // Set the flags based on the fixed file info.
-                IsDebug = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_DEBUG);
-                IsPatched = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PATCHED);
-                IsPrivateBuild = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRIVATEBUILD);
-                IsPreRelease = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRERELEASE);
-                IsSpecialBuild = fixedFileInfo.dwFileFlags.HasFlag(VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_SPECIALBUILD);
+                IsDebug = (fixedFileInfo.dwFileFlags & VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_DEBUG) is VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_DEBUG;
+                IsPatched = (fixedFileInfo.dwFileFlags & VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PATCHED) is VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PATCHED;
+                IsPrivateBuild = (fixedFileInfo.dwFileFlags & VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRIVATEBUILD) is VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRIVATEBUILD;
+                IsPreRelease = (fixedFileInfo.dwFileFlags & VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRERELEASE) is VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRERELEASE;
+                IsSpecialBuild = (fixedFileInfo.dwFileFlags & VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_SPECIALBUILD) is VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_SPECIALBUILD;
             }
 
             // Read the version resource strings.

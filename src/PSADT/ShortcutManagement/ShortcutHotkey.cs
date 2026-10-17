@@ -291,10 +291,10 @@ namespace PSADT.ShortcutManagement
             HOTKEYF modifiers = (HOTKEYF)((value >> 8) & 0xFF);
             return new(
                 keyCode: keyCode,
-                control: modifiers.HasFlag(HOTKEYF.HOTKEYF_CONTROL),
-                shift: modifiers.HasFlag(HOTKEYF.HOTKEYF_SHIFT),
-                alt: modifiers.HasFlag(HOTKEYF.HOTKEYF_ALT),
-                extended: modifiers.HasFlag(HOTKEYF.HOTKEYF_EXT)
+                control: (modifiers & HOTKEYF.HOTKEYF_CONTROL) is HOTKEYF.HOTKEYF_CONTROL,
+                shift: (modifiers & HOTKEYF.HOTKEYF_SHIFT) is HOTKEYF.HOTKEYF_SHIFT,
+                alt: (modifiers & HOTKEYF.HOTKEYF_ALT) is HOTKEYF.HOTKEYF_ALT,
+                extended: (modifiers & HOTKEYF.HOTKEYF_EXT) is HOTKEYF.HOTKEYF_EXT
             );
         }
 

@@ -507,7 +507,7 @@ namespace PSADT.Tests.FileSystem
             FileSystemRights granted = FileSystemUtilities.GetEffectiveAccess(file, identity.AccessToken, FileSystemRights.ReadAndExecute);
 
             // Assert
-            Assert.True(granted.HasFlag(FileSystemRights.ReadAndExecute));
+            Assert.Equal(FileSystemRights.ReadAndExecute, granted & FileSystemRights.ReadAndExecute);
             Assert.True(FileSystemUtilities.TestEffectiveAccess(file, identity.AccessToken, FileSystemRights.ReadAndExecute));
         }
 
@@ -534,7 +534,7 @@ namespace PSADT.Tests.FileSystem
             FileSystemRights granted = FileSystemUtilities.GetEffectiveAccess(file, localSystem, FileSystemRights.ReadAndExecute);
 
             // Assert
-            Assert.True(granted.HasFlag(FileSystemRights.ReadAndExecute));
+            Assert.Equal(FileSystemRights.ReadAndExecute, granted & FileSystemRights.ReadAndExecute);
             Assert.True(FileSystemUtilities.TestEffectiveAccess(file, localSystem, FileSystemRights.ReadAndExecute));
         }
 
@@ -661,7 +661,7 @@ namespace PSADT.Tests.FileSystem
             // Assert
             Assert.Contains(
                 FileSystemUtilities.GetAccessControl(file, AccessControlSections.Access).GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
-                rule => rule.IdentityReference.Equals(identity.User) && rule.FileSystemRights.HasFlag(FileSystemRights.FullControl) && rule.AccessControlType is AccessControlType.Allow);
+                rule => rule.IdentityReference.Equals(identity.User) && (rule.FileSystemRights & FileSystemRights.FullControl) is FileSystemRights.FullControl && rule.AccessControlType is AccessControlType.Allow);
         }
 
         /// <summary>
@@ -684,7 +684,7 @@ namespace PSADT.Tests.FileSystem
             // Assert
             Assert.Contains(
                 FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Access).GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
-                rule => rule.IdentityReference.Equals(identity.User) && rule.FileSystemRights.HasFlag(FileSystemRights.FullControl));
+                rule => rule.IdentityReference.Equals(identity.User) && (rule.FileSystemRights & FileSystemRights.FullControl) is FileSystemRights.FullControl);
         }
 
         /// <summary>

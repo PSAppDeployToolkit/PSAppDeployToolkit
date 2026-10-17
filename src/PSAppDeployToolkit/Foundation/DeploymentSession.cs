@@ -263,7 +263,7 @@ namespace PSAppDeployToolkit.Foundation
 
 
                 // If the default frontend hasn't been modified, and there's not already a mounted WIM file, check for WIM files and modify the install accordingly.
-                if ((string.IsNullOrWhiteSpace(AppName) || Settings.HasFlag(DeploymentSettings.ForceWimDetection)) && DirFiles?.GetFiles("*.wim") is { Length: > 0 } wimFiles)
+                if ((string.IsNullOrWhiteSpace(AppName) || (Settings & DeploymentSettings.ForceWimDetection) is DeploymentSettings.ForceWimDetection) && DirFiles?.GetFiles("*.wim") is { Length: > 0 } wimFiles)
                 {
                     // Mount the WIM file and reset DirFiles to the mount point.
                     WriteInitialDivider(ref writtenDivider);
@@ -291,7 +291,7 @@ namespace PSAppDeployToolkit.Foundation
 
 
                 // If the default frontend hasn't been modified, check for MSI / MST and modify the install accordingly.
-                if (string.IsNullOrWhiteSpace(AppName) || Settings.HasFlag(DeploymentSettings.ForceMsiDetection))
+                if (string.IsNullOrWhiteSpace(AppName) || (Settings & DeploymentSettings.ForceMsiDetection) is DeploymentSettings.ForceMsiDetection)
                 {
                     // Find the first MSI file in the Files folder and use that as our install.
                     if (DefaultMsiFile is null)
@@ -358,7 +358,7 @@ namespace PSAppDeployToolkit.Foundation
                         }
 
                         // Generate list of MSI executables for use with Show-ADTInstallationWelcome.
-                        if (!Settings.HasFlag(DeploymentSettings.DisableDefaultMsiProcessList))
+                        if ((Settings & DeploymentSettings.DisableDefaultMsiProcessList) is not DeploymentSettings.DisableDefaultMsiProcessList)
                         {
                             ProcessDefinition[] msiExecList = [.. (DefaultMstFile is not null ? MsiUtilities.GetMsiTableColumnValues(DefaultMsiFile.FullName, "File", 3, [DefaultMstFile.FullName]) : MsiUtilities.GetMsiTableColumnValues(DefaultMsiFile.FullName, "File", 3)).Where(static p => (p as string)?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) is true).Select(static p => new ProcessDefinition(Path.GetFileNameWithoutExtension(((string)p).Split(['|'], StringSplitOptions.RemoveEmptyEntries)[^1])))];
                             if (msiExecList.Length > 0)
@@ -425,14 +425,14 @@ namespace PSAppDeployToolkit.Foundation
                 // Build the Installation Title.
                 if (string.IsNullOrWhiteSpace(InstallTitle))
                 {
-                    InstallTitle = $"{(!Settings.HasFlag(DeploymentSettings.UseDefaultMsi) ? $"{AppVendor} " : null)}{AppName} {AppVersion}".Trim();
+                    InstallTitle = $"{((Settings & DeploymentSettings.UseDefaultMsi) is not DeploymentSettings.UseDefaultMsi ? $"{AppVendor} " : null)}{AppName} {AppVersion}".Trim();
                 }
                 InstallTitle = DoubleSpaceRegex.Replace(InstallTitle, " ");
 
                 // Build the Installation Name.
                 if (InstallName is null || string.IsNullOrWhiteSpace(InstallName))
                 {
-                    InstallName = $"{(!Settings.HasFlag(DeploymentSettings.UseDefaultMsi) ? $"{AppVendor}_" : null)}{AppName}_{AppVersion}_{AppArch}_{AppLang}_{AppRevision}";
+                    InstallName = $"{((Settings & DeploymentSettings.UseDefaultMsi) is not DeploymentSettings.UseDefaultMsi ? $"{AppVendor}_" : null)}{AppName}_{AppVersion}_{AppArch}_{AppLang}_{AppRevision}";
                 }
                 InstallName = invalidChars.Replace(DoubleUnderscoreRegex.Replace(InstallName.Trim('_').Replace(" ", newValue: null, StringComparison.Ordinal), "_"), string.Empty);
 
@@ -723,7 +723,7 @@ namespace PSAppDeployToolkit.Foundation
                     {
                         WriteLogEntry($"Detected OOBE in progress but deployment mode was explicitly set to [{DeployMode}].");
                     }
-                    else if (!Settings.HasFlag(DeploymentSettings.NoOobeDetection))
+                    else if ((Settings & DeploymentSettings.NoOobeDetection) is not DeploymentSettings.NoOobeDetection)
                     {
                         WriteLogEntry($"Detected OOBE in progress, changing deployment mode to [{DeployMode = DeployMode.NonInteractive}].");
                         deployModeChanged = true;
@@ -754,7 +754,7 @@ namespace PSAppDeployToolkit.Foundation
                                     {
                                         WriteLogEntry($"The ESP User Account Setup phase is still in progress but deployment mode was explicitly set to [{DeployMode}].");
                                     }
-                                    else if (!Settings.HasFlag(DeploymentSettings.NoOobeDetection))
+                                    else if ((Settings & DeploymentSettings.NoOobeDetection) is not DeploymentSettings.NoOobeDetection)
                                     {
                                         WriteLogEntry($"The ESP User Account Setup phase is still in progress, changing deployment mode to [{DeployMode = DeployMode.NonInteractive}].");
                                         deployModeChanged = true;
@@ -800,10 +800,10 @@ namespace PSAppDeployToolkit.Foundation
                     {
                         WriteLogEntry($"Session 0 detected but deployment mode was explicitly set to [{DeployMode}].");
                     }
-                    else if (!Settings.HasFlag(DeploymentSettings.NoSessionDetection))
+                    else if ((Settings & DeploymentSettings.NoSessionDetection) is not DeploymentSettings.NoSessionDetection)
                     {
                         // If the process is not able to display a UI, enable silent mode.
-                        if (Settings.HasFlag(DeploymentSettings.ProcessInteractivityDetection) && !isProcessUserInteractive)
+                        if ((Settings & DeploymentSettings.ProcessInteractivityDetection) is DeploymentSettings.ProcessInteractivityDetection && !isProcessUserInteractive)
                         {
                             WriteLogEntry($"Session 0 detected, process not running in user interactive mode; deployment mode set to [{DeployMode = DeployMode.Silent}].");
                             deployModeChanged = true;
@@ -847,7 +847,7 @@ namespace PSAppDeployToolkit.Foundation
                     {
                         WriteLogEntry($"The processes ['{string.Join("', '", AppProcessesToClose.Select(static p => p.Name))}'] were specified as requiring closure but deployment mode was explicitly set to [{DeployMode}].");
                     }
-                    else if (!Settings.HasFlag(DeploymentSettings.NoProcessDetection))
+                    else if ((Settings & DeploymentSettings.NoProcessDetection) is not DeploymentSettings.NoProcessDetection)
                     {
                         if (AppProcessesToClose.Count is 0 || RunningProcessInfo.Get(AppProcessesToClose) is not { Count: > 0 } runningProcesses)
                         {
@@ -884,7 +884,7 @@ namespace PSAppDeployToolkit.Foundation
                     {
                         WriteLogEntry($"No processes were specified as requiring closure but deployment mode was explicitly set to [{DeployMode}].");
                     }
-                    else if (!Settings.HasFlag(DeploymentSettings.NoProcessDetection))
+                    else if ((Settings & DeploymentSettings.NoProcessDetection) is not DeploymentSettings.NoProcessDetection)
                     {
                         WriteLogEntry($"No processes were specified as requiring closure, changing deployment mode to [{DeployMode = DeployMode.Silent}].");
                         deployModeChanged = true;
@@ -933,13 +933,13 @@ namespace PSAppDeployToolkit.Foundation
 
 
                 // Check current permissions and exit if not running with Administrator rights.
-                if (Settings.HasFlag(DeploymentSettings.RequireAdmin) && !AccountUtilities.CallerIsAdmin)
+                if ((Settings & DeploymentSettings.RequireAdmin) is DeploymentSettings.RequireAdmin && !AccountUtilities.CallerIsAdmin)
                 {
                     throw new UnauthorizedAccessException("This deployment requires administrative permissions and the current user is not an Administrator, or PowerShell is not elevated. Please re-run the deployment script as an Administrator and try again.");
                 }
 
                 // Throw if the process is 32-bit on a 64-bit OS.
-                if (RuntimeInformation.ProcessArchitecture != RuntimeInformation.OSArchitecture && !Settings.HasFlag(DeploymentSettings.AllowWowProcess))
+                if (RuntimeInformation.ProcessArchitecture != RuntimeInformation.OSArchitecture && (Settings & DeploymentSettings.AllowWowProcess) is not DeploymentSettings.AllowWowProcess)
                 {
                     throw new InvalidOperationException("The current PowerShell process is 32-bit on a 64-bit operating system. Please run the deployment script in a 64-bit PowerShell process.");
                 }
@@ -1010,7 +1010,7 @@ namespace PSAppDeployToolkit.Foundation
         public int Close(string? exitMessage = null)
         {
             // Throw if this object has already been disposed.
-            if (Settings.HasFlag(DeploymentSettings.Disposed))
+            if ((Settings & DeploymentSettings.Disposed) is DeploymentSettings.Disposed)
             {
                 throw new ObjectDisposedException(nameof(DeploymentSession), "This object has already been disposed.");
             }
@@ -1030,7 +1030,7 @@ namespace PSAppDeployToolkit.Foundation
                 {
                     ExitCode = 0;
                 }
-                else if (Settings.HasFlag(DeploymentSettings.ExitWithMsiCodes))
+                else if ((Settings & DeploymentSettings.ExitWithMsiCodes) is DeploymentSettings.ExitWithMsiCodes)
                 {
                     ExitCode = 3010;
                 }
@@ -1327,7 +1327,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>True if so; otherwise, false.</returns>
         public bool IsClosed()
         {
-            return Settings.HasFlag(DeploymentSettings.Disposed);
+            return (Settings & DeploymentSettings.Disposed) is DeploymentSettings.Disposed;
         }
 
         /// <summary>
@@ -1336,7 +1336,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>True if the session can exit; otherwise, false.</returns>
         public bool CanExitOnClose()
         {
-            return !Settings.HasFlag(DeploymentSettings.NoExitOnClose);
+            return (Settings & DeploymentSettings.NoExitOnClose) is not DeploymentSettings.NoExitOnClose;
         }
 
         /// <summary>
@@ -1345,7 +1345,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>True if the mode is non-interactive; otherwise, false.</returns>
         public bool IsNonInteractive()
         {
-            return Settings.HasFlag(DeploymentSettings.NonInteractive);
+            return (Settings & DeploymentSettings.NonInteractive) is DeploymentSettings.NonInteractive;
         }
 
         /// <summary>
@@ -1354,7 +1354,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>True if the mode is silent; otherwise, false.</returns>
         public bool IsSilent()
         {
-            return Settings.HasFlag(DeploymentSettings.Silent);
+            return (Settings & DeploymentSettings.Silent) is DeploymentSettings.Silent;
         }
 
         /// <summary>
@@ -1553,9 +1553,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>True if the flag is set; otherwise, false.</returns>
         private bool GetFlagValue(DeploymentSettings flag, [CallerMemberName] string? propertyName = null)
         {
-            return Settings.HasFlag(DeploymentSettings.CompatibilityMode) && DeployAppScriptSessionState is SessionState sessionState
+            return (Settings & DeploymentSettings.CompatibilityMode) is DeploymentSettings.CompatibilityMode && DeployAppScriptSessionState is SessionState sessionState
                 ? (bool)sessionState.PSVariable.GetValue(propertyName)
-                : Settings.HasFlag(flag);
+                : (Settings & flag) == flag;
         }
 
         /// <summary>
@@ -1567,7 +1567,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>The property value from either the backing field or PowerShell session state.</returns>
         private T GetPropertyValue<T>(ref readonly T backingField, [CallerMemberName] string? propertyName = null)
         {
-            return Settings.HasFlag(DeploymentSettings.CompatibilityMode) && DeployAppScriptSessionState is SessionState sessionState
+            return (Settings & DeploymentSettings.CompatibilityMode) is DeploymentSettings.CompatibilityMode && DeployAppScriptSessionState is SessionState sessionState
                 ? (T)sessionState.PSVariable.GetValue(propertyName)
                 : backingField;
         }
@@ -1581,7 +1581,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="propertyName">The name of the property (auto-populated by CallerMemberName).</param>
         private void SetPropertyValue<T>(ref T backingField, T value, [CallerMemberName] string? propertyName = null)
         {
-            if (Settings.HasFlag(DeploymentSettings.CompatibilityMode) && DeployAppScriptSessionState is SessionState sessionState)
+            if ((Settings & DeploymentSettings.CompatibilityMode) is DeploymentSettings.CompatibilityMode && DeployAppScriptSessionState is SessionState sessionState)
             {
                 sessionState.PSVariable.Set(new(propertyName, value));
             }
@@ -1621,7 +1621,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <summary>
         /// Gets a value indicating whether administrative privileges are required.
         /// </summary>
-        public bool RequireAdmin => Settings.HasFlag(DeploymentSettings.RequireAdmin);
+        public bool RequireAdmin => (Settings & DeploymentSettings.RequireAdmin) is DeploymentSettings.RequireAdmin;
 
         /// <summary>
         /// Gets the deployment session's application vendor.
