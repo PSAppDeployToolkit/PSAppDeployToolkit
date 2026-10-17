@@ -302,7 +302,8 @@ namespace PSADT.FileSystem
                     }
 
                     // Add the handle information to the list if it is the specified path or within it.
-                    string objectNameKey = $@"\{string.Join('\\', objectName.Split(['\\'], StringSplitOptions.RemoveEmptyEntries).Take(2))}";
+                    int objectNameKeyEnd = objectName.IndexOf('\\', objectName.IndexOf('\\', 1) + 1);
+                    string objectNameKey = objectNameKeyEnd < 0 ? objectName : objectName[..objectNameKeyEnd];
                     if (ntPathLookupTable.TryGetValue(objectNameKey, out string? driveLetter) && objectName.Replace(objectNameKey, driveLetter, StringComparison.OrdinalIgnoreCase) is string dosPath && (pathToMatch is null || IsPathOrWithin(dosPath, pathToMatch)))
                     {
                         openFileHandleInfoList.Add(new(in sysHandle, fileHandle.ProcessName, dosPath, objectName, "File"));

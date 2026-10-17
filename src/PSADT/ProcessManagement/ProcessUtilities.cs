@@ -517,7 +517,9 @@ namespace PSADT.ProcessManagement
         /// <exception cref="FormatException">Thrown if the NT device name derived from the specified path does not exist in the lookup table.</exception>
         private static string TranslateNtPathToWin32Path(string ntPath, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
-            string ntDeviceName = $@"\{string.Join('\\', ntPath.Split(['\\'], StringSplitOptions.RemoveEmptyEntries).Take(2))}";
+            // The device name runs to the separator after its second component, as in \Device\HarddiskVolume1.
+            int ntDeviceNameEnd = ntPath.IndexOf('\\', ntPath.IndexOf('\\', 1) + 1);
+            string ntDeviceName = ntDeviceNameEnd < 0 ? ntPath : ntPath[..ntDeviceNameEnd];
             return !ntPathLookupTable.TryGetValue(ntDeviceName, out string? driveLetter)
                 ? throw new FormatException($"Unable to find drive letter for NT device [{ntDeviceName}], derived from NT path [{ntPath}].")
                 : ntPath.Replace(ntDeviceName, driveLetter, StringComparison.OrdinalIgnoreCase);
