@@ -379,8 +379,8 @@ namespace PSADT.ClientServer.Server.Tests
         /// <remarks>
         /// The blob is a CNG EccPublicBlob: an eight byte header whose second half declares the coordinate
         /// size, then the X and Y coordinates. Both that declared size and the blob's own length used to be
-        /// taken on trust, and they arrive before either party has authenticated the other, so the caller
-        /// choosing them is unauthenticated by construction. A size of int.MaxValue asks for two allocations
+        /// taken on trust, and they arrive before the key is confirmed, from a party the exchange never
+        /// identifies, so the caller choosing them is unauthenticated by construction. A size of int.MaxValue asks for two allocations
         /// of two gigabytes before a single byte has been verified, and a size longer than the blob reads
         /// off the end of it.
         /// </remarks>

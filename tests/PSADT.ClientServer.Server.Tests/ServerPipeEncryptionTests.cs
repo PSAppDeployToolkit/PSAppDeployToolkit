@@ -37,7 +37,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// </summary>
         /// <remarks>
         /// Both directions are asserted. A key agreement that only worked one way would still pass the
-        /// exchange itself, because the mutual authentication that ends it happens to encrypt in one
+        /// exchange itself, because the key confirmation that ends it happens to encrypt in one
         /// direction and decrypt in the other, and would then fail on the first real command.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
@@ -153,7 +153,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// <remarks>
         /// The answer has to carry both challenges, one after the other. A peer returning only the one it
         /// was sent has proved it holds the key but has not been asked to prove anything itself, so the
-        /// exchange would finish with the server having authenticated nobody.
+        /// exchange would finish without the server ever proving its key to the client.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]

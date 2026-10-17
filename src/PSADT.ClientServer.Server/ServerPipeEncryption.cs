@@ -10,8 +10,8 @@ namespace PSADT.ClientServer
     /// <remarks>
     /// <para>
     /// The server sends its public key first, then receives the client's public key.
-    /// After key derivation, mutual authentication is performed where both parties
-    /// prove they have derived the same shared secret.
+    /// After key derivation, key confirmation proves to each party that the other
+    /// derived the same key. It does not identify either party.
     /// </para>
     /// </remarks>
     internal sealed class ServerPipeEncryption : PipeEncryption<ServerPipeEncryption>
@@ -45,22 +45,22 @@ namespace PSADT.ClientServer
             // Derive the shared key.
             DeriveSharedKey(clientPublicKey);
 
-            // Mutual authentication.
-            PerformMutualAuthentication(outputStream, inputStream);
+            // Key confirmation.
+            PerformKeyConfirmation(outputStream, inputStream);
         }
 
         /// <summary>
-        /// Performs a mutual authentication handshake over the specified streams using a challenge-response protocol.
+        /// Confirms over the specified streams, using a challenge-response protocol, that the client derived the same key.
         /// </summary>
-        /// <remarks>This method implements a mutual authentication exchange by sending and verifying
-        /// random challenges between peers. Both streams must be properly synchronized and connected to the
-        /// corresponding endpoints for the handshake to succeed.</remarks>
-        /// <param name="outputStream">The stream to which authentication data is written. Must be writable and remain open for the duration of the
-        /// handshake.</param>
-        /// <param name="inputStream">The stream from which authentication data is read. Must be readable and remain open for the duration of the
-        /// handshake.</param>
-        /// <exception cref="CryptographicException">Thrown if the authentication handshake fails due to invalid or mismatched challenge data.</exception>
-        private void PerformMutualAuthentication(Stream outputStream, Stream inputStream)
+        /// <remarks>Each party proves it holds the key by returning the other's random challenge encrypted. This
+        /// identifies neither of them. Both streams must be properly synchronized and connected to the
+        /// corresponding endpoints for the confirmation to succeed.</remarks>
+        /// <param name="outputStream">The stream to which confirmation data is written. Must be writable and remain open for the duration of the
+        /// confirmation.</param>
+        /// <param name="inputStream">The stream from which confirmation data is read. Must be readable and remain open for the duration of the
+        /// confirmation.</param>
+        /// <exception cref="CryptographicException">Thrown if the confirmation fails due to invalid or mismatched challenge data.</exception>
+        private void PerformKeyConfirmation(Stream outputStream, Stream inputStream)
         {
             // Generate server's random challenge.
             byte[] serverChallenge = new byte[ChallengeSize];

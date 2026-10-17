@@ -530,7 +530,7 @@ namespace PSADT.ClientServer
         private readonly byte[] _lengthPrefix = new byte[sizeof(int)];
 
         /// <summary>
-        /// Specifies the size, in bytes, of the challenge used in mutual authentication.
+        /// Specifies the size, in bytes, of the challenge used in key confirmation.
         /// </summary>
         /// <remarks>
         /// A 32-byte (256-bit) challenge provides strong protection against brute-force attacks
