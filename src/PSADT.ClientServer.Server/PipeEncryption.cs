@@ -193,28 +193,20 @@ namespace PSADT.ClientServer
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
             ArgumentNullException.ThrowIfNull(plaintext);
 
+            // Allocate output buffer: Nonce (12) + Ciphertext (same as plaintext) + Tag (16), each written in place.
+            byte[] result = new byte[NonceSize + plaintext.Length + TagSize];
+
             // Generate a unique nonce for this encryption operation.
-            byte[] nonce = new byte[NonceSize];
             using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
             {
-                rng.GetBytes(nonce);
+                rng.GetBytes(result, 0, NonceSize);
             }
-
-            // Allocate output buffer: Nonce (12) + Ciphertext (same as plaintext) + Tag (16)
-            byte[] result = new byte[NonceSize + plaintext.Length + TagSize];
-            byte[] ciphertext = new byte[plaintext.Length];
-            byte[] tag = new byte[TagSize];
 
             // Encrypt using AES-GCM
             using (AesGcm aesGcm = new(_encryptionKey!, TagSize))
             {
-                aesGcm.Encrypt(nonce, plaintext, ciphertext, tag);
+                aesGcm.Encrypt(result.AsSpan(0, NonceSize), plaintext, result.AsSpan(NonceSize, plaintext.Length), result.AsSpan(NonceSize + plaintext.Length, TagSize));
             }
-
-            // Combine: Nonce (12) + Ciphertext (variable) + Tag (16)
-            Buffer.BlockCopy(nonce, 0, result, 0, NonceSize);
-            Buffer.BlockCopy(ciphertext, 0, result, NonceSize, ciphertext.Length);
-            Buffer.BlockCopy(tag, 0, result, NonceSize + ciphertext.Length, TagSize);
             return result;
         }
 
@@ -236,20 +228,12 @@ namespace PSADT.ClientServer
                 throw new CryptographicException($"Encrypted data is too short: {encryptedData.Length.ToString(CultureInfo.InvariantCulture)} bytes, but a nonce, a tag and one byte of ciphertext need {(NonceSize + TagSize + 1).ToString(CultureInfo.InvariantCulture)}.");
             }
 
-            // Extract nonce, ciphertext, and tag
+            // Decrypt and verify authentication tag, reading the nonce, ciphertext, and tag where they lie
             int ciphertextLength = encryptedData.Length - NonceSize - TagSize;
-            byte[] nonce = new byte[NonceSize];
-            byte[] ciphertext = new byte[ciphertextLength];
-            byte[] tag = new byte[TagSize];
             byte[] plaintext = new byte[ciphertextLength];
-            Buffer.BlockCopy(encryptedData, 0, nonce, 0, NonceSize);
-            Buffer.BlockCopy(encryptedData, NonceSize, ciphertext, 0, ciphertextLength);
-            Buffer.BlockCopy(encryptedData, NonceSize + ciphertextLength, tag, 0, TagSize);
-
-            // Decrypt and verify authentication tag
             using (AesGcm aesGcm = new(_encryptionKey!, TagSize))
             {
-                aesGcm.Decrypt(nonce, ciphertext, tag, plaintext);
+                aesGcm.Decrypt(encryptedData.AsSpan(0, NonceSize), encryptedData.AsSpan(NonceSize, ciphertextLength), encryptedData.AsSpan(NonceSize + ciphertextLength, TagSize), plaintext);
             }
             return plaintext;
         }
