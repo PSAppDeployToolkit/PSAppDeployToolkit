@@ -145,7 +145,14 @@ namespace PSADT.SMBIOS
                 }
                 if (currentIndex == stringIndex)
                 {
-                    string result = Encoding.ASCII.GetString(buffer[start..offset].ToArray());
+                    string result;
+                    unsafe
+                    {
+                        fixed (byte* pString = buffer[start..offset])
+                        {
+                            result = Encoding.ASCII.GetString(pString, offset - start);
+                        }
+                    }
                     return !string.IsNullOrWhiteSpace(result) ? result : null;
                 }
 
