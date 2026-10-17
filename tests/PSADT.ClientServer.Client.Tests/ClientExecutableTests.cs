@@ -787,13 +787,16 @@ namespace PSADT.ClientServer.Client.Tests
         /// <remarks>
         /// The target exits at once with -2 when given too few arguments to make its window, so it shows nothing. What follows
         /// its executable is the intercepted command's own and is never read: a switch with no value, which reading would
-        /// refuse, and an ArgV of its own both leave the block lapsed.
+        /// refuse, and an ArgV of its own both leave the block lapsed, and a client/server switch of its own doesn't take the
+        /// client into client/server mode.
         /// </remarks>
         /// <param name="commandArguments">The intercepted command's arguments.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData("-nosplash")]
         [InlineData("-ArgV", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName")]
+        [InlineData("/cs")]
+        [InlineData("/ClientServer")]
         public async Task Client_StartsWhatALapsedBlockInterceptedAndExitsWithItsExitCode(params string[] commandArguments)
         {
             // Arrange

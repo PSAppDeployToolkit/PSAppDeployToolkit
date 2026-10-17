@@ -170,7 +170,8 @@ namespace PSADT.ClientServer
                     _ = await DialogManager.ShowDialogBoxAsync(helpTitle, helpMessage, DialogBoxButtons.Ok, DialogBoxDefaultButton.First, DialogBoxIcon.Stop, TopMost: true, default).ConfigureAwait(false);
                     throw new ClientException("No arguments were provided to the display server.", ClientExitCode.NoArguments);
                 }
-                return argv.Any(static arg => arg.Equals("/ClientServer", StringComparison.Ordinal) || arg.Equals("/cs", StringComparison.Ordinal))
+                // Only the client's own arguments choose the mode, as a block's intercepted command follows them with its own.
+                return GetOwnArguments(argv).Any(static arg => arg.Equals("/ClientServer", StringComparison.Ordinal) || arg.Equals("/cs", StringComparison.Ordinal))
                     ? await EnterClientServerModeAsync(await ArgvToDictionaryAsync(argv).ConfigureAwait(false)).ConfigureAwait(false)
                     : await EnterStandaloneModeAsync(argv).ConfigureAwait(false);
             }
