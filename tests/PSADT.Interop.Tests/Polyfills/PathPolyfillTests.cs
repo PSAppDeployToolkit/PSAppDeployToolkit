@@ -17,6 +17,7 @@ namespace PSADT.Interop.Tests.Polyfills
         /// </summary>
         /// <param name="segments">The segments to join.</param>
         /// <param name="expected">The expected result.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "MA0109:Consider adding an overload with a Span<T> or Memory<T>", Justification = "The parameter shape is dictated by the InlineData cases under test.")]
         [Theory]
         [InlineData(new[] { "a", "b" }, @"a\b")]
         [InlineData(new[] { @"a\", "b" }, @"a\b")]
@@ -29,7 +30,6 @@ namespace PSADT.Interop.Tests.Polyfills
         [InlineData(new[] { "", "", "" }, "")]
         [InlineData(new string[0], "")]
         [InlineData(new[] { "only" }, "only")]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "MA0109:Consider adding an overload with a Span<T> or Memory<T>", Justification = "The parameter shape is dictated by the InlineData cases under test.")]
         public void Join_MatchesFrameworkBehaviour(string?[] segments, string expected)
         {
             // Act

@@ -19,6 +19,7 @@ namespace PSADT.Interop.Tests.Polyfills
         /// <param name="separator">The separator character.</param>
         /// <param name="values">The values to join.</param>
         /// <param name="expected">The expected result.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "MA0109:Consider adding an overload with a Span<T> or Memory<T>", Justification = "The parameter shape is dictated by the InlineData cases under test.")]
         [Theory]
         [InlineData(',', new[] { "a", "b", "c" }, "a,b,c")]
         [InlineData(',', new[] { "a" }, "a")]
@@ -26,7 +27,6 @@ namespace PSADT.Interop.Tests.Polyfills
         [InlineData(',', new[] { "", "" }, ",")]
         [InlineData(',', new[] { "a", null, "c" }, "a,,c")]
         [InlineData('\\', new[] { "x", "y" }, @"x\y")]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "MA0109:Consider adding an overload with a Span<T> or Memory<T>", Justification = "The parameter shape is dictated by the InlineData cases under test.")]
         public void Join_Array_MatchesFrameworkBehaviour(char separator, string?[] values, string expected)
         {
             // Act

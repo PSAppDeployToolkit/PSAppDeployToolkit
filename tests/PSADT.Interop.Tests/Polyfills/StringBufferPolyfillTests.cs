@@ -131,8 +131,8 @@ namespace PSADT.Interop.Tests.Polyfills
         /// Verifies that alignment and format specifiers inside an interpolated string are honoured,
         /// which is the part of DefaultInterpolatedStringHandler beyond plain concatenation.
         /// </summary>
-        [Fact]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0185:Simplify string.Create when all parameters are culture invariant", Justification = "Exercising this API directly is the point of the test.")]
+        [Fact]
         public void Create_HonoursAlignmentAndFormatSpecifiers()
         {
             // Act
@@ -148,9 +148,9 @@ namespace PSADT.Interop.Tests.Polyfills
         /// Verifies that a literal-only and an empty interpolated string round-trip, covering the handler
         /// paths that append no formatted values at all.
         /// </summary>
-        [Fact]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0185:Simplify string.Create when all parameters are culture invariant", Justification = "Exercising this API directly is the point of the test.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Redundancy", "RCS1214:Unnecessary interpolated string", Justification = "Exercising this API directly is the point of the test.")]
+        [Fact]
         public void Create_HandlesLiteralOnlyAndEmptyInterpolations()
         {
             // Assert
@@ -161,8 +161,8 @@ namespace PSADT.Interop.Tests.Polyfills
         /// <summary>
         /// Verifies that a null interpolated value contributes nothing rather than the text "null".
         /// </summary>
-        [Fact]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0185:Simplify string.Create when all parameters are culture invariant", Justification = "Exercising this API directly is the point of the test.")]
+        [Fact]
         public void Create_TreatsNullValueAsEmpty()
         {
             // Arrange

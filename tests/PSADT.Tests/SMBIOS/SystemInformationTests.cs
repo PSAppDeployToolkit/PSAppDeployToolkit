@@ -90,8 +90,8 @@ namespace PSADT.Tests.SMBIOS
         /// <remarks>This test ensures that fields containing only empty strings or whitespace are treated
         /// as null values by the SystemInformation.Get method, matching expected normalization behavior for SMBIOS
         /// string fields.</remarks>
-        [Fact]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
         public void Get_NormalizesEmptyStrings()
         {
             byte[] formatted = new byte[23];
