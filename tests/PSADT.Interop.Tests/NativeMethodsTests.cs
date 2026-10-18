@@ -1607,6 +1607,26 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that asking whether a process is in an invalid job is refused as a bad argument, rather than taken as asking
+        /// about any job.
+        /// </summary>
+        /// <remarks>Reached through the full signature the wrapper keeps private, as its only caller names no job.</remarks>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The full signature is deliberately private, so the test reaches it by reflection rather than widening it.")]
+        [Fact]
+        public void IsProcessInJob_RefusesAnInvalidJob()
+        {
+            // Arrange
+            MethodInfo? isProcessInJob = typeof(NativeMethods).GetMethod(nameof(NativeMethods.IsProcessInJob), BindingFlags.Static | BindingFlags.NonPublic, binder: null, [typeof(SafeProcessHandle), typeof(SafeFileHandle), typeof(BOOL).MakeByRefType()], modifiers: null);
+            Assert.NotNull(isProcessInJob);
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using SafeFileHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() => isProcessInJob.Invoke(null, [process, invalid, null]));
+            _ = Assert.IsType<ArgumentOutOfRangeException>(thrown.InnerException);
+        }
+
+        /// <summary>
         /// Verifies that joining an invalid completion port is refused as a bad argument, rather than taken as making a new one.
         /// </summary>
         /// <remarks>Reached through the full signature the wrapper keeps private, as its only caller always makes a new port.</remarks>
