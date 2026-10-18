@@ -752,7 +752,8 @@ namespace PSADT.ClientServer
         /// <typeparam name="TResult">The expected return type from the client.</typeparam>
         /// <param name="command">The command to execute.</param>
         /// <returns>The result from the client, deserialized to type <typeparamref name="TResult"/>.</returns>
-        /// <exception cref="ServerException">Thrown when the client returns an error or no data.</exception>
+        /// <exception cref="ServerException">Thrown when the request cannot be written, the response cannot be read or deserialized, or the
+        /// client returns an error or no data.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         private async ValueTask<TResult> InvokeAsync<TResult>(PipeCommand command)
         {
@@ -782,8 +783,8 @@ namespace PSADT.ClientServer
         /// <param name="command">The command to execute.</param>
         /// <param name="payload">The payload data for the command.</param>
         /// <returns>The result from the client, deserialized to type <typeparamref name="TResult"/>.</returns>
-        /// <exception cref="InvalidDataException">Thrown when there is an I/O error communicating with the client.</exception>
-        /// <exception cref="ServerException">Thrown when the client returns an error or no data.</exception>
+        /// <exception cref="ServerException">Thrown when the request cannot be written, the response cannot be read or deserialized, or the
+        /// client returns an error or no data.</exception>
         private async ValueTask<TResult> InvokeAsync<TPayload, TResult>(PipeCommand command, TPayload payload) where TPayload : IClientServerPayload
         {
             // Build and send the request: [1-byte command][serialized payload], the payload serialized straight after the command.
