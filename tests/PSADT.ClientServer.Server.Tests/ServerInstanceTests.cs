@@ -55,8 +55,8 @@ namespace PSADT.ClientServer.Server.Tests
     /// </remarks>
     /// <param name="powerShell">The hosted engine, shared across the collection, for the tests that need a
     /// deployment session to exist.</param>
-    [Collection(PowerShellCollection.Name)]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "RCS1046:Add suffix 'Async' to asynchronous method name", Justification = "Test names describe the scenario under test; the async suffix would obscure them.")]
+    [Collection(PowerShellCollection.Name)]
     public sealed class ServerInstanceTests(PowerShellFixture powerShell)
     {
         /// <summary>
