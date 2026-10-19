@@ -11,6 +11,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+using PSADT.AccountManagement;
 using PSADT.Collections;
 using PSADT.FileSystem;
 using PSADT.Interop;
@@ -1795,6 +1796,195 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             await AssertRefusedAsDisposedAsync(() => opened.WaitForExitAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
         }
+
+        /// <summary>
+        /// Verifies that a graphical process that has started up is reported idle.
+        /// </summary>
+        /// <remarks>The session's shell stands in, as the test host starts no graphical process of its own. It is only asked about,
+        /// never changed.</remarks>
+        [Fact]
+        public void WaitForInputIdle_ReportsAGraphicalProcessThatHasStartedUp()
+        {
+            // Arrange
+            SystemProcessInformation? shell = SystemProcessInformation.Get().FirstOrDefault(static p => p.SessionId == AccountUtilities.CallerSessionId && p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase));
+            Assert.SkipWhen(shell is null, "This session has no shell to ask about.");
+            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(shell);
+
+            // Act & Assert
+            Assert.True(opened.WaitForInputIdle(30_000));
+        }
+
+        /// <summary>
+        /// Verifies that a process with no graphical interface is refused for that, as Windows reports it, rather than as an
+        /// error it cannot explain.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_RefusesAProcessWithNoGraphicalInterface()
+        {
+            // Arrange: a console program, which Windows knows for one from its image even before it runs
+            using SuspendedProcess subject = SuspendedProcess.Start(Path.Join(Environment.SystemDirectory, "PING.EXE"));
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_NOT_GUI_PROCESS, Assert.Throws<Win32Exception>(() => opened.WaitForInputIdle(0)).NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that waiting on a running process opened only to be queried is refused on an STA thread, as PowerShell's
+        /// are, where the base would pass over its check for exit.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_RefusesToWaitOnARunningProcessOpenedOnlyToQuery()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+
+            // Act & Assert
+            StaThread.Run(() => _ = Assert.Throws<UnauthorizedAccessException>(() => opened.WaitForInputIdle(0)));
+        }
+
+        /// <summary>
+        /// Verifies that a process that has exited is refused for that before Windows is asked, as the base refuses it.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_RefusesAProcessThatHasExited()
+        {
+            // Arrange: a process that has ended, kept from going by the handle the helper holds to it
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => opened.WaitForInputIdle(0));
+
+            // Assert: with no failure from Windows inside, as it was never asked
+            Assert.Null(exception.InnerException);
+        }
+
+        /// <summary>
+        /// Verifies that a process that exits while waited on is refused for that, where Windows ends the wait as though it were idle.
+        /// </summary>
+        /// <remarks>Should this thread be held up until the process has been ended, the refusal comes before the wait instead:
+        /// from the check for exit, which asks the base and so raises <see cref="Process.Exited"/>, or from the wait failing,
+        /// which comes as the inner exception. The test is then skipped, as the wait under test never ran.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForInputIdle_RefusesAProcessThatExitsWhileWaitedOnAsync()
+        {
+            // Arrange: a graphical program that never runs, so is never idle, ended once the wait has begun
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            int raised = 0;
+            opened.Exited += (_, _) => raised++;
+            Task ending = Task.Run(async () =>
+            {
+                await Task.Delay(500, TestContext.Current.CancellationToken).ConfigureAwait(false);
+                _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            }, TestContext.Current.CancellationToken);
+
+            // Act & Assert
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => opened.WaitForInputIdle(30_000));
+            await ending.ConfigureAwait(true);
+            Assert.SkipWhen(raised is not 0 || exception.InnerException is not null, "This thread was held up until the process had been ended, so the wait never ran.");
+        }
+
+        /// <summary>
+        /// Verifies that a time below -1, which means waiting indefinitely, is refused before anything is asked of the process.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_RefusesATimeBelowInfinite()
+        {
+            // Arrange: a process that has ended, which would otherwise be refused for that
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => opened.WaitForInputIdle(-2));
+        }
+
+        /// <summary>
+        /// Verifies that a process disposed of is not waited on, since the handle that would be waited on has been closed.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_RefusesADisposedProcess()
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            opened.Dispose();
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.WaitForInputIdle(0));
+        }
+
+        /// <summary>
+        /// Verifies that a process whose handle was closed without disposing of it, however that was done, is not waited on
+        /// either.
+        /// </summary>
+        /// <param name="route">How the handle was closed.</param>
+        [Theory]
+        [InlineData("Close")]
+        [InlineData("Start")]
+        [InlineData("SafeHandle.Dispose")]
+        [InlineData("SafeHandle.SetHandleAsInvalid")]
+        public void WaitForInputIdle_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
+        {
+            // Arrange
+            using Process current = Process.GetCurrentProcess();
+            using ValueProcess opened = ValueProcess.GetProcessById((uint)current.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act
+            CloseHandleOtherwise(opened, route);
+
+            // Assert
+            AssertRefusedAsDisposed(() => _ = opened.WaitForInputIdle(0));
+        }
+
+#if !NETFRAMEWORK
+        /// <summary>
+        /// Verifies that a graphical process that has started up is reported idle within the time given.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_ReportsAGraphicalProcessThatHasStartedUpGivenATimeSpan()
+        {
+            // Arrange
+            SystemProcessInformation? shell = SystemProcessInformation.Get().FirstOrDefault(static p => p.SessionId == AccountUtilities.CallerSessionId && p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase));
+            Assert.SkipWhen(shell is null, "This session has no shell to ask about.");
+            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(shell);
+
+            // Act & Assert
+            Assert.True(opened.WaitForInputIdle(TimeSpan.FromSeconds(30)));
+        }
+
+        /// <summary>
+        /// Verifies that a time that is negative other than -1 millisecond, or longer than an <see cref="int"/> holds, is refused
+        /// as the time given, before anything is asked of the process.
+        /// </summary>
+        /// <param name="milliseconds">The time to give, in milliseconds.</param>
+        [Theory]
+        [InlineData(-2d)]
+        [InlineData(2_147_483_648d)]
+        public void WaitForInputIdle_RefusesATimeSpanOutOfRange(double milliseconds)
+        {
+            // Arrange: a process that has ended, which would otherwise be refused for that
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(subject.Handle, 30_000));
+
+            // Act
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => opened.WaitForInputIdle(TimeSpan.FromMilliseconds(milliseconds)));
+
+            // Assert
+            Assert.Equal("timeout", exception.ParamName);
+        }
+#endif
 
         /// <summary>
         /// Verifies that the path reported is the image the process is running.

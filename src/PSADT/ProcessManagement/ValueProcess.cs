@@ -421,6 +421,75 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
+        /// Waits indefinitely for this process to be waiting for user input with none pending, as a graphical process is once it
+        /// has started up.
+        /// </summary>
+        /// <returns><see langword="true"/> once the process is idle.</returns>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited, or exits while waited on.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process has no graphical interface, or the wait fails for any other reason.</exception>
+        public new bool WaitForInputIdle()
+        {
+            return WaitForInputIdle(Timeout.Infinite);
+        }
+
+        /// <summary>
+        /// Waits up to the given number of milliseconds for this process to be waiting for user input with none pending.
+        /// </summary>
+        /// <remarks>Shadows the base's, which first checks for exit by waiting on a handle opened without the right to be waited
+        /// on as though it could: on an MTA thread that throws, and on an STA thread, as PowerShell's are, the check is passed
+        /// over. Disposed of, the base reports that no process is associated rather than that it was disposed of, and it reports
+        /// a process that exits while waited on as idle.</remarks>
+        /// <param name="milliseconds">How long to wait, or -1 to wait indefinitely.</param>
+        /// <returns><see langword="true"/> if the process is idle; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="milliseconds"/> is less than -1.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited, or exits while waited on.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process has no graphical interface, or the wait fails for any other reason.</exception>
+        public new bool WaitForInputIdle(int milliseconds)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(milliseconds, Timeout.Infinite);
+            ThrowIfExited();
+            ThrowIfCannotBeWaitedOn();
+            WAIT_EVENT result;
+            try
+            {
+                result = NativeMethods.WaitForInputIdle(SafeHandle, unchecked((uint)milliseconds));
+            }
+            catch (Win32Exception ex) when (HasBegunExiting())
+            {
+                // Windows fails the wait without saying why once the process is exiting, as it can be since the check above.
+                throw new InvalidOperationException("The process has exited, so the requested information is not available.", ex);
+            }
+
+            // Windows ends the wait as though the process were idle when it begins to exit during it.
+            bool idle = result is WAIT_EVENT.WAIT_OBJECT_0;
+            return idle && HasBegunExiting() ? throw new InvalidOperationException("The process has exited, so the requested information is not available.") : idle;
+        }
+
+#if !NETFRAMEWORK
+        /// <summary>
+        /// Waits up to the given time for this process to be waiting for user input with none pending.
+        /// </summary>
+        /// <param name="timeout">How long to wait, or <see cref="Timeout.InfiniteTimeSpan"/> to wait indefinitely.</param>
+        /// <returns><see langword="true"/> if the process is idle; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="timeout"/> is less than
+        /// <see cref="Timeout.InfiniteTimeSpan"/>, or longer than <see cref="int.MaxValue"/> milliseconds.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process has exited, or exits while waited on.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the process was opened without the right to wait on it.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process has no graphical interface, or the wait fails for any other reason.</exception>
+        public new bool WaitForInputIdle(TimeSpan timeout)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(timeout, Timeout.InfiniteTimeSpan);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(timeout, TimeSpan.FromMilliseconds(int.MaxValue));
+            return WaitForInputIdle((int)timeout.TotalMilliseconds);
+        }
+#endif
+
+        /// <summary>
         /// Gets the file path of the process's image, which is what the process is.
         /// </summary>
         /// <param name="ntPathLookupTable">An optional lookup table for translating NT paths to Win32 paths. If not provided, a default lookup table will be created.</param>
@@ -749,6 +818,17 @@ namespace PSADT.ProcessManagement
         {
             // Reinterpreted as the base passes them, leaving Windows to refuse a negative size.
             _ = NativeMethods.SetProcessWorkingSetSizeEx(SafeHandle, Unsafe.As<nint, nuint>(ref minWorkingSet), Unsafe.As<nint, nuint>(ref maxWorkingSet), 0);
+        }
+
+        /// <summary>
+        /// Determines whether this process has begun to exit, which its exit code shows before its handle is signalled.
+        /// </summary>
+        /// <remarks>A process exiting with 259 (STILL_ACTIVE) cannot be told this way from one still running.</remarks>
+        /// <returns><see langword="true"/> if the process has an exit code; otherwise, <see langword="false"/>.</returns>
+        private bool HasBegunExiting()
+        {
+            _ = NativeMethods.GetExitCodeProcess(SafeHandle, out uint exitCode);
+            return exitCode != (uint)NTSTATUS.STATUS_PENDING.Value;
         }
 
         /// <summary>

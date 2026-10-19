@@ -2656,6 +2656,36 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Waits until the specified process is waiting for user input with none pending, or until the time-out interval elapses.
+        /// </summary>
+        /// <param name="hProcess">A handle to the process. This handle must be valid and cannot be null.</param>
+        /// <param name="dwMilliseconds">The time-out interval, in milliseconds. Specify <see langword="uint.MaxValue"/> to wait indefinitely.</param>
+        /// <returns><see cref="WAIT_EVENT.WAIT_OBJECT_0"/> if the process became idle or exited, or <see cref="WAIT_EVENT.WAIT_TIMEOUT"/>
+        /// if the time-out interval elapsed first.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if hProcess is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if hProcess has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if hProcess is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the wait fails, as it does for a process with no graphical interface or one that has
+        /// exited.</exception>
+        internal static WAIT_EVENT WaitForInputIdle(SafeProcessHandle hProcess, uint dwMilliseconds)
+        {
+            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a process with no graphical interface from another failure.
+            [DllImport("user32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint WaitForInputIdle(SafeProcessHandle hProcess, uint dwMilliseconds);
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); WAIT_EVENT res = (WAIT_EVENT)WaitForInputIdle(hProcess, dwMilliseconds);
+            if (res is WAIT_EVENT.WAIT_FAILED)
+            {
+                // Windows leaves the error alone for some failures, such as a process that has exited.
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                throw lastWin32Error is not WIN32_ERROR.NO_ERROR
+                    ? ExceptionUtilities.GetException(lastWin32Error)
+                    : ExceptionUtilities.GetException(WIN32_ERROR.ERROR_GEN_FAILURE, "The call to WaitForInputIdle() failed without a reason, as it does for a process that has exited.");
+            }
+            return res;
+        }
+
+        /// <summary>
         /// Waits for the specified object to enter a signaled state or for the specified timeout interval to elapse.
         /// </summary>
         /// <param name="hHandle">A handle to the object to wait for. This handle must be valid and cannot be null.</param>

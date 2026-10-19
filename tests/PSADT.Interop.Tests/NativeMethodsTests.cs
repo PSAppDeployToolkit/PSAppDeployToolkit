@@ -452,6 +452,41 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that waiting through an invalid handle for a process to go idle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.WaitForInputIdle(invalid, 0));
+        }
+
+        /// <summary>
+        /// Verifies that a wait Windows fails without giving a reason, as it does for a process that has exited, is reported as such
+        /// rather than as whatever error the thread last recorded.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_ReportsAFailureWithNoReasonAsSuch()
+        {
+            // Arrange: a process that has exited, and an error left over from before, which only the .NET Framework's marshalling
+            // would otherwise pass on
+            using Process? child = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "cmd.exe"), "/d /c exit 7") { UseShellExecute = false, CreateNoWindow = true });
+            Assert.NotNull(child);
+            Assert.True(child.WaitForExit(30_000));
+            SafeProcessHandle process = child.SafeHandle;
+            PInvoke.SetLastError(WIN32_ERROR.ERROR_FILE_NOT_FOUND);
+
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(() => NativeMethods.WaitForInputIdle(process, 0));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_GEN_FAILURE, exception.NativeErrorCode);
+        }
+
+        /// <summary>
         /// Verifies that the running process reports itself as still active, which is the sentinel a caller
         /// has to distinguish from a real exit code.
         /// </summary>
