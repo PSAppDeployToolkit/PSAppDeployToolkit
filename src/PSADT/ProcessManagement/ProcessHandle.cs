@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -310,8 +311,9 @@ namespace PSADT.ProcessManagement
                     }
                 }
             }
-            catch
+            catch (Exception ex) when (ex is UnauthorizedAccessException or Win32Exception)
             {
+                // EDR has refused this in real deployments, and the client is better run without the lockdown than not at all.
                 return;
                 throw;
             }

@@ -1,5 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
@@ -249,6 +253,64 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the lockdown leaves the user only the rights to query the process and wait on it, so that the user's own
+        /// processes cannot end it once the privileges that see past an access list are set aside.
+        /// </summary>
+        [Fact]
+        public void DenyProcessTermination_LeavesTheUserOnlyTheRightsToQueryAndWait()
+        {
+            // Arrange: a suspended PING this host started, which it may lock down
+            using SuspendedProcess process = SuspendedProcess.Start(Path.Join(Environment.SystemDirectory, "PING.EXE"));
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
+            // Act
+            DenyProcessTermination(process.Handle);
+
+            // Assert: the access list alone decides for a token with its privileges disabled
+            WindowsIdentity.RunImpersonated(token, () =>
+            {
+                _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE, bInheritHandle: false, process.Id).Dispose());
+                NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, process.Id).Dispose();
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a refusal to apply the lockdown, as EDR software has made in real deployments, is swallowed so the launch
+        /// goes ahead without it.
+        /// </summary>
+        [Fact]
+        public void DenyProcessTermination_SwallowsARefusalToApplyIt()
+        {
+            // Arrange: a handle without the right to change the access list, which Windows refuses as EDR software does
+            using SuspendedProcess process = SuspendedProcess.Start(Path.Join(Environment.SystemDirectory, "PING.EXE"));
+            using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, process.Id);
+            List<Exception> thrown = [];
+
+            // Act
+            _ = FirstChanceExceptions.Record(() =>
+            {
+                DenyProcessTermination(hProcess);
+                return true;
+            }, thrown);
+
+            // Assert: refused, and the refusal went no further
+            Assert.Contains(thrown, static ex => ex is UnauthorizedAccessException);
+        }
+
+        /// <summary>
+        /// Verifies that a fault of the caller's own, such as an invalid handle, is raised rather than swallowed with the refusals.
+        /// </summary>
+        [Fact]
+        public void DenyProcessTermination_RaisesAFaultOfTheCallersOwn()
+        {
+            // Arrange
+            using SafeProcessHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => DenyProcessTermination(invalid));
+        }
+
+        /// <summary>
         /// Launches a process, failing the test rather than returning nothing if it could not be started.
         /// </summary>
         /// <param name="launchInfo">What to launch.</param>
@@ -258,6 +320,27 @@ namespace PSADT.Tests.ProcessManagement
             ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
             Assert.NotNull(handle);
             return handle;
+        }
+
+        /// <summary>
+        /// Locks a process down through the private step a launch takes, raising what that raises.
+        /// </summary>
+        /// <param name="hProcess">The process to lock down.</param>
+        /// <exception cref="InvalidOperationException">Thrown when ProcessHandle no longer carries the step this calls.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The step is private, as only a launch takes it.")]
+        private static void DenyProcessTermination(SafeProcessHandle hProcess)
+        {
+            MethodInfo step = typeof(ProcessHandle).GetMethod("DenyProcessTermination", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("ProcessHandle no longer carries the lockdown step for the tests to call.");
+            try
+            {
+                _ = step.Invoke(obj: null, [new ProcessLaunchInfo(Path.Join(Environment.SystemDirectory, "PING.EXE")), hProcess, null]);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
         }
 
         /// <summary>
