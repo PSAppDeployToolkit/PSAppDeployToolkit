@@ -610,6 +610,87 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a launch with another account's token from inside a job is allowed only where the job lets its processes
+        /// break away, and is otherwise refused for the privilege that would force the breakaway or, where that is held, for the job.
+        /// </summary>
+        /// <remarks>The check reads the job of the process making it, and a test host is never put in one, so it is made in a 32-bit
+        /// Windows PowerShell that puts itself in a job first. Only the net472 host can hand that its build.</remarks>
+        /// <param name="limitFlags">The job's limit flags.</param>
+        /// <param name="holdsTcbPrivilege">Whether the caller is taken to hold SeTcbPrivilege.</param>
+        /// <param name="expected">The status the check gives.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell and C# source, which parse either line ending.")]
+        [Theory(Skip = "Requires the net472 host, whose build Windows PowerShell can load.", SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        [InlineData(0x0000u, false, "SeTcbPrivilege")]
+        [InlineData(0x0000u, true, "JobBreakawayNotPermitted")]
+        [InlineData(0x0800u, false, "OK")]
+        [InlineData(0x1000u, false, "OK")]
+        public async Task CanCreateProcessUsingToken_LetsAnotherAccountsTokenOutOfAJobOnlyWhereItAllowsBreakawayAsync(uint limitFlags, bool holdsTcbPrivilege, string expected)
+        {
+            // Arrange: a job of its own with the flags given, then the check for a token not its own
+            string privileges = holdsTcbPrivilege ? "[PSADT.Interop.SE_PRIVILEGE]::SeTcbPrivilege" : string.Empty;
+            string body = $$"""
+                Add-Type -TypeDefinition @'
+                using System;
+                using System.ComponentModel;
+                using System.Runtime.InteropServices;
+                public static class PsadtJobProbe
+                {
+                    [StructLayout(LayoutKind.Sequential)]
+                    private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+                    {
+                        public long PerProcessUserTimeLimit;
+                        public long PerJobUserTimeLimit;
+                        public uint LimitFlags;
+                        public UIntPtr MinimumWorkingSetSize;
+                        public UIntPtr MaximumWorkingSetSize;
+                        public uint ActiveProcessLimit;
+                        public UIntPtr Affinity;
+                        public uint PriorityClass;
+                        public uint SchedulingClass;
+                    }
+                    [StructLayout(LayoutKind.Sequential)]
+                    private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+                    {
+                        public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+                        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount;
+                        public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+                    }
+                    [DllImport("kernel32.dll", SetLastError = true)]
+                    private static extern IntPtr CreateJobObjectW(IntPtr lpJobAttributes, IntPtr lpName);
+                    [DllImport("kernel32.dll", SetLastError = true)]
+                    private static extern bool SetInformationJobObject(IntPtr hJob, int JobObjectInformationClass, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpJobObjectInformation, int cbJobObjectInformationLength);
+                    [DllImport("kernel32.dll", SetLastError = true)]
+                    private static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+                    [DllImport("kernel32.dll")]
+                    private static extern IntPtr GetCurrentProcess();
+                    public static void Enter(uint limitFlags)
+                    {
+                        IntPtr job = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);
+                        if (job == IntPtr.Zero) { throw new Win32Exception(); }
+                        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+                        info.BasicLimitInformation.LimitFlags = limitFlags;
+                        if (!SetInformationJobObject(job, 9, ref info, Marshal.SizeOf(info))) { throw new Win32Exception(); }
+                        if (!AssignProcessToJobObject(job, GetCurrentProcess())) { throw new Win32Exception(); }
+                    }
+                }
+                '@
+                [PsadtJobProbe]::Enter({{limitFlags.ToString(CultureInfo.InvariantCulture)}})
+                $api = [PSADT.ProcessManagement.ProcessManager].GetNestedType('CreateProcessApi', [System.Reflection.BindingFlags]::NonPublic)
+                $check = $api.GetMethod('CanCreateProcessUsingToken', [System.Reflection.BindingFlags]'NonPublic, Static')
+                $privileges = [System.Collections.ObjectModel.ReadOnlyCollection[PSADT.Interop.SE_PRIVILEGE]]::new([PSADT.Interop.SE_PRIVILEGE[]]@({{privileges}}))
+                $check.Invoke($null, @($false, $privileges)).ToString()
+                """;
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync(body).ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal(expected, result.Value);
+        }
+
+        /// <summary>
         /// Verifies that a launch is not taken for a DDE conversation where nothing is registered for it:
         /// an executable, under the default verb and another; something with no extension at all; and an
         /// extension and a protocol that exist nowhere.
