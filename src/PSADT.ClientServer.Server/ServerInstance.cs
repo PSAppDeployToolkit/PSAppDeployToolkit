@@ -893,7 +893,7 @@ namespace PSADT.ClientServer
         /// asserted, which it cannot be from outside.</remarks>
         /// <param name="readFrame">Reads and decrypts the next frame from the log stream, blocking until it has. The frame it
         /// returns is overwritten once read, so it must hand back a buffer it owns and no caller may reuse one.</param>
-        internal static void ReadLogFrame(Func<byte[]> readFrame)
+        private static void ReadLogFrame(Func<byte[]> readFrame)
         {
             // The read stays first and unconditional, for the reason given above.
             byte[] decrypted = readFrame();

@@ -409,7 +409,7 @@ namespace PSADT.ClientServer.Server.Tests
             }
 
             // Act
-            ServerInstance.ReadLogFrame(ReadFrame);
+            ReadLogFrame(ReadFrame);
 
             // Assert
             Assert.Equal(1, reads);
@@ -435,8 +435,8 @@ namespace PSADT.ClientServer.Server.Tests
             }
 
             // Act
-            ServerInstance.ReadLogFrame(ReadFrame);
-            ServerInstance.ReadLogFrame(ReadFrame);
+            ReadLogFrame(ReadFrame);
+            ReadLogFrame(ReadFrame);
 
             // Assert
             Assert.Equal(2, reads);
@@ -454,11 +454,11 @@ namespace PSADT.ClientServer.Server.Tests
         public void ReadLogFrame_PassesOnAFailureToReadAsItWas()
         {
             // Assert: the one that means the client has finished.
-            _ = Assert.Throws<EndOfStreamException>(static () => ServerInstance.ReadLogFrame(static () => throw new EndOfStreamException()));
+            _ = Assert.Throws<EndOfStreamException>(static () => ReadLogFrame(static () => throw new EndOfStreamException()));
 
             // Assert: and two that do not, a stray cancellation among them.
-            _ = Assert.Throws<OperationCanceledException>(static () => ServerInstance.ReadLogFrame(static () => throw new OperationCanceledException()));
-            _ = Assert.Throws<InvalidDataException>(static () => ServerInstance.ReadLogFrame(static () => throw new InvalidDataException()));
+            _ = Assert.Throws<OperationCanceledException>(static () => ReadLogFrame(static () => throw new OperationCanceledException()));
+            _ = Assert.Throws<InvalidDataException>(static () => ReadLogFrame(static () => throw new InvalidDataException()));
         }
 
         /// <summary>
@@ -489,7 +489,7 @@ namespace PSADT.ClientServer.Server.Tests
                 byte[] frame = DataSerialization.SerializeToBytes(new LogMessagePayload("   a client said this   ", LogSeverity.Warning, "Invoke-SomethingOnTheClient"));
 
                 // Act
-                ServerInstance.ReadLogFrame(() => frame);
+                ReadLogFrame(() => frame);
 
                 // Assert
                 LogEntry entry = Assert.Single(session.GetLogBuffer().Skip(written));
@@ -525,7 +525,7 @@ namespace PSADT.ClientServer.Server.Tests
                 int written = session.GetLogBuffer().Count;
 
                 // Act
-                ServerInstance.ReadLogFrame(static () => []);
+                ReadLogFrame(static () => []);
 
                 // Assert
                 Assert.Equal(written, session.GetLogBuffer().Count);
@@ -567,7 +567,7 @@ namespace PSADT.ClientServer.Server.Tests
             using (powerShell.SeatModuleDatabaseWithoutState())
             {
                 Assert.False(ModuleDatabase.IsDeploymentSessionActive());
-                Assert.Null(Record.Exception(static () => ServerInstance.ReadLogFrame(Frame)));
+                Assert.Null(Record.Exception(static () => ReadLogFrame(Frame)));
             }
 
             // Arrange: and again with a session seated.
@@ -581,7 +581,7 @@ namespace PSADT.ClientServer.Server.Tests
                 int written = session.GetLogBuffer().Count;
 
                 // Assert: now it is deserialised, and says so rather than writing something meaningless.
-                _ = Assert.Throws<SerializationException>(static () => ServerInstance.ReadLogFrame(Frame));
+                _ = Assert.Throws<SerializationException>(static () => ReadLogFrame(Frame));
                 Assert.Equal(written, session.GetLogBuffer().Count);
             }
             finally
@@ -1058,6 +1058,15 @@ namespace PSADT.ClientServer.Server.Tests
         private static T DeserializeResponse<T>(byte[] response)
         {
             return CallPrivateStatic("DeserializeResponse", typeof(T), response) is T result ? result : throw new InvalidOperationException("DeserializeResponse answered with nothing.");
+        }
+
+        /// <summary>
+        /// Reads one log frame through the instance's private reader, raising whatever that raises.
+        /// </summary>
+        /// <param name="readFrame">Reads the next frame, as the instance's own loop does.</param>
+        private static void ReadLogFrame(Func<byte[]> readFrame)
+        {
+            _ = CallPrivateStatic("ReadLogFrame", typeArgument: null, readFrame);
         }
 
         /// <summary>
