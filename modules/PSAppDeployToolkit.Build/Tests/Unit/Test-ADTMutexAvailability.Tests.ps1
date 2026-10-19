@@ -1,4 +1,12 @@
 ﻿
+BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+
+    # A real installation needs elevation, so the test that runs one is gated on it.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'IsElevated', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:IsElevated = Test-ADTCallerElevated
+}
+
 BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
@@ -152,6 +160,82 @@ Describe 'Test-ADTMutexAvailability' {
                 $ps.Dispose()
                 $cts.Dispose()
                 $mutexAcquired.Dispose()
+            }
+        }
+        It 'Should return $false and name the MSI installation holding the installer mutex during a real installation' -Skip:(!$script:IsElevated) {
+            # Nothing else may be installing, as the mutex found taken would then be another installation's.
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+            if (!(Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -MutexWaitTime ([System.TimeSpan]::Zero) -ErrorAction Stop))
+            {
+                Set-ItResult -Skipped -Because 'another installation is already in progress'
+            }
+
+            # A copy of the test package that nothing else shares a product or upgrade code with, whose installation waits on
+            # a signal of its own once Windows Installer holds the mutex, before anything is written. Ending that wait fails the
+            # installation, which rolls back and leaves nothing behind.
+            $signal = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
+            $package = "$TestDrive\HoldsTheInstallerMutex.msi"
+            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi" -Destination $package -Force
+            $installer = New-Object -ComObject WindowsInstaller.Installer
+            $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($package, 1))
+            try
+            {
+                foreach ($propertyName in 'ProductCode', 'UpgradeCode')
+                {
+                    Set-ADTMsiProperty -Database $database -PropertyName $propertyName -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}" -ErrorAction Stop
+                }
+                $target = '"{0}\System32\waitfor.exe" /t 120 {1}' -f $env:SystemRoot, $signal
+                foreach ($query in ('INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (''PSADTHoldInstallerMutex'', 1058, ''TARGETDIR'', ''{0}'')' -f $target), 'INSERT INTO `InstallExecuteSequence` (`Action`, `Sequence`) VALUES (''PSADTHoldInstallerMutex'', 1510)')
+                {
+                    $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($query))
+                    try
+                    {
+                        $null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+                    }
+                    finally
+                    {
+                        $null = $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null)
+                        $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($view)
+                    }
+                }
+                $null = $database.GetType().InvokeMember('Commit', 'InvokeMethod', $null, $database, $null)
+            }
+            finally
+            {
+                $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($database)
+                $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
+            }
+
+            # Installed quietly, in the job that ends it along with this process, and waited on until the custom action runs.
+            $installing = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i', "`"$package`"", '/qn' -PassThru
+            Add-ADTTestHelperProcess -Process $installing
+            $holding = $null
+            try
+            {
+                $waited = [System.Diagnostics.Stopwatch]::StartNew()
+                while (!($holding = Get-CimInstance -ClassName Win32_Process -Filter "Name = 'waitfor.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -like "*$signal*" }))
+                {
+                    if ($installing.HasExited -or ($waited.Elapsed -gt [System.TimeSpan]::FromSeconds(60)))
+                    {
+                        throw 'The installation never reached the custom action that holds the installer mutex.'
+                    }
+                    Start-Sleep -Milliseconds 250
+                }
+
+                Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -MutexWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop | Should -BeFalse
+                Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Message -join ' ').Contains($package) }
+            }
+            finally
+            {
+                if ($holding)
+                {
+                    Stop-Process -Id $holding.ProcessId -Force -ErrorAction SilentlyContinue
+                }
+                if (!$installing.WaitForExit(120000))
+                {
+                    $installing.Kill()
+                }
+                $installing.Dispose()
             }
         }
         It 'Should return $true when the mutex does not exist' {
