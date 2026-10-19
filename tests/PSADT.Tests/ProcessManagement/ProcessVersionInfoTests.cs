@@ -146,36 +146,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that an image path supplied by the caller is used as given, which is how the running
-        /// process enumeration avoids resolving the same path twice.
+        /// Verifies that a process started through a junction is named by the path it was started through, as its loader has
+        /// it, rather than the one the kernel follows the junction to.
         /// </summary>
         [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetVersionInfo_UsesAnImagePathItIsGiven()
+        public async Task GetVersionInfo_NamesThePathAProcessWasStartedThroughAsync()
         {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-            string? imagePath = current.MainModule?.FileName;
-            Assert.NotNull(imagePath);
+            // Arrange: a copy of PING under a name no other process has, started through a junction to its directory
+            using TempDirectory directory = new();
+            string name = $"PSADT{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}.exe";
+            string target = directory.CreateSubdirectory("Target").FullName;
+            string image = Path.Join(target, name);
+            string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
+            File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            string junctionImage = Path.Join(directory.CreateJunction("Junction", target), name);
+            using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
 
-            // Act & Assert
-            Assert.Equal(ProcessVersionInfo.GetVersionInfo((uint)current.Id), ProcessVersionInfo.GetVersionInfo((uint)current.Id, imagePath));
-        }
+            // Act
+            ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo((uint)ping.Process.Id);
 
-        /// <summary>
-        /// Verifies that a blank image path is refused rather than being taken for "work it out yourself",
-        /// which is what a null means to the same parameter.
-        /// </summary>
-        /// <param name="filePath">The blank path to refuse.</param>
-        [Theory(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        [InlineData("")]
-        [InlineData("   ")]
-        public void GetVersionInfo_RefusesABlankImagePath(string filePath)
-        {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-
-            // Act & Assert
-            _ = Assert.Throws<ArgumentException>(() => ProcessVersionInfo.GetVersionInfo((uint)current.Id, filePath));
+            // Assert: the kernel follows the junction
+            Assert.Equal(junctionImage, info.FileName.FullName, ignoreCase: true);
+            Assert.Equal(image, ProcessUtilities.GetProcessImageName((uint)ping.Process.Id).FullName, ignoreCase: true);
         }
 
         /// <summary>
@@ -241,40 +233,30 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process that has yet to run is read from the image base its PEB records, though its loader has listed
-        /// no module yet.
+        /// Verifies that a process that has yet to run is refused, as its loader has yet to name the image there is to describe.
         /// </summary>
         [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public void GetVersionInfo_ReadsAProcessThatHasYetToRun()
+        public void GetVersionInfo_RefusesAProcessThatHasYetToRun()
         {
             // Arrange: a second test host, suspended before its loader starts
-            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(TestEnvironment.TestHostExecutable.FullName);
             using SuspendedProcess process = SuspendedProcess.Start(TestEnvironment.TestHostExecutable.FullName);
 
-            // Act
-            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
-
-            // Assert
-            AssertDescribes(expected, actual);
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => ProcessVersionInfo.GetVersionInfo(process.Id));
         }
 
         /// <summary>
-        /// Verifies that a process whose loader lists no modules, as a starting process's does at first, is read from the image
-        /// base its PEB records.
+        /// Verifies that a process whose loader lists no modules, as a starting process's does at first, is refused, as its loader
+        /// has yet to name the image.
         /// </summary>
         [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public async Task GetVersionInfo_ReadsAProcessWhoseLoaderListsNoModulesAsync()
+        public async Task GetVersionInfo_RefusesAProcessWhoseLoaderListsNoModulesAsync()
         {
             // Arrange
-            using TempDirectory directory = new();
-            FileVersionInfo expected = EditedLoaderProcess.GetImageVersionInfo(directory);
             using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.NoModulesListed).ConfigureAwait(true);
 
-            // Act
-            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id);
-
-            // Assert
-            AssertDescribes(expected, actual);
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id));
         }
 
         /// <summary>
@@ -297,23 +279,16 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process that has cleared the image base its PEB records still names its image, but describes nothing,
-        /// as there is no image left to read.
+        /// Verifies that a process that has cleared the image base its PEB records is refused, as it has no module left to describe.
         /// </summary>
         [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
-        public async Task GetVersionInfo_DescribesNothingForAProcessThatClearedItsImageBaseAsync()
+        public async Task GetVersionInfo_RefusesAProcessThatClearedItsImageBaseAsync()
         {
             // Arrange
             using EditedLoaderProcess process = await EditedLoaderProcess.StartAsync(LoaderEdit.ImageBaseCleared).ConfigureAwait(true);
 
-            // Act
-            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id);
-
-            // Assert
-            Assert.Equal(EditedLoaderProcess.ImagePath, actual.FileName.FullName, StringComparer.OrdinalIgnoreCase);
-            Assert.Null(actual.FileDescription);
-            Assert.Null(actual.OriginalFilename);
-            Assert.Equal(new Version(0, 0, 0, 0), actual.FileVersionRaw);
+            // Act & Assert
+            _ = Assert.Throws<InvalidOperationException>(() => ProcessVersionInfo.GetVersionInfo((uint)process.Process.Id));
         }
 
         /// <summary>
@@ -457,14 +432,12 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that an identifier no process is using is reported rather than described, with every way of
-        /// asking for its image name having refused it.
+        /// Verifies that an identifier no process is using is refused rather than described.
         /// </summary>
         [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
         public void GetVersionInfo_RefusesAnIdentifierThatIsNotAProcess()
         {
-            AggregateException ex = Assert.Throws<AggregateException>(static () => ProcessVersionInfo.GetVersionInfo(int.MaxValue));
-            Assert.All(ex.InnerExceptions, static inner => Assert.IsType<ArgumentException>(inner));
+            _ = Assert.Throws<ArgumentException>(static () => ProcessVersionInfo.GetVersionInfo(int.MaxValue));
         }
 
         /// <summary>

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -8,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
-using PSADT.FileSystem;
 using PSADT.Interop;
 using PSADT.Security;
 using Windows.Win32;
@@ -38,46 +36,24 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Retrieves version information for the process with the specified process identifier.
         /// </summary>
+        /// <remarks>Everything is read from the process's main module: its path as the loader has it, and its version
+        /// resource from where its PEB records the image.</remarks>
         /// <param name="processId">The unique identifier of the process for which to retrieve version information. Must correspond to a running
         /// process.</param>
         /// <returns>A <see cref="ProcessVersionInfo"/> object containing version information for the specified process.</returns>
-        /// <exception cref="AggregateException">Thrown if <paramref name="processId"/> does not correspond to a running process, every way of asking for its image name having refused it.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target
+        /// process memory, or the process refuses to have its memory read.</exception>
+        /// <exception cref="ArgumentException">Thrown if no process has the identifier <paramref name="processId"/>.</exception>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process's loader has yet to name its image, or the process has cleared
+        /// the image base its PEB records.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the process has pointed its loader's name for the image at an address that
+        /// cannot be read from at all, such as one above user space.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown with ERROR_PARTIAL_COPY if the process has begun exiting, or has pointed
+        /// its loader's name for the image somewhere this caller cannot copy from.</exception>
         public static ProcessVersionInfo GetVersionInfo(uint processId)
         {
-            return new(processId, filePath: null, ntPathLookupTable: null);
-        }
-
-        /// <summary>
-        /// Retrieves version information for the specified process.
-        /// </summary>
-        /// <remarks>This method provides a convenient way to access version information for a process,
-        /// utilizing a lookup table to resolve NT paths.</remarks>
-        /// <param name="processId">The unique identifier of the process for which to obtain version information. Must correspond to a running process.</param>
-        /// <param name="ntPathLookupTable">A read-only dictionary that maps NT paths to their corresponding user-friendly paths. This is used to
-        /// resolve paths within the process's version information.</param>
-        /// <returns>A <see cref="ProcessVersionInfo"/> object containing the version details of the specified process.</returns>
-        /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
-        /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        internal static ProcessVersionInfo GetVersionInfo(uint processId, ReadOnlyDictionary<string, string> ntPathLookupTable)
-        {
-            return new(processId, filePath: null, ntPathLookupTable);
-        }
-
-        /// <summary>
-        /// Retrieves version information for a specified process and file path.
-        /// </summary>
-        /// <param name="processId">The unique identifier of the process for which to obtain version information. Must correspond to a running process.</param>
-        /// <param name="filePath">The file path associated with the process, used to locate version details.</param>
-        /// <returns>A <see cref="ProcessVersionInfo"/> object containing the version information of the specified process and
-        /// file path.</returns>
-        /// <exception cref="ArgumentException">Thrown if <paramref name="filePath"/> is empty or consists only of white-space characters.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
-        /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        internal static ProcessVersionInfo GetVersionInfo(uint processId, string filePath)
-        {
-            return new(processId, filePath, ntPathLookupTable: null);
+            return new(processId);
         }
 
         /// <summary>
@@ -87,12 +63,11 @@ namespace PSADT.ProcessManagement
         /// process's main module. It requires the SeDebugPrivilege to read the process memory. If the privilege is not
         /// enabled, it will attempt to enable it.</remarks>
         /// <param name="processId">The ID of the process from which to retrieve version information.</param>
-        /// <param name="filePath">The file path associated with the process. If <see langword="null"/> or whitespace, the image name of the process will be used.</param>
-        /// <param name="ntPathLookupTable">A read-only dictionary for resolving NT paths to user-friendly paths. If <see langword="null"/>, a default lookup table will be used.</param>
         /// <exception cref="UnauthorizedAccessException">Thrown if the current process does not have the required SeDebugPrivilege to read the target process memory.</exception>
         /// <exception cref="NotSupportedException">Thrown if the current process is 32-bit and the target process has a different architecture.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
-        private ProcessVersionInfo(uint processId, string? filePath, ReadOnlyDictionary<string, string>? ntPathLookupTable)
+        /// <exception cref="InvalidOperationException">Thrown if the process's loader has yet to name its image, or the process has cleared
+        /// the image base its PEB records.</exception>
+        private ProcessVersionInfo(uint processId)
         {
             // Confirm we've got the privilege to read the process memory.
             if (!PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeDebugPrivilege))
@@ -101,28 +76,13 @@ namespace PSADT.ProcessManagement
             }
             PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeDebugPrivilege);
 
-            // Set the FileName property before trying to read memory.
-            if (filePath is null)
-            {
-                FileNameValue = ProcessUtilities.GetProcessImageName(processId, ntPathLookupTable ?? FileSystemUtilities.MakeNtPathLookupTable()).FullName;
-            }
-            else
-            {
-                ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-                FileNameValue = new FileInfo(filePath).FullName;
-            }
-
-            // Get the main module base address and read the version resource from memory.
+            // Read the image's path and its version resource from the main module, as its loader and PEB have them.
             byte[] versionResource; using (SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, processId))
             {
-                // A 32-bit caller can only enumerate the modules of a process with the same architecture.
-                if (!ProcessUtilities.CanEnumerateProcessModules(hProcess))
-                {
-                    throw new NotSupportedException("A 32-bit process cannot enumerate the modules of a process with a different architecture.");
-                }
+                FileNameValue = ProcessUtilities.GetMainModuleFileName(hProcess) ?? throw new InvalidOperationException("The process has yet to load its image, or has cleared the image base its PEB records, so it has no module to describe.");
                 try
                 {
-                    // The image base the PEB records is there before the loader lists any module, and the loader may list ntdll first.
+                    // Read where the PEB records the image, as the loader may list ntdll first.
                     versionResource = ReadVersionResource(hProcess, ProcessUtilities.GetImageBaseAddress(hProcess, out _));
                 }
                 catch (Exception ex) when (ex is BadImageFormatException or FileFormatException)
@@ -544,11 +504,11 @@ namespace PSADT.ProcessManagement
         public int FileMinorPart { get; }
 
         /// <summary>
-        /// Gets the name of the file that this object instance describes.
+        /// Gets the name of the file that this object instance describes, by the path the process's loader has for it.
         /// </summary>
-        /// <remarks>Recorded as a path and rebuilt on each read. A <see cref="FileInfo"/> does not override
-        /// equality, so holding one directly would make this record compare by reference and two descriptions of
-        /// the same image would never match.</remarks>
+        /// <remarks>That path keeps the junction, short name or drive the process was started through. Recorded as a
+        /// path and rebuilt on each read. A <see cref="FileInfo"/> does not override equality, so holding one directly
+        /// would make this record compare by reference and two descriptions of the same image would never match.</remarks>
         public FileInfo FileName => new(FileNameValue);
 
         /// <summary>
