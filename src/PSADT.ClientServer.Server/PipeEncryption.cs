@@ -23,6 +23,11 @@ namespace PSADT.ClientServer
     /// channels. It uses ECDH to derive a shared secret and then expands it into encryption keys using HKDF.
     /// </para>
     /// <para>
+    /// The exchange is deliberately unauthenticated, as neither end holds anything to sign with that a process able to
+    /// reach the pipe could not read as well. What keeps other processes off the pipe is the client's lockdown, which
+    /// leaves its user no right to take its handles or read its memory.
+    /// </para>
+    /// <para>
     /// Messages are encrypted using AES-256-GCM which provides authenticated encryption with associated data (AEAD),
     /// ensuring both confidentiality and integrity in a single cryptographic operation.
     /// </para>
