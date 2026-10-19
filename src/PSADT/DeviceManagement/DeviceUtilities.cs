@@ -148,10 +148,11 @@ namespace PSADT.DeviceManagement
         /// <summary>
         /// Retrieves the system boot time by calculating the difference between the current time and the system uptime.
         /// </summary>
+        /// <remarks>Worked out in UTC and only then made local, so a daylight saving change since boot does not move it.</remarks>
         /// <returns>A <see cref="DateTime"/> representing the date and time when the system was last booted.</returns>
         public static DateTime GetSystemBootTime()
         {
-            return DateTime.Now - GetSystemUptime();
+            return (DateTime.UtcNow - GetSystemUptime()).ToLocalTime();
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using PSADT.DeviceManagement;
 using PSADT.Tests.TestHelpers;
 using Xunit;
@@ -45,9 +46,10 @@ namespace PSADT.Tests.DeviceManagement
             DateTime bootTime = DeviceUtilities.GetSystemBootTime();
             TimeSpan uptime = DeviceUtilities.GetSystemUptime();
 
-            // Assert: the two are read a moment apart, so they agree to within a small tolerance
-            Assert.True(bootTime < DateTime.Now, "The machine reports having booted in the future.");
-            Assert.True((DateTime.Now - uptime - bootTime).Duration() < TimeSpan.FromSeconds(5), "Boot time and uptime disagree by more than a few seconds.");
+            // Assert: the two are read a moment apart, so they agree to within a small tolerance, compared in UTC as a daylight
+            // saving change since boot separates the local times
+            Assert.True(bootTime.ToUniversalTime() < DateTime.UtcNow, "The machine reports having booted in the future.");
+            Assert.True((DateTime.UtcNow - uptime - bootTime.ToUniversalTime()).Duration() < TimeSpan.FromSeconds(5), "Boot time and uptime disagree by more than a few seconds.");
         }
 
         /// <summary>
@@ -101,6 +103,37 @@ namespace PSADT.Tests.DeviceManagement
         public void IsMicrophoneInUse_AnswersWithoutFailing()
         {
             Assert.Null(Record.Exception(static () => _ = DeviceUtilities.IsMicrophoneInUse()));
+        }
+
+        /// <summary>
+        /// Tests of the boot time with this process's local zone moved, as a daylight saving change since boot moves the offset.
+        /// </summary>
+        /// <remarks>This is nested to keep the class's tests in its file, and in a collection of its own because every other test
+        /// would see the zone move.</remarks>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class AcrossAZoneChange
+        {
+            /// <summary>
+            /// Verifies that the boot time is the moment the machine booted, as the local zone has it, rather than the uptime taken
+            /// from the local time now, which is an hour out once daylight saving has begun or ended since boot.
+            /// </summary>
+            /// <remarks><c language="csharp">DateTime.Now</c> keeps the offset this process first read where converting a moment takes
+            /// the moved zone's, so the two disagree as they would across a change of season. It is read before the move to make sure.</remarks>
+            [Fact]
+            public void GetSystemBootTime_IsTheBootMomentInTheLocalZone()
+            {
+                // Arrange: whichever of the two extremes the machine's offset is not
+                TimeZoneInfo moved = TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow) == CachedLocalTimeZone.Behind.BaseUtcOffset ? CachedLocalTimeZone.Ahead : CachedLocalTimeZone.Behind;
+                _ = DateTime.Now;
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(moved);
+
+                // Act
+                DateTime bootTime = DeviceUtilities.GetSystemBootTime();
+                DateTime expected = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow - DeviceUtilities.GetSystemUptime(), moved);
+
+                // Assert: read a moment apart, so to within a small tolerance
+                Assert.True((expected - bootTime).Duration() < TimeSpan.FromSeconds(5), $"The boot time {bootTime.ToString("O", CultureInfo.InvariantCulture)} is not {expected.ToString("O", CultureInfo.InvariantCulture)} in the moved zone.");
+            }
         }
     }
 }
