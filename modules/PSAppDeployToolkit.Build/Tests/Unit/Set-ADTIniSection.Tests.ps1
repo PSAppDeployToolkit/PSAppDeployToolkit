@@ -70,6 +70,30 @@ MyKey2=MyValue2
             Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nStringKey=StringValue\r\nEmptyKey=\r\nIntKey=123\r\nDoubleKey=1.23\r\nBoolKey=True\r\nNullKey=\r\n'
         }
+        It 'Adds the section to an existing file that holds no sections' {
+            [System.IO.File]::WriteAllText($IniPath, '')
+            Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content @{ 'NewKey' = 'NewValue' } -ErrorAction Stop
+            $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nNewKey=NewValue'
+        }
+        It 'Raises a section it cannot read, rather than writing the new keys alone' {
+            # Held open without sharing, the file cannot be read, and -WhatIf leaves the write out, so only the read can fail.
+            $holder = [System.IO.File]::Open($IniPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+            try
+            {
+                $failure = { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{ 'MyKey' = 'MyNewValue' } -WhatIf -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -PassThru
+                $failure.Exception.InnerException | Should -BeOfType ([System.IO.FileLoadException])
+            }
+            finally
+            {
+                $holder.Dispose()
+            }
+            $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyValue\r\nMyKey2=MyValue2\r\n'
+        }
+        It 'Creates nothing and reports nothing for a missing file under -WhatIf with -Force' {
+            $newIniPath = "$TestDrive\NeverCreated.ini"
+            Set-ADTIniSection -FilePath $newIniPath -Section 'NewSection' -Content @{ 'NewKey' = 'NewValue' } -Force -WhatIf -ErrorAction Stop
+            $newIniPath | Should -Not -Exist
+        }
     }
 
     Context 'Input Validation' {

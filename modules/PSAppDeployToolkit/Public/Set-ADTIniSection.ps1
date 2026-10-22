@@ -147,18 +147,23 @@ function Set-ADTIniSection
                         Write-ADTLogEntry -Message "No content provided to write to INI section: [FilePath = $FilePath] [Section = $Section]."
                         return
                     }
-                    try
+                    # A file this call creates holds nothing to merge with.
+                    $writeContent = $Content
+                    if ($exists)
                     {
-                        $writeContent = [PSADT.Utilities.IniUtilities]::GetSection($FilePath, $Section)
-                        foreach ($key in $Content.Keys)
+                        try
                         {
-                            $writeContent[$key] = $Content[$key]
+                            $writeContent = [PSADT.Utilities.IniUtilities]::GetSection($FilePath, $Section)
+                            foreach ($key in $Content.Keys)
+                            {
+                                $writeContent[$key] = $Content[$key]
+                            }
                         }
-                    }
-                    catch
-                    {
-                        # Expected to end up here if the section does not currently exist
-                        $writeContent = $Content
+                        catch [System.ArgumentOutOfRangeException]
+                        {
+                            # The section does not exist yet. Any other failure is raised, as writing only the new keys would drop the rest.
+                            $writeContent = $Content
+                        }
                     }
                 }
                 else

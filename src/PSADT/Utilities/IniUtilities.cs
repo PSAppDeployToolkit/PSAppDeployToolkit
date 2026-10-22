@@ -85,8 +85,12 @@ namespace PSADT.Utilities
         /// <param name="filepath">Path to the INI file</param>
         /// <param name="section">The section name</param>
         /// <returns>OrderedDictionary of key/value pairs in the section</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown if the specified section does not exist in the INI file.</exception>
-        /// <exception cref="InvalidDataException">Thrown if the INI file is malformed or if there is an error reading the section.</exception>
+        /// <exception cref="ArgumentException">Thrown if the section name is null, empty or white space.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if the INI file holds no such section, including when it holds none.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if the INI file does not exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the caller may not read the INI file.</exception>
+        /// <exception cref="IOException">Thrown if the INI file cannot be read, as when another handle holds it open without sharing.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows fails the read for any other reason.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         public static OrderedDictionary GetSection(string filepath, string section)
         {
@@ -94,7 +98,9 @@ namespace PSADT.Utilities
             ReadOnlyCollection<string> sections = GetSectionNames(filepath);
             if (!sections.Contains(section, StringComparer.OrdinalIgnoreCase))
             {
-                throw new ArgumentOutOfRangeException(nameof(section), section, $"Section [{section}] was not found in the INI file. Sections found: {string.Join(", ", sections)}");
+                throw new ArgumentOutOfRangeException(nameof(section), section, sections.Count is 0
+                    ? $"Section [{section}] was not found in the INI file, which holds no sections."
+                    : $"Section [{section}] was not found in the INI file. Sections found: {string.Join(", ", sections)}");
             }
 
             // The buffer is rented, as the most a section can return is too large to allocate for every read.
@@ -104,10 +110,6 @@ namespace PSADT.Utilities
             try
             {
                 entries = buffer.AsSpan(0, (int)NativeMethods.GetPrivateProfileSection(section, buffer.AsSpan(0, bufferLength), filepath)).ToString();
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidDataException($"Failed to get section [{section}] from the INI file.", ex);
             }
             finally
             {
@@ -146,8 +148,7 @@ namespace PSADT.Utilities
         /// Gets all section names from an INI file.
         /// </summary>
         /// <param name="filepath">Path to the INI file</param>
-        /// <returns>Array of section names</returns>
-        /// <exception cref="InvalidDataException">Thrown if the INI file is malformed or if there is an error reading the section names.</exception>
+        /// <returns>The section names, which are none for a file holding no sections.</returns>
         private static ReadOnlyCollection<string> GetSectionNames(string filepath)
         {
             // The buffer is rented, as the most the names can fill is too large to allocate for every read.
@@ -162,8 +163,7 @@ namespace PSADT.Utilities
             {
                 ArrayPool<char>.Shared.Return(buffer);
             }
-            string[] sections = names.Split(['\0'], StringSplitOptions.RemoveEmptyEntries);
-            return sections.Length is 0 ? throw new InvalidDataException("No sections found in the INI file.") : new(sections);
+            return new(names.Split(['\0'], StringSplitOptions.RemoveEmptyEntries));
         }
 
         /// <summary>

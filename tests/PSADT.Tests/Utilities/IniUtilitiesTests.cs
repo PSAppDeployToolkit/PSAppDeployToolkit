@@ -259,18 +259,40 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
-        /// Verifies that a file with no sections at all is reported as bad data rather than as an empty
-        /// result, since the reader has nothing to search.
+        /// Verifies that a file with no sections at all, such as one just created, is reported as not holding the
+        /// section, as a file holding others is, so that a caller can tell a missing section from a failed read.
         /// </summary>
-        [Fact]
-        public void GetSection_ReportsAFileWithNoSections()
+        /// <param name="content">The content of a file holding no sections.</param>
+        [Theory]
+        [InlineData("not an ini file\r\n")]
+        [InlineData("")]
+        public void GetSection_ReportsAFileWithNoSectionsAsNotHoldingTheSection(string content)
         {
             // Arrange
             using TempDirectory temp = new();
-            string path = temp.WriteFile("nosections.ini", "not an ini file\r\n");
+            string path = temp.WriteFile("nosections.ini", content);
+
+            // Act
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => IniUtilities.GetSection(path, "Section"));
+
+            // Assert
+            Assert.Contains("holds no sections", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a file another handle holds open without sharing is raised as the failed read it is, rather than
+        /// reported as not holding the section.
+        /// </summary>
+        [Fact]
+        public void GetSection_RaisesAFileHeldOpenWithoutSharing()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("locked.ini", "[Section]\r\nKey=Value\r\n");
+            using FileStream holder = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
             // Act & Assert
-            _ = Assert.Throws<InvalidDataException>(() => IniUtilities.GetSection(path, "Section"));
+            _ = Assert.Throws<FileLoadException>(() => IniUtilities.GetSection(path, "Section"));
         }
 
         /// <summary>
