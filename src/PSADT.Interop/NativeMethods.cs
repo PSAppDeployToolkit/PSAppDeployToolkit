@@ -958,12 +958,9 @@ namespace PSADT.Interop
             {
                 fixed (char* pObjectNameLocal = pObjectName)
                 {
-                    fixed (byte* pDaclPtr = pDacl)
+                    fixed (byte* pDaclPtr = pDacl, pSaclPtr = pSacl)
                     {
-                        fixed (byte* pSaclPtr = pSacl)
-                        {
-                            return PInvoke.SetNamedSecurityInfo(pObjectNameLocal, ObjectType, SecurityInfo, psidOwner, psidGroup, (ACL*)pDaclPtr, (ACL*)pSaclPtr).ThrowOnFailure();
-                        }
+                        return PInvoke.SetNamedSecurityInfo(pObjectNameLocal, ObjectType, SecurityInfo, psidOwner, psidGroup, (ACL*)pDaclPtr, (ACL*)pSaclPtr).ThrowOnFailure();
                     }
                 }
             }
@@ -3922,12 +3919,9 @@ namespace PSADT.Interop
             unsafe
             {
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
-                fixed (char* wParamPtr = wParam)
+                fixed (char* wParamPtr = wParam, lParamPtr = lParam)
                 {
-                    fixed (char* lParamPtr = lParam)
-                    {
-                        return SendNotifyMessage(hWnd, Msg, (nuint)wParamPtr, (nint)lParamPtr);
-                    }
+                    return SendNotifyMessage(hWnd, Msg, (nuint)wParamPtr, (nint)lParamPtr);
                 }
             }
         }
@@ -4007,12 +4001,9 @@ namespace PSADT.Interop
             }
             unsafe
             {
-                fixed (char* wParamPtr = wParam)
+                fixed (char* wParamPtr = wParam, lParamPtr = lParam)
                 {
-                    fixed (char* lParamPtr = lParam)
-                    {
-                        return SendMessage(hWnd, Msg, (nuint)wParamPtr, (nint)lParamPtr);
-                    }
+                    return SendMessage(hWnd, Msg, (nuint)wParamPtr, (nint)lParamPtr);
                 }
             }
         }

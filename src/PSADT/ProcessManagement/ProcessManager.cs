@@ -863,22 +863,13 @@ namespace PSADT.ProcessManagement
                 {
                     unsafe
                     {
-                        fixed (char* pVerb = launchInfo.Verb)
+                        fixed (char* pVerb = launchInfo.Verb, pFile = launchInfo.FilePath, pParameters = !string.IsNullOrWhiteSpace(launchInfo.Arguments) ? launchInfo.Arguments : null, pDirectory = launchInfo.WorkingDirectory?.FullName)
                         {
-                            fixed (char* pFile = launchInfo.FilePath)
-                            {
-                                fixed (char* pParameters = !string.IsNullOrWhiteSpace(launchInfo.Arguments) ? launchInfo.Arguments : null)
-                                {
-                                    fixed (char* pDirectory = launchInfo.WorkingDirectory?.FullName)
-                                    {
-                                        execInfo.lpVerb = pVerb;
-                                        execInfo.lpFile = pFile;
-                                        execInfo.lpParameters = pParameters;
-                                        execInfo.lpDirectory = pDirectory;
-                                        _ = NativeMethods.ShellExecuteEx(ref execInfo);
-                                    }
-                                }
-                            }
+                            execInfo.lpVerb = pVerb;
+                            execInfo.lpFile = pFile;
+                            execInfo.lpParameters = pParameters;
+                            execInfo.lpDirectory = pDirectory;
+                            _ = NativeMethods.ShellExecuteEx(ref execInfo);
                         }
                     }
                 }
