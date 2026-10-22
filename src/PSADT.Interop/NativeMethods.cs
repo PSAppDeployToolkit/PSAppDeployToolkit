@@ -345,7 +345,7 @@ namespace PSADT.Interop
         /// <param name="lpName">A span of characters that receives the name of the privilege. The buffer must be large enough to receive the
         /// privilege name, including the terminating null character.</param>
         /// <param name="cchName">On input, specifies the size of the lpName buffer, in characters. On output, receives the number of
-        /// characters written to lpName, including the terminating null character.</param>
+        /// characters written to lpName, not including the terminating null character.</param>
         /// <returns>true if the privilege name was successfully retrieved; otherwise, false.</returns>
         internal static BOOL LookupPrivilegeName(in LUID lpLuid, Span<char> lpName, out uint cchName)
         {
@@ -1840,8 +1840,8 @@ namespace PSADT.Interop
         /// processes. Can be null to use default security.</param>
         /// <param name="bInheritHandles">true if each inheritable handle in the calling process is inherited by the new process; otherwise, false.</param>
         /// <param name="dwCreationFlags">A combination of PROCESS_CREATION_FLAGS values that control the priority class and creation of the process.</param>
-        /// <param name="lpEnvironment">A SafeEnvironmentBlockHandle representing the environment block for the new process. Cannot be null or
-        /// closed.</param>
+        /// <param name="lpEnvironment">A SafeEnvironmentBlockHandle representing the environment block for the new process. If null, the new
+        /// process uses the environment of the calling process.</param>
         /// <param name="lpCurrentDirectory">The full path to the current directory for the new process. If null, the new process will have the same
         /// current drive and directory as the calling process.</param>
         /// <param name="lpStartupInfo">A reference to a STARTUPINFOW structure specifying the window station, desktop, standard handles, and
@@ -1849,7 +1849,7 @@ namespace PSADT.Interop
         /// <param name="lpProcessInformation">When this method returns, contains a PROCESS_INFORMATION structure with information about the newly created
         /// process and its primary thread.</param>
         /// <returns>true if the process is created successfully; otherwise, false.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if lpEnvironment is null or has been closed.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if lpEnvironment has been closed.</exception>
         internal static BOOL CreateProcess(string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
@@ -2352,13 +2352,11 @@ namespace PSADT.Interop
         /// <summary>
         /// Retrieves information about MS-DOS device names and their associated target paths on the local system.
         /// </summary>
-        /// <remarks>If lpDeviceName is null, lpTargetPath receives a list of all existing MS-DOS device
-        /// names. If lpDeviceName is specified, lpTargetPath receives the target path(s) for that device. This method
-        /// throws an exception if the underlying system call fails.</remarks>
-        /// <param name="lpDeviceName">The device name to query. Specify a device name (such as "C:") to retrieve its mapping, or null to retrieve
-        /// a list of all device names. If not null, the string must not be empty.</param>
+        /// <remarks>lpTargetPath receives the target path(s) for lpDeviceName. Unlike the native function, this does not take a
+        /// null device name to list every device. This method throws an exception if the underlying system call fails.</remarks>
+        /// <param name="lpDeviceName">The device name to query, such as "C:". It cannot be null, empty, or white space.</param>
         /// <param name="lpTargetPath">A buffer that receives the result of the query. The buffer should be large enough to hold the returned path
-        /// or list of device names, including the terminating null character(s).</param>
+        /// or paths, including the terminating null character(s).</param>
         /// <returns>The number of characters stored in lpTargetPath.</returns>
         internal static uint QueryDosDevice(string lpDeviceName, Span<char> lpTargetPath)
         {
@@ -2437,13 +2435,13 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>This method retrieves firmware table data from the system using the specified
         /// provider and table ID. If the buffer provided in <paramref name="pFirmwareTableBuffer"/> is too small to
-        /// hold the data, an <see cref="OverflowException"/> is thrown.</remarks>
+        /// hold the data, a <see cref="Win32Exception"/> is thrown with ERROR_INSUFFICIENT_BUFFER.</remarks>
         /// <param name="FirmwareTableProviderSignature">The signature of the firmware table provider. This identifies the type of firmware table to retrieve.</param>
         /// <param name="FirmwareTableID">The identifier of the specific firmware table to retrieve.</param>
         /// <param name="pFirmwareTableBuffer">A buffer to store the retrieved firmware table data. The buffer must be large enough to hold the data.</param>
         /// <returns>The size, in bytes, of the firmware table data retrieved.</returns>
-        /// <exception cref="OverflowException">Thrown if the buffer provided in <paramref name="pFirmwareTableBuffer"/> is too small to hold the firmware
-        /// table data.</exception>
+        /// <exception cref="Win32Exception">Thrown if the table could not be retrieved, or if <paramref name="pFirmwareTableBuffer"/> is too small to
+        /// hold it.</exception>
         internal static uint GetSystemFirmwareTable(FIRMWARE_TABLE_PROVIDER FirmwareTableProviderSignature, FIRMWARE_TABLE_ID FirmwareTableID, Span<byte> pFirmwareTableBuffer)
         {
             uint res = PInvoke.GetSystemFirmwareTable(FirmwareTableProviderSignature, (uint)FirmwareTableID, pFirmwareTableBuffer);
@@ -2599,7 +2597,7 @@ namespace PSADT.Interop
         /// <param name="wLang">The language identifier for which the name is to be retrieved.</param>
         /// <param name="szLang">A span of characters that receives the language name. The buffer must be large enough to hold the name.</param>
         /// <returns>The number of characters written to <paramref name="szLang"/>, excluding the null terminator.</returns>
-        /// <exception cref="OverflowException">Thrown if the buffer provided by <paramref name="szLang"/> is too small to hold the language name.</exception>
+        /// <exception cref="Win32Exception">Thrown if the name could not be retrieved, or if <paramref name="szLang"/> is too small to hold it.</exception>
         internal static uint VerLanguageName(uint wLang, Span<char> szLang)
         {
             uint res = PInvoke.VerLanguageName(wLang, szLang);
