@@ -1545,7 +1545,17 @@ namespace PSADT.Interop
         /// <returns>The number of characters copied to lpReturnedString, not including the final null character.</returns>
         internal static uint GetPrivateProfileSectionNames(Span<char> lpReturnedString, string lpFileName)
         {
-            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); uint res = PInvoke.GetPrivateProfileSectionNames(lpReturnedString, lpFileName.ThrowIfFileDoesNotExist());
+            uint res;
+            unsafe
+            {
+                fixed (char* pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfFileDoesNotExist())
+                {
+                    // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a file that can't be read from one with no sections.
+                    [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+                    static extern uint GetPrivateProfileSectionNamesW(char* lpszReturnBuffer, uint nSize, char* lpFileName);
+                    PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); res = GetPrivateProfileSectionNamesW(pReturnedString, (uint)lpReturnedString.Length, lpFileNameLocal);
+                }
+            }
             WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
             return lastWin32Error is not WIN32_ERROR.NO_ERROR
                 ? throw ExceptionUtilities.GetException(lastWin32Error)
@@ -1559,7 +1569,8 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>If the buffer is too small to hold all the data, an exception is thrown. The returned
         /// data consists of key-value pairs separated by null characters, with a double null character marking the end
-        /// of the data.</remarks>
+        /// of the data. A section the file does not hold is raised as <see cref="FileNotFoundException"/>, Windows
+        /// reporting it as a missing file.</remarks>
         /// <param name="lpAppName">The name of the section in the initialization file whose key-value pairs are to be retrieved. Cannot be
         /// null.</param>
         /// <param name="lpReturnedString">A buffer that receives the key name and value pairs, formatted as a series of null-terminated strings. The
@@ -1569,7 +1580,17 @@ namespace PSADT.Interop
         internal static uint GetPrivateProfileSection(string lpAppName, Span<char> lpReturnedString, string lpFileName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpAppName);
-            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); uint res = PInvoke.GetPrivateProfileSection(lpAppName, lpReturnedString, lpFileName.ThrowIfFileDoesNotExist());
+            uint res;
+            unsafe
+            {
+                fixed (char* lpAppNameLocal = lpAppName, pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfFileDoesNotExist())
+                {
+                    // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a file that can't be read, or a section it doesn't hold, from an empty section.
+                    [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+                    static extern uint GetPrivateProfileSectionW(char* lpAppName, char* lpReturnedString, uint nSize, char* lpFileName);
+                    PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); res = GetPrivateProfileSectionW(lpAppNameLocal, pReturnedString, (uint)lpReturnedString.Length, lpFileNameLocal);
+                }
+            }
             WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
             return lastWin32Error is not WIN32_ERROR.NO_ERROR
                 ? throw ExceptionUtilities.GetException(lastWin32Error)

@@ -55,8 +55,6 @@ GetModuleFileNameEx
 GetModuleHandle
 GetNamedSecurityInfo
 GetPriorityClass
-GetPrivateProfileSection
-GetPrivateProfileSectionNames
 GetPrivateProfileString
 GetProcAddress
 GetProcessAffinityMask

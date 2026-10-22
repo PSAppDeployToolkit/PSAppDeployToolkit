@@ -2,6 +2,9 @@
 using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using PSADT.FileSystem;
 using PSADT.Tests.TestHelpers;
 using PSADT.Utilities;
 using Xunit;
@@ -268,6 +271,43 @@ namespace PSADT.Tests.Utilities
 
             // Act & Assert
             _ = Assert.Throws<InvalidDataException>(() => IniUtilities.GetSection(path, "Section"));
+        }
+
+        /// <summary>
+        /// Verifies that a file the caller may not read is raised as such, rather than reported as holding no sections,
+        /// which is how Windows answers it without its error.
+        /// </summary>
+        [Fact]
+        public void GetSection_RaisesAFileTheCallerMayNotRead()
+        {
+            // Arrange: a file the caller is denied reading
+            using TempDirectory temp = new();
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            Assert.NotNull(identity.User);
+            FileInfo file = new(temp.WriteFile("denied.ini", "[Section]\r\nKey=Value\r\n"));
+            FileSecurity security = FileSystemUtilities.GetAccessControl(file, AccessControlSections.Access);
+            security.AddAccessRule(new FileSystemAccessRule(identity.User, FileSystemRights.ReadData, AccessControlType.Deny));
+            FileSystemUtilities.SetAccessControl(file, security);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => IniUtilities.GetSection(file.FullName, "Section"));
+        }
+
+        /// <summary>
+        /// Verifies that a section with nothing in it reads as empty rather than failing.
+        /// </summary>
+        [Fact]
+        public void GetSection_ReadsAnEmptySectionAsEmpty()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("empty.ini", "[Empty]\r\n[Section]\r\nKey=Value\r\n");
+
+            // Act
+            OrderedDictionary section = IniUtilities.GetSection(path, "Empty");
+
+            // Assert
+            Assert.Empty(section);
         }
 
         /// <summary>

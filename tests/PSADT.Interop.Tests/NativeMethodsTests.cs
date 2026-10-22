@@ -1220,6 +1220,106 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a file the call cannot open is raised, rather than answered as a file with no sections, which is
+        /// how the call reports it without its error.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileSectionNames_RaisesAFileItCannotOpen()
+        {
+            // Arrange: a file another handle holds open sharing nothing
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "held.ini");
+                File.WriteAllText(path, "[Section]\r\nKey=Value\r\n");
+                char[] buffer = new char[256];
+                using FileStream held = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+                // Act & Assert
+                _ = Assert.ThrowsAny<IOException>(() => NativeMethods.GetPrivateProfileSectionNames(buffer, path));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a file the call cannot open is raised, rather than answered as an empty section.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileSection_RaisesAFileItCannotOpen()
+        {
+            // Arrange: a file another handle holds open sharing nothing
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "held.ini");
+                File.WriteAllText(path, "[Section]\r\nKey=Value\r\n");
+                char[] buffer = new char[256];
+                using FileStream held = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+                // Act & Assert
+                _ = Assert.ThrowsAny<IOException>(() => NativeMethods.GetPrivateProfileSection("Section", buffer, path));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a section the file does not hold is raised as a missing file, which is how Windows reports it.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileSection_RaisesASectionTheFileDoesNotHold()
+        {
+            // Arrange
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Section]\r\nKey=Value\r\n");
+                char[] buffer = new char[256];
+
+                // Act & Assert
+                _ = Assert.Throws<FileNotFoundException>(() => NativeMethods.GetPrivateProfileSection("Missing", buffer, path));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a section with nothing in it is answered as empty rather than raised, even when an earlier call
+        /// left an error behind, since Windows sets no error for it.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileSection_ReportsAnEmptySectionWithoutRaising()
+        {
+            // Arrange: a section with no entries, followed by one with an entry
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Empty]\r\n[Section]\r\nKey=Value\r\n");
+                char[] buffer = new char[256];
+
+                // Act
+                PInvoke.SetLastError(WIN32_ERROR.ERROR_ACCESS_DENIED);
+                uint length = NativeMethods.GetPrivateProfileSection("Empty", buffer, path);
+
+                // Assert
+                Assert.Equal(0u, length);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a registry key opens for reading and reports a shape consistent with a key that
         /// exists, which covers both wrappers and the handle handed between them.
         /// </summary>
