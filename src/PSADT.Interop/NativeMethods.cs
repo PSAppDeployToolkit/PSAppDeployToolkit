@@ -2,7 +2,6 @@
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Drawing;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
@@ -16,7 +15,6 @@ using Windows.Wdk.System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.DirectWrite;
-using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.Security;
 using Windows.Win32.Security.Authentication.Identity;
 using Windows.Win32.Security.Authorization;
@@ -37,7 +35,6 @@ using Windows.Win32.System.Threading;
 using Windows.Win32.System.Variant;
 using Windows.Win32.System.WindowsProgramming;
 using Windows.Win32.UI.Controls;
-using Windows.Win32.UI.HiDpi;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -3409,51 +3406,6 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Retrieves the DPI (dots per inch) values for a specified monitor.
-        /// </summary>
-        /// <param name="hmonitor">A handle to the monitor for which the DPI values are retrieved.</param>
-        /// <param name="dpiType">The type of DPI value to retrieve, such as effective, angular, or raw DPI.</param>
-        /// <param name="dpiX">When the method returns, contains the DPI value along the horizontal axis.</param>
-        /// <param name="dpiY">When the method returns, contains the DPI value along the vertical axis.</param>
-        /// <returns>A <see cref="HRESULT"/> indicating the success or failure of the operation. A successful result indicates that the DPI values were retrieved successfully.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
-        internal static HRESULT GetDpiForMonitor(HMONITOR hmonitor, MONITOR_DPI_TYPE dpiType, out uint dpiX, out uint dpiY)
-        {
-            unsafe
-            {
-                ArgumentNullException.ThrowIfNull(hmonitor.Value, nameof(hmonitor));
-            }
-            HRESULT res = PInvoke.GetDpiForMonitor(hmonitor, dpiType, out dpiX, out dpiY);
-            if (res != HRESULT.S_OK)
-            {
-                throw ExceptionUtilities.GetException(res);
-            }
-            InvalidOperationException.ThrowIfZero(dpiX, "The horizontal DPI value returned from 'GetDpiForMonitor()' is zero.");
-            InvalidOperationException.ThrowIfZero(dpiY, "The vertical DPI value returned from 'GetDpiForMonitor()' is zero.");
-            return res;
-        }
-
-        /// <summary>
-        /// Retrieves the DPI (dots per inch) values for the default monitor.
-        /// </summary>
-        /// <remarks>This method uses the primary monitor as the default monitor and retrieves its DPI values based on the specified <paramref name="dpiType"/>. The caller is responsible for handling the returned <see cref="HRESULT"/> and any potential errors.</remarks>
-        /// <param name="dpiType">The type of DPI value to retrieve. This determines whether the effective, angular, or raw DPI is returned.</param>
-        /// <param name="dpiX">When the method returns, contains the horizontal DPI of the default monitor.</param>
-        /// <param name="dpiY">When the method returns, contains the vertical DPI of the default monitor.</param>
-        /// <returns>A <see cref="HRESULT"/> indicating the success or failure of the operation. A successful result indicates that the DPI values were retrieved successfully.</returns>
-        internal static HRESULT GetDpiForDefaultMonitor(MONITOR_DPI_TYPE dpiType, out uint dpiX, out uint dpiY)
-        {
-            HRESULT res = GetDpiForMonitor(MonitorFromPoint(new(0, 0), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY), dpiType, out dpiX, out dpiY);
-            if (res != HRESULT.S_OK)
-            {
-                throw ExceptionUtilities.GetException(res);
-            }
-            InvalidOperationException.ThrowIfZero(dpiX, "The horizontal DPI value returned from 'GetDpiForMonitor()' is zero.");
-            InvalidOperationException.ThrowIfZero(dpiY, "The vertical DPI value returned from 'GetDpiForMonitor()' is zero.");
-            return res;
-        }
-
-        /// <summary>
         /// Sets the explicit Application User Model ID (AppUserModelID) for the current process.
         /// </summary>
         /// <remarks>Setting an explicit AppUserModelID allows the application's windows to be grouped and
@@ -4145,19 +4097,6 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Retrieves a handle to the monitor that contains the specified point.
-        /// </summary>
-        /// <param name="pt">The <see cref="Point"/> structure specifying the coordinates of the point to check.</param>
-        /// <param name="dwFlags">A <see cref="MONITOR_FROM_FLAGS"/> value that determines the behavior if the point is not contained within any monitor.</param>
-        /// <returns>A handle to the monitor that contains the specified point.</returns>
-        /// <exception cref="Win32Exception">Thrown if no monitor is found for the specified point.</exception>
-        internal static HMONITOR MonitorFromPoint(Point pt, MONITOR_FROM_FLAGS dwFlags)
-        {
-            HMONITOR monitor = PInvoke.MonitorFromPoint(pt, dwFlags);
-            return monitor.IsNull ? throw ExceptionUtilities.GetException(WIN32_ERROR.ERROR_INVALID_HANDLE) : monitor;
-        }
-
-        /// <summary>
         /// Retrieves the DPI (dots per inch) value for the specified window.
         /// </summary>
         /// <param name="hwnd">The handle of the window for which to retrieve the DPI value. Cannot be null.</param>
@@ -4678,17 +4617,6 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Aligns a pointer value down to the nearest boundary specified by alignment.
-        /// </summary>
-        /// <param name="address">The pointer value to align.</param>
-        /// <param name="alignment">The alignment boundary.</param>
-        /// <returns>The aligned pointer value.</returns>
-        internal static nint ALIGN_DOWN_POINTER_BY(nint address, nuint alignment)
-        {
-            return (nint)ALIGN_DOWN_BY((nuint)address, alignment);
-        }
-
-        /// <summary>
         /// Aligns a pointer value up to the nearest boundary specified by alignment.
         /// </summary>
         /// <param name="address">The pointer value to align.</param>
@@ -4708,39 +4636,6 @@ namespace PSADT.Interop
         internal static nuint ALIGN_UP_POINTER_BY(nuint address, nuint alignment)
         {
             return ALIGN_UP_BY(address, alignment);
-        }
-
-        /// <summary>
-        /// Aligns a value down to the nearest boundary defined by the size of <typeparamref name="T"/>.
-        /// </summary>
-        /// <typeparam name="T">The type whose size determines alignment.</typeparam>
-        /// <param name="length">The value to align.</param>
-        /// <returns>The aligned value.</returns>
-        internal static nuint ALIGN_DOWN<T>(nuint length) where T : unmanaged
-        {
-            return ALIGN_DOWN_BY(length, (nuint)Unsafe.SizeOf<T>());
-        }
-
-        /// <summary>
-        /// Aligns a value up to the nearest boundary defined by the size of <typeparamref name="T"/>.
-        /// </summary>
-        /// <typeparam name="T">The type whose size determines alignment.</typeparam>
-        /// <param name="length">The value to align.</param>
-        /// <returns>The aligned value.</returns>
-        internal static nuint ALIGN_UP<T>(nuint length) where T : unmanaged
-        {
-            return ALIGN_UP_BY(length, (nuint)Unsafe.SizeOf<T>());
-        }
-
-        /// <summary>
-        /// Aligns a pointer value down to the nearest boundary defined by the size of <typeparamref name="T"/>.
-        /// </summary>
-        /// <typeparam name="T">The type whose size determines alignment.</typeparam>
-        /// <param name="address">The pointer value to align.</param>
-        /// <returns>The aligned pointer value.</returns>
-        internal static nint ALIGN_DOWN_POINTER<T>(nint address) where T : unmanaged
-        {
-            return ALIGN_DOWN_POINTER_BY(address, (nuint)Unsafe.SizeOf<T>());
         }
 
         /// <summary>

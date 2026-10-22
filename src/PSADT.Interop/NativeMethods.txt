@@ -44,7 +44,6 @@ GENERIC_MAPPING
 GetCurrentProcess
 GetCurrentProcessId
 GetCurrentThreadId
-GetDpiForMonitor
 GetDpiForWindow
 GetExitCodeProcess
 GetExitCodeThread
@@ -52,7 +51,6 @@ GetFileType
 GetForegroundWindow
 GetLastInputInfo
 GetModuleFileNameEx
-GetModuleHandle
 GetNamedSecurityInfo
 GetPriorityClass
 GetPrivateProfileString
@@ -196,7 +194,6 @@ MAXIMUM_ALLOWED
 MESSAGEBOX_RESULT
 MESSAGEBOX_STYLE
 MMDeviceEnumerator
-MonitorFromPoint
 MSI_NULL_INTEGER
 MsiCreateRecord
 MsiCreateTransformSummaryInfo
@@ -211,7 +208,6 @@ MSIDBOPEN_PATCHFILE
 MSIDBOPEN_READONLY
 MSIDBOPEN_TRANSACT
 MsiExtractPatchXMLData
-MsiGetLastErrorRecord
 MsiGetSummaryInformation
 MsiOpenDatabase
 MsiQueryProductState
