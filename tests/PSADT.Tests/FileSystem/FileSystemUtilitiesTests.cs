@@ -171,6 +171,25 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that the size walk does not follow a junction inside the tree, so what it points at is left
+        /// out rather than counted as though it were beneath the directory.
+        /// </summary>
+        /// <remarks>The target is outside the tree, so following the junction would add its file rather than loop.</remarks>
+        [Fact]
+        public void GetLogicalSizeBytes_LeavesOutWhatAJunctionPointsAt()
+        {
+            // Arrange
+            using TempDirectory elsewhere = new();
+            using TempDirectory temp = new();
+            WriteFileOfSize(elsewhere.GetPath("target.bin"), 900);
+            WriteFileOfSize(temp.GetPath("root.bin"), 100);
+            _ = temp.CreateJunction("junction", elsewhere.FullName);
+
+            // Act & Assert
+            Assert.Equal(100, FileSystemUtilities.GetLogicalSizeBytes(temp.FullName));
+        }
+
+        /// <summary>
         /// Verifies that an empty directory totals nothing rather than failing.
         /// </summary>
         [Fact]
