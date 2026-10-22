@@ -2127,6 +2127,53 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a window with no text is reported as such rather than raised, even when an earlier call left an
+        /// error behind. The API answers no text and a failure alike, so the wrapper has to tell them apart by the error
+        /// it clears beforehand.
+        /// </summary>
+        [Fact]
+        public void GetWindowText_ReportsAWindowWithNoTextWithoutRaising()
+        {
+            // Arrange: a hidden window of the test's own, with no text
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            IntPtr window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                char[] buffer = new char[256];
+
+                // Act
+                PInvoke.SetLastError(WIN32_ERROR.ERROR_ACCESS_DENIED);
+                int length = NativeMethods.GetWindowText((HWND)window, buffer);
+
+                // Assert
+                Assert.Equal(0, length);
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a handle that names no window is raised as the matching Windows error, rather than read as a
+        /// window with no text.
+        /// </summary>
+        [Fact]
+        public void GetWindowText_RaisesAFailureForAHandleThatNamesNoWindow()
+        {
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(static () => NativeMethods.GetWindowText((HWND)(nint)int.MaxValue, new char[256]));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, exception.NativeErrorCode);
+        }
+
+        /// <summary>
         /// Verifies that a window's owner is reported, and that a window with no owner is reported as having none even
         /// when an earlier call left an error behind. The API answers both with a handle alone, so the wrapper has to
         /// tell a missing owner from a failure by the error it clears beforehand.

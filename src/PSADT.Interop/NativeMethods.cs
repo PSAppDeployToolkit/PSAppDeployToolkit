@@ -3761,8 +3761,8 @@ namespace PSADT.Interop
         /// <summary>
         /// Retrieves the text of the specified window and copies it into the provided character buffer.
         /// </summary>
-        /// <remarks>If the window has no text, the return value is zero and an exception is thrown. This
-        /// method throws an exception if the underlying Windows API call fails.</remarks>
+        /// <remarks>A window with no text is not a failure; an exception is thrown only when the call itself fails, as it does
+        /// for a handle that names no window.</remarks>
         /// <param name="hWnd">A handle to the window whose text is to be retrieved. The window must belong to the calling process.</param>
         /// <param name="lpString">A span of characters that receives the window text. The buffer must be large enough to hold the text,
         /// including the terminating null character.</param>
@@ -3774,8 +3774,17 @@ namespace PSADT.Interop
             {
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
             }
-            int res = PInvoke.GetWindowText(hWnd, lpString);
-            return res is 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            // Microsoft documents the error only for failures; a window with no text leaves it alone (measured), so it is cleared first.
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); int res = PInvoke.GetWindowText(hWnd, lpString);
+            if (res is 0)
+            {
+                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+                if (lastWin32Error is not WIN32_ERROR.NO_ERROR)
+                {
+                    throw ExceptionUtilities.GetException(lastWin32Error);
+                }
+            }
+            return res;
         }
 
         /// <summary>
