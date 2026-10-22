@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using PSADT.Interop.SafeHandles;
 using Xunit;
 
@@ -110,6 +111,31 @@ namespace PSADT.Interop.Tests.SafeHandles
         public void Alloc_RefusesAnEmptyArray()
         {
             _ = Assert.Throws<ArgumentOutOfRangeException>(static () => SafePinnedGCHandle.Alloc(Array.Empty<int>()));
+        }
+
+        /// <summary>
+        /// Verifies that refusing an empty array leaves nothing pinned, since a pin taken before the refusal could never be
+        /// freed and would keep the array alive for good.
+        /// </summary>
+        [Fact]
+        public void Alloc_LeavesNothingPinnedWhenItRefusesAnEmptyArray()
+        {
+            // Act: the array is made and refused in a method of its own, so nothing here holds it
+            WeakReference refused = AllocRefused(length: 0);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            // Assert
+            Assert.False(refused.IsAlive);
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            static WeakReference AllocRefused(int length)
+            {
+                int[] value = new int[length];
+                _ = Assert.Throws<ArgumentOutOfRangeException>(() => SafePinnedGCHandle.Alloc(value));
+                return new(value);
+            }
         }
 
         /// <summary>

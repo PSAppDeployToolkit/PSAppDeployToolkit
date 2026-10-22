@@ -21,10 +21,14 @@ namespace PSADT.Interop.SafeHandles
         /// <returns>A SafePinnedGCHandle that represents the pinned handle for the specified array.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="value"/> is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="value"/> is empty, since there is nothing to pin.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static SafePinnedGCHandle Alloc<T>(T[] value) where T : unmanaged
         {
+            // Checked before pinning, as a refusal after it would leave the array pinned for good.
             ArgumentNullException.ThrowIfNull(value);
-            return new(GCHandle.Alloc(value, GCHandleType.Pinned), Unsafe.SizeOf<T>() * value.Length, ownsHandle: true);
+            ArgumentOutOfRangeException.ThrowIfZero(value.Length, nameof(value));
+            int length = Unsafe.SizeOf<T>() * value.Length;
+            return new(GCHandle.Alloc(value, GCHandleType.Pinned), length, ownsHandle: true);
         }
 
         /// <summary>
