@@ -1740,6 +1740,48 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a process handle without the right to create threads in it is refused with the access denial the
+        /// wrapper has to translate, which is also what keeps the call from starting a thread in this process.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_RaisesAFailureForAHandleWithoutTheRight()
+        {
+            // Arrange: a start routine the refused call never runs
+            using SafeProcessHandle limited = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using SafeVirtualAllocHandle startRoutine = SafeVirtualAllocHandle.Alloc(1, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_READWRITE);
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.NtCreateThreadEx(out _, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, limited, startRoutine));
+        }
+
+        /// <summary>
+        /// Verifies that a handle to something other than a thread is raised as the failure Windows reports, rather than
+        /// handed back as a status for the caller to overlook.
+        /// </summary>
+        [Fact]
+        public void NtTerminateThread_RaisesAFailureForAHandleThatIsNotAThread()
+        {
+            // Arrange: an event, which the call refuses without ending anything
+            using EventWaitHandle notAThread = new(initialState: false, EventResetMode.ManualReset);
+
+            // Act & Assert
+            _ = Assert.Throws<Win32Exception>(() => NativeMethods.NtTerminateThread(notAThread.SafeWaitHandle, NTSTATUS.STATUS_SUCCESS));
+        }
+
+        /// <summary>
+        /// Verifies that ending the thread of an invalid handle is refused as a bad argument.
+        /// </summary>
+        [Fact]
+        public void NtTerminateThread_RefusesAnInvalidHandle()
+        {
+            // Arrange
+            using SafeWaitHandle invalid = new(IntPtr.Zero, ownsHandle: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.NtTerminateThread(invalid, NTSTATUS.STATUS_SUCCESS));
+        }
+
+        /// <summary>
         /// Verifies that assigning through an invalid handle is refused as a bad argument, whichever of the two it is.
         /// </summary>
         [Fact]
@@ -2075,6 +2117,51 @@ namespace PSADT.Interop.Tests
             Assert.Equal(HRESULT.S_OK, copied);
             Assert.Equal("\"%1\" %*", new string(buffer).TrimEnd('\0'));
             Assert.Equal(PInvoke.HRESULT_FROM_WIN32(WIN32_ERROR.ERROR_NO_ASSOCIATION), missing);
+        }
+
+        /// <summary>
+        /// Verifies that a variable is expanded from the environment block given, sized with a first call whose answer that
+        /// the buffer is too small is handed back rather than raised, then copied with a second.
+        /// </summary>
+        [Fact]
+        public void RtlExpandEnvironmentStrings_U_SizesAndExpandsAVariableFromTheBlock()
+        {
+            // Arrange: this process's user, whose block inherits this process's environment
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
+
+            // Act: size, then expand into exactly the size that came back
+            NTSTATUS sized;
+            NTSTATUS expanded;
+            string result;
+            using (token)
+            {
+                _ = NativeMethods.CreateEnvironmentBlock(out SafeEnvironmentBlockHandle environment, token, bInherit: true);
+                using (environment)
+                {
+                    unsafe
+                    {
+                        fixed (char* pSource = @"%SystemRoot%\System32")
+                        {
+                            UNICODE_STRING source = default;
+                            UNICODE_STRING destination = default;
+                            PInvoke.RtlInitUnicodeString(&source, pSource);
+                            sized = NativeMethods.RtlExpandEnvironmentStrings_U(environment, in source, ref destination, out uint requiredBytes);
+                            fixed (char* pDestination = new char[requiredBytes / sizeof(char)])
+                            {
+                                destination = new() { Buffer = pDestination, Length = 0, MaximumLength = (ushort)requiredBytes };
+                                expanded = NativeMethods.RtlExpandEnvironmentStrings_U(environment, in source, ref destination, out _);
+                                result = destination.ToManagedString();
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Assert
+            Assert.Equal(NTSTATUS.STATUS_BUFFER_TOO_SMALL, sized);
+            Assert.Equal(NTSTATUS.STATUS_SUCCESS, expanded);
+            Assert.Equal(Environment.SystemDirectory, result, StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>

@@ -3163,31 +3163,11 @@ namespace PSADT.Interop
         {
             // ZeroBits and the two stack sizes are SIZE_T, so pointer-sized.
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern NTSTATUS NtCreateThreadEx(out nint ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, nint ProcessHandle, nint StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, nuint ZeroBits, nuint StackSize, nuint MaximumStackSize, nint AttributeList);
+            static extern NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, SafeProcessHandle ProcessHandle, SafeVirtualAllocHandle StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, nuint ZeroBits, nuint StackSize, nuint MaximumStackSize, nint AttributeList);
             ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
             ArgumentException.ThrowIfNullOrInvalid(StartRoutine);
-            bool ProcessHandleAddRef = false;
-            bool StartRoutineAddRef = false;
-            NTSTATUS res;
-            try
-            {
-                StartRoutine.DangerousAddRef(ref StartRoutineAddRef);
-                ProcessHandle.DangerousAddRef(ref ProcessHandleAddRef);
-                res = NtCreateThreadEx(out nint hThread, DesiredAccess, default, ProcessHandle.DangerousGetHandle(), StartRoutine.DangerousGetHandle(), Argument ?? default, CreateFlags, ZeroBits, StackSize, MaximumStackSize, default).ThrowOnFailure();
-                InvalidOperationException.ThrowIfZeroOrInvalid(hThread, "Failed to create thread.");
-                ThreadHandle = new(hThread, ownsHandle: true);
-            }
-            finally
-            {
-                if (StartRoutineAddRef)
-                {
-                    StartRoutine.DangerousRelease();
-                }
-                if (ProcessHandleAddRef)
-                {
-                    ProcessHandle.DangerousRelease();
-                }
-            }
+            NTSTATUS res = NtCreateThreadEx(out ThreadHandle, DesiredAccess, default, ProcessHandle, StartRoutine, Argument ?? default, CreateFlags, ZeroBits, StackSize, MaximumStackSize, default).ThrowOnFailure();
+            InvalidOperationException.ThrowIfNullOrInvalid(ThreadHandle, "Failed to create thread.");
             return res;
         }
 
@@ -3205,24 +3185,12 @@ namespace PSADT.Interop
         internal static NTSTATUS NtTerminateThread(SafeWaitHandle ThreadHandle, NTSTATUS ExitStatus)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern NTSTATUS NtTerminateThread(nint ThreadHandle, NTSTATUS ExitStatus);
+            static extern NTSTATUS NtTerminateThread(SafeWaitHandle ThreadHandle, NTSTATUS ExitStatus);
             ArgumentException.ThrowIfNullOrInvalid(ThreadHandle);
-            bool ThreadHandleAddRef = false;
-            try
-            {
-                ThreadHandle.DangerousAddRef(ref ThreadHandleAddRef);
-                NTSTATUS res = NtTerminateThread(ThreadHandle.DangerousGetHandle(), ExitStatus);
-                return res != NTSTATUS.STATUS_SUCCESS && res != ExitStatus
-                    ? throw ExceptionUtilities.GetException(res)
-                    : res;
-            }
-            finally
-            {
-                if (ThreadHandleAddRef)
-                {
-                    ThreadHandle.DangerousRelease();
-                }
-            }
+            NTSTATUS res = NtTerminateThread(ThreadHandle, ExitStatus);
+            return res != NTSTATUS.STATUS_SUCCESS && res != ExitStatus
+                ? throw ExceptionUtilities.GetException(res)
+                : res;
         }
 
         /// <summary>
@@ -3238,22 +3206,10 @@ namespace PSADT.Interop
         internal static NTSTATUS NtResumeProcess(SafeProcessHandle ProcessHandle)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern NTSTATUS NtResumeProcess(nint ProcessHandle);
+            static extern NTSTATUS NtResumeProcess(SafeProcessHandle ProcessHandle);
             ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
-            bool ProcessHandleAddRef = false;
-            try
-            {
-                ProcessHandle.DangerousAddRef(ref ProcessHandleAddRef);
-                NTSTATUS res = NtResumeProcess(ProcessHandle.DangerousGetHandle());
-                return res != NTSTATUS.STATUS_SUCCESS ? throw ExceptionUtilities.GetException(res) : res;
-            }
-            finally
-            {
-                if (ProcessHandleAddRef)
-                {
-                    ProcessHandle.DangerousRelease();
-                }
-            }
+            NTSTATUS res = NtResumeProcess(ProcessHandle);
+            return res != NTSTATUS.STATUS_SUCCESS ? throw ExceptionUtilities.GetException(res) : res;
         }
 
         /// <summary>
@@ -4776,22 +4732,9 @@ namespace PSADT.Interop
         internal static NTSTATUS RtlExpandEnvironmentStrings_U(SafeEnvironmentBlockHandle Environment, in UNICODE_STRING SourceString, ref UNICODE_STRING DestinationString, out uint RequiredBytes)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern NTSTATUS RtlExpandEnvironmentStrings_U(nint Environment, in UNICODE_STRING SourceString, ref UNICODE_STRING DestinationString, out uint RequiredBytes);
+            static extern NTSTATUS RtlExpandEnvironmentStrings_U(SafeEnvironmentBlockHandle Environment, in UNICODE_STRING SourceString, ref UNICODE_STRING DestinationString, out uint RequiredBytes);
             ArgumentException.ThrowIfNullOrInvalid(Environment); ArgumentException.ThrowIfNullOrInvalid(SourceString); ArgumentException.ThrowIfInvalid(DestinationString);
-            bool EnvironmentAddRef = false;
-            NTSTATUS res;
-            try
-            {
-                Environment.DangerousAddRef(ref EnvironmentAddRef);
-                res = RtlExpandEnvironmentStrings_U(Environment.DangerousGetHandle(), in SourceString, ref DestinationString, out RequiredBytes);
-            }
-            finally
-            {
-                if (EnvironmentAddRef)
-                {
-                    Environment.DangerousRelease();
-                }
-            }
+            NTSTATUS res = RtlExpandEnvironmentStrings_U(Environment, in SourceString, ref DestinationString, out RequiredBytes);
             if (res != NTSTATUS.STATUS_SUCCESS && (res != NTSTATUS.STATUS_BUFFER_TOO_SMALL || DestinationString.MaximumLength is not 0))
             {
                 throw ExceptionUtilities.GetException(res);
