@@ -760,9 +760,9 @@ namespace PSADT.Tests.FileSystem
         /// </summary>
         /// <remarks>
         /// The handle is held by a suspended process the test starts, where nothing but the test makes or frees a
-        /// handle, so a value freed there is the next one given out. A synchronous lock request waiting on the file
-        /// object holds the name back until the value has been given to a duplicate of another file's handle, and is
-        /// then granted, so the name comes back in time to be acted on.
+        /// handle, so a value freed there is the next one given out on the processor that freed it. A synchronous lock
+        /// request waiting on the file object holds the name back until the value has been given to a duplicate of
+        /// another file's handle, and is then granted, so the name comes back in time to be acted on.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -779,6 +779,10 @@ namespace PSADT.Tests.FileSystem
             static extern int DuplicateHandle(SafeProcessHandle hSourceProcessHandle, IntPtr hSourceHandle, SafeProcessHandle hTargetProcessHandle, out IntPtr lpTargetHandle, uint dwDesiredAccess, int bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions);
             [DllImport("kernelbase.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern UIntPtr SetThreadAffinityMask(SafeWaitHandle hThread, UIntPtr dwThreadAffinityMask);
+            [DllImport("kernel32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint GetCurrentProcessorNumber();
             static bool IsIoPending(SafeWaitHandle thread)
             {
                 Assert.NotEqual(0, GetThreadIOPendingFlag(thread, out int pending));
@@ -843,8 +847,21 @@ namespace PSADT.Tests.FileSystem
                 uint uncopied = HandleCount(file);
                 close = Task.Run(() => FileHandleManager.CloseHandles([found]), TestContext.Current.CancellationToken);
                 Assert.True(SpinWait.SpinUntil(() => HandleCount(file) != uncopied, TimeSpan.FromSeconds(10)), "The call took no copy of the handle within ten seconds.");
-                Take(holder.Handle, held, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE)?.Dispose();
-                Assert.Equal(held, Give(holder.Handle, other.SafeFileHandle));
+                using (SafeWaitHandle thisThread = OpenThread(THREAD_ACCESS_RIGHTS.THREAD_QUERY_INFORMATION | THREAD_ACCESS_RIGHTS.THREAD_SET_INFORMATION, bInheritHandle: 0, PInvoke.GetCurrentThreadId()))
+                {
+                    // Windows keeps the values it frees for each processor, so this stays on one until the value is given out again.
+                    UIntPtr affinity = SetThreadAffinityMask(thisThread, (UIntPtr)(1UL << (int)GetCurrentProcessorNumber()));
+                    Assert.NotEqual(UIntPtr.Zero, affinity);
+                    try
+                    {
+                        Take(holder.Handle, held, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE)?.Dispose();
+                        Assert.Equal(held, Give(holder.Handle, other.SafeFileHandle));
+                    }
+                    finally
+                    {
+                        _ = SetThreadAffinityMask(thisThread, affinity);
+                    }
+                }
                 Assert.False(close.IsCompleted, "The name was given up on before the value was given out again.");
                 owner.Dispose();
                 Task finished = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);
