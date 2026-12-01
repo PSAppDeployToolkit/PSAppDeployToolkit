@@ -234,8 +234,8 @@ namespace PSADT.Utilities
                 if (existingValue is not null)
                 {
                     string[] existingParts = [.. existingValue.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)];
-                    string[] missingParts = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)
-                        .Where(p => !existingParts.Contains(p, StringComparer.OrdinalIgnoreCase))
+                    string[] missingParts = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim())
+                        .Where(p => p.Length > 0 && !existingParts.Contains(p, StringComparer.OrdinalIgnoreCase))
                         .Distinct(StringComparer.OrdinalIgnoreCase)];
                     if (missingParts.Length is 0)
                     {

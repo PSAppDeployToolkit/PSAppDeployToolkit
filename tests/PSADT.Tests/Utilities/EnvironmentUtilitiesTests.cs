@@ -219,6 +219,7 @@ namespace PSADT.Tests.Utilities
         /// A single-entry list can't catch this, since replacing "first" with "first" looks the same as
         /// leaving it alone. It takes a list with other entries in it to see them disappear.
         /// </remarks>
+        /// <param name="appended">The entry to append, matching one already in the list but for case or surrounding whitespace.</param>
         [Theory]
         [InlineData(@"C:\c")]
         [InlineData(@"c:\C")]
