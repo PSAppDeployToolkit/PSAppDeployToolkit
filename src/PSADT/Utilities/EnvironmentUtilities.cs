@@ -225,12 +225,26 @@ namespace PSADT.Utilities
             }
             if (append)
             {
-                // Append the new value to the existing one if the existing value does not already contain it.
+                // Append only the entries the existing list doesn't already hold. Entries are compared whole
+                // rather than by substring, so "C:\Tools\bin" is not mistaken for part of "C:\Tools\bin64".
+                // When there is nothing to add, return without writing anything: falling through would write
+                // the bare value and replace everything that was there.
                 ArgumentNullException.ThrowIfNull(value);
-                string existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind) ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(existingValue) && !existingValue.Contains(value, StringComparison.OrdinalIgnoreCase))
+                string? existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind);
+                if (existingValue is not null)
                 {
-                    value = existingValue + Path.PathSeparator + value;
+                    string[] existingParts = [.. existingValue.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)];
+                    string[] missingParts = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)
+                        .Where(p => !existingParts.Contains(p, StringComparer.OrdinalIgnoreCase))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)];
+                    if (missingParts.Length is 0)
+                    {
+                        return;
+                    }
+
+                    // Keep the existing value exactly as stored (unexpanded references, spacing) and only
+                    // strip a trailing separator so the join doesn't produce an empty entry.
+                    value = existingValue.TrimEnd().TrimEnd(Path.PathSeparator) + Path.PathSeparator + string.Join(Path.PathSeparator.ToString(), missingParts);
                 }
             }
 
