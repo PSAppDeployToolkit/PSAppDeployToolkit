@@ -83,7 +83,7 @@ try
     New-Variable -Name Module -Option ReadOnly -Force -Value ([ordered]@{
             Assemblies = if (!$PSVersionTable.PSEdition.Equals('Desktop'))
             {
-                [System.Collections.ObjectModel.ReadOnlyCollection[System.IO.FileInfo]]("$PSScriptRoot\lib\net8.0\PSAppDeployToolkit.dll", "$PSScriptRoot\lib\net8.0\PSADT.Interop.dll", "$PSScriptRoot\lib\net8.0\PSADT.dll", "$PSScriptRoot\lib\net8.0\PSADT.UserInterface.dll", "$PSScriptRoot\lib\net8.0\PSADT.ClientServer.Server.dll")
+                [System.Collections.ObjectModel.ReadOnlyCollection[System.IO.FileInfo]]("$PSScriptRoot\lib\net10.0\PSAppDeployToolkit.dll", "$PSScriptRoot\lib\net10.0\PSADT.Interop.dll", "$PSScriptRoot\lib\net10.0\PSADT.dll", "$PSScriptRoot\lib\net10.0\PSADT.UserInterface.dll", "$PSScriptRoot\lib\net10.0\PSADT.ClientServer.Server.dll")
             }
             else
             {

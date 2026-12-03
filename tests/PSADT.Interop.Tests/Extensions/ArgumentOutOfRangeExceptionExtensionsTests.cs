@@ -43,6 +43,27 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a 64-bit value whose low half is all ones passes, since only a full-width all-ones
+        /// value is the invalid sentinel.
+        /// </summary>
+        /// <remarks>
+        /// Roslyn 5.12 compiled an <c language="csharp">is 0 or -1</c> pattern here without widening the -1, and .NET Framework
+        /// then rejected this value while letting the real sentinel through.
+        /// </remarks>
+        /// <param name="lowHalf">The low 32 bits of the value, with the high half left zero.</param>
+        [Theory]
+        [InlineData(uint.MaxValue)]
+        public void ThrowIfZeroOrInvalid_AcceptsALowHalfOfAllOnes(uint lowHalf)
+        {
+            // Arrange
+            Assert.SkipUnless(Environment.Is64BitProcess, "Requires a 64-bit process, where a native integer is wider than 32 bits.");
+            nint value = (nint)lowHalf;
+
+            // Assert
+            Assert.Null(Record.Exception(() => ArgumentOutOfRangeException.ThrowIfZeroOrInvalid(value)));
+        }
+
+        /// <summary>
         /// Verifies that the invalid-only guard rejects the all-ones sentinel while accepting zero, which
         /// is the difference between it and the guard above.
         /// </summary>

@@ -47,10 +47,12 @@ Describe 'Invoke-ADTRegSvr32' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTPEFileArchitecture { [PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_I386 }
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
 
-            if ($Command -eq 'Invoke-ADTRegSvr32') {
+            if ($Command -eq 'Invoke-ADTRegSvr32')
+            {
                 Invoke-ADTRegSvr32 -FilePath $library -Action $Action -Confirm:$false -ErrorAction Stop
             }
-            else {
+            else
+            {
                 & $Command -FilePath $library -Confirm:$false -ErrorAction Stop
             }
 

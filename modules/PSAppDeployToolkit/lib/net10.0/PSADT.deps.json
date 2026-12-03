@@ -1,0 +1,117 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "PSADT/1.0.0": {
+        "dependencies": {
+          "PSADT.Interop": "1.0.0",
+          "System.IO.Packaging": "10.0.15",
+          "System.ServiceProcess.ServiceController": "10.0.15"
+        },
+        "runtime": {
+          "PSADT.dll": {}
+        }
+      },
+      "System.Diagnostics.EventLog/10.0.15": {
+        "runtime": {
+          "lib/net10.0/System.Diagnostics.EventLog.dll": {
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.1526.53008",
+            "localPath": "System.Diagnostics.EventLog.dll"
+          }
+        },
+        "runtimeTargets": {
+          "runtimes/win/lib/net10.0/System.Diagnostics.EventLog.Messages.dll": {
+            "rid": "win",
+            "assetType": "runtime",
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win/lib/net10.0/System.Diagnostics.EventLog.Messages.dll"
+          },
+          "runtimes/win/lib/net10.0/System.Diagnostics.EventLog.dll": {
+            "rid": "win",
+            "assetType": "runtime",
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.1526.53008",
+            "localPath": "runtimes/win/lib/net10.0/System.Diagnostics.EventLog.dll"
+          }
+        }
+      },
+      "System.IO.Packaging/10.0.15": {
+        "runtime": {
+          "lib/net10.0/System.IO.Packaging.dll": {
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.1526.53008",
+            "localPath": "System.IO.Packaging.dll"
+          }
+        }
+      },
+      "System.ServiceProcess.ServiceController/10.0.15": {
+        "dependencies": {
+          "System.Diagnostics.EventLog": "10.0.15"
+        },
+        "runtime": {
+          "lib/net10.0/System.ServiceProcess.ServiceController.dll": {
+            "assemblyVersion": "10.0.0.15",
+            "fileVersion": "10.0.1526.53008",
+            "localPath": "System.ServiceProcess.ServiceController.dll"
+          }
+        },
+        "runtimeTargets": {
+          "runtimes/win/lib/net10.0/System.ServiceProcess.ServiceController.dll": {
+            "rid": "win",
+            "assetType": "runtime",
+            "assemblyVersion": "10.0.0.15",
+            "fileVersion": "10.0.1526.53008",
+            "localPath": "runtimes/win/lib/net10.0/System.ServiceProcess.ServiceController.dll"
+          }
+        }
+      },
+      "PSADT.Interop/1.0.0": {
+        "runtime": {
+          "PSADT.Interop.dll": {
+            "assemblyVersion": "4.2.0.0",
+            "fileVersion": "4.2.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "PSADT/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "System.Diagnostics.EventLog/10.0.15": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-d1ynyO/BvCyi8SI1m6/xASazxrZm20V/mTDJay4qmL947RsA5MEiMk1JWvafw6JX005VVBAHvjWQP1dRRBvYKw==",
+      "path": "system.diagnostics.eventlog/10.0.15",
+      "hashPath": "system.diagnostics.eventlog.10.0.15.nupkg.sha512"
+    },
+    "System.IO.Packaging/10.0.15": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-FFDuf9EObgBu6epKPkhX0R1Q/dA/Pr6ozjS9OFAMb7wfqu2FVFTEwHSJDBQ+Ed18ms6kkfmF2I+bdS/a/jXUxg==",
+      "path": "system.io.packaging/10.0.15",
+      "hashPath": "system.io.packaging.10.0.15.nupkg.sha512"
+    },
+    "System.ServiceProcess.ServiceController/10.0.15": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-F76lv6rSZM/tooJREAFeq9RUPEyW48ubG4co8oPN1RBG/h/Ob7dUjQfLRhaApCWqwhAeIPxzAHIPrUkE2eatzg==",
+      "path": "system.serviceprocess.servicecontroller/10.0.15",
+      "hashPath": "system.serviceprocess.servicecontroller.10.0.15.nupkg.sha512"
+    },
+    "PSADT.Interop/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

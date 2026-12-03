@@ -35,7 +35,8 @@ namespace PSADT.UserInterface.Tests.TestHelpers
                 using Graphics graphics = Graphics.FromImage(bitmap);
                 graphics.Clear(Color.CornflowerBlue);
                 using SolidBrush brush = new(Color.Firebrick);
-                graphics.FillPolygon(brush, [new Point(0, 0), new Point(width, 0), new Point(0, height)]);
+                Point[] points = [new(0, 0), new(width, 0), new(0, height)];
+                graphics.FillPolygon(brush, points);
                 return bitmap;
             }
             catch

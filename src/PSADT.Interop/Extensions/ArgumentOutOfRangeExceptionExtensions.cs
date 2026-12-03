@@ -21,7 +21,8 @@ internal static class ArgumentOutOfRangeExceptionExtensions
         [StackTraceHidden]
         public static void ThrowIfZeroOrInvalid(nint value, [CallerArgumentExpression(nameof(value))] string? paramName = null)
         {
-            if (value is 0 or -1)
+            // A pattern here miscompiles on .NET Framework with Roslyn 5.12.
+            if (value == IntPtr.Zero || value == -1)
             {
                 throw new ArgumentOutOfRangeException(paramName, value, $"'{paramName}' must be a non-zero, valid value.");
             }

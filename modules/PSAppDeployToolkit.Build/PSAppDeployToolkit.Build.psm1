@@ -76,7 +76,7 @@ try
                         BasePath = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib')
                         PathMap = @{
                             "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.ClientServer.Client\bin\Debug\net472')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472')
-                            "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.ClientServer.Server\bin\Debug\net8.0')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0')
+                            "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.ClientServer.Server\bin\Debug\net10.0')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net10.0')
                         }
                         OutputFile = ([System.Collections.ObjectModel.ReadOnlyCollection[System.String]][System.String[]]$(
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472\PSADT.ClientServer.Client.Compatible.exe')
@@ -90,11 +90,11 @@ try
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472\PSADT.WindowsRuntime.dll')
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472\PSADT.dll')
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472\PSAppDeployToolkit.dll')
-                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.ClientServer.Server.dll')
-                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.Interop.dll')
-                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.UserInterface.dll')
-                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.dll')
-                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSAppDeployToolkit.dll')
+                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net10.0\PSADT.ClientServer.Server.dll')
+                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net10.0\PSADT.Interop.dll')
+                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net10.0\PSADT.UserInterface.dll')
+                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net10.0\PSADT.dll')
+                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net10.0\PSAppDeployToolkit.dll')
                             ))
                     }).AsReadOnly()
                     ([ordered]@{
