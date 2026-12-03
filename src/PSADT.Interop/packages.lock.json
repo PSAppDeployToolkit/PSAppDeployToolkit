@@ -168,7 +168,6 @@
         "contentHash": "yQgmjfFximrNm9LIV3mL6T5MzjeC+epeE5rl4hXxAlYmxby7RM1dPSkIKXk9HNkl6G54h2JHOmLD46+Pey+IRg=="
       }
     },
-    ".NETFramework,Version=v4.7.2/win-x64": {},
     "net10.0": {
       "Meziantou.Analyzer": {
         "type": "Direct",
@@ -237,7 +236,6 @@
         "resolved": "10.16.0.128591",
         "contentHash": "W/jZGbsMFvnTY112Ab2WZArzWtkGQuMrQdromFpDak+GO/DKcgn4O2tTun/fQgDBpnQJOyyTdzQrQPzPJ544jg=="
       }
-    },
-    "net10.0/win-x64": {}
+    }
   }
 }

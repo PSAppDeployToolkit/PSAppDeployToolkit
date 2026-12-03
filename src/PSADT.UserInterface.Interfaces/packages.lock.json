@@ -174,7 +174,6 @@
           "System.ValueTuple": "4.6.2"
         }
       }
-    },
-    ".NETFramework,Version=v4.7.2/win-x64": {}
+    }
   }
 }

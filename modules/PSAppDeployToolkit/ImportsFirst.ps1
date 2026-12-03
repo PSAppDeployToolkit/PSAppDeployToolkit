@@ -83,11 +83,11 @@ try
     New-Variable -Name Module -Option ReadOnly -Force -Value ([ordered]@{
             Assemblies = if (!$PSVersionTable.PSEdition.Equals('Desktop'))
             {
-                [System.Collections.ObjectModel.ReadOnlyCollection[System.IO.FileInfo]]("$PSScriptRoot\lib\net8.0\PSAppDeployToolkit.dll", "$PSScriptRoot\lib\net8.0\PSADT.Interop.dll", "$PSScriptRoot\lib\net8.0\PSADT.dll", "$PSScriptRoot\lib\net8.0\PSADT.UserInterface.dll", "$PSScriptRoot\lib\net8.0\PSADT.ClientServer.Server.dll", "$PSScriptRoot\lib\net8.0\Microsoft.Windows.SDK.NET.dll", "$PSScriptRoot\lib\net8.0\PSADT.WindowsRuntime.dll")
+                [System.Collections.ObjectModel.ReadOnlyCollection[System.IO.FileInfo]]("$PSScriptRoot\lib\net8.0\PSAppDeployToolkit.dll", "$PSScriptRoot\lib\net8.0\PSADT.Interop.dll", "$PSScriptRoot\lib\net8.0\PSADT.dll", "$PSScriptRoot\lib\net8.0\PSADT.UserInterface.dll", "$PSScriptRoot\lib\net8.0\PSADT.ClientServer.Server.dll")
             }
             else
             {
-                [System.Collections.ObjectModel.ReadOnlyCollection[System.IO.FileInfo]]("$PSScriptRoot\lib\net472\PSAppDeployToolkit.dll", "$PSScriptRoot\lib\net472\PSADT.Interop.dll", "$PSScriptRoot\lib\net472\PSADT.dll", "$PSScriptRoot\lib\net472\PSADT.UserInterface.dll", "$PSScriptRoot\lib\net472\PSADT.ClientServer.Server.dll", "$PSScriptRoot\lib\net472\PSADT.WindowsRuntime.dll")
+                [System.Collections.ObjectModel.ReadOnlyCollection[System.IO.FileInfo]]("$PSScriptRoot\lib\net472\PSAppDeployToolkit.dll", "$PSScriptRoot\lib\net472\PSADT.Interop.dll", "$PSScriptRoot\lib\net472\PSADT.dll", "$PSScriptRoot\lib\net472\PSADT.UserInterface.dll", "$PSScriptRoot\lib\net472\PSADT.ClientServer.Server.dll")
             }
             Signature = Get-AuthenticodeSignature -LiteralPath $MyInvocation.MyCommand.Path
             Compiled = $MyInvocation.MyCommand.Name.Equals('PSAppDeployToolkit.psm1')

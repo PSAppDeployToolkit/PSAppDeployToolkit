@@ -119,13 +119,6 @@ function Invoke-ADTModuleCompilation
                         Get-ChildItem -LiteralPath $depsSearchPaths -Filter *.deps.json -Recurse | & { process { if ($_.FullName.Contains('Release') -and !$_.Name.Contains('Harness')) { return $_ } } } | Copy-Item -Destination $dest -Force
                     }
                 }
-                if ($buildItem.PublishItems)
-                {
-                    foreach ($publishItem in $buildItem.PublishItems.Values.GetEnumerator().GetEnumerator())
-                    {
-                        Copy-Item -Path $publishItem.Key -Destination $publishItem.Value.Replace($Script:ModuleConstants.Paths.ModuleSource, $Script:ModuleConstants.Paths.ModuleOutput) -Force
-                    }
-                }
             }
 
             # Strip PDB files from all non-lib locations (we want them in lib for stack traces, etc).

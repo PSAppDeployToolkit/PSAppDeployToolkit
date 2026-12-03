@@ -155,20 +155,6 @@ function Invoke-ADTDotNetCompilation
                     throw "Unit testing solution [$($buildItem.SolutionPath -replace '^.+\\')] failed with exit code [$Global:LASTEXITCODE]."
                 }
 
-                # Run any publish actions if present.
-                if ($buildItem.PublishItems)
-                {
-                    foreach ($publishItem in $buildItem.PublishItems.GetEnumerator())
-                    {
-                        Write-ADTBuildLogEntry -Message "Running publish action for [$([System.IO.Path]::GetFileName($publishItem.Key))], please wait..."
-                        $null = & $dotnet publish $publishItem.Key -r win-x64  # The RID doesn't matter here, it's all IL but we need to specify it.
-                        if ($Global:LASTEXITCODE)
-                        {
-                            throw "Publishing item [$($publishItem.Key -replace '^.+\\')] failed with exit code [$Global:LASTEXITCODE]."
-                        }
-                    }
-                }
-
                 # Copy the debug configuration into the module's folder within the repo. The release copy will come later on directly into the artifact.
                 if ($buildType.Equals('Debug'))
                 {
@@ -189,15 +175,7 @@ function Invoke-ADTDotNetCompilation
                         if (!$outputPath.Value.EndsWith('net472') -and ($buildItem.OutputFile.Count -gt 1))
                         {
                             $depsSearchPaths = $buildItem.OutputFile -replace '^.+\\(.+)\..{3}$', "$($buildItem.SourcePath)\`$1" | Select-Object -Unique | & { process { if (Test-Path -LiteralPath $_ -PathType Container) { return $_ } } }
-                            Get-ChildItem -LiteralPath $depsSearchPaths -Filter *.deps.json -Recurse | & { process { if ($_.FullName.Contains('Debug') -and !$_.Name.Contains('Harness')) { return $_ } } } | Copy-Item -Destination $outputPath.Value -Force
-                        }
-                    }
-                    if ($buildItem.PublishItems)
-                    {
-                        foreach ($publishItem in $buildItem.PublishItems.Values.GetEnumerator().GetEnumerator())
-                        {
-                            Write-ADTBuildLogEntry -Message "Copying published item from [$($publishItem.Key)] to [$($publishItem.Value)]."
-                            Copy-Item -Path $publishItem.Key -Destination $publishItem.Value -Force
+                            Get-ChildItem -LiteralPath $depsSearchPaths -Filter *.deps.json -Recurse | & { process { if ($_.FullName.Contains('Debug')) { return $_ } } } | Copy-Item -Destination $outputPath.Value -Force
                         }
                     }
                 }

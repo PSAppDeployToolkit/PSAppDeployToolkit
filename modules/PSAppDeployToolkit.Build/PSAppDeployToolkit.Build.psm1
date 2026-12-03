@@ -76,14 +76,7 @@ try
                         BasePath = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib')
                         PathMap = @{
                             "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.ClientServer.Client\bin\Debug\net472')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472')
-                            "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.WindowsRuntime\bin\Debug\net8.0-windows10.0.22621.0')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0')
                             "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.ClientServer.Server\bin\Debug\net8.0')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0')
-                        }
-                        PublishItems = @{
-                            ([System.IO.Path]::Combine($RepositoryRoot, 'support\PSADT.WindowsRuntime.TrimHarness\PSADT.WindowsRuntime.TrimHarness.csproj')) = @{
-                                ([System.IO.Path]::Combine($RepositoryRoot, 'support\PSADT.WindowsRuntime.TrimHarness\bin\Release\net8.0-windows10.0.22621.0\win-x64\publish\Microsoft.Windows.SDK.NET.dll')) = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0')
-                                ([System.IO.Path]::Combine($RepositoryRoot, 'support\PSADT.WindowsRuntime.TrimHarness\bin\Release\net8.0-windows10.0.22621.0\win-x64\publish\WinRT.Runtime.dll')) = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0')
-                            }
                         }
                         OutputFile = ([System.Collections.ObjectModel.ReadOnlyCollection[System.String]][System.String[]]$(
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net472\PSADT.ClientServer.Client.Compatible.exe')
@@ -100,7 +93,6 @@ try
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.ClientServer.Server.dll')
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.Interop.dll')
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.UserInterface.dll')
-                                [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.WindowsRuntime.dll')
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSADT.dll')
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\lib\net8.0\PSAppDeployToolkit.dll')
                             ))
@@ -112,7 +104,6 @@ try
                         PathMap = @{
                             "$([System.Management.Automation.WildcardPattern]::Escape([System.IO.Path]::Combine($RepositoryRoot, 'src\PSADT.Invoke\bin\Release\net472')))\*" = [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\opt\Frontend\v4')
                         }
-                        PublishItems = $null
                         OutputFile = ([System.Collections.ObjectModel.ReadOnlyCollection[System.String]][System.String[]]$(
                                 [System.IO.Path]::Combine($RepositoryRoot, 'modules\PSAppDeployToolkit\opt\Frontend\v4\Invoke-AppDeployToolkit.exe')
                             ))

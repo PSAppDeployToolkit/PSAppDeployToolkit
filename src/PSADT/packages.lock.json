@@ -146,7 +146,6 @@
         }
       }
     },
-    ".NETFramework,Version=v4.7.2/win-x64": {},
     "net10.0": {
       "Meziantou.Analyzer": {
         "type": "Direct",
@@ -208,22 +207,6 @@
       },
       "psadt.interop": {
         "type": "Project"
-      }
-    },
-    "net10.0/win-x64": {
-      "System.ServiceProcess.ServiceController": {
-        "type": "Direct",
-        "requested": "[10.0.15, 11.0.0)",
-        "resolved": "10.0.15",
-        "contentHash": "F76lv6rSZM/tooJREAFeq9RUPEyW48ubG4co8oPN1RBG/h/Ob7dUjQfLRhaApCWqwhAeIPxzAHIPrUkE2eatzg==",
-        "dependencies": {
-          "System.Diagnostics.EventLog": "10.0.15"
-        }
-      },
-      "System.Diagnostics.EventLog": {
-        "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "d1ynyO/BvCyi8SI1m6/xASazxrZm20V/mTDJay4qmL947RsA5MEiMk1JWvafw6JX005VVBAHvjWQP1dRRBvYKw=="
       }
     }
   }
