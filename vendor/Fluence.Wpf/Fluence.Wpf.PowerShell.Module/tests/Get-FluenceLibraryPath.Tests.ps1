@@ -38,16 +38,16 @@ InModuleScope 'Fluence.Wpf.PowerShell' {
     BeforeAll {
         $script:root = Join-Path $TestDrive 'modroot'
         New-Item -ItemType Directory -Path (Join-Path $script:root 'lib/net472') -Force | Out-Null
-        New-Item -ItemType Directory -Path (Join-Path $script:root 'lib/net8.0-windows10.0.26100.0') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $script:root 'lib/net10.0-windows10.0.26100.0') -Force | Out-Null
         New-Item -ItemType File -Path (Join-Path $script:root 'lib/net472/Fluence.Wpf.dll') -Force | Out-Null
-        New-Item -ItemType File -Path (Join-Path $script:root 'lib/net8.0-windows10.0.26100.0/Fluence.Wpf.dll') -Force | Out-Null
+        New-Item -ItemType File -Path (Join-Path $script:root 'lib/net10.0-windows10.0.26100.0/Fluence.Wpf.dll') -Force | Out-Null
     }
 
     Describe 'Get-FluenceLibraryPath' {
         Context 'Edition selection' {
-            It 'returns the net8.0-windows path for Core' {
+            It 'returns the net10.0-windows path for Core' {
                 $p = Get-FluenceLibraryPath -ModuleRoot $script:root -Edition 'Core'
-                $p | Should -Match 'net8\.0-windows'
+                $p | Should -Match 'net10\.0-windows'
             }
             It 'returns the net472 path for Desktop' {
                 $p = Get-FluenceLibraryPath -ModuleRoot $script:root -Edition 'Desktop'

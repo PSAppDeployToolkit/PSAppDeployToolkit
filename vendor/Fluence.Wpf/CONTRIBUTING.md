@@ -4,14 +4,14 @@ Fluence.Wpf welcomes bug fixes and focused control work. Read the [developer han
 
 ## Build
 
-Use Windows with the .NET SDKs needed by the target frameworks. From the repository root:
+Build on Windows with a stable .NET 10 SDK at or above the version in `global.json`. When none is installed, `global.json` rolls forward to a later stable SDK such as .NET 11. Run these commands from the repository root.
 
 ```powershell
 dotnet restore Fluence.Wpf.sln
 dotnet build Fluence.Wpf.sln -c Debug
 ```
 
-The library targets .NET Framework 4.7.2, .NET 8 for Windows, and .NET 10 for Windows. The gallery targets .NET Framework 4.7.2 and .NET 10; the MVVM demo targets .NET 10. The PowerShell module is outside the solution and has its own build and verification scripts.
+The library targets .NET Framework 4.7.2 and .NET 10 for Windows. The gallery targets .NET Framework 4.7.2 and .NET 10; the MVVM demo targets .NET 10. The PowerShell module is outside the solution and has its own build and verification scripts.
 
 ## Run the .NET tests
 
@@ -21,7 +21,7 @@ The xunit.v3 suite uses Microsoft Testing Platform. Build the solution, then run
 Fluence.Wpf.Tests/bin/Debug/net10.0-windows10.0.26100.0/Fluence.Wpf.Tests.exe --filter-not-trait "Category=Screenshots" --no-ansi --progress off
 ```
 
-The .NET 8 smoke suite is a separate project. Run tests relevant to a change across each affected target framework. UI tests need Windows and an interactive desktop.
+Run tests relevant to a change across each affected target framework. UI tests need Windows and an interactive desktop.
 
 ## Verify the PowerShell module
 
@@ -50,10 +50,10 @@ pwsh -NoProfile -File tools/Docs/Generate-PowerShellReference.ps1 -OutputRoot ar
 pwsh -NoProfile -File tools/Docs/Generate-PowerShellReference.ps1 -OutputRoot artifacts/docs/powershell/reference -Check
 ```
 
-Run the documentation tooling tests with the repository's pinned Pester 5.8.0:
+Run the documentation tooling tests with the repository's pinned Pester 6.2.0:
 
 ```powershell
-Import-Module Pester -RequiredVersion 5.8.0
+Import-Module Pester -RequiredVersion 6.2.0
 $testPaths = @('tools/ApiDocs/Generate-ApiDocs.Tests.ps1', 'Fluence.Wpf.PowerShell.Module/tests/Generate-PowerShellReference.Tests.ps1', 'tools/Docs/SourceDocsManifest.Tests.ps1', 'tools/Docs/Sync-WebsiteDocs.Tests.ps1', 'tools/Docs/Select-VisualCaptures.Tests.ps1', 'tools/Docs/Review-VisualCaptures.Tests.ps1')
 $result = Invoke-Pester -Path $testPaths -PassThru
 if ($result.Result -ne 'Passed') { throw "Documentation tooling tests ended with $($result.Result); $($result.FailedCount) assertion(s) failed." }

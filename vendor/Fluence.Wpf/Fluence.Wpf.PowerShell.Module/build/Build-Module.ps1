@@ -30,11 +30,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 <#
 .SYNOPSIS
-    Stages the Fluence.Wpf assemblies for net472 and net8.0-windows10.0.26100.0 into the module's lib folder.
+    Stages the Fluence.Wpf assemblies for net472 and net10.0-windows10.0.26100.0 into the module's lib folder.
 .DESCRIPTION
     Copies the library build output for the two editions the module loads (net472 for Windows
-    PowerShell 5.1, net8.0-windows10.0.26100.0 for PowerShell 7, which rolls forward onto the .NET 9
-    and 10 runtimes) from Fluence.Wpf/bin/<Configuration>/<tfm> into
+    PowerShell 5.1, net10.0-windows10.0.26100.0 for PowerShell 7.6 or later, which rolls forward
+    onto later runtimes) from Fluence.Wpf/bin/<Configuration>/<tfm> into
     src/Fluence.Wpf.PowerShell/lib/<tfm>. Stale lib subfolders are removed first so an orphaned TFM
     folder from an earlier run never ships. Before any build or staging, the manifest version
     and prerelease identifier must exactly match Directory.Build.props.
@@ -68,7 +68,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $lib = Join-Path $repo 'Fluence.Wpf.PowerShell.Module\src\Fluence.Wpf.PowerShell\lib'
 $project = Join-Path $repo 'Fluence.Wpf\Fluence.Wpf.csproj'
-$targetFrameworks = @('net472', 'net8.0-windows10.0.26100.0')
+$targetFrameworks = @('net472', 'net10.0-windows10.0.26100.0')
 
 # Version agreement is required before building or mutating staging, including release transitions.
 $manifestPath = Join-Path $repo 'Fluence.Wpf.PowerShell.Module\src\Fluence.Wpf.PowerShell\Fluence.Wpf.PowerShell.psd1'
@@ -120,7 +120,7 @@ foreach ($tfm in $targetFrameworks)
     $sources[$tfm] = $source
 }
 
-# Remove stale lib subfolders (for example a leftover net8.0-windows from an earlier target name).
+# Remove stale lib subfolders left by an earlier target framework.
 if (Test-Path -LiteralPath $lib)
 {
     foreach ($stale in (Get-ChildItem -LiteralPath $lib -Directory))

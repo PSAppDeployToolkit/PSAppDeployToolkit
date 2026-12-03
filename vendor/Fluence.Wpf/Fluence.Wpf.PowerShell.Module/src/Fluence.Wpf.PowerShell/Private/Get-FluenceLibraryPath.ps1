@@ -35,7 +35,7 @@ function Get-FluenceLibraryPath
         Resolves the path to Fluence.Wpf.dll for the running PowerShell edition.
     .DESCRIPTION
         Maps the edition to the staged target framework folder under the module's lib directory:
-        net8.0-windows10.0.26100.0 for Core (PowerShell 7, which rolls forward onto later runtimes)
+        net10.0-windows10.0.26100.0 for Core (PowerShell 7.6 or later, which rolls forward onto later runtimes)
         and net472 for Desktop (Windows PowerShell 5.1). Throws when that build was never staged,
         naming the path it looked for.
     .PARAMETER ModuleRoot
@@ -58,7 +58,7 @@ function Get-FluenceLibraryPath
 
     if ($Edition -eq 'Core')
     {
-        $tfm = 'net8.0-windows10.0.26100.0'
+        $tfm = 'net10.0-windows10.0.26100.0'
     }
     else
     {

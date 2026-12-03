@@ -89,7 +89,7 @@ function Import-FluenceLibrary
     $dll = Get-FluenceLibraryPath -ModuleRoot $ModuleRoot
     $libDir = [System.IO.Path]::GetDirectoryName($dll)
 
-    # Load the sibling dependencies (the net8 WinRT projections) eagerly from the lib folder.
+    # Load the sibling dependencies (the net10 WinRT projections) eagerly from the lib folder.
     #
     # This deliberately does NOT register an AppDomain.AssemblyResolve handler. A PowerShell
     # scriptblock can never be used safely as a ResolveEventHandler: the CLR raises

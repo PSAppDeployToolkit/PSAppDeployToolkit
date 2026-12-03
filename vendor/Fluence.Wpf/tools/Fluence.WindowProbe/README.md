@@ -1,6 +1,6 @@
 ﻿# Fluence window probe
 
-This standalone, opt-in diagnostic runs outside the solution, package, and unit CI. Build `Fluence.WindowProbe.csproj` for `net472`, `net8.0-windows10.0.26100.0`, or `net10.0-windows10.0.26100.0` and run a fresh process for each observation.
+This standalone, opt-in diagnostic runs outside the solution, package, and unit CI. Build `Fluence.WindowProbe.csproj` for `net472` or `net10.0-windows10.0.26100.0` and run a fresh process for each observation.
 
 ```powershell
 dotnet run --project tools/Fluence.WindowProbe/Fluence.WindowProbe.csproj --framework net10.0-windows10.0.26100.0 -- --mode fluence --theme Dark --backdrop Mica --render-mode default --size fixed --output C:\Temp\fluence-probe.ndjson

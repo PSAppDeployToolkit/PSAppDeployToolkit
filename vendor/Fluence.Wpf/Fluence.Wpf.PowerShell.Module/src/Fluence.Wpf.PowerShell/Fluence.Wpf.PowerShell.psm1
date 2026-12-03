@@ -28,10 +28,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #>
 
 
-# The Core library targets .NET 8, which first shipped with PowerShell 7.4.
-if ($PSEdition -eq 'Core' -and $PSVersionTable.PSVersion -lt [version]'7.4')
+# The Core library targets .NET 10, which first shipped with PowerShell 7.6.
+if ($PSEdition -eq 'Core' -and $PSVersionTable.PSVersion -lt [version]'7.6')
 {
-    throw 'Fluence.Wpf.PowerShell requires PowerShell 7.4 or later on Core, or Windows PowerShell 5.1.'
+    throw 'Fluence.Wpf.PowerShell requires PowerShell 7.6 or later on Core, or Windows PowerShell 5.1.'
 }
 
 $script:ModuleRoot = $PSScriptRoot

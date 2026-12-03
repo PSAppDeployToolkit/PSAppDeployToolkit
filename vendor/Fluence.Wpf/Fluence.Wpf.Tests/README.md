@@ -1,6 +1,6 @@
 ﻿# Test suite
 
-`Fluence.Wpf.Tests` is the xunit.v3 suite for the library and gallery. It targets `net472` and `net10.0-windows10.0.26100.0`. The separate `Fluence.Wpf.Tests.Smoke` project provides a .NET 8 smoke lane.
+`Fluence.Wpf.Tests` is the xunit.v3 suite for the library and gallery. It targets `net472` and `net10.0-windows10.0.26100.0`.
 
 Build first from the repository root:
 

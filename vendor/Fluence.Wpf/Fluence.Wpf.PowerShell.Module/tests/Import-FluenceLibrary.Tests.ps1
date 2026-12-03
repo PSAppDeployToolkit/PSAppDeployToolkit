@@ -43,7 +43,7 @@ BeforeAll {
         & (Get-Module Fluence.Wpf.PowerShell) { param($r) Import-FluenceLibrary -ModuleRoot $r -WarningVariable w 3>$null; $w } $root
     }
 
-    if ($PSEdition -eq 'Core') { $script:Tfm = 'net8.0-windows10.0.26100.0' } else { $script:Tfm = 'net472' }
+    if ($PSEdition -eq 'Core') { $script:Tfm = 'net10.0-windows10.0.26100.0' } else { $script:Tfm = 'net472' }
 
     # A stub assembly named Fluence.Wpf with version 99.0.0.0, used only for GetAssemblyName.
     $script:NewerRoot = Join-Path $TestDrive 'newer'

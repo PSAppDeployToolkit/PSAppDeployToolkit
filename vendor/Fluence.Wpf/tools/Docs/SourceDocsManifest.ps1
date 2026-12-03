@@ -68,6 +68,124 @@ function Get-DocsSha256 {
     return [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($Bytes)).ToLowerInvariant()
 }
 
+function Get-DocsVisualInputContent
+{
+    param([Parameter(Mandatory)][string]$LiteralPath)
+    $bytes = [System.IO.File]::ReadAllBytes($LiteralPath)
+    if ([System.IO.Path]::GetExtension($LiteralPath) -in @('.png', '.ps'))
+    {
+        # Shader bytecode and noise images are visual inputs but are not UTF-8 text.
+        return 'binary-sha256:' + [System.Convert]::ToHexString(
+            [System.Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+    }
+    $decoder = [System.Text.UTF8Encoding]::new($false, $true)
+    $content = $decoder.GetString($bytes).TrimStart([char]0xFEFF).Replace("`r`n", "`n").Replace("`r", "`n")
+    if (-not $LiteralPath.EndsWith('.xaml', [System.StringComparison]::OrdinalIgnoreCase))
+    {
+        return $content
+    }
+
+    try
+    {
+        $settings = [System.Xml.XmlReaderSettings]::new()
+        $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+        $settings.XmlResolver = $null
+        $settings.IgnoreWhitespace = $false
+        $document = [System.Xml.XmlDocument]::new()
+        $document.PreserveWhitespace = $true
+        $document.XmlResolver = $null
+        $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($content), $settings)
+        try { $document.Load($reader) }
+        finally { $reader.Dispose() }
+        $comments = @($document.SelectNodes('//comment()'))
+        foreach ($comment in $comments)
+        {
+            $null = $comment.ParentNode.RemoveChild($comment)
+        }
+        return $document.OuterXml.Replace("`r`n", "`n").Replace("`r", "`n")
+    }
+    catch
+    {
+        # An uncertain parse is deliberately compared byte-for-byte after line-ending normalization.
+        return $content
+    }
+}
+
+function Get-DocsVisualInputHash {
+    param([Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Inputs)
+
+    if ($Inputs.Count -eq 0) { throw 'Capture inputs are empty.' }
+    $parts = [Collections.Generic.List[string]]::new()
+    foreach ($relativePath in @($Inputs | Sort-Object -CaseSensitive -Unique)) {
+        $fullPath = Get-DocsContainedPath -Root $Root -RelativePath $relativePath
+        if (-not [IO.File]::Exists($fullPath)) { throw "Visual input is missing: $relativePath" }
+        $content = Get-DocsVisualInputContent -LiteralPath $fullPath
+        $parts.Add("$relativePath`0$content")
+    }
+    return Get-DocsSha256 ([Text.Encoding]::UTF8.GetBytes(($parts -join "`0")))
+}
+
+function Assert-DocsGalleryReceiptProvenance {
+    param([Parameter(Mandatory)]$Receipt,
+        [Parameter(Mandatory)][string]$RepositoryRoot,
+        [Parameter(Mandatory)][string]$MapPath)
+
+    $canonicalMap = Get-DocsContainedPath $RepositoryRoot 'tools/Docs/VisualCaptureMap.psd1'
+    if ([IO.Path]::GetFullPath($MapPath) -cne $canonicalMap) { throw 'Gallery receipt map is not the repository capture map.' }
+    $map = Import-PowerShellDataFile -LiteralPath $canonicalMap -SkipLimitCheck
+    if ($map.SchemaVersion -ne 1) { throw 'Gallery receipt map schema is unsupported.' }
+    $sourcePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($path in @('tools/Docs/VisualCaptureMap.psd1',
+            'Fluence.Wpf.Tests/Tools/GalleryScreenshotHarness.cs',
+            'Fluence.Wpf.Demo/DemoNavigationCatalog.cs')) { [void]$sourcePaths.Add($path) }
+    foreach ($spec in @($map.Captures | Where-Object { [string]$_.Id -clike 'gallery/*' })) {
+        foreach ($path in @($spec.Inputs)) { [void]$sourcePaths.Add((Assert-DocsRelativePath ([string]$path))) }
+    }
+    $recordedSource = $Receipt.sourceInputRawSha256
+    if ($null -eq $recordedSource -or @($recordedSource.PSObject.Properties).Count -ne $sourcePaths.Count) {
+        throw 'Gallery receipt source hash inventory is incomplete.'
+    }
+    foreach ($path in $sourcePaths) {
+        $property = $recordedSource.PSObject.Properties[$path]
+        $source = Get-DocsContainedPath $RepositoryRoot $path
+        if ($null -eq $property -or -not [IO.File]::Exists($source) -or
+            [string]$property.Value -cne (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()) {
+            throw "Gallery receipt source hash differs from current bytes: $path"
+        }
+    }
+
+    $binaryHashes = $Receipt.producerBinarySha256
+    if ($null -eq $binaryHashes -or @($binaryHashes.PSObject.Properties).Count -ne 3) {
+        throw 'Gallery receipt producer identity is incomplete.'
+    }
+    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $directories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($property in $binaryHashes.PSObject.Properties) {
+        $binaryPath = [string]$property.Name
+        $relative = [IO.Path]::GetRelativePath($RepositoryRoot,$binaryPath).Replace('\','/')
+        $binary = Get-DocsContainedPath $RepositoryRoot (Assert-DocsRelativePath $relative)
+        [void]$names.Add([IO.Path]::GetFileNameWithoutExtension($binary))
+        [void]$directories.Add([IO.Path]::GetDirectoryName($binary))
+        if (-not [IO.File]::Exists($binary) -or
+            [string]$property.Value -cne (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant()) {
+            throw "Gallery receipt producer hash differs from current bytes: $binaryPath"
+        }
+    }
+    if ($directories.Count -ne 1 -or $names.Count -ne 3 -or
+        -not $names.Contains('Fluence.Wpf.Tests') -or
+        -not $names.Contains('Fluence.Wpf.Demo') -or -not $names.Contains('Fluence.Wpf')) {
+        throw 'Gallery receipt producer identities do not match the capture build.'
+    }
+}
+
+function Test-DocsNewCapturePath {
+    param([Parameter(Mandatory)][string]$Path)
+    return $Path.StartsWith('docs/screenshots/controls/', [StringComparison]::Ordinal) -or
+        $Path -cmatch '^docs/screenshots/powershell-(?:(?:color|selection|commands|data|navigation|status|surfaces|acrylic|layout)-)?(?:light|dark)\.png$' -or
+        $Path -cmatch '^docs/screenshots/gallery/(?:acrylic(?:-sample-0[12])?|data-grid(?:-sample-0[1-3])?|selection-sample-06)-(?:light|dark)\.png$'
+}
+
 function Assert-SourceDocsManifest {
     param([Parameter(Mandatory)]$Manifest, [string[]]$CapturePaths = @())
     if ($Manifest.schemaVersion -ne 1 -or $null -eq $Manifest.files) { throw 'Unsupported source docs manifest schema.' }
@@ -93,8 +211,8 @@ function Assert-SourceDocsManifest {
         }
         if ($record.kind -eq 'capture') {
             if (-not $image) { throw "Capture is absent from the explicit map: $path" }
-            if ($record.decision -eq 'new-capture' -and -not $path.StartsWith('docs/screenshots/controls/', [StringComparison]::Ordinal)) {
-                throw "New captures are supported only for controls: $path"
+            if ($record.decision -eq 'new-capture' -and -not (Test-DocsNewCapturePath $path)) {
+                throw "New capture path is unsupported: $path"
             }
             if ($record.sha256 -notmatch '^[a-f0-9]{64}$' -or $record.pngSha256 -cne $record.sha256 -or
                 $record.inputs.Count -eq 0 -or [string]::IsNullOrWhiteSpace([string]$record.theme) -or

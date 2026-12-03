@@ -1,6 +1,6 @@
 ﻿# Fluence.Wpf library
 
-This project contains the reusable WPF control library. It targets `net472`, `net8.0-windows10.0.26100.0`, and `net10.0-windows10.0.26100.0`.
+This project contains the reusable WPF control library. It targets `net472` and `net10.0-windows10.0.26100.0`.
 
 | Area | Contents |
 | --- | --- |
