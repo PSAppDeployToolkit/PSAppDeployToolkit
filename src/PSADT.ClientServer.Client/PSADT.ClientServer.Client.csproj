@@ -58,6 +58,7 @@
     <ProjectReference Include="..\PSADT.UserInterface.Interfaces\PSADT.UserInterface.Interfaces.csproj" />
     <ProjectReference Include="..\PSADT.WindowsRuntime\PSADT.WindowsRuntime.csproj" />
     <ProjectReference Include="..\PSADT\PSADT.csproj" />
+    <ProjectReference Include="..\PSADT.CodeAnalysis\PSADT.CodeAnalysis.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <Target Name="BuildClientVariants" AfterTargets="Build" Condition="'$(_InnerClientVariant)' != 'true'">
