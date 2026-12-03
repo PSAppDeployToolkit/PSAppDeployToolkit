@@ -168,8 +168,8 @@ namespace PSADT.Utilities
         /// held in the registry, and is ignored for that target.</param>
         /// <param name="append">If <see langword="true"/>, appends each entry of <paramref name="value"/> that the existing
         /// semicolon-delimited value doesn't already hold, comparing trimmed entries without regard to case.</param>
-        /// <param name="remove">If <see langword="true"/>, removes <paramref name="value"/> from the existing semicolon-delimited value of
-        /// the environment variable.</param>
+        /// <param name="remove">If <see langword="true"/>, removes every entry of the existing semicolon-delimited value that matches
+        /// <paramref name="value"/>, comparing trimmed entries without regard to case, and removes the variable once none are left.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null, or if <paramref name="value"/> is null while
         /// appending or removing.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace, or if <paramref name="value"/> is
@@ -235,7 +235,11 @@ namespace PSADT.Utilities
                 {
                     return;
                 }
-                value = string.Join(Path.PathSeparator.ToString(), updatedParts);
+
+                // Taking out the last entry deletes the variable.
+                value = updatedParts.Length is not 0
+                    ? string.Join(Path.PathSeparator.ToString(), updatedParts)
+                    : null;
             }
             if (append)
             {
