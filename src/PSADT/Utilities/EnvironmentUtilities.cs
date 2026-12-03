@@ -107,8 +107,13 @@ namespace PSADT.Utilities
         /// </summary>
         /// <remarks>This method affects only the environment variables of the current process. Changes do
         /// not persist after the process ends and do not affect the system or user environment variables.</remarks>
-        /// <param name="variable">The name of the environment variable to set. Cannot be null or empty.</param>
-        /// <param name="value">The value to assign to the environment variable. If null, the environment variable is deleted.</param>
+        /// <param name="variable">The name of the environment variable to set. Cannot be null, empty, contain only whitespace, start with a
+        /// null character, or contain the '=' character.</param>
+        /// <param name="value">The value to assign to the environment variable, or <see langword="null"/> to delete it. A blank value is
+        /// refused.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace, starts with a null character, or
+        /// contains the '=' character, or if <paramref name="value"/> is blank.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Allowed here as it's our safe wrapper.")]
         public static void SetEnvironmentVariable(string variable, string? value)
         {
@@ -127,26 +132,35 @@ namespace PSADT.Utilities
         /// null, the variable is created. If value is null, the environment variable is deleted. The effect of this
         /// method depends on the specified target: Process, User, or Machine. Changes to User or Machine variables may
         /// not be visible to other processes until they are restarted.</remarks>
-        /// <param name="variable">The name of the environment variable to create, modify, or delete. Cannot be null or empty.</param>
-        /// <param name="value">The value to assign to the environment variable. If null, the environment variable is deleted.</param>
+        /// <param name="variable">The name of the environment variable to create, modify, or delete. Cannot be null, empty, contain only
+        /// whitespace, start with a null character, contain the '=' character, or exceed length limits.</param>
+        /// <param name="value">The value to assign to the environment variable, or <see langword="null"/> to delete it. A blank value is
+        /// refused.</param>
         /// <param name="target">One of the enumeration values that specifies the location where the environment variable is stored.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace, or if <paramref name="value"/> is
+        /// blank.</exception>
+        /// <exception cref="FormatException">Thrown if <paramref name="variable"/> starts with a null character or contains the '=' character.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="variable"/> exceeds length limits or if <paramref name="target"/> is an invalid enum value.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the registry key for the specified target cannot be opened.</exception>
+        /// <exception cref="System.Security.SecurityException">Thrown if the caller cannot write to the target's registry key, as with the
+        /// machine target without elevation.</exception>
         public static void SetEnvironmentVariable(string variable, string? value, EnvironmentVariableTarget target)
         {
             SetEnvironmentVariable(variable, value, target, expandable: false, append: false, remove: false);
         }
 
         /// <summary>
-        /// Sets, appends to, or removes an environment variable for the specified target scope.
+        /// Sets an environment variable, or adds entries to or removes them from its semicolon-delimited list, in the specified target scope.
         /// </summary>
-        /// <remarks>When appending or removing, the environment variable is treated as a
-        /// semicolon-delimited list. For user and machine targets, changes are persisted in the Windows registry and
-        /// may require a restart or logoff to take effect for new processes. Setting a variable to null or whitespace
-        /// deletes it. This method refreshes environment variables in the current process after modification.</remarks>
+        /// <remarks>For user and machine targets, changes are persisted in the Windows registry and may require a restart or logoff to
+        /// take effect for new processes. A null value deletes the variable. After changing a user or machine variable, this method tells
+        /// top-level windows that the environment has changed.</remarks>
         /// <param name="variable">The name of the environment variable to set, append to, or remove. Cannot be null, empty, contain only
         /// whitespace, start with a null character, contain the '=' character, or exceed length limits.</param>
-        /// <param name="value">The value to assign to the environment variable. If <paramref name="append"/> or <paramref name="remove"/>
-        /// is <see langword="true"/>, this value is used for appending or removing from a semicolon-delimited list. If
-        /// null or whitespace, the variable is deleted.</param>
+        /// <param name="value">The value to assign to the environment variable, or <see langword="null"/> to delete it. With
+        /// <paramref name="append"/>, the entries to add to its semicolon-delimited list; with <paramref name="remove"/>, the entry to
+        /// take out of it. A blank value is refused.</param>
         /// <param name="target">The scope in which to set the environment variable. Can be <see cref="EnvironmentVariableTarget.Process"/>,
         /// <see cref="EnvironmentVariableTarget.User"/>, or <see cref="EnvironmentVariableTarget.Machine"/>.</param>
         /// <param name="expandable">Indicates whether the value should be stored as an expandable string, allowing references to other
@@ -156,14 +170,15 @@ namespace PSADT.Utilities
         /// semicolon-delimited value doesn't already hold, comparing trimmed entries without regard to case.</param>
         /// <param name="remove">If <see langword="true"/>, removes <paramref name="value"/> from the existing semicolon-delimited value of
         /// the environment variable.</param>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null.</exception>
-        /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty, contains only whitespace, starts with a null character,
-        /// contains the '=' character, exceeds length limits, or if both <paramref name="append"/> and <paramref
-        /// name="remove"/> are <see langword="true"/>. Also thrown if attempting to append or remove with a null
-        /// <paramref name="value"/>.</exception>
-        /// <exception cref="FormatException">Thrown if the variable name or value contains invalid characters or formats.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null, or if <paramref name="value"/> is null while
+        /// appending or removing.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace, or if <paramref name="value"/> is
+        /// blank.</exception>
+        /// <exception cref="FormatException">Thrown if <paramref name="variable"/> starts with a null character or contains the '=' character.</exception>
         /// <exception cref="NotSupportedException">Thrown if both <paramref name="append"/> and <paramref name="remove"/> are <see langword="true"/>.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the registry key for the specified target cannot be opened.</exception>
+        /// <exception cref="System.Security.SecurityException">Thrown if the caller cannot write to the target's registry key, as with the
+        /// machine target without elevation.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="variable"/> exceeds length limits or if <paramref name="target"/> is an invalid enum value.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
@@ -298,7 +313,7 @@ namespace PSADT.Utilities
                     throw new ArgumentOutOfRangeException(nameof(target), target, $"Illegal enum value: {target}.");
             }
 
-            // Refresh environment variables in the current process.
+            // Tell top-level windows the environment has changed.
             DesktopUtilities.RefreshEnvironmentVariables();
         }
 
@@ -308,7 +323,11 @@ namespace PSADT.Utilities
         /// <remarks>This method only affects the environment variables of the current process. It does
         /// not remove environment variables from the system or user environment. If the specified variable does not
         /// exist, no action is taken.</remarks>
-        /// <param name="variable">The name of the environment variable to remove. Cannot be null.</param>
+        /// <param name="variable">The name of the environment variable to remove. Cannot be null, empty, contain only whitespace, start with
+        /// a null character, or contain the '=' character.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace, starts with a null character, or
+        /// contains the '=' character.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Allowed here as it's our safe wrapper.")]
         public static void RemoveEnvironmentVariable(string variable)
         {
@@ -321,9 +340,17 @@ namespace PSADT.Utilities
         /// </summary>
         /// <remarks>If the specified environment variable does not exist, no action is taken. Removing a
         /// machine or user environment variable may require appropriate permissions.</remarks>
-        /// <param name="variable">The name of the environment variable to remove. Cannot be null.</param>
+        /// <param name="variable">The name of the environment variable to remove. Cannot be null, empty, contain only whitespace, start with
+        /// a null character, contain the '=' character, or exceed length limits.</param>
         /// <param name="target">An enumeration value that specifies whether the environment variable is removed from the current process,
         /// user, or machine.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace.</exception>
+        /// <exception cref="FormatException">Thrown if <paramref name="variable"/> starts with a null character or contains the '=' character.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="variable"/> exceeds length limits or if <paramref name="target"/> is an invalid enum value.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the registry key for the specified target cannot be opened.</exception>
+        /// <exception cref="System.Security.SecurityException">Thrown if the caller cannot write to the target's registry key, as with the
+        /// machine target without elevation.</exception>
         public static void RemoveEnvironmentVariable(string variable, EnvironmentVariableTarget target)
         {
             SetEnvironmentVariable(variable, value: null, target, expandable: false, append: false, remove: false);
