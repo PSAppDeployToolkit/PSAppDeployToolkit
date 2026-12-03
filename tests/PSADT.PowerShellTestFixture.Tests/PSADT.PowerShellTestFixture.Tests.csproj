@@ -17,14 +17,11 @@
 
   <!--
     The fixture hosts a PowerShell engine, so testing it needs one present: Windows PowerShell has
-    System.Management.Automation in the GAC, and .NET does not have it at all unless it is brought in.
+    System.Management.Automation in the GAC, and on .NET the fixture's own PowerShell
+    references bring it in.
   -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <PackageReference Include="PowerShellStandard.Library" PrivateAssets="all" ExcludeAssets="runtime" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <PackageReference Include="Microsoft.PowerShell.SDK" />
   </ItemGroup>
 
   <!--

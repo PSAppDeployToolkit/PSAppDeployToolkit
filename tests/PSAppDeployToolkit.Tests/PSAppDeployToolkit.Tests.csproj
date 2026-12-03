@@ -15,10 +15,6 @@
     <PackageReference Include="PowerShellStandard.Library" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <PackageReference Include="Microsoft.PowerShell.SDK" />
-  </ItemGroup>
-
   <!--
     The fixture's script module has to sit beside this assembly, not just beside the fixture's own. A
     ProjectReference copies the referenced assembly and its package assets, but not its Content, and

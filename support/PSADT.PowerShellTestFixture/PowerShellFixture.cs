@@ -16,7 +16,7 @@ namespace PSADT.PowerShellTestFixture
     /// </summary>
     /// <remarks>
     /// Nothing in that assembly is reachable without an engine. <see cref="EnvironmentTable"/> takes a live
-    /// <see cref="PSCmdlet"/>; <c language="csharp">ModuleDatabase</c> holds a <see cref="PSObject"/> only the module seeds; and
+    /// <see cref="PSCmdlet"/>; <c language="csharp">ModuleDatabase</c> holds a <see cref="SessionState"/> only the module seeds; and
     /// <c language="csharp">LogUtilities</c>, once a runspace exists, stops resolving its caller from the stack and starts
     /// evaluating <c language="powershell">&amp; $Script:CommandTable.'Get-PSCallStack'</c> in the session state the database carries.
     /// That last one is why this fixture imports a script module as well as this assembly: the variable has to
@@ -42,6 +42,10 @@ namespace PSADT.PowerShellTestFixture
             // demand, which is what a real host does and is markedly faster to open than CreateDefault.
             InitialSessionState initialSessionState = InitialSessionState.CreateDefault2();
             initialSessionState.ExecutionPolicy = Microsoft.PowerShell.ExecutionPolicy.Bypass;
+#if !NETFRAMEWORK
+            // No module manifests ship with these packages, so import their commands directly.
+            initialSessionState.ImportPSModule(typeof(Microsoft.PowerShell.Commands.WriteHostCommand).Assembly.Location, typeof(Microsoft.PowerShell.Commands.SetItemCommand).Assembly.Location);
+#endif
             Runspace = RunspaceFactory.CreateRunspace(initialSessionState);
             Runspace.Open();
 

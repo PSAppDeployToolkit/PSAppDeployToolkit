@@ -15,7 +15,7 @@
 
   <!--
     Nothing in PSAppDeployToolkit can be reached without a PowerShell engine: EnvironmentTable's only
-    constructor takes a live PSCmdlet, ModuleDatabase holds a PSObject, and LogUtilities evaluates
+    constructor takes a live PSCmdlet, ModuleDatabase runs Get-PSCallStack, and LogUtilities evaluates
     script blocks. A test process is not PowerShell, so unlike the assembly under test - which takes
     PowerShellStandard.Library with ExcludeAssets="runtime" and lets its host supply the engine - this
     one has to carry an engine of its own on .NET.
@@ -26,21 +26,22 @@
     binds against the reference assembly and the runtime resolves the real engine, with no package
     and no binding redirect.
 
-    On .NET it has to be Microsoft.PowerShell.SDK, and the two lighter options were both tried and
-    rejected. PowerShellStandard.Library alone is reference-only and ships no implementation at all.
-    The System.Management.Automation package opens a runspace but has no commands: it resolves
-    Get-PSCallStack, Out-String, Write-Host, Write-Warning and Write-Verbose to whichever
-    Microsoft.PowerShell.Utility the machine happens to have installed and then fails to load it
-    against the package's own engine, with "Could not load type
-    'System.Management.Automation.PSSnapIn'". Every one of those commands is on a path under test, so
-    the full SDK is the only option that runs.
+    On .NET the engine comes from System.Management.Automation, and the Utility and Management
+    commands from Microsoft.PowerShell.Commands.Utility and Microsoft.PowerShell.Commands.Management.
+    None of these packages carries the modules' manifests, which only Microsoft.PowerShell.SDK does, so
+    PowerShellFixture imports the two command assemblies into its runspace itself. Without that,
+    Get-PSCallStack, Write-Host, Set-Item and the rest auto-load whichever module the machine has
+    installed, and that fails to load against this engine. PowerShellStandard.Library alone is
+    reference-only and ships no engine at all.
   -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <PackageReference Include="PowerShellStandard.Library" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <PackageReference Include="Microsoft.PowerShell.SDK" />
+    <PackageReference Include="System.Management.Automation" />
+    <PackageReference Include="Microsoft.PowerShell.Commands.Management" />
+    <PackageReference Include="Microsoft.PowerShell.Commands.Utility" />
   </ItemGroup>
 
   <!--
