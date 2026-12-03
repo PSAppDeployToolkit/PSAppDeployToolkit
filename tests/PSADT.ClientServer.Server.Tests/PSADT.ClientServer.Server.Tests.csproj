@@ -11,17 +11,6 @@
   </ItemGroup>
 
   <!--
-    ModuleDatabase holds a SessionState, so touching it loads System.Management.Automation. The log frame
-    reader consults it to decide whether there is a session to write to, which means testing that reader
-    needs the assembly present: Windows PowerShell has it in the GAC, and on .NET it comes with the fixture's
-    own PowerShell references. The server only ever runs hosted inside PowerShell, so this is a fact
-    about testing it rather than about running it.
-  -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
-    <PackageReference Include="PowerShellStandard.Library" PrivateAssets="all" ExcludeAssets="runtime" />
-  </ItemGroup>
-
-  <!--
     The fixture's script module has to sit beside this assembly rather than only beside the fixture's own, for
     the reason given in the same place in PSAppDeployToolkit.Tests: a ProjectReference copies the assembly but
     not its Content, and the fixture looks for the module where its own assembly was loaded from.

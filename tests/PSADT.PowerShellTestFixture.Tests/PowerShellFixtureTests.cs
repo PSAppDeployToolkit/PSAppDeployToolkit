@@ -30,7 +30,6 @@ namespace PSADT.PowerShellTestFixture.Tests
         [InlineData("PSADT.WindowsRuntime.dll")]
         [InlineData("Fluence.Wpf.dll")]
         [InlineData("Microsoft.Bcl.Cryptography.dll")]
-        [InlineData("System.Drawing.Common.dll")]
         [InlineData("System.Formats.Asn1.dll")]
         public void ClientDeployment_ContainsBrokerRuntimeDependencies(string fileName)
         {

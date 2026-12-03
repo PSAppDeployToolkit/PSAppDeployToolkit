@@ -27,7 +27,7 @@
     <InternalsVisibleTo Include="PSADT.UserInterface.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageReference Include="System.Drawing.Common" />
   </ItemGroup>
 

@@ -73,12 +73,6 @@
           "Microsoft.Testing.Platform": "[2.5.3, 3.0.0)"
         }
       },
-      "PowerShellStandard.Library": {
-        "type": "Direct",
-        "requested": "[5.1.1, )",
-        "resolved": "5.1.1",
-        "contentHash": "e31xJjG+Kjbv6YF3Yq6D4Dl3or8v7LrNF41k3CXrWozW6hR1zcOe5KYuZJaGSiAgLnwP8wcW+I3+IWEzMPZKXQ=="
-      },
       "Roslynator.Analyzers": {
         "type": "Direct",
         "requested": "[5.0.1, )",
@@ -256,6 +250,16 @@
           "System.Threading.Tasks.Extensions": "4.6.3"
         }
       },
+      "System.Memory": {
+        "type": "Transitive",
+        "resolved": "4.6.3",
+        "contentHash": "qdcDOgnFZY40+Q9876JUHnlHu7bosOHX8XISRoH94fwk6hgaeQGSgfZd8srWRZNt5bV9ZW2TljcegDNxsf+96A==",
+        "dependencies": {
+          "System.Buffers": "4.6.1",
+          "System.Numerics.Vectors": "4.6.1",
+          "System.Runtime.CompilerServices.Unsafe": "6.1.2"
+        }
+      },
       "System.Numerics.Vectors": {
         "type": "Transitive",
         "resolved": "4.6.1",
@@ -269,6 +273,11 @@
           "System.Collections.Immutable": "8.0.0",
           "System.Memory": "4.5.5"
         }
+      },
+      "System.Runtime.CompilerServices.Unsafe": {
+        "type": "Transitive",
+        "resolved": "6.1.2",
+        "contentHash": "2hBr6zdbIBTDE3EhK7NSVNdX58uTK6iHW/P/Axmm9sl1xoGSLqDvMtpecn226TNwHByFokYwJmt/aQQNlO5CRw=="
       },
       "System.Security.AccessControl": {
         "type": "Transitive",
@@ -414,9 +423,7 @@
         "type": "Project",
         "dependencies": {
           "System.Collections.Immutable": "[10.0.15, 11.0.0)",
-          "System.Linq.AsyncEnumerable": "[10.0.15, 11.0.0)",
-          "System.Memory": "[4.6.3, )",
-          "System.Runtime.CompilerServices.Unsafe": "[6.1.2, )"
+          "System.Linq.AsyncEnumerable": "[10.0.15, 11.0.0)"
         }
       },
       "psadt.powershelltestfixture": {
@@ -429,8 +436,7 @@
         "type": "Project",
         "dependencies": {
           "PSADT": "[1.0.0, )",
-          "PSAppDeployToolkit": "[1.0.0, )",
-          "System.Drawing.Common": "[10.0.15, 11.0.0)"
+          "PSAppDeployToolkit": "[1.0.0, )"
         }
       },
       "psappdeploytoolkit": {
@@ -462,12 +468,6 @@
           "System.Runtime.CompilerServices.Unsafe": "6.1.2"
         }
       },
-      "System.Drawing.Common": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.15, 11.0.0)",
-        "resolved": "10.0.15",
-        "contentHash": "ecd2daLWqjQSGoMnvfITWsJkZWyUbrHyVwwVElLjcAO+POirHOVoM/ITrvj8UrdPXlY6Gb8IV3ZQARbEi4brCg=="
-      },
       "System.IO.Packaging": {
         "type": "CentralTransitive",
         "requested": "[10.0.15, 11.0.0)",
@@ -485,23 +485,6 @@
           "System.Threading.Tasks.Extensions": "4.6.3",
           "System.ValueTuple": "4.6.2"
         }
-      },
-      "System.Memory": {
-        "type": "CentralTransitive",
-        "requested": "[4.6.3, )",
-        "resolved": "4.6.3",
-        "contentHash": "qdcDOgnFZY40+Q9876JUHnlHu7bosOHX8XISRoH94fwk6hgaeQGSgfZd8srWRZNt5bV9ZW2TljcegDNxsf+96A==",
-        "dependencies": {
-          "System.Buffers": "4.6.1",
-          "System.Numerics.Vectors": "4.6.1",
-          "System.Runtime.CompilerServices.Unsafe": "6.1.2"
-        }
-      },
-      "System.Runtime.CompilerServices.Unsafe": {
-        "type": "CentralTransitive",
-        "requested": "[6.1.2, )",
-        "resolved": "6.1.2",
-        "contentHash": "2hBr6zdbIBTDE3EhK7NSVNdX58uTK6iHW/P/Axmm9sl1xoGSLqDvMtpecn226TNwHByFokYwJmt/aQQNlO5CRw=="
       }
     },
     ".NETFramework,Version=v4.7.2/win-x64": {
@@ -965,7 +948,6 @@
       "psadt.clientserver.server": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Bcl.Cryptography": "[11.0.0, )",
           "PSADT": "[1.0.0, )",
           "PSADT.Interop": "[1.0.0, )",
           "PSADT.UserInterface": "[1.0.0, )",
@@ -998,12 +980,6 @@
           "PSADT": "[1.0.0, )",
           "PSADT.Interop": "[1.0.0, )"
         }
-      },
-      "Microsoft.Bcl.Cryptography": {
-        "type": "CentralTransitive",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "ORy81TXv7dmqfiY1jTVHrloBCglead8XNuwuTIAHm3LkoBcI51e2b2NpWB0sIcH2pJTsFuO+lTc6gW6++L/1Fw=="
       },
       "Microsoft.CodeAnalysis.CSharp": {
         "type": "CentralTransitive",

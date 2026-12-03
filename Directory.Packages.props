@@ -26,10 +26,7 @@
     <PackageVersion Include="System.IO.Packaging" Version="[10.0.15,11.0.0)" />
     <PackageVersion Include="System.Linq.AsyncEnumerable" Version="[10.0.15,11.0.0)" />
     <PackageVersion Include="System.Management.Automation" Version="[7.6.10,7.7.0)" />
-    <PackageVersion Include="System.Memory" Version="4.6.3" />
-    <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="[10.0.15,11.0.0)" />
-    <PackageVersion Include="System.Text.Encoding.CodePages" Version="[10.0.15,11.0.0)" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
