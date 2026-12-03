@@ -1106,6 +1106,32 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that removing a persisted list's last entry deletes the variable rather than emptying it.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_RemovingTheLastEntryDeletesAPersistedVariable()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                WriteUserValue(name, @"C:\A", RegistryValueKind.String);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\A", EnvironmentVariableTarget.User, expandable: false, append: false, remove: true);
+
+                // Assert
+                Assert.True(
+                    Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User) is null,
+                    $"Removing the last entry left '{name}' behind in the user environment.");
+            }
+            finally
+            {
+                RemoveUserValue(name);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a caller asking for an expandable value gets one even where the value it is being
         /// appended to was plain.
         /// </summary>
