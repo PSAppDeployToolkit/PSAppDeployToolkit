@@ -6,7 +6,7 @@ namespace PSADT.Interop.Tests.Polyfills
     /// <summary>
     /// Tests the character search and hashing polyfills: Contains(char, StringComparison),
     /// IndexOf(char, StringComparison), StartsWith(char), EndsWith(char) and
-    /// GetHashCode(StringComparison). On net472 these bind to the polyfill; on net8.0 to the framework,
+    /// GetHashCode(StringComparison). On net472 these bind to the polyfill; on net10.0 to the framework,
     /// which acts as the oracle.
     /// </summary>
     public sealed class StringSearchPolyfillTests

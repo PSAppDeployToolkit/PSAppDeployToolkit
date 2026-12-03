@@ -19,6 +19,6 @@ internal static class PSIDExtensions
     /// <returns>A <see cref="SecurityIdentifier"/> representing the specified <see cref="PSID"/>.</returns>
     internal static SecurityIdentifier ToSecurityIdentifier(this PSID pSid)
     {
-        return new((nint)pSid);
+        return new(pSid);
     }
 }

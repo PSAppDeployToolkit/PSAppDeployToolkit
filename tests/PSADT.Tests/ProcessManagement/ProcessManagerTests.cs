@@ -531,7 +531,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.False(before.IsNull, "The thread was not given a debug object to begin with.");
-            Assert.Equal((nint)before, (nint)after);
+            Assert.Equal(before, after);
             Assert.Equal(7, result.ExitCode);
         }
 

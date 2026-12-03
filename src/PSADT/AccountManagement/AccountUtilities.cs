@@ -24,14 +24,13 @@ namespace PSADT.AccountManagement
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1810:Initialize reference type static fields inline", Justification = "The static constructor is very much needed here.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1065:Do not raise exceptions in unexpected locations", Justification = "This exception will never be thrown during operation.")]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0301:Simplify collection initialization", Justification = "The collection expression won't compile for net8.0...")]
         static AccountUtilities()
         {
             // Cache information about the current user.
             using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
             {
                 CallerIsAdmin = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-                CallerGroups = identity.Groups?.Cast<SecurityIdentifier>().ToFrozenSet() ?? FrozenSet<SecurityIdentifier>.Empty;
+                CallerGroups = identity.Groups?.Cast<SecurityIdentifier>().ToFrozenSet() ?? [];
                 CallerIsServiceAccount = CallerGroups.Contains(new SecurityIdentifier(WellKnownSidType.ServiceSid, domainSid: null));
                 CallerSid = identity.User ?? throw new NotSupportedException("Current Windows identity does not have a user SID.");
                 CallerUsername = new(identity.Name);

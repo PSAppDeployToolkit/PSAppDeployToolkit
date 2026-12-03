@@ -1,4 +1,6 @@
 ﻿using System;
+using PSADT.Interop.Utilities;
+using Windows.Win32.Foundation;
 using Windows.Win32.UI.Shell;
 
 /// <summary>
@@ -21,13 +23,15 @@ internal static class IShellLinkWExtensions
     /// <param name="pszFile">A span of characters that receives the path of the shell link. The span must be large enough to hold the
     /// resulting path.</param>
     /// <param name="fFlags">Flags that determine how the path is retrieved. These may modify the behavior of the retrieval process.</param>
-    internal static void GetPath(this IShellLinkW @this, Span<char> pszFile, uint fFlags)
+    /// <returns><see cref="HRESULT.S_OK"/> when a path was retrieved, or <see cref="HRESULT.S_FALSE"/> when the link has none and <paramref name="pszFile"/> is left empty.</returns>
+    internal static HRESULT GetPath(this IShellLinkW @this, Span<char> pszFile, uint fFlags)
     {
         unsafe
         {
             fixed (char* pszFileLocal = pszFile)
             {
-                @this.GetPath(pszFileLocal, pszFile.Length, pfd: null, fFlags);
+                HRESULT res = @this.GetPath(pszFileLocal, pszFile.Length, pfd: null, fFlags);
+                return res.Failed ? throw ExceptionUtilities.GetException(res) : res;
             }
         }
     }

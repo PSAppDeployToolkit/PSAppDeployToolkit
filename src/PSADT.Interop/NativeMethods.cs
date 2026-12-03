@@ -217,7 +217,14 @@ namespace PSADT.Interop
         internal static BOOL GetTokenInformation(SafeHandle TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, Span<byte> TokenInformation, out uint ReturnLength)
         {
             ArgumentException.ThrowIfNullOrInvalid(TokenHandle);
-            BOOL res = PInvoke.GetTokenInformation(TokenHandle, TokenInformationClass, TokenInformation, out ReturnLength);
+            BOOL res;
+            unsafe
+            {
+                fixed (byte* pTokenInformation = TokenInformation)
+                {
+                    res = PInvoke.GetTokenInformation(TokenHandle, TokenInformationClass, pTokenInformation, (uint)TokenInformation.Length, out ReturnLength);
+                }
+            }
             if (!res && TokenInformation.Length is not 0)
             {
                 throw ExceptionUtilities.GetExceptionForLastWin32Error();
@@ -776,7 +783,7 @@ namespace PSADT.Interop
                     res = PInvoke.GetNamedSecurityInfo(pObjectNameLocal, ObjectType, SecurityInfo, &psidOwner, &pSidGroup, &pDacl, &pSacl, &pSecurityDescriptor).ThrowOnFailure();
                 }
                 InvalidOperationException.ThrowIfZeroOrInvalid((nint)pSecurityDescriptor, "Failed to retrieve a valid security descriptor for the specified object.");
-                ppSecurityDescriptor = new((nint)pSecurityDescriptor);
+                ppSecurityDescriptor = new(pSecurityDescriptor);
                 if (psidOwner != default)
                 {
                     InvalidOperationException.ThrowIfZeroOrInvalid((nint)psidOwner.Value, "Failed to retrieve a valid owner SID for the specified object.");
@@ -2528,7 +2535,7 @@ namespace PSADT.Interop
                     res = ((WIN32_ERROR)PInvoke.MsiOpenDatabase(pszDatabasePath, szPersist.ToPCWSTR(), &phDatabaseLocal)).ThrowOnFailure();
                 }
                 InvalidOperationException.ThrowIfZeroOrInvalid((nint)phDatabaseLocal, $"Failed to open database at path '{szDatabasePath}'.");
-                phDatabase = new((nint)phDatabaseLocal);
+                phDatabase = new(phDatabaseLocal);
             }
             return res;
         }
@@ -2548,7 +2555,7 @@ namespace PSADT.Interop
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); MSIHANDLE phSummaryInfoLocal = default;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiGetSummaryInformation(hDatabase, szDatabasePath: null, 0, ref phSummaryInfoLocal)).ThrowOnFailure();
             InvalidOperationException.ThrowIfZeroOrInvalid((nint)phSummaryInfoLocal, "Failed to retrieve summary information.");
-            phSummaryInfo = new((nint)phSummaryInfoLocal);
+            phSummaryInfo = new(phSummaryInfoLocal);
             return res;
         }
 
@@ -2708,7 +2715,7 @@ namespace PSADT.Interop
             try
             {
                 Handle?.DangerousAddRef(ref HandleAddRef);
-                res = Windows.Wdk.PInvoke.NtQueryObject((HANDLE?)Handle?.DangerousGetHandle() ?? default, (Windows.Wdk.Foundation.OBJECT_INFORMATION_CLASS)ObjectInformationClass, ObjectInformation, out ReturnLength);
+                res = Windows.Wdk.PInvoke.NtQueryObject(Handle, (Windows.Wdk.Foundation.OBJECT_INFORMATION_CLASS)ObjectInformationClass, ObjectInformation, out ReturnLength);
                 if (res != NTSTATUS.STATUS_SUCCESS && (res != NTSTATUS.STATUS_INFO_LENGTH_MISMATCH || !retrievingLength))
                 {
                     throw ExceptionUtilities.GetException(res);
@@ -3876,7 +3883,7 @@ namespace PSADT.Interop
                 }
             }
             InvalidOperationException.ThrowIfZeroOrInvalid((nint)phTokenLocal, "The user token handle returned from 'WTSQueryUserToken()' is null or invalid.");
-            phToken = new((nint)phTokenLocal, ownsHandle: true);
+            phToken = new(phTokenLocal, ownsHandle: true);
             return res;
         }
 
@@ -3917,7 +3924,7 @@ namespace PSADT.Interop
             ArgumentException.ThrowIfNullOrWhiteSpace(szQuery); ArgumentException.ThrowIfNullOrInvalid(hDatabase); MSIHANDLE phViewLocal = default;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiDatabaseOpenView(hDatabase, szQuery, ref phViewLocal)).ThrowOnFailure();
             InvalidOperationException.ThrowIfZeroOrInvalid((nint)phViewLocal, "Failed to open a view on the database with the provided query.");
-            phView = new((nint)phViewLocal);
+            phView = new(phViewLocal);
             return res;
         }
 
@@ -4052,7 +4059,7 @@ namespace PSADT.Interop
             ArgumentException.ThrowIfNullOrInvalid(hView); MSIHANDLE phRecordLocal = default;
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiViewFetch(hView, ref phRecordLocal)).ThrowOnFailure();
             InvalidOperationException.ThrowIfZeroOrInvalid((nint)phRecordLocal, "Failed to fetch a record from the view.");
-            phRecord = new((nint)phRecordLocal);
+            phRecord = new(phRecordLocal);
             return res;
         }
 
@@ -4343,24 +4350,25 @@ namespace PSADT.Interop
         /// freeing the memory allocated for this path.</param>
         /// <returns>An HRESULT value that indicates the result of the operation. S_OK indicates success; otherwise, an exception
         /// is thrown.</returns>
-        internal static HRESULT SHGetKnownFolderPath(in Guid rfid, KNOWN_FOLDER_FLAG dwFlags, [Optional] SafeHandle? hToken, out SafeCoTaskMemHandle ppszPath)
+        internal static HRESULT SHGetKnownFolderPath(in Guid rfid, KNOWN_FOLDER_FLAG dwFlags, [Optional] SafeHandle? hToken, out CoTaskMemFreePWSTRSafeHandle ppszPath)
         {
-            HRESULT res = PInvoke.SHGetKnownFolderPath(in rfid, dwFlags, hToken, out PWSTR ppszPathLocal);
+            HRESULT res = PInvoke.SHGetKnownFolderPath(in rfid, dwFlags, hToken, out ppszPath);
             try
             {
                 if (res != HRESULT.S_OK)
                 {
                     throw ExceptionUtilities.GetException(res);
                 }
-                InvalidOperationException.ThrowIfNullOrInvalid(ppszPathLocal, "The path returned from 'SHGetKnownFolderPath()' is null or invalid.");
+                InvalidOperationException.ThrowIfNullOrInvalid(ppszPath, "The path returned from 'SHGetKnownFolderPath()' is null or invalid.");
             }
             catch (Exception ex)
             {
-                Marshal.FreeCoTaskMem(ppszPathLocal.ToIntPtr());
-                ExceptionDispatchInfo.Capture(ex).Throw();
-                throw;
+                using (ppszPath)
+                {
+                    ExceptionDispatchInfo.Capture(ex).Throw();
+                    throw;
+                }
             }
-            ppszPath = new(ppszPathLocal, ownsHandle: true);
             return res;
         }
 

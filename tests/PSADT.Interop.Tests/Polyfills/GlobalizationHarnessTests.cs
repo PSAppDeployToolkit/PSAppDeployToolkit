@@ -6,12 +6,12 @@ namespace PSADT.Interop.Tests.Polyfills
 {
     /// <summary>
     /// Guards the assumption the culture-sensitive polyfill tests rest on: that both target frameworks
-    /// collate with NLS, so the net8.0 framework leg is a fair oracle for the net472 polyfill leg.
+    /// collate with NLS, so the net10.0 framework leg is a fair oracle for the net472 polyfill leg.
     /// </summary>
     /// <remarks>
-    /// net472 has no ICU and always uses NLS. net8.0 defaults to ICU and is pinned to NLS by a
+    /// net472 has no ICU and always uses NLS. net10.0 defaults to ICU and is pinned to NLS by a
     /// RuntimeHostConfigurationOption in this project's csproj. If that pin ever stops working the
-    /// culture-sensitive expectations elsewhere in this folder would start failing on net8.0 for
+    /// culture-sensitive expectations elsewhere in this folder would start failing on net10.0 for
     /// reasons unrelated to the polyfills, so it is worth failing here instead with a clear cause.
     /// Non-ASCII characters are written as escapes throughout these tests because the exact code point
     /// is the subject under test, and several of them are invisible in source.

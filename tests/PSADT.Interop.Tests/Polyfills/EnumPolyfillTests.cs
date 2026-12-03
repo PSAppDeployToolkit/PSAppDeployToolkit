@@ -5,8 +5,8 @@ namespace PSADT.Interop.Tests.Polyfills
 {
     /// <summary>
     /// Tests the generic Enum polyfills: GetNames&lt;TEnum&gt;, GetValues&lt;TEnum&gt;, IsDefined&lt;TEnum&gt; and
-    /// Parse&lt;TEnum&gt;. On net472 these bind to the extension members PSADT.Interop generates; on net8.0 to the
-    /// framework. Both legs run the same assertions, so a failure on net8.0 means the expectation is wrong and a
+    /// Parse&lt;TEnum&gt;. On net472 these bind to the extension members PSADT.Interop generates; on net10.0 to the
+    /// framework. Both legs run the same assertions, so a failure on net10.0 means the expectation is wrong and a
     /// failure on net472 alone means the polyfill diverges from it.
     /// </summary>
     /// <remarks>

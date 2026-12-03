@@ -5,7 +5,7 @@ namespace PSADT.Interop.Tests.Polyfills
 {
     /// <summary>
     /// Tests the System.HashCode type polyfill: the static Combine overloads and the streaming Add / ToHashCode
-    /// pair. On net472 these bind to the type PSADT.Interop generates; on net8.0 to the framework.
+    /// pair. On net472 these bind to the type PSADT.Interop generates; on net10.0 to the framework.
     /// </summary>
     /// <remarks>
     /// HashCode seeds itself once per process, so a hash is stable within a run but not across runs and not a fixed

@@ -192,7 +192,7 @@ namespace PSADT.ShortcutManagement
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 Span<char> buffer = stackalloc char[(int)PInvoke.MAX_PATH];
-                buffer.Clear(); _shellLink.GetPath(buffer, 0);
+                buffer.Clear(); _ = _shellLink.GetPath(buffer, 0);
                 if (buffer.ToStringUni() is string targetPath)
                 {
                     return targetPath;
@@ -205,7 +205,7 @@ namespace PSADT.ShortcutManagement
                 {
                     return parsingPath;
                 }
-                buffer.Clear(); _shellLink.GetPath(buffer, (uint)SLGP_FLAGS.SLGP_RAWPATH);
+                buffer.Clear(); _ = _shellLink.GetPath(buffer, (uint)SLGP_FLAGS.SLGP_RAWPATH);
                 return buffer.ToStringUni() is string rawTargetPath
                     ? rawTargetPath
                     : null!;

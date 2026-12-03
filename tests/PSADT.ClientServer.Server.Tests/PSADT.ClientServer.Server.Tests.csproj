@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net472;net8.0</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <RootNamespace>PSADT.ClientServer.Server.Tests</RootNamespace>
   </PropertyGroup>
 
@@ -21,7 +21,7 @@
     <PackageReference Include="PowerShellStandard.Library" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageReference Include="Microsoft.PowerShell.SDK" />
   </ItemGroup>
 
@@ -41,7 +41,7 @@
     executables therefore have to sit beside the test assembly, exactly as they do for PSADT.Tests.
 
     The lookup resolves to the net472 directory beside PSADT.dll, so both of this project's target
-    frameworks land on the same folder: net472 is its own output directory, and net8.0 walks up one
+    frameworks land on the same folder: net472 is its own output directory, and net10.0 walks up one
     level and back down into net472. Building the client project and copying its four executables
     there once therefore satisfies both runs.
 
@@ -59,7 +59,7 @@
     instance.
 
     Tests that need these executables still gate on TestEnvironment.ClientServerExecutablesPresent, so
-    a build that skips this - "dotnet build -f net8.0" addresses the other inner build and never runs
+    a build that skips this - "dotnet build -f net10.0" addresses the other inner build and never runs
     it - reports the gap rather than failing on type initialization.
   -->
   <ItemGroup>

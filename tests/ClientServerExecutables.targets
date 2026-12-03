@@ -16,7 +16,7 @@
     builds an EnvironmentTable then fails. Importing this is what makes both runs the same.
 
     The lookup resolves to the net472 directory beside PSADT.dll, so both target frameworks of an
-    importing project land on the same folder: net472 is its own output directory, and net8.0 walks up
+    importing project land on the same folder: net472 is its own output directory, and net10.0 walks up
     one level and back down into net472. Building the client project and copying its four executables
     there once therefore satisfies both runs.
 
@@ -33,7 +33,7 @@
     concurrently into the same output. Undefining it makes both requests the same instance.
 
     The reference is declared for net472 alone. Both target frameworks resolve to the same destination,
-    so one is enough, and it keeps the net8.0 inner build from asking a net472-only project for a target
+    so one is enough, and it keeps the net10.0 inner build from asking a net472-only project for a target
     it does not have. ReferenceOutputAssembly is false because nothing importing this compiles against it.
   -->
   <ItemGroup>

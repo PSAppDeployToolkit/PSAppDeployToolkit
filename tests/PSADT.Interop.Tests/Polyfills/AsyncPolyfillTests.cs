@@ -190,7 +190,7 @@ namespace PSADT.Interop.Tests.Polyfills
             await source.CancelAsync().ConfigureAwait(true);
 
             // Act & Assert
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await stream.ReadAsync(new byte[3], source.Token).ConfigureAwait(true)).ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => _ = await stream.ReadAsync(new byte[3], source.Token).ConfigureAwait(true)).ConfigureAwait(true);
             Assert.Equal(0, stream.Position);
         }
 

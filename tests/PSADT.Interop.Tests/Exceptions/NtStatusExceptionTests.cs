@@ -172,7 +172,7 @@ namespace PSADT.Interop.Tests.Exceptions
         /// </summary>
         /// <remarks>
         /// Exercised on the framework leg only. The formatter-based serialization APIs this depends on are
-        /// obsolete from net8.0 onwards, as are the two members under test, so net472 is where they are
+        /// obsolete from net10.0 onwards, as are the two members under test, so net472 is where they are
         /// still the live code path.
         /// </remarks>
         [Fact]

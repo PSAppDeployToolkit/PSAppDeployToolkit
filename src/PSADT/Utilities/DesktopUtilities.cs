@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using PSADT.Interop;
-using PSADT.Interop.SafeHandles;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
@@ -150,10 +149,10 @@ namespace PSADT.Utilities
         /// to be non-null and non-empty if the operation succeeds.</returns>
         internal static DirectoryInfo GetUserProfilesDirectory()
         {
-            _ = NativeMethods.SHGetKnownFolderPath(in PInvoke.FOLDERID_UserProfiles, KNOWN_FOLDER_FLAG.KF_FLAG_DEFAULT, hToken: null, out SafeCoTaskMemHandle ppszPath);
+            _ = NativeMethods.SHGetKnownFolderPath(in PInvoke.FOLDERID_UserProfiles, KNOWN_FOLDER_FLAG.KF_FLAG_DEFAULT, hToken: null, out CoTaskMemFreePWSTRSafeHandle ppszPath);
             using (ppszPath)
             {
-                return new(ppszPath.ToStringUni());
+                return new(ppszPath.DangerousValue.ToString());
             }
         }
 
