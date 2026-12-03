@@ -10,10 +10,10 @@ Where this file and an AGENTS.md disagree, the AGENTS.md wins.
 ## Project at a glance
 
 WPF control library reproducing Windows 11 Fluent / WinUI 3 visuals on .NET
-Framework 4.7.2, .NET 8, and .NET 10 for Windows. Solution projects:
+Framework 4.7.2 and .NET 10 for Windows. Solution projects:
 `Fluence.Wpf` (library), `Fluence.Wpf.Demo` (gallery), `Fluence.Wpf.Demo.Mvvm`
-(MVVM demo), `Fluence.Wpf.Tests` (xunit.v3 on net472 and net10), and
-`Fluence.Wpf.Tests.Smoke` (.NET 8 smoke lane). `Fluence.Wpf.PowerShell.Module`
+(MVVM demo), and `Fluence.Wpf.Tests` (xunit.v3 on net472 and net10).
+`Fluence.Wpf.PowerShell.Module`
 is a script module outside the solution, and `templates/` holds the
 `dotnet new` consumer starters. Package versions live in
 `Directory.Packages.props`.

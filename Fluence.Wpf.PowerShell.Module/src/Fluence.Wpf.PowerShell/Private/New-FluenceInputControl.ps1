@@ -324,7 +324,7 @@ function New-FluenceInputControl
             $browse.add_Click({
                 if ($inputType -eq 'FolderOpen')
                 {
-                    # FolderBrowserDialog works on both PowerShell editions; the net8-only
+                    # FolderBrowserDialog works on both PowerShell editions; the Core-only
                     # Microsoft.Win32.OpenFolderDialog must not be used here.
                     Add-Type -AssemblyName System.Windows.Forms
                     $folderDialog = [System.Windows.Forms.FolderBrowserDialog]::new()

@@ -106,28 +106,19 @@ jobs:
         run: Fluence.Wpf.Tests\bin\Release\net10.0-windows10.0.26100.0\Fluence.Wpf.Tests.exe --filter-not-class Fluence.Wpf.Tests.Gallery.DemoShellTests Fluence.Wpf.Tests.Gallery.DemoSampleContractTests Fluence.Wpf.Tests.Control.NavigationViewTests Fluence.Wpf.Tests.Control.ProgressBarTests Fluence.Wpf.Tests.Control.ContentDialogTests Fluence.Wpf.Tests.Control.ColorPickerTests Fluence.Wpf.Tests.Control.TimePickerTests --filter-not-trait "Category=Screenshots" --report-xunit-trx --report-xunit-trx-filename net10.laneB.trx --results-directory TestResults/net10 --no-ansi --progress off
         shell: cmd
 
-      # The library ships three target frameworks and the suite above covers two of them. This
-      # lane loads the third, which is the one AGENTS.md designates for PowerShell 7 in-process
-      # consumption and the only one carrying WinRT.Runtime.dll, so the shipped binary is
-      # exercised rather than only built and packed. It is a smoke lane by design: the behaviour
-      # coverage lives in the two full lanes, where the source is identical.
-      - name: Test (.NET 8, smoke lane)
-        run: Fluence.Wpf.Tests.Smoke\bin\Release\net8.0-windows10.0.26100.0\Fluence.Wpf.Tests.Smoke.exe --report-xunit-trx --report-xunit-trx-filename net8.smoke.trx --results-directory TestResults/net8 --no-ansi --progress off
-        shell: cmd
-
       # The lanes are complements, so their case counts must sum to the whole assembly. This
       # catches a typo that makes one filter diverge from the other, since the split then goes
       # out of balance. It does not catch the same typo repeated identically in both filters:
       # that would leave lane A empty and lane B carrying the whole assembly, and the sum is
       # unchanged, though a single-process net472 run still aborts loudly (see KNOWN_ISSUES.md).
-      # The floors combine the integrated branches and subsequent measured ordinary TRX case deltas
+      # The expected floors combine the integrated branches and subsequent reviewed ordinary case deltas
       # after the Screenshots-category filter. TRX total includes skips; net472 discovery can
       # collapse theory rows that expand at runtime. Recheck both target frameworks when test
       # discovery changes, and update these floors alongside Fluence.Wpf.Tests/Baselines.
       - name: Check lane case-count sums
         shell: pwsh
         run: |
-          $floor = @{ 'net472' = 1647; 'net10' = 1651 }
+          $floor = @{ 'net472' = 1874; 'net10' = 1880 }
           foreach ($tfm in $floor.Keys) {
             $total = 0
             foreach ($lane in 'laneA', 'laneB') {
@@ -161,18 +152,6 @@ jobs:
             Fluence.Wpf/bin/Release/net10.0-windows10.0.26100.0/Fluence.Wpf.xml
             Fluence.Wpf/bin/Release/net10.0-windows10.0.26100.0/Microsoft.Windows.SDK.NET.dll
             Fluence.Wpf/bin/Release/net10.0-windows10.0.26100.0/WinRT.Runtime.dll
-          retention-days: 30
-
-      - name: Upload library artifacts (.NET 8)
-        uses: actions/upload-artifact@v7
-        with:
-          name: fluence-wpf-release-dotnet8
-          path: |
-            Fluence.Wpf/bin/Release/net8.0-windows10.0.26100.0/Fluence.Wpf.dll
-            Fluence.Wpf/bin/Release/net8.0-windows10.0.26100.0/Fluence.Wpf.pdb
-            Fluence.Wpf/bin/Release/net8.0-windows10.0.26100.0/Fluence.Wpf.xml
-            Fluence.Wpf/bin/Release/net8.0-windows10.0.26100.0/Microsoft.Windows.SDK.NET.dll
-            Fluence.Wpf/bin/Release/net8.0-windows10.0.26100.0/WinRT.Runtime.dll
           retention-days: 30
 
       - name: Upload library artifacts (.NET Framework 4.7.2)
@@ -224,12 +203,6 @@ jobs:
           name: fluence-wpf-release-dotnet472
           path: Fluence.Wpf/bin/Release/net472
 
-      - name: Download library binaries (.NET 8)
-        uses: actions/download-artifact@v8
-        with:
-          name: fluence-wpf-release-dotnet8
-          path: Fluence.Wpf/bin/Release/net8.0-windows10.0.26100.0
-
       - name: Download library binaries (.NET 10)
         uses: actions/download-artifact@v8
         with:
@@ -246,7 +219,7 @@ jobs:
             ~/Documents/WindowsPowerShell/Modules
             ~/Documents/PowerShell/Modules
             ~/AppData/Local/PackageManagement/ProviderAssemblies
-          key: ${{ runner.os }}-psmodules-nuget2.8.5.208-psscriptanalyzer1.25.0-pester5.8.0-alt3docusaurus2.0.1
+          key: ${{ runner.os }}-psmodules-nuget2.8.5.208-psscriptanalyzer1.25.0-pester6.2.0-alt3docusaurus2.0.1
 
       # Network setup is explicit and isolated from local package creation. Windows PowerShell
       # needs the external NuGet provider; PowerShell 7 uses its bundled provider.
@@ -260,7 +233,7 @@ jobs:
                 Install-PackageProvider -Name NuGet -RequiredVersion 2.8.5.208 -Scope CurrentUser -Force -ErrorAction Stop
               }
               $needAnalyzer = -not (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object { $_.Version -eq [version]'1.25.0' })
-              $needPester = -not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]'5.8.0' })
+              $needPester = -not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]'6.2.0' })
               if (($needAnalyzer -or $needPester) -and -not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
                 Register-PSRepository -Default -ErrorAction Stop
               }
@@ -268,7 +241,7 @@ jobs:
                 Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
               }
               if ($needPester) {
-                Install-Module Pester -RequiredVersion 5.8.0 -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
+                Install-Module Pester -RequiredVersion 6.2.0 -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
               }
               break
             } catch {
@@ -284,7 +257,7 @@ jobs:
           for ($attempt = 1; $attempt -le 3; $attempt++) {
             try {
               $needAnalyzer = -not (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object { $_.Version -eq [version]'1.25.0' })
-              $needPester = -not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]'5.8.0' })
+              $needPester = -not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]'6.2.0' })
               $needDocs = -not (Get-Module -ListAvailable Alt3.Docusaurus.Powershell | Where-Object { $_.Version -eq [version]'2.0.1' })
               if (($needAnalyzer -or $needPester -or $needDocs) -and -not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
                 Register-PSRepository -Default -ErrorAction Stop
@@ -293,7 +266,7 @@ jobs:
                 Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
               }
               if ($needPester) {
-                Install-Module Pester -RequiredVersion 5.8.0 -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
+                Install-Module Pester -RequiredVersion 6.2.0 -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
               }
               if ($needDocs) {
                 Install-Module Alt3.Docusaurus.Powershell -RequiredVersion 2.0.1 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
@@ -318,7 +291,7 @@ jobs:
       - name: Test documentation tooling (PowerShell 7)
         shell: pwsh
         run: |
-          Import-Module Pester -RequiredVersion 5.8.0 -ErrorAction Stop
+          Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
           $testPaths = @(
             'tools/ApiDocs/Generate-ApiDocs.Tests.ps1',
             'Fluence.Wpf.PowerShell.Module/tests/Generate-PowerShellReference.Tests.ps1',
@@ -424,7 +397,6 @@ jobs:
         run: |
           New-Item -ItemType Directory dist | Out-Null
           Compress-Archive -Path artifacts/fluence-wpf-release-dotnet472/* -DestinationPath "dist/Fluence.Wpf-${env:TAG}-net472.zip"
-          Compress-Archive -Path artifacts/fluence-wpf-release-dotnet8/* -DestinationPath "dist/Fluence.Wpf-${env:TAG}-net8.0-windows.zip"
           Compress-Archive -Path artifacts/fluence-wpf-release-dotnet10/* -DestinationPath "dist/Fluence.Wpf-${env:TAG}-net10.0-windows.zip"
           Compress-Archive -Path artifacts/fluence-wpf-demo/* -DestinationPath "dist/Fluence.Wpf.Demo-${env:TAG}-net472.zip"
           Copy-Item artifacts/fluence-wpf-nupkg/*.nupkg dist/

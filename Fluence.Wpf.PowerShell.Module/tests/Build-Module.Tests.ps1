@@ -43,7 +43,7 @@ Describe 'Build-Module version alignment before staging' {
         $null = New-Item -ItemType Directory -Path $buildRoot, (Split-Path $stagedLibrary -Parent) -Force
         Copy-Item -LiteralPath $script:buildScript -Destination $buildRoot
         [System.IO.File]::WriteAllText($stagedLibrary, 'prior staging must survive rejection', $script:encoding)
-        foreach ($tfm in 'net472', 'net8.0-windows10.0.26100.0')
+        foreach ($tfm in 'net472', 'net10.0-windows10.0.26100.0')
         {
             $source = Join-Path $repo "Fluence.Wpf/bin/Release/$tfm"
             $null = New-Item -ItemType Directory -Path $source -Force
@@ -66,7 +66,7 @@ Describe 'Build-Module version alignment before staging' {
         & $script:isolatedScript | Out-Null
 
         Test-Path -LiteralPath $stagedLibrary | Should -BeFalse
-        foreach ($tfm in 'net472', 'net8.0-windows10.0.26100.0')
+        foreach ($tfm in 'net472', 'net10.0-windows10.0.26100.0')
         {
             $sourceDll = Join-Path $repo "Fluence.Wpf/bin/Release/$tfm/Fluence.Wpf.dll"
             $stagedDll = Join-Path $moduleSource "lib/$tfm/Fluence.Wpf.dll"
@@ -151,6 +151,12 @@ if ($Build)
             [System.IO.File]::WriteAllText((Join-Path $script:repositoryPath 'Fluence.Wpf.PowerShell.0.9.0-pre.nupkg'), 'new package')
         }
         Mock Unregister-PSRepository { }
+        Mock Copy-Item {
+            & (Get-Command Copy-Item -CommandType Cmdlet) -LiteralPath $LiteralPath -Destination $Destination -Force:$Force -ErrorAction Stop
+        }
+        Mock Move-Item {
+            & (Get-Command Move-Item -CommandType Cmdlet) -LiteralPath $LiteralPath -Destination $Destination -Force:$Force -ErrorAction Stop
+        }
     }
 
     AfterEach {
