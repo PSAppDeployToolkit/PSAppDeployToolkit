@@ -207,6 +207,10 @@ namespace PSADT.Utilities
             {
                 throw new ArgumentOutOfRangeException(nameof(target), target, $"Illegal enum value: {target}.");
             }
+            if (target is EnvironmentVariableTarget.User)
+            {
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(variable.Length, 255, nameof(variable));
+            }
 
             // Treat empty or whitespace-only values as null (deletion).
             if (value is not null && (string.IsNullOrWhiteSpace(value) || value[0] == '\0'))
@@ -309,7 +313,6 @@ namespace PSADT.Utilities
                     }
                 case EnvironmentVariableTarget.User:
                     {
-                        ArgumentOutOfRangeException.ThrowIfGreaterThan(variable.Length, 255, nameof(variable));
                         using RegistryKey registryKey = Registry.CurrentUser.OpenSubKey(UserEnvironmentKeyPath, writable: true) ?? throw new InvalidOperationException("Could not open registry key for user environment variables.");
                         if (value is null)
                         {
