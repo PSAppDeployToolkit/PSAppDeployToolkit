@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using PSADT.DeviceManagement;
@@ -221,25 +222,24 @@ namespace PSADT.Tests.DeviceManagement
         /// </summary>
         /// <remarks>
         /// <c language="csharp">RtlGetVersion</c> and <c language="csharp">GetProductInfo</c> are hooked to report each
-        /// case, and the private constructor is run again under them. The registry's product name is still this
-        /// machine's own, so the expected name is worked out from it.
+        /// case, and the local machine hive is redirected to a scratch key holding its product name. The private
+        /// constructor is then run again under both.
         /// </remarks>
         /// <param name="build">The build to report.</param>
         /// <param name="productType">The product type to report.</param>
         /// <param name="edition">The edition to report.</param>
+        /// <param name="productName">The product name the registry holds.</param>
         /// <param name="multiSession">Whether the edition is Enterprise multi-session.</param>
-        /// <param name="renamed">Whether the name should be restated as Windows 11.</param>
+        /// <param name="name">The name expected back.</param>
         [Theory(Skip = "The export hooks are encoded for x64.", SkipUnless = nameof(TestEnvironment.IsX64Process), SkipType = typeof(TestEnvironment))]
-        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH, true, true)]
-        [InlineData(19_045u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH, true, false)]
-        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_DATACENTER_SERVER, false, false)]
-        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_WORKSTATION, (uint)OS_PRODUCT_TYPE.PRODUCT_ENTERPRISE, false, true)]
-        public void Constructor_ReportsWhatWindowsReports(uint build, Interop.PRODUCT_TYPE productType, uint edition, bool multiSession, bool renamed)
+        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH, "Windows 10 Enterprise multi-session", true, "Microsoft Windows 11 Enterprise multi-session")]
+        [InlineData(19_045u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH, "Windows 10 Enterprise multi-session", true, "Microsoft Windows 10 Enterprise multi-session")]
+        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_DATACENTER_SERVER, "Windows Server 2025 Datacenter", false, "Microsoft Windows Server 2025 Datacenter")]
+        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_WORKSTATION, (uint)OS_PRODUCT_TYPE.PRODUCT_ENTERPRISE, "Windows 10 Enterprise", false, "Microsoft Windows 11 Enterprise")]
+        public void Constructor_ReportsWhatWindowsReports(uint build, Interop.PRODUCT_TYPE productType, uint edition, string productName, bool multiSession, string name)
         {
-            // Arrange
-            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(CurrentVersionKey);
-            Assert.NotNull(key);
-            string registryName = $"Microsoft {key.GetValue("ProductName")}";
+            // Arrange: take the shared snapshot first so the hooks cannot feed it
+            RuntimeHelpers.RunClassConstructor(typeof(OperatingSystemInfo).TypeHandle);
             _ = Interop.NativeMethods.RtlGetVersion(out OSVERSIONINFOEXW version);
             version.dwBuildNumber = build;
             version.wProductType = (byte)productType;
@@ -256,14 +256,20 @@ namespace PSADT.Tests.DeviceManagement
 
             // Act
             OperatingSystemInfo? info = NativeExportHook.Run(
-                static () => (OperatingSystemInfo?)Activator.CreateInstance(typeof(OperatingSystemInfo), nonPublic: true),
+                () => RedirectedLocalMachine.Run(
+                    root =>
+                    {
+                        using RegistryKey currentVersion = root.CreateSubKey(CurrentVersionKey);
+                        currentVersion.SetValue("ProductName", productName);
+                    },
+                    static () => (OperatingSystemInfo?)Activator.CreateInstance(typeof(OperatingSystemInfo), nonPublic: true)),
                 ("ntdll.dll", "RtlGetVersion", getVersion),
                 ("kernel32.dll", "GetProductInfo", getProductInfo));
 
             // Assert
             Assert.NotNull(info);
             Assert.Equal(multiSession, info.IsWorkstationEnterpriseMultiSessionOS);
-            Assert.Equal(renamed ? registryName.Replace("10", "11", StringComparison.Ordinal) : registryName, info.Name);
+            Assert.Equal(name, info.Name);
             Assert.Equal(productType, info.ProductType);
             Assert.Equal(((OS_PRODUCT_TYPE)edition).ToString(), info.Edition);
         }
