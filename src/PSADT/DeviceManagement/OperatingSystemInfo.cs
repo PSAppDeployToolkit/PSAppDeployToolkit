@@ -40,7 +40,7 @@ namespace PSADT.DeviceManagement
 
             // Build out the properties for this instance.
             _ = NativeMethods.GetProductInfo(osVersion.dwMajorVersion, osVersion.dwMinorVersion, osVersion.wServicePackMajor, osVersion.wServicePackMinor, out OS_PRODUCT_TYPE edition);
-            Name = productType is PRODUCT_TYPE.VER_NT_WORKSTATION && productName.Contains("10", StringComparison.Ordinal) && osVersion.dwBuildNumber >= 22000 ? productName.Replace("10", "11", StringComparison.Ordinal) : productName;
+            Name = (productType is PRODUCT_TYPE.VER_NT_WORKSTATION || edition is OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH) && productName.Contains("10", StringComparison.Ordinal) && osVersion.dwBuildNumber >= 22000 ? productName.Replace("10", "11", StringComparison.Ordinal) : productName;
             Version = new((int)osVersion.dwMajorVersion, (int)osVersion.dwMinorVersion, (int)osVersion.dwBuildNumber, ubr);
             Edition = edition.ToString();
             Architecture = RuntimeInformation.OSArchitecture;
