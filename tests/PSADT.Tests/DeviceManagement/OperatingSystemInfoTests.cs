@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using PSADT.DeviceManagement;
+using PSADT.Tests.TestHelpers;
 using Windows.Win32.System.SystemInformation;
 using Xunit;
 
@@ -19,6 +20,7 @@ namespace PSADT.Tests.DeviceManagement
     /// exactly why this type exists, so testing it against the shimmed value would assert the opposite of
     /// what the type is for.
     /// </remarks>
+    [Collection(NativeExportHookCollection.Name)]
     public sealed class OperatingSystemInfoTests
     {
         /// <summary>
@@ -214,8 +216,81 @@ namespace PSADT.Tests.DeviceManagement
         }
 
         /// <summary>
+        /// Verifies what is made of the build, product type and edition Windows reports, including the
+        /// session host editions this machine is not.
+        /// </summary>
+        /// <remarks>
+        /// <c language="csharp">RtlGetVersion</c> and <c language="csharp">GetProductInfo</c> are hooked to report each
+        /// case, and the private constructor is run again under them. The registry's product name is still this
+        /// machine's own, so the expected name is worked out from it.
+        /// </remarks>
+        /// <param name="build">The build to report.</param>
+        /// <param name="productType">The product type to report.</param>
+        /// <param name="edition">The edition to report.</param>
+        /// <param name="multiSession">Whether the edition is Enterprise multi-session.</param>
+        /// <param name="renamed">Whether the name should be restated as Windows 11.</param>
+        [Theory(Skip = "The export hooks are encoded for x64.", SkipUnless = nameof(TestEnvironment.IsX64Process), SkipType = typeof(TestEnvironment))]
+        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH, true, true)]
+        [InlineData(19_045u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH, true, false)]
+        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_SERVER, (uint)OS_PRODUCT_TYPE.PRODUCT_DATACENTER_SERVER, false, false)]
+        [InlineData(26_100u, Interop.PRODUCT_TYPE.VER_NT_WORKSTATION, (uint)OS_PRODUCT_TYPE.PRODUCT_ENTERPRISE, false, true)]
+        public void Constructor_ReportsWhatWindowsReports(uint build, Interop.PRODUCT_TYPE productType, uint edition, bool multiSession, bool renamed)
+        {
+            // Arrange
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(CurrentVersionKey);
+            Assert.NotNull(key);
+            string registryName = $"Microsoft {key.GetValue("ProductName")}";
+            _ = Interop.NativeMethods.RtlGetVersion(out OSVERSIONINFOEXW version);
+            version.dwBuildNumber = build;
+            version.wProductType = (byte)productType;
+            RtlGetVersionStandIn getVersion = lpVersionInformation =>
+            {
+                Marshal.StructureToPtr(version, lpVersionInformation, fDeleteOld: false);
+                return 0;
+            };
+            GetProductInfoStandIn getProductInfo = (_, _, _, _, out pdwReturnedProductType) =>
+            {
+                pdwReturnedProductType = edition;
+                return 1;
+            };
+
+            // Act
+            OperatingSystemInfo? info = NativeExportHook.Run(
+                static () => (OperatingSystemInfo?)Activator.CreateInstance(typeof(OperatingSystemInfo), nonPublic: true),
+                ("ntdll.dll", "RtlGetVersion", getVersion),
+                ("kernel32.dll", "GetProductInfo", getProductInfo));
+
+            // Assert
+            Assert.NotNull(info);
+            Assert.Equal(multiSession, info.IsWorkstationEnterpriseMultiSessionOS);
+            Assert.Equal(renamed ? registryName.Replace("10", "11", StringComparison.Ordinal) : registryName, info.Name);
+            Assert.Equal(productType, info.ProductType);
+            Assert.Equal(((OS_PRODUCT_TYPE)edition).ToString(), info.Edition);
+        }
+
+        /// <summary>
         /// Where Windows records what it is.
         /// </summary>
         private const string CurrentVersionKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+
+        /// <summary>
+        /// Stands in for <c language="csharp">RtlGetVersion</c>.
+        /// </summary>
+        /// <param name="lpVersionInformation">The structure to fill.</param>
+        /// <returns>The status to report.</returns>
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate int RtlGetVersionStandIn(nint lpVersionInformation);
+
+        /// <summary>
+        /// Stands in for <c language="csharp">GetProductInfo</c>.
+        /// </summary>
+        /// <param name="dwOSMajorVersion">The major version asked about.</param>
+        /// <param name="dwOSMinorVersion">The minor version asked about.</param>
+        /// <param name="dwSpMajorVersion">The service pack major version asked about.</param>
+        /// <param name="dwSpMinorVersion">The service pack minor version asked about.</param>
+        /// <param name="pdwReturnedProductType">Receives the edition to report.</param>
+        /// <returns>Nonzero for success.</returns>
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate int GetProductInfoStandIn(uint dwOSMajorVersion, uint dwOSMinorVersion, uint dwSpMajorVersion, uint dwSpMinorVersion, out uint pdwReturnedProductType);
     }
 }
