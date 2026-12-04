@@ -576,6 +576,30 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that removing takes out every entry of a multi-entry value, without regard to case or spacing.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_RemovesEveryEntryOfAMultiEntryValue()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator}C:\b{Path.PathSeparator}C:\c");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, $@" c:\A {Path.PathSeparator}C:\c", EnvironmentVariableTarget.Process, expandable: false, append: false, remove: true);
+
+                // Assert
+                Assert.Equal(@"C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
         /// Verifies that the process scope refuses appending and removing at once for the same reason the
         /// persisted scopes do, now that both options mean something to it.
         /// </summary>
