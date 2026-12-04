@@ -67,6 +67,21 @@ Describe 'Set-ADTEnvironmentVariable' {
             [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeExactly 'first'
         }
 
+        It 'Leaves a multi-entry list alone when what was appended is already in it' {
+            # With a single entry, replacing the list with the appended value looks the same as leaving it
+            # alone. It takes other entries in the list to see them disappear.
+            $list = "first$([System.IO.Path]::PathSeparator)second$([System.IO.Path]::PathSeparator)third"
+            [System.Environment]::SetEnvironmentVariable($script:Variable, $list)
+            Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'third' -Target Process -Append
+            [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeExactly $list
+        }
+
+        It 'Appends an entry that only occurs inside a longer one' {
+            [System.Environment]::SetEnvironmentVariable($script:Variable, "C:\Windows$([System.IO.Path]::PathSeparator)C:\Tools\bin64")
+            Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'C:\Tools\bin' -Target Process -Append
+            [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeExactly "C:\Windows$([System.IO.Path]::PathSeparator)C:\Tools\bin64$([System.IO.Path]::PathSeparator)C:\Tools\bin"
+        }
+
         It 'Removes one entry from a list' {
             [System.Environment]::SetEnvironmentVariable($script:Variable, "first$([System.IO.Path]::PathSeparator)second")
             Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'first' -Target Process -Remove

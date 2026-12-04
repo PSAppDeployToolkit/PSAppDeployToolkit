@@ -212,6 +212,369 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that appending an entry the list already holds leaves the whole list untouched, rather
+        /// than replacing it with the entry being appended.
+        /// </summary>
+        /// <remarks>
+        /// A single-entry list can't catch this, since replacing "first" with "first" looks the same as
+        /// leaving it alone. It takes a list with other entries in it to see them disappear.
+        /// </remarks>
+        /// <param name="appended">The entry to append, matching one already in the list but for case or surrounding whitespace.</param>
+        [Theory]
+        [InlineData(@"C:\c")]
+        [InlineData(@"c:\C")]
+        [InlineData(@" C:\c ")]
+        public void SetEnvironmentVariable_AppendLeavesTheListAloneWhenTheEntryIsAlreadyPresent(string appended)
+        {
+            // Arrange
+            string name = NewVariableName();
+            string existing = $@"C:\a{Path.PathSeparator}C:\b{Path.PathSeparator}C:\c";
+            try
+            {
+                Environment.SetEnvironmentVariable(name, existing);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, appended, EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal(existing, EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that an entry which only occurs inside a longer entry is still appended, rather than being
+        /// mistaken for one already present.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendComparesWholeEntriesRatherThanSubstrings()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\Windows{Path.PathSeparator}C:\Tools\bin64");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\Tools\bin", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\Windows{Path.PathSeparator}C:\Tools\bin64{Path.PathSeparator}C:\Tools\bin", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that spacing around an existing entry doesn't stop it matching.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendIgnoresSpacingAroundExistingEntries()
+        {
+            // Arrange
+            string name = NewVariableName();
+            string existing = $@"C:\a {Path.PathSeparator} C:\b";
+            try
+            {
+                Environment.SetEnvironmentVariable(name, existing);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal(existing, EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that appending several entries at once adds only the ones the list doesn't already hold.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendAddsOnlyTheMissingEntriesOfAMultiEntryValue()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, @"C:\a");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator}C:\b{Path.PathSeparator}C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that entries of the appended value differing only in case are added once.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendDeduplicatesTheAppendedValueWithoutRegardToCase()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, @"C:\a");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, $@"C:\b{Path.PathSeparator}c:\B", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a blank entry in the appended value adds nothing.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendSkipsABlankEntryInTheAppendedValue()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, @"C:\a");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, $@"C:\b{Path.PathSeparator} ", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that appending to a list ending in a separator doesn't leave an empty entry behind.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendDoesNotDoubleATrailingSeparator()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator}");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that whitespace after a trailing separator doesn't leave a blank entry behind.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendDropsWhitespaceAfterATrailingSeparator()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator} ");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a trailing run mixing separators and whitespace leaves no blank entry behind.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendDropsATrailingRunOfSeparatorsAndWhitespace()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator} {Path.PathSeparator} ");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that appending to a value holding no entries leaves no blank entry in front.
+        /// </summary>
+        /// <param name="existing">A value made only of separators and whitespace.</param>
+        [Theory]
+        [MemberData(nameof(ValuesHoldingNoEntries))]
+        public void SetEnvironmentVariable_AppendReplacesAValueHoldingNoEntries(string existing)
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, existing);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal(@"C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Values made only of separators and whitespace.
+        /// </summary>
+        public static TheoryData<string> ValuesHoldingNoEntries => [$"{Path.PathSeparator}", $"{Path.PathSeparator}{Path.PathSeparator}", $" {Path.PathSeparator} "];
+
+        /// <summary>
+        /// Verifies that an unset variable gets the same entry cleanup as an existing list.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendTidiesTheValueForAnUnsetVariable()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator} c:\A {Path.PathSeparator}{Path.PathSeparator}C:\b ", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that appending no entries to an unset variable leaves it unset.
+        /// </summary>
+        /// <param name="appended">A value made only of separators and whitespace.</param>
+        [Theory]
+        [MemberData(nameof(ValuesHoldingNoEntries))]
+        public void SetEnvironmentVariable_AppendOfNoEntriesLeavesAnUnsetVariableUnset(string appended)
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, appended, EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.False(Environment.GetEnvironmentVariables().Contains(name), $"Appending no entries left '{name}' behind in the process environment.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that appending an entry a persisted list already holds leaves the stored value, and the
+        /// kind it is stored as, exactly as they were.
+        /// </summary>
+        /// <remarks>
+        /// This is the case that wipes a real machine PATH: re-running an install that appends its own folder
+        /// would otherwise replace the whole hive value with that one folder.
+        /// </remarks>
+        [Fact]
+        public void SetEnvironmentVariable_AppendLeavesAPersistedListAloneWhenTheEntryIsAlreadyPresent()
+        {
+            // Arrange
+            string name = NewVariableName();
+            string existing = $@"%SystemRoot%\A{Path.PathSeparator}C:\B";
+            try
+            {
+                WriteUserValue(name, existing, RegistryValueKind.ExpandString);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\B", EnvironmentVariableTarget.User, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal(existing, ReadUserValue(name, out RegistryValueKind kind));
+                Assert.Equal(RegistryValueKind.ExpandString, kind);
+            }
+            finally
+            {
+                RemoveUserValue(name);
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that asking for an expandable value promotes a plain list already holding the entry.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendPromotesAPlainListAlreadyHoldingTheEntry()
+        {
+            // Arrange
+            string name = NewVariableName();
+            string existing = $@"C:\A{Path.PathSeparator}%SystemRoot%\B";
+            try
+            {
+                WriteUserValue(name, existing, RegistryValueKind.String);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"%SystemRoot%\B", EnvironmentVariableTarget.User, expandable: true, append: true, remove: false);
+
+                // Assert
+                Assert.Equal(existing, ReadUserValue(name, out RegistryValueKind kind));
+                Assert.Equal(RegistryValueKind.ExpandString, kind);
+            }
+            finally
+            {
+                RemoveUserValue(name);
+            }
+        }
+
+        /// <summary>
         /// Verifies that removing takes the named entry out of a process-scoped list, rather than setting
         /// the variable to the very entry that was to be removed.
         /// </summary>
@@ -229,6 +592,30 @@ namespace PSADT.Tests.Utilities
 
                 // Assert
                 Assert.Equal("second", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that removing takes out every entry of a multi-entry value, without regard to case or spacing.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_RemovesEveryEntryOfAMultiEntryValue()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator}C:\b{Path.PathSeparator}C:\c");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, $@" c:\A {Path.PathSeparator}C:\c", EnvironmentVariableTarget.Process, expandable: false, append: false, remove: true);
+
+                // Assert
+                Assert.Equal(@"C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
             }
             finally
             {
@@ -282,6 +669,26 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a User name past its 255-character limit is refused, even when appending or removing
+        /// would have nothing to do.
+        /// </summary>
+        /// <param name="append">Whether to append.</param>
+        /// <param name="remove">Whether to remove.</param>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void SetEnvironmentVariable_RefusesAnOverlongUserName(bool append, bool remove)
+        {
+            // Arrange
+            string name = NewVariableName().PadRight(256, 'X');
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, $"{Path.PathSeparator}", EnvironmentVariableTarget.User, expandable: false, append, remove));
+            AssertNothingWasPersisted(name);
+        }
+
+        /// <summary>
         /// Verifies that a name containing the separator between name and value is refused, since it
         /// could not be read back.
         /// </summary>
@@ -312,16 +719,21 @@ namespace PSADT.Tests.Utilities
 
         /// <summary>
         /// Verifies that a scope outside the defined set is refused rather than quietly treated as one of
-        /// them.
+        /// them, even when appending or removing would have nothing to do.
         /// </summary>
-        [Fact]
-        public void SetEnvironmentVariable_RefusesAnUndefinedScope()
+        /// <param name="append">Whether to append.</param>
+        /// <param name="remove">Whether to remove.</param>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void SetEnvironmentVariable_RefusesAnUndefinedScope(bool append, bool remove)
         {
             // Arrange
             string name = NewVariableName();
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, "a value", (EnvironmentVariableTarget)99, expandable: false, append: false, remove: false));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, $"{Path.PathSeparator}", (EnvironmentVariableTarget)99, expandable: false, append, remove));
             AssertNothingWasPersisted(name);
         }
 
@@ -759,6 +1171,32 @@ namespace PSADT.Tests.Utilities
                 // Assert
                 Assert.Equal(@"%SystemRoot%\A", ReadUserValue(name, out RegistryValueKind kind));
                 Assert.Equal(RegistryValueKind.ExpandString, kind);
+            }
+            finally
+            {
+                RemoveUserValue(name);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that removing a persisted list's last entry deletes the variable rather than emptying it.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_RemovingTheLastEntryDeletesAPersistedVariable()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                WriteUserValue(name, @"C:\A", RegistryValueKind.String);
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\A", EnvironmentVariableTarget.User, expandable: false, append: false, remove: true);
+
+                // Assert
+                Assert.True(
+                    Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User) is null,
+                    $"Removing the last entry left '{name}' behind in the user environment.");
             }
             finally
             {

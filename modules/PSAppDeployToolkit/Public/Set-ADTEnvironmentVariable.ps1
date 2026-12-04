@@ -17,16 +17,16 @@ function Set-ADTEnvironmentVariable
         The variable to set.
 
     .PARAMETER Value
-        The value to set to variable to.
+        The value to set. With -Append, the entries to add to the variable's semicolon-delimited list; with -Remove, the entries to take out of it.
 
     .PARAMETER Target
         The target of the variable to set. This can be the machine, user, or process.
 
     .PARAMETER Append
-        Specifies the value should be appended to an existing value if present.
+        Specifies that each entry of the value is added to the variable's semicolon-delimited list unless the list already holds it, comparing trimmed entries without regard to case.
 
     .PARAMETER Remove
-        Specifies the value should be removed from an existing value if present.
+        Specifies that each entry of the value is removed from the variable's semicolon-delimited list wherever it appears, comparing trimmed entries without regard to case. The variable is deleted once no entries are left.
 
     .PARAMETER Expandable
         Indicates that the environment variable should be written to the registry using a REG_EXPAND_SZ type to support environment variables.
