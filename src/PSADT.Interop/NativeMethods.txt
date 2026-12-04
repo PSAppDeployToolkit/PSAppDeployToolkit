@@ -333,6 +333,7 @@ QueryInformationJobObject
 QueryServiceStatusEx
 ReadProcessMemory
 REG_OPEN_CREATE_OPTIONS
+RegEnumKeyEx
 RegOpenKeyEx
 RegQueryInfoKey
 ReleaseCapture

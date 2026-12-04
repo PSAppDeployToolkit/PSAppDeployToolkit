@@ -134,6 +134,30 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Retrieves the name of one subkey of the specified registry key, along with its class and last write time.
+        /// </summary>
+        /// <remarks>This method throws an exception if the underlying Windows API call fails. An index past the last
+        /// subkey is reported as <see cref="WIN32_ERROR.ERROR_NO_MORE_ITEMS"/>, which is raised like any other failure.</remarks>
+        /// <param name="hKey">A handle to an open registry key. The handle must have been opened with the right to enumerate its
+        /// subkeys.</param>
+        /// <param name="dwIndex">The zero-based index of the subkey to retrieve.</param>
+        /// <param name="lpName">A buffer that receives the name of the subkey. A key name is at most 255 characters long.</param>
+        /// <param name="lpcchName">When this method returns, contains the number of characters stored in lpName, not including the
+        /// terminating null character.</param>
+        /// <param name="lpClass">A buffer that receives the user-defined class of the subkey. This buffer can be empty if the class
+        /// is not required.</param>
+        /// <param name="lpcchClass">When this method returns, contains the number of characters stored in lpClass, not including the
+        /// terminating null character.</param>
+        /// <param name="lpftLastWriteTime">When this method returns, contains the last write time of the subkey as a FILETIME structure.</param>
+        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the call succeeds;
+        /// otherwise, an error code is returned.</returns>
+        internal static WIN32_ERROR RegEnumKeyEx(SafeHandle hKey, uint dwIndex, Span<char> lpName, out uint lpcchName, Span<char> lpClass, out uint lpcchClass, out System.Runtime.InteropServices.ComTypes.FILETIME lpftLastWriteTime)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hKey); lpcchName = (uint)lpName.Length; lpcchClass = (uint)lpClass.Length;
+            return PInvoke.RegEnumKeyEx(hKey, dwIndex, lpName, ref lpcchName, lpClass, ref lpcchClass, out lpftLastWriteTime).ThrowOnFailure();
+        }
+
+        /// <summary>
         /// Creates a new access token that duplicates an existing token, with specified access rights, attributes,
         /// impersonation level, and token type.
         /// </summary>

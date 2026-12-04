@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Principal;
 using Microsoft.Win32;
 using PSADT.Interop;
+using PSADT.Utilities;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Shell;
 
@@ -279,7 +280,7 @@ namespace PSADT.Tests.TestHelpers
         {
             using RegistryKey classes = Registry.ClassesRoot;
             string? extension = null;
-            foreach (string name in classes.GetSubKeyNames())
+            foreach (string name in RegistryUtilities.GetSubKeyNames(classes))
             {
                 using RegistryKey? key = classes.OpenSubKey(name);
                 if (key is null)
