@@ -451,6 +451,46 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a subkey name is read back whole, with a length that matches it, by opening the
+        /// subkey it names.
+        /// </summary>
+        [Fact]
+        public void RegEnumKeyEx_ReadsASubKeyName()
+        {
+            // Arrange
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            Assert.NotNull(key);
+            char[] name = new char[256];
+
+            // Act
+            _ = NativeMethods.RegEnumKeyEx(key.Handle, 0, name, out uint length, default, out _, out _);
+
+            // Assert
+            Assert.True(length is > 0 and < 256);
+            using RegistryKey? subKey = key.OpenSubKey(new string(name, 0, (int)length));
+            Assert.NotNull(subKey);
+        }
+
+        /// <summary>
+        /// Verifies that an index past the last subkey is raised as the end of the subkeys, which is the
+        /// failure a caller reading every name has to tell apart from the rest.
+        /// </summary>
+        [Fact]
+        public void RegEnumKeyEx_RaisesAnIndexPastTheEndAsNoMoreItems()
+        {
+            // Arrange
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            Assert.NotNull(key);
+            _ = NativeMethods.RegQueryInfoKey(key.Handle, default, out _, out uint subKeys, out _, out _, out _, out _, out _, out _, out _);
+
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(() => NativeMethods.RegEnumKeyEx(key.Handle, subKeys, new char[256], out _, default, out _, out _));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_NO_MORE_ITEMS, exception.NativeErrorCode);
+        }
+
+        /// <summary>
         /// Verifies that a service status reads back with a documented state. The buffer is sized by asking
         /// with nothing, which the wrapper tolerates only for the insufficient-buffer error, so this covers
         /// that exemption as well as the query itself.

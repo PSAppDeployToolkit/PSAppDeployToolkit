@@ -1,8 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Runtime.InteropServices.ComTypes;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
+using Windows.Win32.Foundation;
 using Windows.Win32.System.Registry;
 
 namespace PSADT.Utilities
@@ -38,6 +42,21 @@ namespace PSADT.Utilities
         }
 
         /// <summary>
+        /// Retrieves the names of the subkeys of the specified registry key.
+        /// </summary>
+        /// <remarks>Unlike .NET Framework's <see cref="RegistryKey.GetSubKeyNames()"/>, this keeps going when another process
+        /// adds or removes a subkey while it runs. It reads names until the registry reports there are no more, the way .NET
+        /// does. .NET Framework counts the subkeys first and throws when fewer remain to be read.</remarks>
+        /// <param name="key">The registry key whose subkeys are to be listed.</param>
+        /// <returns>A read-only list of the names of the key's subkeys.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="key"/> is <see langword="null"/>.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "We need this to be able to refer to it in the document comments.")]
+        public static IReadOnlyList<string> GetSubKeyNames(RegistryKey key)
+        {
+            return new ReadOnlyCollection<string>([.. EnumerateSubKeyNames(key)]);
+        }
+
+        /// <summary>
         /// Retrieves a read-only registry key corresponding to the specified registry path.
         /// </summary>
         /// <remarks>The returned registry key is opened in read-only mode. The method supports both full
@@ -69,6 +88,29 @@ namespace PSADT.Utilities
                 _ => throw new FormatException($"Invalid registry hive: {hiveName}"),
             };
             return baseKey.OpenSubKey(keyPath[(firstBackslashIndex + 1)..], writable) ?? throw new InvalidOperationException("The specified registry key does not exist.");
+        }
+
+        /// <summary>
+        /// Enumerates the names of the subkeys of the specified registry key, reading each one as it is needed.
+        /// </summary>
+        /// <remarks>Names are read by index until the registry reports there are no more. A subkey added or removed while
+        /// this runs can be missed or seen twice, but the enumeration itself never fails because of it.</remarks>
+        /// <param name="key">The registry key whose subkeys are to be enumerated.</param>
+        /// <returns>The names of the key's subkeys.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="key"/> is <see langword="null"/>.</exception>
+        internal static IEnumerable<string> EnumerateSubKeyNames(RegistryKey key)
+        {
+            // Internal implementation to read each name until there are no more.
+            static IEnumerable<string> EnumerateSubKeyNamesImpl(SafeRegistryHandle hKey)
+            {
+                char[] name = new char[MaxKeyNameLength + 1];
+                for (uint index = 0; GetSubKeyName(hKey, index, name) is string subKeyName; index++)
+                {
+                    yield return subKeyName;
+                }
+            }
+            ArgumentNullException.ThrowIfNull(key);
+            return EnumerateSubKeyNamesImpl(key.Handle);
         }
 
         /// <summary>
@@ -120,5 +162,33 @@ namespace PSADT.Utilities
                 _ => throw new FormatException($"Invalid registry hive: {hiveName}"),
             };
         }
+
+        /// <summary>
+        /// Reads the name of the subkey at the specified index.
+        /// </summary>
+        /// <remarks>The end of the subkeys is reported by the native call as a failure, so it is caught here and
+        /// returned as an absent name. Nothing else is: a key that could not be read has to stay distinguishable from a
+        /// key that simply has no more subkeys.</remarks>
+        /// <param name="hKey">A handle to the registry key to read.</param>
+        /// <param name="index">The zero-based index of the subkey.</param>
+        /// <param name="buffer">A buffer large enough for the longest key name.</param>
+        /// <returns>The name of the subkey, or <see langword="null"/> if there are no more.</returns>
+        private static string? GetSubKeyName(SafeRegistryHandle hKey, uint index, char[] buffer)
+        {
+            try
+            {
+                _ = NativeMethods.RegEnumKeyEx(hKey, index, buffer, out uint length, lpClass: null, out _, out _);
+                return new string(buffer, 0, (int)length);
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NO_MORE_ITEMS)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// The longest name a registry key can have, in characters.
+        /// </summary>
+        private const int MaxKeyNameLength = 255;
     }
 }

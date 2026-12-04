@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Security;
 using System.Security.Principal;
 using Microsoft.Win32;
+using PSADT.Utilities;
 
 namespace PSADT.AccountManagement
 {
@@ -22,7 +23,8 @@ namespace PSADT.AccountManagement
         /// <remarks>This method accesses the Group Policy Data Store in the Windows registry to gather
         /// account information. It returns a collection of <see cref="GroupPolicyAccountInfo"/> objects, each
         /// containing details about a user account and its associated security identifier (SID). If the data store is
-        /// unavailable, no valid entries are found, or no entry can be read, an empty list is returned.</remarks>
+        /// unavailable, no valid entries are found, or no entry can be read, an empty list is returned. A Group Policy
+        /// refresh that rewrites the data store while this runs doesn't make it fail.</remarks>
         /// <returns>A read-only list of <see cref="GroupPolicyAccountInfo"/> objects representing the account information stored
         /// in Group Policy. The list will be empty if no valid entries are found.</returns>
         public static IReadOnlyList<GroupPolicyAccountInfo> Get()
@@ -36,7 +38,7 @@ namespace PSADT.AccountManagement
 
             // Create list to hold the account information and process each found SID, returning the accumulated results.
             List<GroupPolicyAccountInfo> accountInfoList = [];
-            foreach (string sid in datastore.GetSubKeyNames())
+            foreach (string sid in RegistryUtilities.GetSubKeyNames(datastore))
             {
                 // Skip over anything that's not a proper SID.
                 if (!sid.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase))
@@ -52,7 +54,7 @@ namespace PSADT.AccountManagement
                 }
 
                 // Process each found index.
-                foreach (string index in indices.GetSubKeyNames())
+                foreach (string index in RegistryUtilities.GetSubKeyNames(indices))
                 {
                     // If the username is available, add it to the list and skip to the next SID.
                     using RegistryKey? info = OpenDataStoreSubKey($@"{GroupPolicyDataStorePath}\{sid}\{index}");
