@@ -669,6 +669,26 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a User name past its 255-character limit is refused, even when appending or removing
+        /// would have nothing to do.
+        /// </summary>
+        /// <param name="append">Whether to append.</param>
+        /// <param name="remove">Whether to remove.</param>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void SetEnvironmentVariable_RefusesAnOverlongUserName(bool append, bool remove)
+        {
+            // Arrange
+            string name = NewVariableName().PadRight(256, 'X');
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, $"{Path.PathSeparator}", EnvironmentVariableTarget.User, expandable: false, append, remove));
+            AssertNothingWasPersisted(name);
+        }
+
+        /// <summary>
         /// Verifies that a name containing the separator between name and value is refused, since it
         /// could not be read back.
         /// </summary>
