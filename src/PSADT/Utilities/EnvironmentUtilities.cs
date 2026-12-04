@@ -159,7 +159,7 @@ namespace PSADT.Utilities
         /// <param name="variable">The name of the environment variable to set, append to, or remove. Cannot be null, empty, contain only
         /// whitespace, start with a null character, contain the '=' character, or exceed length limits.</param>
         /// <param name="value">The value to assign to the environment variable, or <see langword="null"/> to delete it. With
-        /// <paramref name="append"/>, the entries to add to its semicolon-delimited list; with <paramref name="remove"/>, the entry to
+        /// <paramref name="append"/>, the entries to add to its semicolon-delimited list; with <paramref name="remove"/>, the entries to
         /// take out of it. A blank value is refused.</param>
         /// <param name="target">The scope in which to set the environment variable. Can be <see cref="EnvironmentVariableTarget.Process"/>,
         /// <see cref="EnvironmentVariableTarget.User"/>, or <see cref="EnvironmentVariableTarget.Machine"/>.</param>
@@ -168,8 +168,8 @@ namespace PSADT.Utilities
         /// held in the registry, and is ignored for that target.</param>
         /// <param name="append">If <see langword="true"/>, appends each entry of <paramref name="value"/> that the existing
         /// semicolon-delimited value doesn't already hold, comparing trimmed entries without regard to case.</param>
-        /// <param name="remove">If <see langword="true"/>, removes every entry of the existing semicolon-delimited value that matches
-        /// <paramref name="value"/>, comparing trimmed entries without regard to case, and removes the variable once none are left.</param>
+        /// <param name="remove">If <see langword="true"/>, removes each entry of <paramref name="value"/> from the existing semicolon-delimited
+        /// value wherever it appears, comparing trimmed entries without regard to case, and removes the variable once none are left.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null, or if <paramref name="value"/> is null while
         /// appending or removing.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="variable"/> is empty or whitespace, or if <paramref name="value"/> is
@@ -229,8 +229,9 @@ namespace PSADT.Utilities
                     return;
                 }
 
-                // Return early if the value to remove is not found.
-                string[] updatedParts = Array.FindAll(existingParts, part => !part.Equals(value.Trim(), StringComparison.OrdinalIgnoreCase));
+                // Return early if none of the entries to remove are found.
+                string[] partsToRemove = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)];
+                string[] updatedParts = Array.FindAll(existingParts, part => !partsToRemove.Contains(part, StringComparer.OrdinalIgnoreCase));
                 if (updatedParts.Length == existingParts.Length)
                 {
                     return;
