@@ -254,6 +254,10 @@ namespace PSADT.Interop.Tests.Polyfills
         /// <summary>
         /// Verifies that waiting on a running process completes once it exits.
         /// </summary>
+        /// <remarks>
+        /// Like .NET's own, the wait can end a few milliseconds before the process handle signals. The test
+        /// reads the exit code instead. Reading it throws while the process is still running.
+        /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
         public async Task WaitForExitAsync_RunningProcess_CompletesOnExit()
@@ -265,7 +269,6 @@ namespace PSADT.Interop.Tests.Polyfills
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(true);
 
             // Assert
-            Assert.True(ProcessUtilities.HasProcessExited(process));
             Assert.Equal(0, process.ExitCode);
         }
 
