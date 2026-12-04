@@ -203,6 +203,10 @@ namespace PSADT.Utilities
             {
                 throw new NotSupportedException("Cannot both append and remove from an environment variable.");
             }
+            if (target is not (EnvironmentVariableTarget.Process or EnvironmentVariableTarget.User or EnvironmentVariableTarget.Machine))
+            {
+                throw new ArgumentOutOfRangeException(nameof(target), target, $"Illegal enum value: {target}.");
+            }
 
             // Treat empty or whitespace-only values as null (deletion).
             if (value is not null && (string.IsNullOrWhiteSpace(value) || value[0] == '\0'))
