@@ -675,16 +675,21 @@ namespace PSADT.Tests.Utilities
 
         /// <summary>
         /// Verifies that a scope outside the defined set is refused rather than quietly treated as one of
-        /// them.
+        /// them, even when appending or removing would have nothing to do.
         /// </summary>
-        [Fact]
-        public void SetEnvironmentVariable_RefusesAnUndefinedScope()
+        /// <param name="append">Whether to append.</param>
+        /// <param name="remove">Whether to remove.</param>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void SetEnvironmentVariable_RefusesAnUndefinedScope(bool append, bool remove)
         {
             // Arrange
             string name = NewVariableName();
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, "a value", (EnvironmentVariableTarget)99, expandable: false, append: false, remove: false));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, $"{Path.PathSeparator}", (EnvironmentVariableTarget)99, expandable: false, append, remove));
             AssertNothingWasPersisted(name);
         }
 
