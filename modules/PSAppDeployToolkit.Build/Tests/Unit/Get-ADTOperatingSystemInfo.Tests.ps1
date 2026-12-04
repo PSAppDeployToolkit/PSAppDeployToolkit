@@ -52,11 +52,16 @@ Describe 'Get-ADTOperatingSystemInfo' {
             $script:Info.DisplayVersion | Should -Not -BeNullOrEmpty
         }
 
-        It 'Only claims multi-session on a workstation' {
-            # Enterprise multi-session is a workstation edition, so the two cannot disagree.
+        It 'Agrees with CIM about whether this is Enterprise multi-session' {
+            # Win32_OperatingSystem.OperatingSystemSKU 175 is Windows Enterprise for Virtual Desktops.
+            $script:Info.IsWorkstationEnterpriseMultiSessionOS | Should -Be ($script:Cim.OperatingSystemSKU -eq 175)
+        }
+
+        It 'Reports Enterprise multi-session as a server' {
+            # Windows gives this edition the server product type.
             if ($script:Info.IsWorkstationEnterpriseMultiSessionOS)
             {
-                $script:Info.IsWorkstation | Should -BeTrue
+                $script:Info.IsServer | Should -BeTrue
             }
         }
     }
