@@ -23,7 +23,7 @@ function Set-ADTEnvironmentVariable
         The target of the variable to set. This can be the machine, user, or process.
 
     .PARAMETER Append
-        Specifies the value should be appended to an existing value if present.
+        Specifies that each entry of the value is added to the variable's semicolon-delimited list unless the list already holds it, comparing trimmed entries without regard to case.
 
     .PARAMETER Remove
         Specifies the value should be removed from an existing value if present.
