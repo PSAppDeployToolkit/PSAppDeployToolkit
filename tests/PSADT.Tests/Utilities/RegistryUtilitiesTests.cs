@@ -203,31 +203,39 @@ namespace PSADT.Tests.Utilities
         /// Verifies that subkeys removed part way through do not stop the enumeration, which is what made
         /// .NET Framework's own listing throw when another test host removed a file type mid-read.
         /// </summary>
+        /// <remarks>
+        /// The registry may return subkeys in any order, so whichever name comes first is the one kept.
+        /// </remarks>
         [Fact]
         public void EnumerateSubKeyNames_KeepsGoingWhenSubKeysAreRemovedPartWay()
         {
             // Arrange
-            string path = CreateScratchKey("k0", "k1", "k2", "k3");
+            string[] created = ["k0", "k1", "k2", "k3"];
+            string path = CreateScratchKey(created);
             try
             {
                 using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path, writable: true);
                 Assert.NotNull(key);
                 List<string> names = [];
 
-                // Act: the last two go once the first name has been read
+                // Act: every other subkey goes once the first name has been read
                 foreach (string name in RegistryUtilities.EnumerateSubKeyNames(key))
                 {
                     if (names.Count is 0)
                     {
-                        key.DeleteSubKey("k2");
-                        key.DeleteSubKey("k3");
+                        foreach (string other in created)
+                        {
+                            if (!other.Equals(name, StringComparison.Ordinal))
+                            {
+                                key.DeleteSubKey(other);
+                            }
+                        }
                     }
                     names.Add(name);
                 }
 
                 // Assert
-                names.Sort(StringComparer.Ordinal);
-                Assert.Equal(["k0", "k1"], names, StringComparer.Ordinal);
+                Assert.Contains(Assert.Single(names), created, StringComparer.Ordinal);
             }
             finally
             {
