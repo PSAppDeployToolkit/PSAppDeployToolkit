@@ -84,6 +84,9 @@ namespace PSADT.Tests.DeviceManagement
         /// Verifies that the reported name follows the rename rule, which restates a Windows 11 build as
         /// eleven even though the registry still calls it ten.
         /// </summary>
+        /// <remarks>
+        /// Enterprise multi-session is renamed too, even though Windows reports it as a server.
+        /// </remarks>
         [Fact]
         public void Name_AppliesTheWindowsElevenRename()
         {
@@ -95,8 +98,8 @@ namespace PSADT.Tests.DeviceManagement
             // Act
             OperatingSystemInfo current = OperatingSystemInfo.Current;
 
-            // Assert: a workstation on a build of 22000 or later is restated, anything else is left alone
-            if (current.IsWorkstation && current.Version.Build >= 22_000 && registryName.Contains("10", StringComparison.Ordinal))
+            // Assert: a client edition on a build of 22000 or later is restated, anything else is left alone
+            if ((current.IsWorkstation || current.IsWorkstationEnterpriseMultiSessionOS) && current.Version.Build >= 22_000 && registryName.Contains("10", StringComparison.Ordinal))
             {
                 Assert.Contains("11", current.Name, StringComparison.Ordinal);
             }
