@@ -152,8 +152,8 @@ namespace PSADT.Utilities
         /// <param name="expandable">Indicates whether the value should be stored as an expandable string, allowing references to other
         /// environment variables (e.g., "%PATH%"). This has no meaning for <see cref="EnvironmentVariableTarget.Process"/>, which is not
         /// held in the registry, and is ignored for that target.</param>
-        /// <param name="append">If <see langword="true"/>, appends <paramref name="value"/> to the existing semicolon-delimited value of the
-        /// environment variable, unless it already exists.</param>
+        /// <param name="append">If <see langword="true"/>, appends each entry of <paramref name="value"/> that the existing
+        /// semicolon-delimited value doesn't already hold, comparing trimmed entries without regard to case.</param>
         /// <param name="remove">If <see langword="true"/>, removes <paramref name="value"/> from the existing semicolon-delimited value of
         /// the environment variable.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="variable"/> is null.</exception>
@@ -202,8 +202,7 @@ namespace PSADT.Utilities
             if (remove)
             {
                 // If the existing value when split results in an empty list, remove it and return.
-                ArgumentNullException.ThrowIfNull(value);
-                string? existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind);
+                ArgumentNullException.ThrowIfNull(value); string? existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind);
                 if (existingValue is null || string.IsNullOrWhiteSpace(existingValue))
                 {
                     return;
@@ -225,27 +224,22 @@ namespace PSADT.Utilities
             }
             if (append)
             {
-                // Append only the entries the existing list doesn't already hold. Entries are compared whole
-                // rather than by substring, so "C:\Tools\bin" is not mistaken for part of "C:\Tools\bin64".
+                // Add only the entries the stored list doesn't already hold.
                 // When there is nothing to add, return without writing anything: falling through would write
                 // the bare value and replace everything that was there.
-                ArgumentNullException.ThrowIfNull(value);
-                string? existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind);
-                if (existingValue is not null)
+                ArgumentNullException.ThrowIfNull(value); string existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind) ?? string.Empty;
+                string[] existingParts = [.. existingValue.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)];
+                string[] missingParts = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(p => p.Length > 0 && !existingParts.Contains(p, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)];
+                if (missingParts.Length is 0)
                 {
-                    string[] existingParts = [.. existingValue.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)];
-                    string[] missingParts = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim())
-                        .Where(p => p.Length > 0 && !existingParts.Contains(p, StringComparer.OrdinalIgnoreCase))
-                        .Distinct(StringComparer.OrdinalIgnoreCase)];
-                    if (missingParts.Length is 0)
-                    {
-                        return;
-                    }
-
-                    // Keep the existing value exactly as stored (unexpanded references, spacing) and only
-                    // strip a trailing separator so the join doesn't produce an empty entry.
-                    value = existingValue.TrimEnd().TrimEnd(Path.PathSeparator) + Path.PathSeparator + string.Join(Path.PathSeparator.ToString(), missingParts);
+                    return;
                 }
+
+                // Join onto the stored text unless it holds no entries.
+                string appended = string.Join(Path.PathSeparator.ToString(), missingParts);
+                value = existingParts.Length is not 0
+                    ? existingValue.TrimEnd().TrimEnd(Path.PathSeparator) + Path.PathSeparator + appended
+                    : appended;
             }
 
             // Process-level variables belong to the runtime rather than the registry, so use the built-in
