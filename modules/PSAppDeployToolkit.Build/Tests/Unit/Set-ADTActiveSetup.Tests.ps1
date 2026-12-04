@@ -13,6 +13,13 @@ Describe 'Set-ADTActiveSetup' {
             $output = & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Convert-ADTRegistryPath') @PesterBoundParameters
             return $output -replace '^Microsoft\.PowerShell\.Core\\Registry::', "Microsoft.PowerShell.Core\Registry::$((Get-PSDrive -Name TestRegistry).Root)\"
         }
+
+        # The caller's own profile, whose hive is loaded already, so a purge mounts nothing for it.
+        $script:CallerSid = Get-ADTCallerSid
+        $script:CallerProfile = [PSADT.AccountManagement.UserProfileInfo]::new(
+            $script:CallerSid.Translate([System.Security.Principal.NTAccount]),
+            $script:CallerSid,
+            [System.IO.DirectoryInfo]::new($env:USERPROFILE))
     }
 
     BeforeEach {
@@ -65,6 +72,26 @@ Describe 'Set-ADTActiveSetup' {
         It 'Removes the machine registration' {
             Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute
             Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey
+            Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
+        }
+
+        It 'Removes the registration from each user profile' {
+            # Windows copies the registration into each user's hive at logon, Version included.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTUserProfiles { return $script:CallerProfile }
+
+            # The caller's own SID resolves to HKEY_CURRENT_USER, not HKEY_USERS.
+            $userKey = "TestRegistry:\HKEY_CURRENT_USER\Software\Microsoft\Active Setup\Installed Components\$script:Key"
+            $null = New-Item -Path $userKey -Force
+            $null = New-ItemProperty -LiteralPath $userKey -Name 'Version' -Value '1,0,0,0'
+            Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey -ErrorAction Stop
+            Test-Path -LiteralPath $userKey | Should -BeFalse
+        }
+
+        It 'Removes the machine registration when there are no user profiles' {
+            # A machine still in OOBE has no profiles besides the Default User, which a purge skips.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTUserProfiles { }
+            Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey -ErrorAction Stop
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
         }
 

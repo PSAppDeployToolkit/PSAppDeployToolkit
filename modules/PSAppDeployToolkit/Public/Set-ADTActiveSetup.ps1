@@ -523,17 +523,22 @@ function Set-ADTActiveSetup
                 # Delete Active Setup registry entry from the HKLM hive and for all logon user registry hives on the system.
                 if ($PurgeActiveSetupKey)
                 {
+                    # HKLM first.
                     if (!$PSCmdlet.ShouldProcess("Active Setup Key [$Key]", 'Remove'))
                     {
                         return
                     }
-                    # HKLM first.
                     Write-ADTLogEntry -Message "Removing Active Setup entry [$HKLMRegKey]."
                     Remove-ADTRegistryKey -Key $HKLMRegKey -Recurse
 
                     # All remaining users thereafter.
+                    if (!($userProfiles = Get-ADTUserProfiles -ExcludeDefaultUser))
+                    {
+                        Write-ADTLogEntry -Message "No user profiles were found to remove Active Setup entry [$HKCURegKey] from."
+                        return
+                    }
                     Write-ADTLogEntry -Message "Removing Active Setup entry [$HKCURegKey] for all logged on user registry hives on the system."
-                    Invoke-ADTAllUsersRegistryAction -UserProfiles (Get-ADTUserProfiles -ExcludeDefaultUser) -ScriptBlock {
+                    Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfiles -ScriptBlock {
                         if (Get-ADTRegistryKey -LiteralPath $HKCURegKey -SID $_.SID)
                         {
                             Remove-ADTRegistryKey -Key $HKCURegKey -SID $_.SID -Recurse
