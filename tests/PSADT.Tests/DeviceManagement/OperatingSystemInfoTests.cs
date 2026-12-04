@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using PSADT.DeviceManagement;
+using Windows.Win32.System.SystemInformation;
 using Xunit;
 
 namespace PSADT.Tests.DeviceManagement
@@ -167,14 +168,29 @@ namespace PSADT.Tests.DeviceManagement
         }
 
         /// <summary>
+        /// Verifies that the multi-session flag follows the edition Windows reports, since Enterprise
+        /// multi-session has a SKU of its own.
+        /// </summary>
+        [Fact]
+        public void IsWorkstationEnterpriseMultiSessionOS_FollowsTheEdition()
+        {
+            // Act
+            OperatingSystemInfo current = OperatingSystemInfo.Current;
+
+            // Assert
+            Assert.Equal(nameof(OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH).Equals(current.Edition, StringComparison.Ordinal), current.IsWorkstationEnterpriseMultiSessionOS);
+        }
+
+        /// <summary>
         /// Verifies that a machine reporting itself as hosting sessions for other people is a machine
-        /// that could be one, and that the multi-session edition is only ever a workstation.
+        /// that could be one, and that the multi-session edition reports the server product type.
         /// </summary>
         /// <remarks>
         /// Nothing asserts which of these the machine actually is, since a run may land on a desktop, a
         /// server or a session host and all three are valid. What is asserted is that the two cannot
         /// contradict the product type beside them - a domain controller reporting itself as the
-        /// multi-session workstation edition would be nonsense a caller might act on.
+        /// multi-session workstation edition would be nonsense a caller might act on. Windows reports
+        /// Enterprise multi-session as a server product type, so that is what it has to be here.
         /// </remarks>
         [Fact]
         public void SessionHostFlags_CannotContradictTheProductType()
@@ -185,7 +201,7 @@ namespace PSADT.Tests.DeviceManagement
             // Assert
             if (current.IsWorkstationEnterpriseMultiSessionOS)
             {
-                Assert.True(current.IsWorkstation);
+                Assert.True(current.IsServer);
                 Assert.True(current.IsTerminalServer);
             }
             if (current.IsTerminalServer)
