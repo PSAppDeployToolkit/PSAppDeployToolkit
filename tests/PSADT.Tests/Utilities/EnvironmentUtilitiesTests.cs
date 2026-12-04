@@ -416,6 +416,30 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a trailing run mixing separators and whitespace leaves no blank entry behind.
+        /// </summary>
+        [Fact]
+        public void SetEnvironmentVariable_AppendDropsATrailingRunOfSeparatorsAndWhitespace()
+        {
+            // Arrange
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, $@"C:\a{Path.PathSeparator} {Path.PathSeparator} ");
+
+                // Act
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\b", EnvironmentVariableTarget.Process, expandable: false, append: true, remove: false);
+
+                // Assert
+                Assert.Equal($@"C:\a{Path.PathSeparator}C:\b", EnvironmentUtilities.GetEnvironmentVariable(name));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
         /// Verifies that appending to a value holding no entries leaves no blank entry in front.
         /// </summary>
         /// <param name="existing">A value made only of separators and whitespace.</param>

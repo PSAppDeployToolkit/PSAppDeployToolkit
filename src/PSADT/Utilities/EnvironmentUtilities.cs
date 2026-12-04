@@ -263,10 +263,14 @@ namespace PSADT.Utilities
                 }
                 else
                 {
-                    // Join onto the stored text unless it holds no entries.
+                    // Join onto the stored text without its trailing separators and whitespace.
                     string appended = string.Join(Path.PathSeparator.ToString(), missingParts);
+                    int end = existingValue.Length; while (end > 0 && (existingValue[end - 1] == Path.PathSeparator || char.IsWhiteSpace(existingValue[end - 1])))
+                    {
+                        end--;
+                    }
                     value = existingParts.Length is not 0
-                        ? existingValue.TrimEnd().TrimEnd(Path.PathSeparator) + Path.PathSeparator + appended
+                        ? existingValue[..end] + Path.PathSeparator + appended
                         : appended;
                 }
             }
