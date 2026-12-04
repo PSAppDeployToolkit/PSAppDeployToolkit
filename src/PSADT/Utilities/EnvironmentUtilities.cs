@@ -225,21 +225,26 @@ namespace PSADT.Utilities
             if (append)
             {
                 // Add only the entries the stored list doesn't already hold.
-                // When there is nothing to add, return without writing anything: falling through would write
-                // the bare value and replace everything that was there.
                 ArgumentNullException.ThrowIfNull(value); string existingValue = GetStoredEnvironmentVariable(variable, target, out existingKind) ?? string.Empty;
                 string[] existingParts = [.. existingValue.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(static p => p.Length > 0)];
                 string[] missingParts = [.. value.Split([Path.PathSeparator], StringSplitOptions.RemoveEmptyEntries).Select(static p => p.Trim()).Where(p => p.Length > 0 && !existingParts.Contains(p, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)];
                 if (missingParts.Length is 0)
                 {
-                    return;
+                    // Rewrite only to promote a plain value the caller wants expandable.
+                    if (!expandable || existingKind is not RegistryValueKind.String)
+                    {
+                        return;
+                    }
+                    value = existingValue;
                 }
-
-                // Join onto the stored text unless it holds no entries.
-                string appended = string.Join(Path.PathSeparator.ToString(), missingParts);
-                value = existingParts.Length is not 0
-                    ? existingValue.TrimEnd().TrimEnd(Path.PathSeparator) + Path.PathSeparator + appended
-                    : appended;
+                else
+                {
+                    // Join onto the stored text unless it holds no entries.
+                    string appended = string.Join(Path.PathSeparator.ToString(), missingParts);
+                    value = existingParts.Length is not 0
+                        ? existingValue.TrimEnd().TrimEnd(Path.PathSeparator) + Path.PathSeparator + appended
+                        : appended;
+                }
             }
 
             // Process-level variables belong to the runtime rather than the registry, so use the built-in

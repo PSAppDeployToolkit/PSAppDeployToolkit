@@ -525,27 +525,24 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
-        /// Verifies that appending an entry a persisted list already holds writes nothing at all.
+        /// Verifies that asking for an expandable value promotes a plain list already holding the entry.
         /// </summary>
-        /// <remarks>
-        /// Any write would promote the plain value to an expandable one.
-        /// </remarks>
         [Fact]
-        public void SetEnvironmentVariable_AppendWritesNothingWhenTheEntryIsAlreadyPresent()
+        public void SetEnvironmentVariable_AppendPromotesAPlainListAlreadyHoldingTheEntry()
         {
             // Arrange
             string name = NewVariableName();
-            string existing = $@"C:\A{Path.PathSeparator}C:\B";
+            string existing = $@"C:\A{Path.PathSeparator}%SystemRoot%\B";
             try
             {
                 WriteUserValue(name, existing, RegistryValueKind.String);
 
                 // Act
-                EnvironmentUtilities.SetEnvironmentVariable(name, @"C:\B", EnvironmentVariableTarget.User, expandable: true, append: true, remove: false);
+                EnvironmentUtilities.SetEnvironmentVariable(name, @"%SystemRoot%\B", EnvironmentVariableTarget.User, expandable: true, append: true, remove: false);
 
                 // Assert
                 Assert.Equal(existing, ReadUserValue(name, out RegistryValueKind kind));
-                Assert.Equal(RegistryValueKind.String, kind);
+                Assert.Equal(RegistryValueKind.ExpandString, kind);
             }
             finally
             {
