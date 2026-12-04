@@ -21,19 +21,13 @@ namespace PSADT.DeviceManagement
         /// </summary>
         private OperatingSystemInfo()
         {
-            // Helper function to determine if the OS is an Enterprise Multi-Session OS.
-            static bool IsOperatingSystemEnterpriseMultiSessionOS(OS_PRODUCT_TYPE productType, string? editionId, string? productName)
-            {
-                return productType is OS_PRODUCT_TYPE.PRODUCT_DATACENTER_SERVER && ("EnterpriseMultiSession".Equals(editionId, StringComparison.Ordinal) || "ServerRdsh".Equals(editionId, StringComparison.Ordinal)) && (productName?.Contains("Virtual Desktops", StringComparison.Ordinal) is true || productName?.Contains("Multi-Session", StringComparison.OrdinalIgnoreCase) is true);
-            }
-
             // Get OS version information.
             _ = NativeMethods.RtlGetVersion(out OSVERSIONINFOEXW osVersion);
             SUITE_MASK suiteMask = (SUITE_MASK)osVersion.wSuiteMask;
             PRODUCT_TYPE productType = (PRODUCT_TYPE)osVersion.wProductType;
 
             // Read additional OS information from the registry.
-            string? editionId = null; string? productName = null; int ubr = 0;
+            string? productName = null; int ubr = 0;
             using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion") ?? throw new InvalidOperationException("Failed to open CurrentVersion registry key."))
             {
                 if (key.GetValue("UBR") is int ubrValue)
@@ -42,7 +36,6 @@ namespace PSADT.DeviceManagement
                 }
                 DisplayVersion = (string?)key.GetValue("DisplayVersion");
                 productName = $"Microsoft {key.GetValue("ProductName")}";
-                editionId = (string?)key.GetValue("EditionID");
             }
 
             // Build out the properties for this instance.
@@ -54,7 +47,7 @@ namespace PSADT.DeviceManagement
             ProductType = productType;
             Is64BitOperatingSystem = Environment.Is64BitOperatingSystem;
             IsTerminalServer = suiteMask.HasFlag(SUITE_MASK.VER_SUITE_TERMINAL) && !suiteMask.HasFlag(SUITE_MASK.VER_SUITE_SINGLEUSERTS);
-            IsWorkstationEnterpriseMultiSessionOS = IsOperatingSystemEnterpriseMultiSessionOS(edition, editionId, productName);
+            IsWorkstationEnterpriseMultiSessionOS = edition is OS_PRODUCT_TYPE.PRODUCT_SERVERRDSH;
             IsWorkstation = productType is PRODUCT_TYPE.VER_NT_WORKSTATION;
             IsServer = productType is PRODUCT_TYPE.VER_NT_SERVER;
             IsDomainController = productType is PRODUCT_TYPE.VER_NT_DOMAIN_CONTROLLER;
@@ -103,6 +96,9 @@ namespace PSADT.DeviceManagement
         /// <summary>
         /// Whether the operating system is a workstation capable of multiple sessions (AVD, etc).
         /// </summary>
+        /// <remarks>
+        /// Windows reports this edition as a server product type, so <see cref="IsServer"/> is also true.
+        /// </remarks>
         public bool IsWorkstationEnterpriseMultiSessionOS { get; }
 
         /// <summary>
