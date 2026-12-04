@@ -1,4 +1,5 @@
-﻿M:System.Environment.GetEnvironmentVariable(System.String);Use EnvironmentUtilities.GetEnvironmentVariable(System.String) instead.
+﻿M:Microsoft.Win32.RegistryKey.GetSubKeyNames;Use RegistryUtilities.GetSubKeyNames() instead.
+M:System.Environment.GetEnvironmentVariable(System.String);Use EnvironmentUtilities.GetEnvironmentVariable(System.String) instead.
 M:System.Environment.GetEnvironmentVariable(System.String,System.EnvironmentVariableTarget);Use EnvironmentUtilities.GetEnvironmentVariable(System.String,System.EnvironmentVariableTarget) instead.
 M:System.Environment.GetEnvironmentVariables;Use EnvironmentUtilities.GetEnvironmentVariables() instead.
 M:System.Environment.GetEnvironmentVariables(System.EnvironmentVariableTarget);Use EnvironmentUtilities.GetEnvironmentVariables(System.EnvironmentVariableTarget) instead.
