@@ -230,20 +230,28 @@ namespace PSADT.Utilities
         /// Determines whether an INI file starts with a UTF-8 byte order mark, which hides its first section from Windows'
         /// INI functions.
         /// </summary>
+        /// <remarks>A file that can't be opened or read answers <see langword="false"/>, leaving the INI call that follows to
+        /// report it.</remarks>
         /// <param name="filepath">The path of the file to check.</param>
         /// <returns><see langword="true"/> if the file starts with a UTF-8 byte order mark; otherwise,
         /// <see langword="false"/>.</returns>
         /// <exception cref="ArgumentException">Thrown if the path is null, empty or white space.</exception>
-        /// <exception cref="FileNotFoundException">Thrown if the file does not exist.</exception>
-        /// <exception cref="IOException">Thrown if the file can't be read.</exception>
         public static bool HasUtf8ByteOrderMark(string filepath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filepath);
-            using FileStream stream = new(filepath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            int first = stream.ReadByte();
-            int second = stream.ReadByte();
-            int third = stream.ReadByte();
-            return first is 0xEF && second is 0xBB && third is 0xBF;
+            try
+            {
+                using FileStream stream = new(filepath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                int first = stream.ReadByte();
+                int second = stream.ReadByte();
+                int third = stream.ReadByte();
+                return first is 0xEF && second is 0xBB && third is 0xBF;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+                throw;
+            }
         }
     }
 }

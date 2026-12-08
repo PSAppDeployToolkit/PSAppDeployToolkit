@@ -619,5 +619,22 @@ namespace PSADT.Tests.Utilities
             Assert.False(IniUtilities.HasUtf8ByteOrderMark(Write("none.ini", [0x5B, 0x53, 0x5D])));
             Assert.False(IniUtilities.HasUtf8ByteOrderMark(Write("short.ini", [0xEF, 0xBB])));
         }
+
+        /// <summary>
+        /// Verifies that a file that can't be opened answers false, leaving the INI call that follows to report it.
+        /// </summary>
+        [Fact]
+        public void HasUtf8ByteOrderMark_AnswersFalseForAFileItCannotOpen()
+        {
+            // Arrange: a marked file held open without sharing, and one that isn't there
+            using TempDirectory temp = new();
+            string held = temp.GetPath("held.ini");
+            File.WriteAllBytes(held, [0xEF, 0xBB, 0xBF, 0x5B]);
+            using FileStream holder = new(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+            // Act & Assert
+            Assert.False(IniUtilities.HasUtf8ByteOrderMark(held));
+            Assert.False(IniUtilities.HasUtf8ByteOrderMark(temp.GetPath("missing.ini")));
+        }
     }
 }
