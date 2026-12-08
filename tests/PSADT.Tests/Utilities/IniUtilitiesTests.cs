@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.AccessControl;
@@ -407,6 +408,36 @@ namespace PSADT.Tests.Utilities
             Assert.NotNull(section);
             Assert.Equal("42", section["Number"]);
             Assert.Equal("True", section["Flag"]);
+        }
+
+        /// <summary>
+        /// Verifies that numbers are written in the invariant culture, so a file written under a culture with a decimal
+        /// comma reads back the same anywhere.
+        /// </summary>
+        [Fact]
+        public void WriteSection_WritesNumbersInTheInvariantCulture()
+        {
+            // Arrange: a culture whose decimal separator is a comma, and a number as a value and as a key
+            using TempDirectory temp = new();
+            string path = temp.GetPath("culture.ini");
+            OrderedDictionary content = new() { { "Decimal", 1.5 }, { 2.5, "key" } };
+            CultureInfo original = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            try
+            {
+                // Act
+                IniUtilities.WriteSection(path, "Section", content);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = original;
+            }
+
+            // Assert
+            OrderedDictionary? section = IniUtilities.GetSection(path, "Section");
+            Assert.NotNull(section);
+            Assert.Equal("1.5", section["Decimal"]);
+            Assert.Equal("key", section["2.5"]);
         }
 
         /// <summary>

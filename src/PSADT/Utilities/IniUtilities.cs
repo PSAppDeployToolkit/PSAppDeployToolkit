@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -168,9 +169,9 @@ namespace PSADT.Utilities
         /// </summary>
         /// <param name="filepath">Path to the INI file</param>
         /// <param name="section">The section name</param>
-        /// <param name="content">INI content to write</param>
+        /// <param name="content">INI content to write. Numbers and other values are written in the invariant culture, so they
+        /// read back the same under any culture.</param>
         /// <exception cref="ArgumentException">Thrown if the content contains invalid keys or values.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0107:Do not use object.ToString", Justification = "Don't have a choice here.")]
         public static void WriteSection(string filepath, string section, IDictionary? content)
         {
             if (content is null)
@@ -187,7 +188,7 @@ namespace PSADT.Utilities
                     {
                         throw new ArgumentException($"Invalid key type: [{entry.Key?.GetType()?.FullName}]. Keys must be of type string, numeric, or boolean.", nameof(content));
                     }
-                    if (entry.Key?.ToString()?.Trim() is not string key || string.IsNullOrWhiteSpace(key))
+                    if (Convert.ToString(entry.Key, CultureInfo.InvariantCulture)?.Trim() is not string key || string.IsNullOrWhiteSpace(key))
                     {
                         throw new ArgumentException($"Invalid key in content: Key cannot be null, empty, or whitespace. Original key type: [{entry.Key?.GetType()?.FullName}]", nameof(content));
                     }
@@ -197,7 +198,7 @@ namespace PSADT.Utilities
                     }
                     _ = entries.Append(key);
                     _ = entries.Append('=');
-                    _ = entries.Append(entry.Value?.ToString()?.Trim() ?? string.Empty);
+                    _ = entries.Append(Convert.ToString(entry.Value, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty);
                     _ = entries.Append('\0');
                 }
             }
