@@ -455,6 +455,10 @@ namespace PSADT.ProcessManagement
                             {
                                 // The child process didn't read all input before exiting.
                             }
+                            catch (OperationCanceledException)
+                            {
+                                // The write was stopped once the process had ended.
+                            }
                         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
                     }
                 }

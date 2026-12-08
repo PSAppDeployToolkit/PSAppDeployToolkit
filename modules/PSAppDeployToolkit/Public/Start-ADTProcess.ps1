@@ -94,7 +94,7 @@ function Start-ADTProcess
         Specifies whether any child processes started by the provided executable should be closed when the provided executable closes. This is handy for application installs that open web browsers and other programs that cannot be suppressed.
 
     .PARAMETER Timeout
-        How long to wait for the process before timing out. Accepts TimeSpan objects, but also interprets numerical values as seconds.
+        How long to wait for the process before timing out. Accepts TimeSpan objects, but also interprets numerical values as seconds. Once the process has ended, its output is read until anything it started stops holding it open, or until the timeout, whichever comes first.
 
     .PARAMETER TimeoutAction
         What action to take on timeout. Follows ErrorAction if not specified.

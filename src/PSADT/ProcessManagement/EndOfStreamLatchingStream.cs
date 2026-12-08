@@ -18,7 +18,17 @@ namespace PSADT.ProcessManagement
             {
                 return 0;
             }
-            int read = SourceStream.Read(buffer, offset, count);
+            int read;
+            try
+            {
+                read = SourceStream.Read(buffer, offset, count);
+            }
+            catch (OperationCanceledException)
+            {
+                // A read stopped once the process has ended is where its output ends.
+                EndReached = true;
+                return 0;
+            }
             EndReached = read is 0 && count > 0;
             return read;
         }

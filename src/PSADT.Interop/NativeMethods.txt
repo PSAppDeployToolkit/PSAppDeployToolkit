@@ -13,6 +13,7 @@ AuthzInitializeContextFromSid
 AuthzInitializeContextFromToken
 AuthzInitializeResourceManager
 BringWindowToTop
+CancelIoEx
 CloseHandle
 CLSID_InternetShortcut
 CoCreateInstance

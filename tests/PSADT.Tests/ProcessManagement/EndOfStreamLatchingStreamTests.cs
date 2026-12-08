@@ -96,6 +96,23 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a read cancelled to stop the output is taken for its end, and the stream being read isn't read again.
+        /// </summary>
+        [Fact]
+        public void Read_TakesACancelledReadForTheEnd()
+        {
+            // Arrange
+            using CancelledReadStream source = new();
+            using EndOfStreamLatchingStream stream = new(source);
+            byte[] buffer = new byte[1];
+
+            // Act & Assert
+            Assert.Equal(0, stream.Read(buffer, 0, 1));
+            Assert.Equal(0, stream.Read(buffer, 0, 1));
+            Assert.Equal(1, source.Reads);
+        }
+
+        /// <summary>
         /// Verifies that the stream can be read exactly when the stream being read can.
         /// </summary>
         [Fact]
@@ -166,6 +183,24 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.False(source.CanRead);
+        }
+
+        /// <summary>
+        /// A stream whose every read is cancelled, as a pipe's is once it is stopped.
+        /// </summary>
+        private sealed class CancelledReadStream : MemoryStream
+        {
+            /// <summary>
+            /// How many times the stream has been read.
+            /// </summary>
+            internal int Reads { get; private set; }
+
+            /// <inheritdoc/>
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                Reads++;
+                throw new OperationCanceledException();
+            }
         }
     }
 }

@@ -2298,6 +2298,26 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Cancels every operation pending on a file handle, whichever thread issued it.
+        /// </summary>
+        /// <remarks>A synchronous operation is cancelled too, so a thread waiting in one returns with ERROR_OPERATION_ABORTED.</remarks>
+        /// <param name="hFile">A handle to the file whose operations are cancelled.</param>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the handle is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if the handle has already been closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if the handle is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails, with ERROR_NOT_FOUND where nothing was pending.</exception>
+        internal static BOOL CancelIoEx(SafeHandle hFile)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hFile);
+            unsafe
+            {
+                BOOL res = PInvoke.CancelIoEx(hFile, lpOverlapped: null);
+                return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            }
+        }
+
+        /// <summary>
         /// Determines whether two handles refer to the same underlying kernel object.
         /// </summary>
         /// <remarks>Handles to two different objects are not a failure; an exception is thrown only when the call itself fails,

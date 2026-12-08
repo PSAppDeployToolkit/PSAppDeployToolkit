@@ -152,7 +152,18 @@ namespace PSADT.ProcessManagement
                 }
                 if (processFinished)
                 {
-                    await System.Threading.Tasks.Task.WhenAll(stdOutErrHandles?.StdOut.Task ?? System.Threading.Tasks.Task.CompletedTask, stdOutErrHandles?.StdErr.Task ?? System.Threading.Tasks.Task.CompletedTask, stdInHandle?.Task ?? System.Threading.Tasks.Task.CompletedTask).WaitAsync(cancellationToken.CanBeCanceled && !cancellationToken.IsCancellationRequested ? cancellationToken : CancellationToken.None).ConfigureAwait(false);
+                    // Read until the pipes close or the timeout fires, as something the process started can hold them open.
+                    try
+                    {
+                        await System.Threading.Tasks.Task.WhenAll(stdOutErrHandles?.StdOut.Task ?? System.Threading.Tasks.Task.CompletedTask, stdOutErrHandles?.StdErr.Task ?? System.Threading.Tasks.Task.CompletedTask, stdInHandle?.Task ?? System.Threading.Tasks.Task.CompletedTask).WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        // Stop the pipes' threads, keeping what they had read.
+                        stdOutErrHandles?.StdOut.Stop();
+                        stdOutErrHandles?.StdErr.Stop();
+                        stdInHandle?.Stop();
+                    }
                 }
                 return new(Process, launchInfo, commandLine, exitCode, stdOutErrHandles?.StdOut.Buffer, stdOutErrHandles?.StdErr.Buffer, stdOutErrHandles?.InterleavedBuffer);
             }
@@ -192,7 +203,8 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This field holds a <see cref="System.Threading.Tasks.Task{TResult}"/> that, when awaited, provides the
         /// result of a process. The task is read-only and should be awaited to retrieve the <see
-        /// cref="ProcessResult"/>.</remarks>
+        /// cref="ProcessResult"/>. Once the process has ended, its output is read until its pipes close or its timeout fires,
+        /// as something it started can hold them open, and the result holds what was read with the process's own exit code.</remarks>
         public System.Threading.Tasks.Task<ProcessResult> Task { get; }
 
         /// <summary>

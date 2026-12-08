@@ -1,6 +1,9 @@
 ﻿using System;
+using System.ComponentModel;
 using System.IO.Pipes;
 using System.Threading.Tasks;
+using PSADT.Interop;
+using Windows.Win32.Foundation;
 
 namespace PSADT.ProcessManagement
 {
@@ -40,6 +43,30 @@ namespace PSADT.ProcessManagement
         internal void DisposeLocalCopyOfClientHandle()
         {
             Stream.DisposeLocalCopyOfClientHandle();
+        }
+
+        /// <summary>
+        /// Stops the pipe's thread waiting on a read or a write, so that it ends with what it has done.
+        /// </summary>
+        /// <remarks>A thread between a read and the next isn't stopped, and ends once the pipe closes instead.</remarks>
+        internal void Stop()
+        {
+            if (Task.IsCompleted)
+            {
+                return;
+            }
+            try
+            {
+                _ = NativeMethods.CancelIoEx(Stream.SafePipeHandle);
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NOT_FOUND)
+            {
+                // Nothing was waiting, so the thread is between operations.
+            }
+            catch (ObjectDisposedException)
+            {
+                // The thread has finished and closed the pipe.
+            }
         }
     }
 }

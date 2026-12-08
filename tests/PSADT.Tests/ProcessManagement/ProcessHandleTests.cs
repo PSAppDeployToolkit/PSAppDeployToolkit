@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -253,6 +255,68 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process that ended before its timeout is reported with its own exit code and output, though
+        /// something it started still holds its output open when the timeout fires.
+        /// </summary>
+        /// <remarks>The interpreter starts a waitfor in the background, which inherits its output and outlives it until it
+        /// is signalled.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task Task_ReportsAProcessThatEndedThoughItsOutputIsHeldPastTheTimeoutAsync()
+        {
+            // Arrange: unique, as a waitfor signal is seen machine-wide
+            string signal = $"PSADTOutputHeld{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(5));
+            try
+            {
+                // Act
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                ProcessHandle handle = LaunchAsync(new(CommandInterpreter, ["/c", $"start /b waitfor /t 60 {signal} & echo done"], createNoWindow: true, cancellationToken: cancellation.Token));
+                using ProcessResult result = await handle.Task.ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(0, result.ExitCode);
+                Assert.Contains("done", result.StdOut);
+                Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The launch waited on the output's holder rather than its own timeout.");
+            }
+            finally
+            {
+                await SignalAsync(signal).ConfigureAwait(true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a process ended at its timeout is reported at once, rather than once something it started stops
+        /// holding its output open.
+        /// </summary>
+        /// <remarks>The interpreter waits on a waitfor, which inherits its output and survives it being ended until it is
+        /// signalled.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task Task_ReportsAProcessEndedAtItsTimeoutThoughItsOutputIsStillHeldAsync()
+        {
+            // Arrange: unique, as a waitfor signal is seen machine-wide
+            string signal = $"PSADTOutputHeld{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(3));
+            try
+            {
+                // Act
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                ProcessHandle handle = LaunchAsync(new(CommandInterpreter, ["/c", $"echo started & waitfor /t 60 {signal}"], createNoWindow: true, cancellationToken: cancellation.Token));
+                using ProcessResult result = await handle.Task.ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
+                Assert.Contains("started", result.StdOut);
+                Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The launch waited on the output's holder after its timeout.");
+            }
+            finally
+            {
+                await SignalAsync(signal).ConfigureAwait(true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that the lockdown leaves the user only the rights to query the process and wait on it, so that the user's own
         /// processes cannot end it once the privileges that see past an access list are set aside.
         /// </summary>
@@ -308,6 +372,22 @@ namespace PSADT.Tests.ProcessManagement
 
             // Act & Assert
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => DenyProcessTermination(invalid));
+        }
+
+        /// <summary>
+        /// Signals a waitfor, ending it.
+        /// </summary>
+        /// <param name="signal">The signal it waits on.</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if waitfor could not be started.</exception>
+        private static async Task SignalAsync(string signal)
+        {
+            using Process signaller = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "waitfor.exe"), $"/si {signal}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            }) ?? throw new InvalidOperationException("waitfor could not be started to send the signal.");
+            await signaller.WaitForExitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
 
         /// <summary>

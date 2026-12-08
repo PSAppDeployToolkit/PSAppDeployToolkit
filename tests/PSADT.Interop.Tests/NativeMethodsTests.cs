@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -1032,6 +1033,61 @@ namespace PSADT.Interop.Tests
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.DuplicateHandle(invalid, process, process, out _, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.DuplicateHandle(process, invalid, process, out _, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.DuplicateHandle(process, process, invalid, out _, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+        }
+
+        /// <summary>
+        /// Verifies that a read another thread is waiting on is cancelled, as stopping a process's output once it has ended needs.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task CancelIoEx_CancelsAReadAnotherThreadIsWaitingOnAsync()
+        {
+            // Arrange: a pipe nothing writes to, read on a thread of its own until the read is waiting
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern SafeWaitHandle OpenThread(THREAD_ACCESS_RIGHTS dwDesiredAccess, int bInheritHandle, uint dwThreadId);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int GetThreadIOPendingFlag(SafeWaitHandle hThread, out int lpIOIsPending);
+            using AnonymousPipeServerStream pipe = new(PipeDirection.In);
+            using AnonymousPipeClientStream client = new(PipeDirection.Out, pipe.ClientSafePipeHandle);
+            TaskCompletionSource<uint> readerId = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Exception? outcome = null;
+            Thread reader = new(() =>
+            {
+                readerId.SetResult(PInvoke.GetCurrentThreadId());
+                outcome = Record.Exception(() => pipe.Read(new byte[1], 0, 1));
+            })
+            {
+                IsBackground = true,
+            };
+            reader.Start();
+            using SafeWaitHandle readerThread = OpenThread(THREAD_ACCESS_RIGHTS.THREAD_QUERY_INFORMATION, bInheritHandle: 0, await readerId.Task.ConfigureAwait(true));
+            Assert.False(readerThread.IsInvalid, "The reading thread could not be opened.");
+            Assert.True(SpinWait.SpinUntil(() => GetThreadIOPendingFlag(readerThread, out int pending) is not 0 && pending is not 0, TimeSpan.FromSeconds(10)), "The read was not waiting within ten seconds.");
+
+            // Act
+            BOOL result = NativeMethods.CancelIoEx(pipe.SafePipeHandle);
+
+            // Assert
+            Assert.True(result);
+            Assert.True(reader.Join(TimeSpan.FromSeconds(10)), "The read was still waiting ten seconds after it was cancelled.");
+            _ = Assert.IsType<OperationCanceledException>(outcome);
+        }
+
+        /// <summary>
+        /// Verifies that a handle with nothing pending on it is raised as the failure Windows reports, which callers stopping a
+        /// pipe's thread look for.
+        /// </summary>
+        [Fact]
+        public void CancelIoEx_RaisesAHandleWithNothingPending()
+        {
+            // Arrange
+            using AnonymousPipeServerStream pipe = new(PipeDirection.In);
+
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(() => NativeMethods.CancelIoEx(pipe.SafePipeHandle));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_NOT_FOUND, exception.NativeErrorCode);
         }
 
         /// <summary>
