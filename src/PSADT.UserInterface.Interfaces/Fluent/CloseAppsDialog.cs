@@ -409,11 +409,13 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             base.CountdownTimer_Tick(state);
             if (_countdownStopwatch.Elapsed >= _countdownDuration)
             {
+                // With Close hidden, time running out defers where it can and closes the apps otherwise.
+                bool closeHidden = _hideCloseButton && AppsToCloseCollection.Count > 0;
                 DialogResult = _forcedCountdown && (_runningProcessService is null || (AutomationProperties.GetName(ButtonLeft).Equals(_buttonLeftNoProcessesText, StringComparison.Ordinal) && !_hideCloseButton))
                     ? CloseAppsDialogResult.Continue
-                    : _forcedCountdown && DeferralsAvailable()
+                    : (_forcedCountdown || closeHidden) && ButtonRight.IsEnabled
                     ? CloseAppsDialogResult.Defer
-                    : AutomationProperties.GetName(ButtonLeft).Equals(_buttonLeftText, StringComparison.Ordinal)
+                    : closeHidden || AutomationProperties.GetName(ButtonLeft).Equals(_buttonLeftText, StringComparison.Ordinal)
                     ? CloseAppsDialogResult.Close
                     : CloseAppsDialogResult.Continue;
                 CloseDialog();

@@ -447,6 +447,69 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that a forced countdown whose deferrals have all been spent closes applications rather than deferring.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ExpiredForcedCountdown_ClosesApplicationsWithNoneOfItsDeferralsLeft()
+        {
+            // Arrange
+            Hashtable table = Expired();
+            table["ForcedCountdown"] = true;
+            table["DeferralsRemaining"] = 0u;
+
+            // Act & Assert
+            await using CloseAppsDialogState state = SomethingRunning();
+            WithDialog(table, state, static dialog =>
+            {
+                FluentControls.Tick(dialog);
+                Assert.Equal(CloseAppsDialogResult.Close, dialog.DialogResult);
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a countdown running out with Close hidden defers while a deferral is left.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ExpiredCountdown_DefersWithCloseHiddenWhileADeferralIsLeft()
+        {
+            // Arrange
+            Hashtable table = Expired();
+            table["HideCloseButton"] = true;
+            table["DeferralsRemaining"] = 3u;
+
+            // Act & Assert
+            await using CloseAppsDialogState state = SomethingRunning();
+            WithDialog(table, state, static dialog =>
+            {
+                FluentControls.Tick(dialog);
+                Assert.Equal(CloseAppsDialogResult.Defer, dialog.DialogResult);
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a countdown running out with Close hidden and no deferral left closes the applications, rather than
+        /// continuing past them.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ExpiredCountdown_ClosesApplicationsWithCloseHiddenAndNoDeferralLeft()
+        {
+            // Arrange
+            Hashtable table = Expired();
+            table["HideCloseButton"] = true;
+
+            // Act & Assert
+            await using CloseAppsDialogState state = SomethingRunning();
+            WithDialog(table, state, static dialog =>
+            {
+                FluentControls.Tick(dialog);
+                Assert.Equal(CloseAppsDialogResult.Close, dialog.DialogResult);
+            });
+        }
+
+        /// <summary>
         /// Verifies that an expired countdown also releases the dialog to close.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>

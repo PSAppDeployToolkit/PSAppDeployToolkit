@@ -299,13 +299,19 @@ namespace PSADT.UserInterface.Interfaces.Classic
             labelCountdown.Text = FormatTime(remaining);
             if (remaining <= TimeSpan.Zero)
             {
+                // With Close hidden, time running out defers where it can and closes the apps otherwise.
+                bool closeHidden = hideCloseButton && listBoxCloseProcesses.Items.Count > 0;
                 if (forcedCountdown && (runningProcessService is null || (listBoxCloseProcesses.Items.Count is 0 && !hideCloseButton)))
                 {
                     buttonContinue.PerformClick();
                 }
-                else if (forcedCountdown && buttonDefer.Enabled)
+                else if ((forcedCountdown || closeHidden) && buttonDefer.Enabled)
                 {
                     buttonDefer.PerformClick();
+                }
+                else if (closeHidden)
+                {
+                    ButtonLeft_Click(buttonCloseProcesses, EventArgs.Empty);
                 }
                 else if (buttonCloseProcesses.CanFocus)
                 {

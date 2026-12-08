@@ -148,6 +148,27 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that a countdown running out with Close hidden and no deferral left closes the applications, rather than
+        /// waiting on buttons the user can't press.
+        /// </summary>
+        [Fact]
+        public async Task ExpiredCountdown_ClosesApplicationsWithCloseHiddenAndNoDeferralLeft()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["HideCloseButton"] = true;
+            table["CountdownDuration"] = TimeSpan.Zero;
+            await using CloseAppsDialogState state = SomethingRunning();
+            using CloseAppsDialog dialog = Build(table, state);
+
+            // Act
+            DialogHost.Run(() => NonPublic.Call(dialog, "CountdownTimer_Tick", null, EventArgs.Empty));
+
+            // Assert
+            Assert.Equal(CloseAppsDialogResult.Close, dialog.DialogResult);
+        }
+
+        /// <summary>
         /// Verifies that a deployment offering no deferrals has no deferral section and cannot defer.
         /// </summary>
         [Fact]
