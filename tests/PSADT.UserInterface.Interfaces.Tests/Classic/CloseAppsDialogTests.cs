@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -498,6 +500,52 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that a second update in what is running, arriving while the first is logging, leaves the list as the
+        /// second has it rather than holding both.
+        /// </summary>
+        /// <remarks>
+        /// Each update logs the change before it finishes, and the dialog's thread takes the next update while that log is
+        /// awaited. Updates that set the list across that wait interleave, and one listing the same application twice shows
+        /// it twice.
+        /// </remarks>
+        [Fact]
+        public async Task ProcessesToCloseChanged_LeavesTheListAsTheLatestUpdateHasIt()
+        {
+            // Arrange: a dialog listing the test host, whose log holds each entry from here on until it is released
+            List<TaskCompletionSource<bool>> heldEntries = [];
+            bool holdEntries = false;
+            await using CloseAppsDialogState state = SomethingRunning((_, _, _) =>
+            {
+                if (!holdEntries)
+                {
+                    return default;
+                }
+                TaskCompletionSource<bool> entry = new();
+                heldEntries.Add(entry);
+                return new ValueTask(entry.Task);
+            });
+            using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
+            object change = ListingWhatIsRunning(state);
+            holdEntries = true;
+
+            // Act: two updates listing the test host, the second while the first's log is held, and then both released
+            DialogHost.Run(() =>
+            {
+                NonPublic.Call(dialog, "UpdateProcessesToClose", change);
+                NonPublic.Call(dialog, "UpdateProcessesToClose", change);
+            });
+            foreach (TaskCompletionSource<bool> entry in heldEntries)
+            {
+                _ = entry.TrySetResult(true);
+            }
+
+            // Assert: read on the dialog's thread, after the updates have finished there
+            object[] listed = DialogHost.Run(() => FormControls.Find<ListBox>(dialog, "listBoxCloseProcesses").Items.Cast<object>().ToArray());
+            Assert.Equal(2, heldEntries.Count);
+            Assert.Equal(RunningApplicationDescription, Assert.Single(listed));
+        }
+
+        /// <summary>
         /// The description given to the process the tests use as a running application.
         /// </summary>
         private const string RunningApplicationDescription = "The Test Host";
@@ -508,8 +556,33 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// <returns>The state, which the caller owns.</returns>
         private static CloseAppsDialogState SomethingRunning()
         {
+            return SomethingRunning(NoOpLogAsync);
+        }
+
+        /// <summary>
+        /// A state watching a process that is certainly running, namely the one running the tests, logging through the
+        /// given action.
+        /// </summary>
+        /// <param name="logAction">The action the state logs through.</param>
+        /// <returns>The state, which the caller owns.</returns>
+        private static CloseAppsDialogState SomethingRunning(Func<string, LogSeverity, string, ValueTask> logAction)
+        {
             using Process current = Process.GetCurrentProcess();
-            return new([new ProcessDefinition(current.ProcessName, RunningApplicationDescription)], NoOpLogAsync);
+            return new([new ProcessDefinition(current.ProcessName, RunningApplicationDescription)], logAction);
+        }
+
+        /// <summary>
+        /// Builds the change the process service raises to list what the state's service finds running now.
+        /// </summary>
+        /// <remarks>Built by reflection, as the change and the service are internal to the assembly that raises it.</remarks>
+        /// <param name="state">The state whose service to ask.</param>
+        /// <returns>The change.</returns>
+        private static object ListingWhatIsRunning(CloseAppsDialogState state)
+        {
+            object service = NonPublic.Field<object>(state, "RunningProcessService");
+            IReadOnlyList<ProcessToClose> running = NonPublic.Property<IReadOnlyList<ProcessToClose>>(service, "ProcessesToClose");
+            Type changeType = typeof(ProcessToClose).Assembly.GetType("PSADT.ProcessManagement.ProcessesToCloseChangedEventArgs", throwOnError: true)!;
+            return Activator.CreateInstance(changeType, [running])!;
         }
 
         /// <summary>

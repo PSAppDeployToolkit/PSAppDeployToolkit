@@ -336,8 +336,9 @@ namespace PSADT.UserInterface.Interfaces.Classic
         /// <remarks>This method updates UI elements to display the current processes that must be closed
         /// by the user. If there are processes to close, it lists them and enables the relevant controls. If no
         /// processes remain, it updates the UI to indicate that no action is required and may automatically continue if
-        /// configured. As with the Fluent dialog's update, a failure is rethrown on this thread for the dialog manager's
-        /// unhandled exception handler rather than lost in a task nobody awaits.</remarks>
+        /// configured. The dialog is set before the change is logged, as the dialog's thread takes the next update while
+        /// the log is awaited. As with the Fluent dialog's update, a failure is rethrown on this thread for the dialog
+        /// manager's unhandled exception handler rather than lost in a task nobody awaits.</remarks>
         /// <param name="e">An object containing event data, including the updated list of processes that need to be closed.</param>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD100:Avoid async void methods", Justification = "A failure has to reach the dialog manager's unhandled exception handler, as the Fluent dialog's does.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1046:Asynchronous method name should end with 'Async'", Justification = "This method is not awaitable.")]
@@ -348,10 +349,6 @@ namespace PSADT.UserInterface.Interfaces.Classic
             if (e.ProcessesToClose.Count > 0)
             {
                 object[] runningApps = [.. e.ProcessesToClose.Select(static p => p.Description)];
-                if (logAction is not null)
-                {
-                    await logAction($"The running processes have changed. Updating the apps to close: ['{string.Join("', '", runningApps)}']...", LogSeverity.Info);
-                }
                 toolTipButtonContinue.SetToolTip(buttonContinue, buttonContinueToolTipText);
                 listBoxCloseProcesses.Items.AddRange(runningApps);
                 labelCountdownMessage.Text = countdownClose;
@@ -363,20 +360,26 @@ namespace PSADT.UserInterface.Interfaces.Classic
                     buttonCloseProcesses.Enabled = false;
                     buttonContinue.Enabled = false;
                 }
+                if (logAction is not null)
+                {
+                    await logAction($"The running processes have changed. Updating the apps to close: ['{string.Join("', '", runningApps)}']...", LogSeverity.Info);
+                }
             }
             else
             {
-                if (logAction is not null)
-                {
-                    await logAction("Previously detected running processes are no longer running.", LogSeverity.Info);
-                }
                 toolTipButtonContinue.RemoveAll();
                 labelCountdownMessage.Text = countdownDefer;
                 flowLayoutPanelCloseApps.Visible = false;
                 buttonCloseProcesses.Enabled = false;
                 buttonCloseProcesses.Visible = false;
                 buttonContinue.Enabled = true;
-                if (continueOnProcessClosure)
+                if (logAction is not null)
+                {
+                    await logAction("Previously detected running processes are no longer running.", LogSeverity.Info);
+                }
+
+                // Continue only if nothing has started since, as a later update may have run meanwhile.
+                if (continueOnProcessClosure && listBoxCloseProcesses.Items.Count is 0)
                 {
                     buttonContinue.PerformClick();
                 }
