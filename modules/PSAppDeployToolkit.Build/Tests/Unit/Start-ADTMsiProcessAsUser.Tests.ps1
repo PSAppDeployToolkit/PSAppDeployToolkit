@@ -29,6 +29,13 @@ Describe 'Start-ADTMsiProcessAsUser' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTMsiProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
         }
 
+        It 'Looks up the named user for every piped item' {
+            # The lookup used to take the name out of the parameters the next item reuses.
+            [System.Guid]::NewGuid(), [System.Guid]::NewGuid() | Start-ADTMsiProcessAsUser -Action Uninstall -Username 'PESTER\User' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 2 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTClientServerUser -Times 2 -Exactly -ParameterFilter { $Username -eq 'PESTER\User' }
+        }
+
         It 'Returns nothing unless asked' {
             # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
             @(Start-ADTMsiProcessAsUser -Action Uninstall -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop).Count | Should -Be 0

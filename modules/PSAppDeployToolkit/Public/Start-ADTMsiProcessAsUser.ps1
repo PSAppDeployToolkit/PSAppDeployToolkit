@@ -342,20 +342,21 @@ function Start-ADTMsiProcessAsUser
 
     process
     {
-        # Update the parameters. This will return false if it failed and -ContinueWhenNoUserLoggedOn is passed.
-        if (!(Update-ADTProcessAsUserBoundParameters -Cmdlet $PSCmdlet -BoundParameters $PSBoundParameters) -or !$PSBoundParameters.ContainsKey('RunAsActiveUser'))
+        # Update a copy of the parameters for each piped item. This will return false if it failed and -ContinueWhenNoUserLoggedOn is passed.
+        $sampParams = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new($PSBoundParameters, [System.StringComparer]::OrdinalIgnoreCase)
+        if (!(Update-ADTProcessAsUserBoundParameters -Cmdlet $PSCmdlet -BoundParameters $sampParams) -or !$sampParams.ContainsKey('RunAsActiveUser'))
         {
             return
         }
 
         # Just farm it out to Start-ADTMsiProcess as it can do it all.
-        if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath] as user [$($PSBoundParameters.RunAsActiveUser.NTAccount)]" } elseif ($ProductCode) { "MSI ProductCode [$ProductCode] as user [$($PSBoundParameters.RunAsActiveUser.NTAccount)]" } else { "MSI as user [$($PSBoundParameters.RunAsActiveUser.NTAccount)]" }), $Action))
+        if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath] as user [$($sampParams.RunAsActiveUser.NTAccount)]" } elseif ($ProductCode) { "MSI ProductCode [$ProductCode] as user [$($sampParams.RunAsActiveUser.NTAccount)]" } else { "MSI as user [$($sampParams.RunAsActiveUser.NTAccount)]" }), $Action))
         {
             return
         }
         $output = try
         {
-            if (($result = Start-ADTMsiProcess @PSBoundParameters) -and $PassThru)
+            if (($result = Start-ADTMsiProcess @sampParams) -and $PassThru)
             {
                 $result
             }
