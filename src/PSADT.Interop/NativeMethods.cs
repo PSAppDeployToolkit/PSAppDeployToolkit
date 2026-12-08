@@ -2320,7 +2320,7 @@ namespace PSADT.Interop
             ArgumentException.ThrowIfNullOrInvalid(hFile);
             unsafe
             {
-                BOOL res = PInvoke.CancelIoEx(hFile, lpOverlapped: null);
+                BOOL res = PInvoke.CancelIoEx(hFile, lpOverlapped: (NativeOverlapped*)null);
                 return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
             }
         }
