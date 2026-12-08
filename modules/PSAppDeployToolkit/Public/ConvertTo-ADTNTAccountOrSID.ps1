@@ -263,7 +263,7 @@ function ConvertTo-ADTNTAccountOrSID
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to convert $msg. It may not be a valid account anymore or there is some other problem."
         }
 
-        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        # Write the result after the catches to let downstream failures through.
         $output
     }
 
