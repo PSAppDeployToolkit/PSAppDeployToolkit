@@ -106,30 +106,6 @@ namespace PSADT.ShortcutManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="ShortcutHotkey"/> struct using a character key.
-        /// </summary>
-        /// <param name="key">The character key (A-Z, 0-9).</param>
-        /// <param name="control">Whether the Control modifier is required.</param>
-        /// <param name="shift">Whether the Shift modifier is required.</param>
-        /// <param name="alt">Whether the Alt modifier is required.</param>
-        /// <param name="extended">Whether this is an extended key.</param>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when the key is not A-Z or 0-9.</exception>
-        internal ShortcutHotkey(char key, bool control = false, bool shift = false, bool alt = false, bool extended = false)
-        {
-            char upperKey = char.ToUpperInvariant(key);
-            KeyCode = upperKey switch
-            {
-                >= 'A' and <= 'Z' => (byte)upperKey,
-                >= '0' and <= '9' => (byte)upperKey,
-                _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Key must be A-Z or 0-9."),
-            };
-            Control = control;
-            Shift = shift;
-            Alt = alt;
-            Extended = extended;
-        }
-
-        /// <summary>
         /// Parses a hotkey string in the format used by WScript.Shell (e.g., "ALT+CTRL+F", "Ctrl+Shift+Q").
         /// </summary>
         /// <param name="hotkeyString">The hotkey string to parse.</param>
