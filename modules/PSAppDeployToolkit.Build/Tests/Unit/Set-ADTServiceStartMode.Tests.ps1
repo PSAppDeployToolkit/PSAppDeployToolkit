@@ -89,6 +89,20 @@ Describe 'Set-ADTServiceStartMode' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
+        It 'Releases what sc.exe handed back' {
+            # A stand-in records its own release in place of a real result.
+            $handedBack = [System.Collections.Generic.List[System.Object]]::new()
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess {
+                $result = [pscustomobject]@{ ExitCode = 0; Disposed = $false }
+                $result | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed = $true }
+                $handedBack.Add($result)
+                $result
+            }.GetNewClosure()
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop
+            $handedBack.Count | Should -Be 1
+            $handedBack[0].Disposed | Should -BeTrue
+        }
+
         It 'Says what sc.exe reported when it failed' {
             # The exit code alone says nothing about why a service would not change, so sc.exe's own words
             # have to reach the log. It writes them to standard error, which is what used to be lost.

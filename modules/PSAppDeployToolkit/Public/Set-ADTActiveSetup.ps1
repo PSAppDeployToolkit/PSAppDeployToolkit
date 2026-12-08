@@ -504,6 +504,8 @@ function Set-ADTActiveSetup
 
     process
     {
+        # The catch below reads this, even on an early failure.
+        $processResult = $null
         $output = try
         {
             try
@@ -676,7 +678,7 @@ function Set-ADTActiveSetup
                     return
                 }
 
-                $processResult = $null; if ([PSADT.AccountManagement.AccountUtilities]::CallerSid.IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid))
+                if ([PSADT.AccountManagement.AccountUtilities]::CallerSid.IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid))
                 {
                     if (!$runAsActiveUser)
                     {
@@ -739,6 +741,11 @@ function Set-ADTActiveSetup
             }
             catch
             {
+                # Release a result the caller will now never receive.
+                if ($processResult)
+                {
+                    $processResult.Dispose()
+                }
                 Write-Error -ErrorRecord $_
             }
         }

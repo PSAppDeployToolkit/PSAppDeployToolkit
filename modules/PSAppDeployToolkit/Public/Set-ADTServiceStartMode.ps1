@@ -185,18 +185,29 @@ function Set-ADTServiceStartMode
 
                     # Set the start up mode using sc.exe. Note: we found that the ChangeStartMode method in the Win32_Service WMI class set services to 'Automatic (Delayed Start)' even when you specified 'Automatic' on Win7, Win8, and Win10.
                     $scResult = Start-ADTProcess -FilePath "$([System.Environment]::SystemDirectory)\sc.exe" -ArgumentList config, $service.ServiceName, 'start=', $StartMode -CreateNoWindow -PassThru -SuccessExitCodes 0 -InformationAction SilentlyContinue -ErrorAction Ignore -Confirm:$false
-                    if ($scResult.ExitCode)
+                    try
                     {
-                        # If we're here, we had a bad exit code.
-                        Write-ADTLogEntry -Message ($msg = "$msg failed with exit code [$($scResult.ExitCode)]: $($scResult.Interleaved)") -Severity Error
-                        $naerParams = @{
-                            Exception = [PSADT.ProcessManagement.ProcessException]::new($msg, $scResult)
-                            Category = [System.Management.Automation.ErrorCategory]::InvalidResult
-                            ErrorId = 'ScConfigFailure'
-                            TargetObject = $scResult
-                            RecommendedAction = "Please review the result in this error's TargetObject property and try again."
+                        if ($scResult.ExitCode)
+                        {
+                            # If we're here, we had a bad exit code.
+                            Write-ADTLogEntry -Message ($msg = "$msg failed with exit code [$($scResult.ExitCode)]: $($scResult.Interleaved)") -Severity Error
+                            $naerParams = @{
+                                Exception = [PSADT.ProcessManagement.ProcessException]::new($msg, $scResult)
+                                Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+                                ErrorId = 'ScConfigFailure'
+                                TargetObject = $scResult
+                                RecommendedAction = "Please review the result in this error's TargetObject property and try again."
+                            }
+                            throw (New-ADTErrorRecord @naerParams)
                         }
-                        throw (New-ADTErrorRecord @naerParams)
+                    }
+                    finally
+                    {
+                        # Disposal frees only the handle and leaves the error its output.
+                        if ($scResult)
+                        {
+                            $scResult.Dispose()
+                        }
                     }
 
                     Write-ADTLogEntry -Message "Successfully set service [$($service.ServiceName)] with display name [$($service.DisplayName)] startup mode to [$($PSBoundParameters.StartMode)]."

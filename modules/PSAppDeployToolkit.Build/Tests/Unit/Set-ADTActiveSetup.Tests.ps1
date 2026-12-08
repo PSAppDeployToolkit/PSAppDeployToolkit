@@ -147,6 +147,21 @@ Describe 'Set-ADTActiveSetup' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
         }
 
+        It 'Releases the stub''s result when it cannot record the run' {
+            # A stand-in records its own release in place of a real result.
+            $handedBack = [System.Collections.Generic.List[System.Object]]::new()
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess {
+                $result = [pscustomobject]@{ ExitCode = 0; Disposed = $false }
+                $result | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed = $true }
+                $handedBack.Add($result)
+                $result
+            }.GetNewClosure()
+            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { throw 'A registry failure.' } -ParameterFilter { $LiteralPath -like '*HKEY_CURRENT_USER*' }
+            @(Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -PassThru -ErrorAction SilentlyContinue).Count | Should -Be 0
+            $handedBack.Count | Should -Be 1
+            $handedBack[0].Disposed | Should -BeTrue
+        }
+
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
