@@ -692,14 +692,15 @@ namespace PSADT.Tests.FileSystem
             FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId() && h.HandleInfo.HandleValue == recordedValue);
 
             // Act
-            int stillNamesTheFile = 0;
+            int stillNamesTheFile;
             try
             {
                 FileHandleManager.CloseHandles([found]);
-                stillNamesTheFile = CompareObjectHandles(held.SafeFileHandle, recorded);
             }
             finally
             {
+                // Disown the duplicate if the call closed it.
+                stillNamesTheFile = CompareObjectHandles(held.SafeFileHandle, recorded);
                 if (stillNamesTheFile is 0)
                 {
                     recorded.SetHandleAsInvalid();
