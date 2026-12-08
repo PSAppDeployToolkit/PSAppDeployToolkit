@@ -166,7 +166,7 @@ namespace PSADT.ProcessManagement
             }
 
             // Read the signature to confirm we've got a valid NT image.
-            nint ntHeadersAddress = baseAddress + dosHeader.e_lfanew;
+            nint ntHeadersAddress = unchecked(baseAddress + dosHeader.e_lfanew);
             const int peSignatureSize = sizeof(uint); Span<byte> peSignatureBuf = stackalloc byte[peSignatureSize];
             _ = NativeMethods.ReadProcessMemory(hProcess, ntHeadersAddress, peSignatureBuf, out _);
             ref readonly uint peSignature = ref peSignatureBuf.AsReadOnlyStructure<uint>();
@@ -176,7 +176,7 @@ namespace PSADT.ProcessManagement
             }
 
             // Read the magic from the IMAGE_OPTIONAL_HEADER to know if it's 32/64-bit.
-            nint ntOptionalHeadersAddress = ntHeadersAddress + peSignatureSize + Unsafe.SizeOf<IMAGE_FILE_HEADER>();
+            nint ntOptionalHeadersAddress = unchecked(ntHeadersAddress + peSignatureSize + Unsafe.SizeOf<IMAGE_FILE_HEADER>());
             Span<byte> magicBuf = stackalloc byte[sizeof(ushort)]; _ = NativeMethods.ReadProcessMemory(hProcess, ntOptionalHeadersAddress, magicBuf, out _);
             ref readonly IMAGE_OPTIONAL_HEADER_MAGIC magic = ref magicBuf.AsReadOnlyStructure<IMAGE_OPTIONAL_HEADER_MAGIC>();
 
@@ -234,7 +234,7 @@ namespace PSADT.ProcessManagement
             _ = NativeMethods.ReadProcessMemory(hProcess, resourceDirectoryAddress, resourceDirBuf, out _);
             ref readonly IMAGE_RESOURCE_DIRECTORY resourceDir = ref resourceDirBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY>();
             int totalEntries = resourceDir.NumberOfNamedEntries + resourceDir.NumberOfIdEntries;
-            nint entriesAddress = resourceDirectoryAddress + resourceDirSize;
+            nint entriesAddress = unchecked(resourceDirectoryAddress + resourceDirSize);
 
             // Look for RT_VERSION resource (type 16) and throw if not found.
             int entrySize = Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY_ENTRY>();

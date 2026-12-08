@@ -1,10 +1,15 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
+using PSADT.Interop;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.System.Threading;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -230,6 +235,39 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.True(result.Value is not null, result.Describe());
             Assert.Equal($"{expected.FileDescription}|{new Version(expected.FileMajorPart, expected.FileMinorPart, expected.FileBuildPart, expected.FilePrivatePart)}", result.Value);
+        }
+
+        /// <summary>
+        /// Verifies that a 32-bit caller given a header offset that runs past the end of its address space fails as any read of
+        /// such an address does, rather than with an overflow.
+        /// </summary>
+        /// <remarks>
+        /// The process is a copy of the 32-bit PING, suspended once its loader has named its image, with the offset of its NT
+        /// headers rewritten in memory to the largest a DOS header can hold.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = Wow64SkipReason, SkipUnless = nameof(TestEnvironment.CanReadProcessMemoryUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task GetVersionInfo_FailsAsAReadWhereTheHeaderOffsetOverflowsFromA32BitCallerAsync()
+        {
+            // Arrange: the header offset rewritten once the process is held still
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int WriteProcessMemory(SafeProcessHandle hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, nuint nSize, out nuint lpNumberOfBytesWritten);
+            [DllImport("ntdll.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int NtSuspendProcess(SafeProcessHandle ProcessHandle);
+            const int ELfanewOffset = 0x3C;
+            using TempDirectory directory = new();
+            FileVersionInfo copy = CopyWow64Ping(directory);
+            using RunningPing ping = await RunningPing.StartAsync(copy.FileName).ConfigureAwait(true);
+            using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ | PROCESS_ACCESS_RIGHTS.PROCESS_VM_WRITE | PROCESS_ACCESS_RIGHTS.PROCESS_VM_OPERATION | PROCESS_ACCESS_RIGHTS.PROCESS_SUSPEND_RESUME, bInheritHandle: false, (uint)ping.Process.Id);
+            Assert.Equal(0, NtSuspendProcess(process));
+            nint imageBase = ProcessUtilities.GetImageBaseAddress(process, out _);
+            Assert.NotEqual(0, WriteProcessMemory(process, imageBase + ELfanewOffset, BitConverter.GetBytes(int.MaxValue), sizeof(int), out _));
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessVersionInfo]::GetVersionInfo([int]{ping.Process.Id.ToString(CultureInfo.InvariantCulture)}).FileDescription").ConfigureAwait(true);
+
+            // Assert: nothing described, or the read failure an address that can't be copied from gives
+            Assert.True(result.ExceptionType is null || result.ExceptionType == typeof(Win32Exception).FullName, result.Describe());
         }
 
         /// <summary>
