@@ -20,7 +20,7 @@ function Block-ADTAppExecution
         5) When the script is called with those parameters, it will display a custom message to the user to indicate that execution of the application has been blocked while the installation is in progress. The text of this message can be customized in the `strings.psd1` file.
 
     .PARAMETER Processes
-        Name of the process or processes separated by commas.
+        Name of the process or processes separated by commas. A name holding a wildcard blocks only the processes it matches that are running when the block is set, as Windows blocks a program by its exact name.
 
     .PARAMETER WindowLocation
         The location of the dialog on the screen.
@@ -241,8 +241,32 @@ function Block-ADTAppExecution
                     return
                 }
 
+                # An IFEO key names one image, so a wildcard name blocks the running processes it matches.
+                $processNames = [System.Collections.Generic.HashSet[System.String]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                foreach ($definition in $Processes)
+                {
+                    if (!$definition.Name.Contains('*'))
+                    {
+                        $null = $processNames.Add($definition.Name)
+                        continue
+                    }
+                    Write-ADTLogEntry -Message "The process name [$($definition.Name)] holds a wildcard, so only the processes it matches that are running now can be blocked." -Severity Warning
+                    $runningProcesses = Get-ADTRunningProcesses -ProcessDefinition $definition
+                    try
+                    {
+                        foreach ($runningProcess in $runningProcesses)
+                        {
+                            $null = $processNames.Add($(if ([PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($definition.Name)) { $runningProcess.FileName.FullName } else { [System.IO.Path]::GetFileNameWithoutExtension($runningProcess.FileName.Name) }))
+                        }
+                    }
+                    finally
+                    {
+                        $runningProcesses | & { process { $_.Dispose() } }
+                    }
+                }
+
                 # Enumerate each process and set the debugger value to block application execution.
-                foreach ($process in $Processes.Name)
+                foreach ($process in $processNames)
                 {
                     Write-ADTLogEntry -Message "Setting the Image File Execution Option registry key to block execution of [$process]."
                     if (!$PSCmdlet.ShouldProcess("Process [$process]", 'Block execution'))
