@@ -1522,6 +1522,46 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that archiving the logs gives up no earlier archive when the new one can't be written.
+        /// </summary>
+        /// <remarks>A folder standing where the new archive goes makes writing it fail, as a full disk would.</remarks>
+        [Fact]
+        public void Close_ArchivingTheLogsKeepsTheHistoryWhenTheNewArchiveFails()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.CompressLogs = true;
+            configuration.LogMaxHistory = 1;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = UniqueAppName();
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+            DirectoryInfo staging = session.LogPath;
+
+            // Arrange: a full history, and a folder named as the new archive will be
+            string archiveDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
+            string existing = Path.Join(archiveDirectory, $"{session.InstallName}_{session.DeploymentType}_older.zip");
+            File.WriteAllText(existing, "older");
+            string timestamp = session.CurrentDateTime.ToString("O", CultureInfo.InvariantCulture).Split('.')[0].Replace(":", newValue: null, StringComparison.Ordinal);
+            _ = Directory.CreateDirectory(Path.Join(archiveDirectory, $"{session.InstallName}_{session.DeploymentType}_{timestamp}.zip"));
+
+            // Act
+            try
+            {
+                _ = session.Close(exitMessage: null);
+
+                // Assert
+                Assert.True(File.Exists(existing));
+            }
+            finally
+            {
+                Delete(staging);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a deployment with nothing to close resolves to silent.
         /// </summary>
         /// <remarks>
