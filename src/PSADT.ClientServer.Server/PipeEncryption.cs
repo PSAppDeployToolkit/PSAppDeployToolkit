@@ -128,6 +128,7 @@ namespace PSADT.ClientServer
         /// <param name="plaintext">The plaintext bytes to encrypt and write. Left as it was found; whoever built it
         /// overwrites it once this returns.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> or <paramref name="plaintext"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if the message is more than the far end reads, before anything is written.</exception>
         internal ValueTask WriteEncryptedAsync(Stream stream, byte[] plaintext)
         {
             ArgumentNullException.ThrowIfNull(stream);
@@ -143,6 +144,7 @@ namespace PSADT.ClientServer
         /// <param name="plaintext">The plaintext bytes to encrypt and write, all of them encrypted before this returns. Left as
         /// they were found; whoever built them overwrites them once this returns.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if the message is more than the far end reads, before anything is written.</exception>
         internal ValueTask WriteEncryptedAsync(Stream stream, ReadOnlySpan<byte> plaintext)
         {
             // Encrypt and write.
@@ -260,10 +262,15 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <param name="plaintext">The plaintext bytes to encrypt.</param>
         /// <returns>A byte array containing the length prefix, then the ciphertext and authentication tag.</returns>
+        /// <exception cref="ArgumentException">Thrown if the message is more than the far end reads, before it is numbered.</exception>
         private byte[] EncryptFrame(ReadOnlySpan<byte> plaintext)
         {
             // Verify state, then allocate the frame: Length (4) + Ciphertext (same as plaintext) + Tag (16).
             ThrowIfDisposed(); ThrowIfKeyExchangeNotComplete();
+            if (plaintext.Length > MaxMessageSize - TagSize)
+            {
+                throw new ArgumentException($"A message of {plaintext.Length.ToString(CultureInfo.InvariantCulture)} bytes is more than the {(MaxMessageSize - TagSize).ToString(CultureInfo.InvariantCulture)} the far end reads.", nameof(plaintext));
+            }
             byte[] frame = new byte[sizeof(int) + plaintext.Length + TagSize];
             BinaryPrimitives.WriteInt32LittleEndian(frame, frame.Length - sizeof(int));
             Encrypt(plaintext, frame, sizeof(int));

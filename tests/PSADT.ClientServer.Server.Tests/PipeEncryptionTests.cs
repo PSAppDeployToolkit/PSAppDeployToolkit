@@ -353,6 +353,52 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
+        /// Verifies that a message too big for the far end to read is refused before anything is written or numbered, so the
+        /// halves stay in step for the next message.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WriteEncrypted_RefusesAMessageTooBigForTheFarEndToRead()
+        {
+            // Arrange: a byte more than fits in the 16 MiB the far end reads, with its 16-byte tag
+            using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
+            byte[] tooBig = new byte[(16 * 1024 * 1024) - 16 + 1];
+            byte[] next = DefaultEncoding.Value.GetBytes("the next message");
+            using MemoryStream wire = new();
+
+            // Act
+            _ = await Assert.ThrowsAsync<ArgumentException>(async () => await pair.Server.WriteEncryptedAsync(wire, tooBig).ConfigureAwait(true)).ConfigureAwait(true);
+            long writtenOnRefusal = wire.Length;
+            await pair.Server.WriteEncryptedAsync(wire, next).ConfigureAwait(true);
+            wire.Position = 0;
+
+            // Assert
+            Assert.Equal(0, writtenOnRefusal);
+            Assert.Equal(next, pair.Client.ReadEncryptedBlocking(wire));
+        }
+
+        /// <summary>
+        /// Verifies that the biggest message the far end reads is still written, and read there whole.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WriteEncrypted_WritesTheBiggestMessageTheFarEndReads()
+        {
+            // Arrange: exactly what fits in the 16 MiB the far end reads, with its 16-byte tag
+            using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
+            byte[] biggest = new byte[(16 * 1024 * 1024) - 16];
+            biggest[^1] = 1;
+            using MemoryStream wire = new();
+
+            // Act
+            await pair.Server.WriteEncryptedAsync(wire, biggest).ConfigureAwait(true);
+            wire.Position = 0;
+
+            // Assert
+            Assert.Equal(biggest, pair.Client.ReadEncryptedBlocking(wire));
+        }
+
+        /// <summary>
         /// Verifies that encrypting before a key has been agreed is refused rather than done with nothing.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>

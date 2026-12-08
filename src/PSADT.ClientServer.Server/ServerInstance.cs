@@ -821,7 +821,8 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <typeparam name="T">The expected return type from the client.</typeparam>
         /// <returns>The result from the client, deserialized to type <typeparamref name="T"/>.</returns>
-        /// <exception cref="ServerException">Thrown when the response cannot be read or deserialized, or the client returns an error or no data.</exception>
+        /// <exception cref="ServerException">Thrown when the response cannot be read or deserialized, or the client returns an error or no data.
+        /// The client's process is on it only where its stream has ended, as a failure on a stream still open leaves it running.</exception>
         private async ValueTask<T> ReadResponseAsync<T>()
         {
             // Read and decrypt the client's response, on a thread of its own as the wait lasts as long as the client takes to answer.
@@ -831,9 +832,15 @@ namespace PSADT.ClientServer
             {
                 response = await _ioEncryption.ReadEncryptedOnOwnThreadAsync(_inputServer).ConfigureAwait(false);
             }
+            catch (EndOfStreamException ex)
+            {
+                // The client has closed its end, so how it exited says why.
+                throw new ServerException("An error occurred while reading from the input stream.", ex, _clientProcess!);
+            }
             catch (Exception ex)
             {
-                throw new ServerException("An error occurred while reading from the input stream.", ex, _clientProcess!);
+                // The client may still be running, and a caller would wait on it to exit.
+                throw new ServerException("An error occurred while reading from the input stream.", ex);
             }
             return DeserializeResponse<T>(response);
         }
