@@ -9,6 +9,7 @@ using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.System.Memory;
 using Windows.Win32.System.Threading;
 using Xunit;
 
@@ -264,6 +265,8 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange: the header offset rewritten once the process is held still
             [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int WriteProcessMemory(SafeProcessHandle hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, nuint nSize, out nuint lpNumberOfBytesWritten);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int VirtualProtectEx(SafeProcessHandle hProcess, IntPtr lpAddress, nuint dwSize, PAGE_PROTECTION_FLAGS flNewProtect, out PAGE_PROTECTION_FLAGS lpflOldProtect);
             [DllImport("ntdll.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int NtSuspendProcess(SafeProcessHandle ProcessHandle);
             const int ELfanewOffset = 0x3C;
@@ -273,6 +276,9 @@ namespace PSADT.Tests.ProcessManagement
             using SafeProcessHandle process = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ | PROCESS_ACCESS_RIGHTS.PROCESS_VM_WRITE | PROCESS_ACCESS_RIGHTS.PROCESS_VM_OPERATION | PROCESS_ACCESS_RIGHTS.PROCESS_SUSPEND_RESUME, bInheritHandle: false, (uint)ping.Process.Id);
             Assert.Equal(0, NtSuspendProcess(process));
             nint imageBase = ProcessUtilities.GetImageBaseAddress(process, out _);
+
+            // Make the read-only header page copy-on-write before writing it.
+            Assert.NotEqual(0, VirtualProtectEx(process, imageBase + ELfanewOffset, sizeof(int), PAGE_PROTECTION_FLAGS.PAGE_WRITECOPY, out _));
             Assert.NotEqual(0, WriteProcessMemory(process, imageBase + ELfanewOffset, BitConverter.GetBytes(int.MaxValue), sizeof(int), out _));
 
             // Act
