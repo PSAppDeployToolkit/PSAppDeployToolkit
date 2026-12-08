@@ -161,7 +161,17 @@ function Set-ADTIniSection
                             $writeContent = [PSADT.Utilities.IniUtilities]::GetSection($FilePath, $Section)
                             foreach ($key in $Content.Keys)
                             {
-                                $writeContent[$key] = $Content[$key]
+                                # Keep the file's own spelling of a key it already holds.
+                                $name = $key
+                                foreach ($existing in $writeContent.Keys)
+                                {
+                                    if ([System.String]::Equals($existing, $key, [System.StringComparison]::OrdinalIgnoreCase))
+                                    {
+                                        $name = $existing
+                                        break
+                                    }
+                                }
+                                $writeContent[$name] = $Content[$key]
                             }
                         }
                         catch [System.ArgumentOutOfRangeException]
