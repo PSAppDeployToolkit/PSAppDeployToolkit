@@ -69,9 +69,16 @@ namespace PSADT.UserInterface.Interfaces
 
             // Create and start the WPF application thread.
             using ManualResetEvent dispatcherRunning = new(initialState: false);
-            Exception? appThreadException = null;
+            Exception? appThreadException = null; bool dispatcherSignalled = false;
             Thread appThread = new(() =>
             {
+                // Internal helper to note the signal before giving it.
+                bool SignalDispatcherRunning()
+                {
+                    dispatcherSignalled = true;
+                    return dispatcherRunning.Set();
+                }
+
                 try
                 {
                     // Create the application and start the message pump (this will set dispatcherRunning when fully instantiated).
@@ -79,7 +86,7 @@ namespace PSADT.UserInterface.Interfaces
                     app.DispatcherUnhandledException += (_, e) => unhandledExceptionHandler(e.Exception);
                     app.Startup += async (_, _) =>
                     {
-                        if (!await app.Dispatcher.InvokeAsync(dispatcherRunning.Set, System.Windows.Threading.DispatcherPriority.Normal, default))
+                        if (!await app.Dispatcher.InvokeAsync(SignalDispatcherRunning, System.Windows.Threading.DispatcherPriority.Normal, default))
                         {
                             throw new InvalidProgramException("Failed to signal that the WPF dispatcher is running.");
                         }
@@ -88,6 +95,12 @@ namespace PSADT.UserInterface.Interfaces
                 }
                 catch (Exception exception)
                 {
+                    // The event may already be disposed once signalled.
+                    if (dispatcherSignalled)
+                    {
+                        throw;
+                    }
+
                     // We capture the error for later rethrowing so that we can ensure the dispatcher is signaled to avoid deadlocks.
                     appThreadException = exception;
                     if (!dispatcherRunning.Set())
