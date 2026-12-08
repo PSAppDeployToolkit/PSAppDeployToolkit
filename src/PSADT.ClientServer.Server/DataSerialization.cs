@@ -27,6 +27,7 @@ namespace PSADT.ClientServer
         /// <param name="obj">The object to serialize. Cannot be null.</param>
         /// <returns>A byte array containing the binary XML representation of the object.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="obj"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="obj"/> is a string that is empty or white space.</exception>
         /// <exception cref="SerializationException">Thrown if serialization fails.</exception>
         public static byte[] SerializeToBytes<T>(T obj)
         {
@@ -51,6 +52,7 @@ namespace PSADT.ClientServer
         /// <param name="stream">The stream to write the binary XML representation of the object to.</param>
         /// <param name="obj">The object to serialize. Cannot be null.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="obj"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="obj"/> is a string that is empty or white space.</exception>
         /// <exception cref="SerializationException">Thrown if serialization fails.</exception>
         [SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is deliberate.")]
         internal static void SerializeTo<T>(MemoryStream stream, T obj)
