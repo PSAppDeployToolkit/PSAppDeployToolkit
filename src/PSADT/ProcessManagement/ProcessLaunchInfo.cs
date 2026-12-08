@@ -104,7 +104,8 @@ namespace PSADT.ProcessManagement
         /// <param name="removeClrLoaderVariables">true to leave out of an environment built for another user the variables that have .NET load code
         /// into the process; otherwise, false.</param>
         /// <param name="commandLine">The command line to start the process with, exactly as given, in place of one made from filePath and
-        /// argumentList. Windows then finds the program from it, and filePath only describes that program.</param>
+        /// argumentList. Windows then finds the program from it, and filePath only describes that program. A console program started
+        /// this way shares the caller's console and standard handles, as a relaunch it stands in for would.</param>
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
         /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, if verb or workingDirectory is given but empty or white
         /// space, or if commandLine is given but blank or alongside an argumentList.</exception>
@@ -497,6 +498,11 @@ namespace PSADT.ProcessManagement
         /// Gets the program to name when creating the process, which is none when the command line names it.
         /// </summary>
         internal string? ApplicationName => CommandLineValue is null ? FilePath : null;
+
+        /// <summary>
+        /// Gets whether the process is started with a command line taken as given.
+        /// </summary>
+        internal bool HasCommandLine => CommandLineValue is not null;
 
         /// <summary>
         /// Generates the command-line string representation for the current configuration.

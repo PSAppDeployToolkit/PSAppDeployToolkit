@@ -418,6 +418,37 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a console program given its command line writes to its caller's standard output, as a relaunch
+        /// it stands in for would, rather than to a console of its own.
+        /// </summary>
+        /// <remarks>Launched from 32-bit Windows PowerShell, whose standard output the helper reads.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending.")]
+        [Fact(Skip = "Requires 32-bit Windows PowerShell beside a 64-bit .NET Framework test host.", SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task LaunchAsync_GivesACommandLineItsCallersStandardOutputAsync()
+        {
+            // Arrange: the constructor taking a command line is internal, so it is reached by reflection
+            const string body = """
+                $constructor = [PSADT.ProcessManagement.ProcessLaunchInfo].GetConstructors([System.Reflection.BindingFlags]'NonPublic, Instance') | Where-Object { $_.GetParameters().Name -contains 'commandLine' }
+                $values = [System.Collections.Generic.List[System.Object]]::new()
+                foreach ($parameter in $constructor.GetParameters())
+                {
+                    $values.Add($(switch ($parameter.Name) { 'filePath' { 'cmd' } 'commandLine' { 'cmd /d /c echo PSADTPassedThrough' } default { $parameter.DefaultValue } }))
+                }
+                $handle = [PSADT.ProcessManagement.ProcessManager]::LaunchAsync($constructor.Invoke($values.ToArray()))
+                $handle.Task.GetAwaiter().GetResult().ExitCode
+                """;
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync(body).ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result.Value is not null, result.Describe());
+            Assert.Equal("0", result.Value);
+            Assert.Contains("PSADTPassedThrough", result.StandardOutput, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Verifies that a launch through the shell runs to completion and reports its exit code, which is
         /// what proves the process the shell was asked to hold suspended is released once it has been set up.
         /// </summary>

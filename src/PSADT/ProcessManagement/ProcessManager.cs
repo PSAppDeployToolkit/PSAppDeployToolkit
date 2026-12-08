@@ -267,6 +267,7 @@ namespace PSADT.ProcessManagement
                     }
 
                     // We must create a console window for console apps when the window is shown.
+                    // A command line taken as given passes through on our own console instead.
                     if (launchInfo.IsCliApplication())
                     {
                         if (launchInfo.CreateNoWindow)
@@ -278,7 +279,7 @@ namespace PSADT.ProcessManagement
                             startupInfo.dwFlags &= ~STARTUPINFOW_FLAGS.STARTF_USESHOWWINDOW;
                             creationFlags |= PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW;
                         }
-                        else
+                        else if (!launchInfo.HasCommandLine)
                         {
                             creationFlags |= PROCESS_CREATION_FLAGS.CREATE_NEW_CONSOLE;
                         }
