@@ -589,12 +589,14 @@ function Private:Invoke-ADTClientServerOperation
             $noWaitTimer = [System.Diagnostics.Stopwatch]::StartNew()
             while ($true)
             {
+                # Read completion before the flag to catch a client that sets it then exits.
+                $completed = $cspHandle.IsCompleted
                 if ((Get-ADTRegistryKey @arkSuccessParams) -eq 1)
                 {
                     Remove-ADTRegistryKey @arkSuccessParams
                     return
                 }
-                if ($cspHandle.IsCompleted)
+                if ($completed)
                 {
                     $cspHandle.ConfigureAwait($false).GetAwaiter().GetResult()
                     break
