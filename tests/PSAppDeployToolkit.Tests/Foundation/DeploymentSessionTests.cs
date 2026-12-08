@@ -819,6 +819,44 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a hierarchy with no version to nest under prunes nothing, as the level above then holds other
+        /// applications' folders rather than previous versions.
+        /// </summary>
+        /// <param name="appVendor">The vendor to nest under, if any, which decides whose folders sit beside the session's.</param>
+        [Theory]
+        [InlineData("Contoso")]
+        [InlineData(null)]
+        public void LogPath_PrunesNothingWhenThereIsNoVersion(string? appVendor)
+        {
+            // Arrange: other applications' folders beside where the session's goes, more than the maximum allows
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogToHierarchy = true;
+            configuration.LogMaxHierarchy = 0;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            string parentDirectory = appVendor is not null ? Path.Join(configuration.LogPath, appVendor) : configuration.LogPath;
+            string[] others = ["OtherApp", "AnotherApp"];
+            foreach (string other in others)
+            {
+                _ = Directory.CreateDirectory(Path.Join(parentDirectory, other));
+            }
+            Dictionary<string, object> parameters = MinimalParameters();
+            _ = parameters.Remove("AppVersion");
+            if (appVendor is not null)
+            {
+                parameters.Add("AppVendor", appVendor);
+            }
+
+            // Act
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(Path.Join(parentDirectory, "TestApp"), session.LogPath.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.All(others, other => Assert.True(Directory.Exists(Path.Join(parentDirectory, other)), other));
+        }
+
+        /// <summary>
         /// Verifies that a session set to compress its logs writes them somewhere temporary first.
         /// </summary>
         /// <remarks>

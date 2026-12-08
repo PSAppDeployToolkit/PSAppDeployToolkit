@@ -467,15 +467,19 @@ namespace PSAppDeployToolkit.Foundation
                     // Create the hierarchical log path based on vendor, app name and version before checking whether we need to clean up old log folders.
                     LogPath = new(Directory.CreateDirectory(Path.Join(LogPath.FullName, $@"{AppVendor}\{AppName}\{AppVersion}".Replace(@"\\", newValue: null, StringComparison.Ordinal))).FullName);
 
-                    // Check how many hierarchy levels to keep based on configuration.
-                    DirectoryInfo[] hierarchyDirectories = [.. LogPath.Parent!.GetDirectories().Where(d => !d.FullName.Equals(LogPath.FullName, StringComparison.OrdinalIgnoreCase)).OrderBy(static d => d.CreationTime)];
-                    int logMaxHierarchy = ModuleDatabase.GetConfigValue<int>("Toolkit", "LogMaxHierarchy");
-                    int hierarchyDirectoriesCount = hierarchyDirectories.Length;
-                    if (hierarchyDirectoriesCount > logMaxHierarchy)
+                    // Old versions are pruned only when this session has a version folder.
+                    if (!string.IsNullOrWhiteSpace(AppVersion))
                     {
-                        foreach (DirectoryInfo directory in hierarchyDirectories.Take(hierarchyDirectoriesCount - logMaxHierarchy))
+                        // Check how many hierarchy levels to keep based on configuration.
+                        DirectoryInfo[] hierarchyDirectories = [.. LogPath.Parent!.GetDirectories().Where(d => !d.FullName.Equals(LogPath.FullName, StringComparison.OrdinalIgnoreCase)).OrderBy(static d => d.CreationTime)];
+                        int logMaxHierarchy = ModuleDatabase.GetConfigValue<int>("Toolkit", "LogMaxHierarchy");
+                        int hierarchyDirectoriesCount = hierarchyDirectories.Length;
+                        if (hierarchyDirectoriesCount > logMaxHierarchy)
                         {
-                            directory.Delete(recursive: true);
+                            foreach (DirectoryInfo directory in hierarchyDirectories.Take(hierarchyDirectoriesCount - logMaxHierarchy))
+                            {
+                                directory.Delete(recursive: true);
+                            }
                         }
                     }
                 }
