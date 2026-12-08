@@ -419,7 +419,7 @@ namespace PSADT.Security
                                                                 }
                                                                 catch (OperationCanceledException ex)
                                                                 {
-                                                                    throw new InvalidProgramException($"Token broker task failed to connect within timeout. Task state: {task.State}, Last result: 0x{task.LastTaskResult:X8}.", ex);
+                                                                    throw new TimeoutException($"Token broker task failed to connect within timeout. Task state: {task.State}, Last result: 0x{task.LastTaskResult:X8}.", ex);
                                                                 }
                                                             }
                                                             finally
