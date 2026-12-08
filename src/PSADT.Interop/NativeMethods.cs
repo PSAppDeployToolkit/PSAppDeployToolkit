@@ -4013,7 +4013,8 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>If the underlying Windows API call fails, this method throws an exception
         /// corresponding to the last Win32 error. This method resets the last error code before invoking the API
-        /// call.</remarks>
+        /// call. A window of the calling thread runs its procedure inside the call, so an error left then is the
+        /// procedure's own and isn't raised.</remarks>
         /// <param name="hWnd">A handle to the window whose window procedure will receive the message.</param>
         /// <param name="Msg">The message to be sent. This value determines the action to be performed by the window procedure.</param>
         /// <param name="wParam">Additional message-specific information. The exact meaning depends on the value of the Msg parameter.</param>
@@ -4028,7 +4029,7 @@ namespace PSADT.Interop
             }
             PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); LRESULT res = PInvoke.SendMessage(hWnd, (uint)Msg, wParam, lParam);
             WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
-            return lastWin32Error is not WIN32_ERROR.NO_ERROR
+            return lastWin32Error is not WIN32_ERROR.NO_ERROR && GetWindowThreadProcessId(hWnd, out _) != PInvoke.GetCurrentThreadId()
                 ? throw ExceptionUtilities.GetException(lastWin32Error)
                 : res;
         }

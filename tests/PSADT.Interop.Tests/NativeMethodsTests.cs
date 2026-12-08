@@ -2738,6 +2738,59 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that an error the calling thread's own window procedure leaves behind isn't read as the send failing.
+        /// </summary>
+        /// <remarks>Windows runs that procedure inside the call, so its error is still set afterwards.</remarks>
+        [Fact]
+        public void SendMessage_IgnoresAnErrorItsOwnWindowLeavesBehind()
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern nint SetWindowLongPtrW(nint hWnd, int nIndex, nint dwNewLong);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern nint CallWindowProcW(nint lpPrevWndFunc, nint hWnd, uint Msg, nuint wParam, nint lParam);
+            [DllImport("kernel32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern void SetLastError(uint dwErrCode);
+            const uint WS_POPUP = 0x80000000;
+            const int GWLP_WNDPROC = -4;
+            const uint WM_APP = 0x8000;
+            Assert.SkipUnless(Environment.Is64BitProcess, "Requires a 64-bit process, as only 64-bit Windows exports SetWindowLongPtrW.");
+
+            // Arrange: a window whose procedure answers a message of its own and leaves an error behind
+            IntPtr window = CreateWindowExW(0, "STATIC", nameof(SendMessage_IgnoresAnErrorItsOwnWindowLeavesBehind), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            nint original = 0;
+            WindowProcedure procedure = (hWnd, msg, wParam, lParam) =>
+            {
+                if (msg != WM_APP + 1)
+                {
+                    return CallWindowProcW(original, hWnd, msg, wParam, lParam);
+                }
+                SetLastError((uint)WIN32_ERROR.ERROR_ACCESS_DENIED);
+                return 42;
+            };
+            try
+            {
+                original = SetWindowLongPtrW(window, GWLP_WNDPROC, Marshal.GetFunctionPointerForDelegate(procedure));
+                Assert.NotEqual((nint)0, original);
+
+                // Act
+                LRESULT res = NativeMethods.SendMessage((HWND)window, (WINDOW_MESSAGE)(WM_APP + 1), default(WPARAM));
+
+                // Assert
+                Assert.Equal((nint)42, res.Value);
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+                GC.KeepAlive(procedure);
+            }
+        }
+
+        /// <summary>
         /// Verifies that activating a window when none was active is reported as success with no previous window.
         /// </summary>
         /// <remarks>Windows answers a null handle both for this and for a failure.</remarks>
@@ -2905,6 +2958,17 @@ namespace PSADT.Interop.Tests
         {
             return Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid():N}")).FullName;
         }
+
+        /// <summary>
+        /// A window procedure, for tests that stand one in for a window's own.
+        /// </summary>
+        /// <param name="hWnd">The window the message is for.</param>
+        /// <param name="msg">The message.</param>
+        /// <param name="wParam">The message's first parameter.</param>
+        /// <param name="lParam">The message's second parameter.</param>
+        /// <returns>The message's result.</returns>
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate nint WindowProcedure(nint hWnd, uint msg, nuint wParam, nint lParam);
 
         /// <summary>
         /// Runs an action on a thread attached to a desktop of this test's own, where no other window lives.
