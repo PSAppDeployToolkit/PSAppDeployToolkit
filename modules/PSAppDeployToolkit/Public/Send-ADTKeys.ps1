@@ -13,6 +13,8 @@ function Send-ADTKeys
     .DESCRIPTION
         The `Send-ADTKeys` function sends a sequence of keys to one or more application windows. If the window title searched for returns more than one window, then all of them will receive the sent keys.
 
+        If Windows won't bring a window to the foreground, that window gets an error instead of the keys. Otherwise the keys would go to whatever window the user is working in.
+
     .PARAMETER WindowTitle
         The title of the application window to search for using regex matching.
 

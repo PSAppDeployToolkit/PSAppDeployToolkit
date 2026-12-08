@@ -19,6 +19,7 @@ using PSADT.UserInterface.DialogState;
 using PSADT.Utilities;
 using PSADT.WindowManagement;
 using PSAppDeployToolkit.Logging;
+using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -672,7 +673,8 @@ namespace PSADT.UserInterface.Interfaces
         /// </summary>
         /// <param name="options">Options specifying the target window handle and the keys to send.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
-        /// <exception cref="InvalidOperationException">The target window is disabled, possibly due to a modal dialog being displayed.</exception>
+        /// <exception cref="InvalidOperationException">The target window is disabled, possibly due to a modal dialog being displayed, or Windows
+        /// kept it out of the foreground.</exception>
         internal static Task SendKeysAsync(SendKeysOptions options)
         {
             return InvokeDialogActionAsync(() =>
@@ -682,6 +684,12 @@ namespace PSADT.UserInterface.Interfaces
                 if (!NativeMethods.IsWindowEnabled(hwnd))
                 {
                     throw new InvalidOperationException("Unable to send keys to window because it may be disabled due to a modal dialog being shown.");
+                }
+
+                // Never type into whatever window the user has in front.
+                if (PInvoke.GetForegroundWindow() != hwnd)
+                {
+                    throw new InvalidOperationException("Unable to send keys to window because Windows kept it out of the foreground.");
                 }
                 System.Windows.Forms.SendKeys.SendWait(options.Keys);
             });
