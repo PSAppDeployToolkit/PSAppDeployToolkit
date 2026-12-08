@@ -18,7 +18,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="defaults">A dictionary containing the default configuration and string values for the module.</param>
         /// <exception cref="ArgumentException">Thrown if defaults is null, or doesn't hold just a Config element of one script block and a
         /// Strings element of at least one, each under an empty key.</exception>
-        /// <exception cref="InvalidCastException">Thrown if the Config script block isn't a single hashtable expression.</exception>
+        /// <exception cref="InvalidCastException">Thrown if the Config script block's first statement isn't a hashtable expression.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if the Config script block holds no statements.</exception>
+        /// <exception cref="NullReferenceException">Thrown if the Config script block has no end block, such as one with only a begin block.</exception>
         public ModuleDefaults(IReadOnlyDictionary<string, IReadOnlyDictionary<string, ScriptBlock>> defaults)
         {
             if (defaults?.Count is not 2)

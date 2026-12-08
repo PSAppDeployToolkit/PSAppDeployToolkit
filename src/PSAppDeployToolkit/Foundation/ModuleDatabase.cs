@@ -25,9 +25,11 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="assemblies">The module assemblies.</param>
         /// <param name="signature">The module signature.</param>
         /// <param name="compiled">A value indicating whether the module has been compiled.</param>
-        /// <exception cref="ArgumentNullException">Thrown if manifest or assemblies is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if manifest or assemblies is null or empty, or moduleInfo or signature is null.</exception>
         /// <exception cref="ArgumentException">Thrown if defaults is null or not in the form <see cref="ModuleDefaults"/> takes.</exception>
-        /// <exception cref="InvalidCastException">Thrown if the default configuration isn't a single hashtable expression.</exception>
+        /// <exception cref="InvalidCastException">Thrown if the default configuration's first statement isn't a hashtable expression.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if the default configuration holds no statements.</exception>
+        /// <exception cref="NullReferenceException">Thrown if the default configuration has no end block, such as one with only a begin block.</exception>
         public ModuleDatabase(IReadOnlyDictionary<string, IReadOnlyDictionary<string, ScriptBlock>> defaults, IDictionary manifest, PSModuleInfo moduleInfo, ReadOnlyCollection<FileInfo> assemblies, Signature signature, bool compiled)
         {
             if (!(manifest?.Count > 0))
@@ -53,8 +55,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="sessionState">The SessionState object representing the current PowerShell session. This parameter cannot be null.</param>
         /// <param name="database">The ModuleDatabase object representing the database to initialize. This parameter cannot be null.</param>
         /// <param name="importStartTime">The DateTime representing the start time of the import operation. This parameter is used to calculate the import duration.</param>
-        /// <exception cref="InvalidOperationException">Thrown if the method is called from outside the PSAppDeployToolkit module context.</exception>
-        /// <exception cref="ArgumentNullException">Thrown if the <paramref name="database"/> parameter is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the method is called from outside the PSAppDeployToolkit module context, or the
+        /// database has already been initialized.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if the <paramref name="sessionState"/> or <paramref name="database"/> parameter is null.</exception>
         [SuppressMessage("Major Code Smell", "S6561:Avoid using \"DateTime.Now\" for benchmarking or timing operations", Justification = "This is OK, we don't need nanosecond precision..")]
         public static void Init(SessionState sessionState, ModuleDatabase database, DateTime importStartTime)
         {
@@ -140,8 +143,8 @@ namespace PSAppDeployToolkit.Foundation
         /// </summary>
         /// <remarks>This method accesses the 'Config' property of the database object. Ensure that the
         /// database is properly initialized before calling this method.</remarks>
-        /// <returns>An IDictionary containing the configuration settings. Returns null if the configuration is not available.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the configuration cannot be retrieved due to an initialization error.</exception>
+        /// <returns>An IDictionary containing the configuration settings.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module or its state hasn't been initialized.</exception>
         public static IDictionary GetConfig()
         {
             return GetModuleState().Config;
@@ -200,12 +203,10 @@ namespace PSAppDeployToolkit.Foundation
         /// <summary>
         /// Retrieves a dictionary containing string values from the database properties.
         /// </summary>
-        /// <remarks>This method accesses the 'Strings' property of the database, which must be properly
-        /// initialized before calling this method. Ensure that the database connection is established to avoid
-        /// exceptions.</remarks>
-        /// <returns>An IDictionary containing the string values. Returns null if the database is not initialized or the property
-        /// is not found.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the database is not initialized or the property 'Strings' is not available.</exception>
+        /// <remarks>This method accesses the string table of the module's state, which must be initialized before calling this
+        /// method.</remarks>
+        /// <returns>An IDictionary containing the string values.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module or its state hasn't been initialized.</exception>
         public static IDictionary GetStringTable()
         {
             return GetModuleState().StringTable;
