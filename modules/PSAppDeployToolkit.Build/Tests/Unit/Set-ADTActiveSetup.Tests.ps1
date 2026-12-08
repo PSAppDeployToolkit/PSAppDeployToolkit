@@ -74,7 +74,15 @@ Describe 'Set-ADTActiveSetup' {
             {
                 [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
             }
-            (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -Match "^$([System.DateTime]::Now.ToString('yy', [System.Globalization.CultureInfo]::InvariantCulture))\d{2},\d{4},\d{4}$"
+            (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -Match "^$([System.DateTime]::UtcNow.ToString('yy', [System.Globalization.CultureInfo]::InvariantCulture))\d{2},\d{4},\d{4}$"
+        }
+
+        It 'Stamps the version from universal time' {
+            # Local time repeats an hour when daylight saving ends, which could stamp a lower version.
+            $before = [System.DateTime]::UtcNow.ToString('yyMM,ddHH', [System.Globalization.CultureInfo]::InvariantCulture)
+            Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            $after = [System.DateTime]::UtcNow.ToString('yyMM,ddHH', [System.Globalization.CultureInfo]::InvariantCulture)
+            (Get-Item -LiteralPath $script:MachineKey).GetValue('Version').Substring(0, 9) | Should -BeIn $before, $after
         }
 
         It 'Registers a .cmd stub that cmd.exe runs when its path holds <Case>' -ForEach @(
