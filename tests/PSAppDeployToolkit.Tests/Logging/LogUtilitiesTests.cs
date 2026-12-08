@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -264,7 +265,7 @@ namespace PSAppDeployToolkit.Tests.Logging
             {
                 for (int write = 0; write < Writes; write++)
                 {
-                    _ = Write([$"writer {writer} write {write}"], logFileDirectory: temp.FullName, logFileName: "test.log", logStyle: LogStyle.Legacy);
+                    _ = Write([string.Create(CultureInfo.InvariantCulture, $"writer {writer} write {write}")], logFileDirectory: temp.FullName, logFileName: "test.log", logStyle: LogStyle.Legacy);
                 }
             });
 

@@ -2523,7 +2523,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             {
                 for (int write = 0; write < Writes; write++)
                 {
-                    _ = session.WriteLogEntry([$"writer {writer} write {write}"], debugMessage: false, hostLogStreamType: HostLogStreamType.None);
+                    _ = session.WriteLogEntry([string.Create(CultureInfo.InvariantCulture, $"writer {writer} write {write}")], debugMessage: false, hostLogStreamType: HostLogStreamType.None);
                 }
             });
 
