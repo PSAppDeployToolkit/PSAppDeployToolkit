@@ -20,7 +20,7 @@ function Set-ADTServiceStartMode
         Specifies the display name(s) of services to set the start mode for. Wildcards are permitted.
 
     .PARAMETER InputObject
-        Specifies `ServiceController` object(s) representing the services to be started.
+        Specifies `ServiceController` object(s) representing the services to set the start mode for.
 
     .PARAMETER StartMode
         Specify startup mode for the service. Valid values for this parameter are: `Automatic`, `Automatic (Delayed Start)`, `Manual`, `Disabled`, `Boot`, `System`
@@ -41,7 +41,7 @@ function Set-ADTServiceStartMode
     .OUTPUTS
         System.ServiceProcess.ServiceController
 
-        When the `-PassThru` parameter is provided, this function returns a `ServiceController` object representing the service that was started.
+        When the `-PassThru` parameter is provided, this function returns a `ServiceController` object representing the service whose start mode was set.
 
     .EXAMPLE
         Set-ADTServiceStartMode -Name 'wuauserv' -StartMode 'Automatic (Delayed Start)'
@@ -55,13 +55,13 @@ function Set-ADTServiceStartMode
 
     .EXAMPLE
         ```PowerShell
-        if ((($service = Test-ADTServiceExists -Name 'ScreenConnect*' -PassThru) | Get-ADTServiceStartMode) -ne 'Automatic')
+        if (($service = Test-ADTServiceExists -Name 'ScreenConnect*' -PassThru) -and (($service | Get-ADTServiceStartMode) -ne 'Automatic'))
         {
             Set-ADTServiceStartMode -InputObject $service -StartMode 'Automatic'
         }
         ```
 
-        Sets the ScreenConnect service start mode to automatic, if it exists and has its start mode is not automatic.
+        Sets the ScreenConnect service start mode to automatic, if it exists and its start mode is not automatic.
 
     .NOTES
         An active ADT session is NOT required to use this function.

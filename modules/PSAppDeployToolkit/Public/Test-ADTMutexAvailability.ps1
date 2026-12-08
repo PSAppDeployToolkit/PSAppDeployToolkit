@@ -21,7 +21,7 @@ function Test-ADTMutexAvailability
     .PARAMETER MutexWaitTime
         The amount of time the current thread should wait to acquire an exclusive lock of a named mutex. Accepts TimeSpan objects, but also interprets numerical values as seconds.
 
-        A wait time of -1 milliseconds means to wait indefinitely. A wait time of zero does not acquire an exclusive lock but instead tests the state of the wait handle and returns immediately.
+        A wait time of -1 milliseconds means to wait indefinitely. A wait time of zero tests the mutex and returns immediately. Any lock taken while testing is released before the function returns.
 
     .INPUTS
         None

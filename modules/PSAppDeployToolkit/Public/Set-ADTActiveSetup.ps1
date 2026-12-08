@@ -21,7 +21,7 @@ function Set-ADTActiveSetup
 
         - Creates registry entries in: `HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\$($adtSession.InstallName)`.
         - Creates StubPath value depending on the file extension of the `-StubExePath` parameter.
-        - Handles Version value with YYYYMMDDHHMMSS granularity to permit re-installs on the same day and still trigger Active Setup after Version increase.
+        - Stamps a default Version of `yyMM,ddHH,mmss` from the time in UTC, to permit re-installs on the same day and still trigger Active Setup after Version increase.
         - Copies/overwrites the StubPath file to `-StubExePath` destination path if file exists in 'Files' subdirectory of script directory.
         - Executes the StubPath file for the current user based on the value of the `-NoExecuteForCurrentUser` parameter (no need to logout/login to trigger Active Setup).
 

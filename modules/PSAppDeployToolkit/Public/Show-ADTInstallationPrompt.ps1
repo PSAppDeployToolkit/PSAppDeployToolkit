@@ -94,7 +94,7 @@ function Show-ADTInstallationPrompt
     .OUTPUTS
         PSADT.UserInterface.DialogResults.SecureInputDialogResult
 
-        Returns the dialog's result unless `-NoWait` is specified, in which case nothing is returned. The concrete type depends on the parameter set: `InputDialogResult` for `-RequestInput`, `SecureInputDialogResult` when `-SecureInput` is added to it, `ListSelectionDialogResult` for `-ListItems`, and `CustomDialogResult` otherwise. Each exposes a `Result` property holding the text of the button the user clicked.
+        Returns the dialog's result unless `-NoWait` is specified, in which case nothing is returned. The concrete type depends on the parameter set: `InputDialogResult` for `-RequestInput`, `SecureInputDialogResult` when `-SecureInput` is added to it, `ListSelectionDialogResult` for `-ListItems`, and `CustomDialogResult` otherwise. The first three expose a `Result` property holding the text of the button the user clicked, and a `CustomDialogResult` prints as that text and compares equal to it.
 
     .EXAMPLE
         ```powershell

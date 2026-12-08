@@ -21,7 +21,7 @@ function Test-ADTPowerPoint
     .OUTPUTS
         System.Boolean
 
-        Returns `$true` if PowerPoint is running in either fullscreen slideshow mode or presentation mode, otherwise returns `$false`.
+        Returns `$true` if PowerPoint is running in either fullscreen slideshow mode or presentation mode, otherwise returns `$false`. Returns nothing when no user is logged on.
 
     .EXAMPLE
         Test-ADTPowerPoint
