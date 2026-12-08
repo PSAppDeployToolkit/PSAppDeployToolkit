@@ -186,10 +186,17 @@ function Set-ADTIniSection
                     $writeContent = $Content
                 }
 
+                # Unwrap values cmdlet output left in a PSObject, which the writer refuses.
+                $sectionContent = [ordered]@{}
+                foreach ($entry in $writeContent.GetEnumerator())
+                {
+                    $sectionContent.Add($entry.Key, $(if ($null -ne $entry.Value) { $entry.Value.PSObject.BaseObject }))
+                }
+
                 Write-ADTLogEntry -Message "$(('Writing', 'Overwriting')[$Overwrite.ToBool()]) INI section: [FilePath = $FilePath] [Section = $Section] Content:$($Content.GetEnumerator() | & { process { "`n$($_.Key)=$($_.Value)" } })"
                 if ($PSCmdlet.ShouldProcess("$FilePath\$Section", "$(('Write', 'Overwrite')[$Overwrite.ToBool()]) INI section"))
                 {
-                    [PSADT.Utilities.IniUtilities]::WriteSection($FilePath, $Section, $writeContent)
+                    [PSADT.Utilities.IniUtilities]::WriteSection($FilePath, $Section, $sectionContent)
                 }
             }
             catch

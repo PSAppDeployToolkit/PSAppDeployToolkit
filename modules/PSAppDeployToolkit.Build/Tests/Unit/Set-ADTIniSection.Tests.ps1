@@ -91,6 +91,15 @@ MyKey2=MyValue2
             Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nStringKey=StringValue\r\nEmptyKey=\r\nIntKey=123\r\nDoubleKey=1\.23\r\nBoolKey=True\r\nNullKey=\r\n'
         }
+        It 'Writes a value that came from cmdlet output, <Case>' -ForEach @(
+            @{ Case = 'merging'; Overwrite = $false }
+            @{ Case = 'overwriting'; Overwrite = $true }
+        ) {
+            # Cmdlet output arrives wrapped in a PSObject, which the section writer used to refuse.
+            Set-Content -LiteralPath "$TestDrive\Source.txt" -Value 'FromFile'
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{ 'MyKey' = (Get-Content -LiteralPath "$TestDrive\Source.txt" -First 1) } -Overwrite:$Overwrite -ErrorAction Stop
+            Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MyKey' -ErrorAction Stop | Should -BeExactly 'FromFile'
+        }
         It 'Adds the section to an existing file that holds no sections' {
             [System.IO.File]::WriteAllText($IniPath, '')
             Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content @{ 'NewKey' = 'NewValue' } -ErrorAction Stop
