@@ -2891,7 +2891,7 @@ namespace PSADT.Interop
                 {
                     res = ((WIN32_ERROR)PInvoke.MsiOpenDatabase(pszDatabasePath, szPersist.ToPCWSTR(), &phDatabaseLocal)).ThrowOnFailure();
                 }
-                InvalidOperationException.ThrowIfZeroOrInvalid((nint)phDatabaseLocal, $"Failed to open database at path '{szDatabasePath}'.");
+                InvalidOperationException.ThrowIfZeroOrInvalid((nint)phDatabaseLocal, "Failed to open the database.");
                 phDatabase = new(phDatabaseLocal);
             }
             return res;
