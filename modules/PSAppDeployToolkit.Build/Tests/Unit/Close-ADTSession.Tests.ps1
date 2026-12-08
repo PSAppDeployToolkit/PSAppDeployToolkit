@@ -33,10 +33,7 @@ Describe 'Close-ADTSession' {
 
     Context 'Functionality' {
         AfterEach {
-            while (Test-ADTSessionActive)
-            {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-            }
+            Close-ADTTestSessions
         }
 
         It 'Removes the session from the stack' {
@@ -96,10 +93,7 @@ Describe 'Close-ADTSession' {
 
     Context 'Callbacks' {
         AfterEach {
-            while (Test-ADTSessionActive)
-            {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-            }
+            Close-ADTTestSessions
             Clear-ADTModuleCallback -Hookpoint PreClose -ErrorAction Stop
             Clear-ADTModuleCallback -Hookpoint OnFinish -ErrorAction Stop
             Clear-ADTModuleCallback -Hookpoint PostClose -ErrorAction Stop
@@ -164,10 +158,7 @@ Describe 'Close-ADTSession' {
 
     Context 'A callback that fails' {
         AfterEach {
-            while (Test-ADTSessionActive)
-            {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-            }
+            Close-ADTTestSessions
             Clear-ADTModuleCallback -Hookpoint PreClose -ErrorAction Stop
             Clear-ADTModuleCallback -Hookpoint OnFinish -ErrorAction Stop
             Clear-ADTModuleCallback -Hookpoint PostClose -ErrorAction Stop

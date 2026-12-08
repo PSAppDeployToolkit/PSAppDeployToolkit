@@ -557,6 +557,53 @@ function Initialize-ADTTestModule
 
 #-----------------------------------------------------------------------------
 #
+# MARK: Close-ADTTestSessions
+#
+#-----------------------------------------------------------------------------
+
+function Close-ADTTestSessions
+{
+    <#
+    .SYNOPSIS
+        Closes every deployment session a test left open, failing rather than hanging if one will not close.
+
+    .DESCRIPTION
+        The `Close-ADTTestSessions` function closes the active session until none is left, as a test's teardown needs to. A close that never takes its session off the stack would otherwise go round forever, stalling the run where it should fail a test, so after ten closes it gives up and throws.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Close-ADTTestSessions
+
+        Closes every session still open.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+    )
+
+    for ($closes = 0; Test-ADTSessionActive; $closes++)
+    {
+        if ($closes -ge 10)
+        {
+            throw 'Sessions were still open after ten closes.'
+        }
+        Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+    }
+}
+
+
+#-----------------------------------------------------------------------------
+#
 # MARK: New-ADTTestApplicationName
 #
 #-----------------------------------------------------------------------------
@@ -1222,4 +1269,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess

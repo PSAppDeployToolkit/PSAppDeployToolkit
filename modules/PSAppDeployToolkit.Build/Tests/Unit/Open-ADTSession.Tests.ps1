@@ -36,10 +36,7 @@ Describe 'Open-ADTSession' {
     Context 'Functionality' {
         AfterEach {
             # Whatever a test opened, unwind it so the next one starts from nothing.
-            while (Test-ADTSessionActive)
-            {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-            }
+            Close-ADTTestSessions
         }
 
         It 'Returns the session with -PassThru' {
@@ -169,10 +166,7 @@ Describe 'Open-ADTSession' {
             finally
             {
                 Clear-ADTModuleCallback -Hookpoint PreOpen -ErrorAction Stop
-                while (Test-ADTSessionActive)
-                {
-                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-                }
+                Close-ADTTestSessions
             }
         }
 
@@ -192,10 +186,7 @@ Describe 'Open-ADTSession' {
             finally
             {
                 Clear-ADTModuleCallback -Hookpoint PostOpen -ErrorAction Stop
-                while (Test-ADTSessionActive)
-                {
-                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-                }
+                Close-ADTTestSessions
             }
         }
 
@@ -217,10 +208,7 @@ Describe 'Open-ADTSession' {
             finally
             {
                 Clear-ADTModuleCallback -Hookpoint PostOpen -ErrorAction Stop
-                while (Test-ADTSessionActive)
-                {
-                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-                }
+                Close-ADTTestSessions
             }
         }
 
@@ -268,10 +256,7 @@ Describe 'Open-ADTSession' {
             finally
             {
                 Clear-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop
-                while (Test-ADTSessionActive)
-                {
-                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-                }
+                Close-ADTTestSessions
             }
         }
     }
@@ -329,10 +314,7 @@ Describe 'Open-ADTSession' {
 
     Context 'Without being told whose scope it is opening in' {
         AfterEach {
-            while (Test-ADTSessionActive)
-            {
-                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-            }
+            Close-ADTTestSessions
         }
 
         It 'Falls back to the calling scope' {

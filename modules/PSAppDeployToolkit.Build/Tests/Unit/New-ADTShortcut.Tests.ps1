@@ -173,7 +173,7 @@ Describe 'New-ADTShortcut' {
             { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath 'test' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.IO.IOException]) -ErrorId 'ShortcutPathIsPreExisting,New-ADTShortcut'
         }
         It 'Should validate that the path provided to -LiteralPath has a valid shortcut extension' {
-            { New-ADTShortcut -LiteralPath "$TestDrive\WrongExtension.txt" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,New-ADTShortcut'
+            { New-ADTShortcut -LiteralPath "$TestDrive\WrongExtension.txt" -TargetPath $shellLinkProperties.TargetPath -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,New-ADTShortcut'
         }
         It 'Should validate that -Hotkey is a valid hotkey' {
             # Named out in full rather than splatted, because the splat already carries a Hotkey and this
@@ -187,9 +187,9 @@ Describe 'New-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,New-ADTShortcut'
             }
-            { New-ADTShortcut -LiteralPath $null -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath '' -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $null -TargetPath $shellLinkProperties.TargetPath -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath '' -TargetPath $shellLinkProperties.TargetPath -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath " `f`n`r`t`v" -TargetPath $shellLinkProperties.TargetPath -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should validate that -Arguments is not null, empty, or whitespace' {
             $shouldParams = @{
@@ -197,9 +197,9 @@ Describe 'New-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,New-ADTShortcut'
             }
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Arguments $null -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Arguments '' -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Arguments " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Arguments $null -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Arguments '' -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Arguments " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should validate that -Description is not null, empty, or whitespace' {
             $shouldParams = @{
@@ -207,9 +207,9 @@ Describe 'New-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,New-ADTShortcut'
             }
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Description $null -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Description '' -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Description " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Description $null -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Description '' -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Description " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should validate that -Hotkey is not null, empty, or whitespace' {
             $shouldParams = @{
@@ -217,12 +217,12 @@ Describe 'New-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,New-ADTShortcut'
             }
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Hotkey $null -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Hotkey '' -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -Hotkey " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Hotkey $null -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Hotkey '' -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -Hotkey " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should validate that -IconIndex is not null' {
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -IconIndex $null -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,New-ADTShortcut'
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -IconIndex $null -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,New-ADTShortcut'
         }
         It 'Should validate that -IconLocation is not null, empty, or whitespace' {
             $shouldParams = @{
@@ -230,9 +230,9 @@ Describe 'New-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,New-ADTShortcut'
             }
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -IconLocation $null -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -IconLocation '' -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -IconLocation " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -IconLocation $null -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -IconLocation '' -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -IconLocation " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should validate that -TargetPath is not null, empty, or whitespace' {
             $shouldParams = @{
@@ -250,9 +250,9 @@ Describe 'New-ADTShortcut' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,New-ADTShortcut'
             }
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -WorkingDirectory $null -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -WorkingDirectory '' -ErrorAction Stop } | Should @shouldParams
-            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -WorkingDirectory " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -WorkingDirectory $null -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -WorkingDirectory '' -ErrorAction Stop } | Should @shouldParams
+            { New-ADTShortcut -LiteralPath $shellLinkProperties.LiteralPath -TargetPath $shellLinkProperties.TargetPath -WorkingDirectory " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
     }
 }
