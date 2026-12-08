@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+using PSADT.AccountManagement;
 using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
 using PSADT.Interop.Utilities;
@@ -344,7 +345,8 @@ namespace PSADT.FileSystem
         /// which is why these have to be the records <see cref="GetOpenHandles(string?)"/> returned rather than the
         /// handle values out of them. One that cannot be confirmed is left alone: it has either gone already, which is
         /// what closing it was for, or it is not the handle that was recorded. That includes one a synchronous operation
-        /// is pending on, which is not named until the operation ends, and could not be closed before then either.</remarks>
+        /// is pending on, which is not named until the operation ends, and could not be closed before then either. A
+        /// handle this process holds is left alone too, as closing it would pull it from under the code using it.</remarks>
         /// <param name="handles">The open file handles to close, as returned by <see cref="GetOpenHandles(string?)"/>.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="handles"/> is null.</exception>
         public static void CloseHandles(IReadOnlyList<FileHandleInfo> handles)
@@ -368,6 +370,12 @@ namespace PSADT.FileSystem
         /// <param name="buffers">The buffers the handle's name is written to and the executable copy of the routine that asks the handle its name.</param>
         private static void CloseHandle(FileHandleInfo handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle, SafeVirtualAllocHandle) buffers)
         {
+            // This process's own handles are left alone, as closing one pulls it from under the code using it.
+            if (handle.HandleInfo.UniqueProcessId == AccountUtilities.CallerProcessId)
+            {
+                return;
+            }
+
             // The process holding the handle may have exited since it was recorded, taking the handle with it.
             using SafeProcessHandle? fileProcessHandle = OpenProcessForDuplication((uint)handle.HandleInfo.UniqueProcessId);
             if (fileProcessHandle is null)

@@ -38,10 +38,9 @@ namespace PSADT.Tests.FileSystem
     /// returns rather than throwing is asserted here too, since an unelevated run is the normal case.
     /// <para>
     /// Closing a handle reaches into another process and takes something away from it, so a test may only do
-    /// that to its own process - where the handle value freed by it goes straight back to the runtime - or to
-    /// a suspended one it started. So the only handle ever closed for real is a duplicate the test made for
-    /// the purpose, which it disowns once the call has been made; everywhere else, what is asserted is that
-    /// the handle is left alone.
+    /// that to a suspended one it started, as the call leaves this process's own handles alone. So the only
+    /// handle ever closed for real is a duplicate the test gave to such a process for the purpose; everywhere
+    /// else, what is asserted is that the handle is left alone.
     /// </para>
     /// </remarks>
     [Collection(FileHandleSweepCollection.Name)]
@@ -639,13 +638,42 @@ namespace PSADT.Tests.FileSystem
         /// file stays open through the handle it was opened with.
         /// </summary>
         /// <remarks>
-        /// The handle closed is a duplicate made for the purpose, so its value is used by nothing else in
-        /// this process. The duplicate is disowned once the call has been made, as that value may by then
-        /// belong to something else.
+        /// The handle closed is a duplicate given to a suspended process the test starts, as this process's own
+        /// handles are left alone.
+        /// </remarks>
+        [Fact]
+        public void CloseHandles_ClosesAHandleThatStillNamesWhatItWasRecordedAgainst()
+        {
+            // Arrange: a suspended process holds a duplicate of the handle the file was opened with
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DuplicateHandle(SafeProcessHandle hSourceProcessHandle, IntPtr hSourceHandle, SafeProcessHandle hTargetProcessHandle, out IntPtr lpTargetHandle, uint dwDesiredAccess, int bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions);
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("closed.txt", "content");
+            using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using SuspendedProcess holder = SuspendedProcess.Start();
+            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+            Assert.NotEqual(0, DuplicateHandle(currentProcess, held.SafeFileHandle.DangerousGetHandle(), holder.Handle, out IntPtr given, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == holder.Id && h.HandleInfo.HandleValue == (nuint)given.ToInt64());
+
+            // Act
+            FileHandleManager.CloseHandles([found]);
+
+            // Assert: the holder's value names nothing now, and the file is still open through the original
+            Assert.Equal(0, DuplicateHandle(holder.Handle, given, currentProcess, out _, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            Assert.NotEqual(-1, held.ReadByte());
+        }
+
+        /// <summary>
+        /// Verifies that a handle this process holds is left alone even though it still names what it was recorded
+        /// against, as closing it would pull it from under the code using it.
+        /// </summary>
+        /// <remarks>
+        /// The handle is a duplicate made for the purpose, so a call that closes it anyway closes nothing else. The
+        /// duplicate is disowned if that happens, as its value may by then belong to something else.
         /// </remarks>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
         [Fact]
-        public void CloseHandles_ClosesAHandleThatStillNamesWhatItWasRecordedAgainst()
+        public void CloseHandles_LeavesAHandleThisProcessHolds()
         {
             // Arrange: the sweep records a duplicate of the handle the file was opened with
             [DllImport("kernelbase.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -657,14 +685,14 @@ namespace PSADT.Tests.FileSystem
                 return duplicate;
             }
             using TempDirectory temp = new();
-            string path = temp.WriteFile("closed.txt", "content");
+            string path = temp.WriteFile("kept.txt", "content");
             using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             using SafeFileHandle recorded = Duplicate(held.SafeFileHandle);
             nuint recordedValue = (nuint)recorded.DangerousGetHandle().ToInt64();
             FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId() && h.HandleInfo.HandleValue == recordedValue);
 
             // Act
-            int stillNamesTheFile;
+            int stillNamesTheFile = 0;
             try
             {
                 FileHandleManager.CloseHandles([found]);
@@ -672,12 +700,14 @@ namespace PSADT.Tests.FileSystem
             }
             finally
             {
-                recorded.SetHandleAsInvalid();
+                if (stillNamesTheFile is 0)
+                {
+                    recorded.SetHandleAsInvalid();
+                }
             }
 
-            // Assert: the duplicate no longer names the file, which is still open through the original
-            Assert.Equal(0, stillNamesTheFile);
-            Assert.NotEqual(-1, held.ReadByte());
+            // Assert: the duplicate still names the file
+            Assert.NotEqual(0, stillNamesTheFile);
         }
 
         /// <summary>
@@ -685,28 +715,33 @@ namespace PSADT.Tests.FileSystem
         /// which is what stops a handle value given back out since being closed in its place.
         /// </summary>
         /// <remarks>
-        /// The record is built by hand from a real handle this process holds, with the path it was recorded
-        /// against changed to one it does not name. That is what a handle whose value has been freed and
-        /// given back out looks like to this call, and the only outcome safe to assert on: the opposite
-        /// case closes a handle for real, and doing that to one of this process's own would hand its value
-        /// straight back to the runtime.
+        /// The record is built by hand from a real handle a suspended process the test starts holds, with the path it
+        /// was recorded against changed to one it does not name. That is what a handle whose value has been freed and
+        /// given back out looks like to this call.
         /// </remarks>
         [Fact]
         public void CloseHandles_LeavesAHandleThatNamesSomethingOtherThanWhatItWasRecordedAgainst()
         {
-            // Arrange
+            // Arrange: a suspended process holds a duplicate of the handle the file was opened with
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DuplicateHandle(SafeProcessHandle hSourceProcessHandle, IntPtr hSourceHandle, SafeProcessHandle hTargetProcessHandle, out IntPtr lpTargetHandle, uint dwDesiredAccess, int bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions);
+            [DllImport("kernelbase.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle);
             using TempDirectory temp = new();
             string path = temp.WriteFile("kept.txt", "content");
             using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            nuint heldValue = (nuint)held.SafeFileHandle.DangerousGetHandle().ToInt64();
-            FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId() && h.HandleInfo.HandleValue == heldValue);
+            using SuspendedProcess holder = SuspendedProcess.Start();
+            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+            Assert.NotEqual(0, DuplicateHandle(currentProcess, held.SafeFileHandle.DangerousGetHandle(), holder.Handle, out IntPtr given, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == holder.Id && h.HandleInfo.HandleValue == (nuint)given.ToInt64());
 
             // Act
             FileHandleManager.CloseHandles([new FileHandleInfo(found.HandleInfo, found.ProcessName, found.FilePath, found.NtPath + ".elsewhere", found.HandleType)]);
 
-            // Assert: the handle is still held, and still readable through
-            Assert.Contains(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId() && h.HandleInfo.HandleValue == heldValue);
-            Assert.NotEqual(-1, held.ReadByte());
+            // Assert: the holder's value still names the file
+            Assert.NotEqual(0, DuplicateHandle(holder.Handle, given, currentProcess, out IntPtr taken, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            using SafeFileHandle stillHeld = new(taken, ownsHandle: true);
+            Assert.NotEqual(0, CompareObjectHandles(held.SafeFileHandle, stillHeld));
         }
 
         /// <summary>
@@ -716,19 +751,25 @@ namespace PSADT.Tests.FileSystem
         [Fact]
         public void CloseHandles_PassesOverAHandleThatHasAlreadyGone()
         {
-            // Arrange
+            // Arrange: a suspended process held a duplicate of the handle, closed again once it was recorded
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DuplicateHandle(SafeProcessHandle hSourceProcessHandle, IntPtr hSourceHandle, SafeProcessHandle hTargetProcessHandle, out IntPtr lpTargetHandle, uint dwDesiredAccess, int bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions);
             using TempDirectory temp = new();
             string path = temp.WriteFile("gone.txt", "content");
+            using SuspendedProcess holder = SuspendedProcess.Start();
+            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
             FileHandleInfo found;
             using (FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                nuint heldValue = (nuint)held.SafeFileHandle.DangerousGetHandle().ToInt64();
-                found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId() && h.HandleInfo.HandleValue == heldValue);
+                Assert.NotEqual(0, DuplicateHandle(currentProcess, held.SafeFileHandle.DangerousGetHandle(), holder.Handle, out IntPtr given, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+                found = Assert.Single(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == holder.Id && h.HandleInfo.HandleValue == (nuint)given.ToInt64());
+                Assert.NotEqual(0, DuplicateHandle(holder.Handle, given, currentProcess, out IntPtr taken, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE));
+                new SafeFileHandle(taken, ownsHandle: true).Dispose();
             }
 
             // Act & Assert
             FileHandleManager.CloseHandles([found]);
-            Assert.DoesNotContain(FileHandleManager.GetOpenHandles(path), static h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId());
+            Assert.DoesNotContain(FileHandleManager.GetOpenHandles(path), h => h.HandleInfo.UniqueProcessId == holder.Id);
         }
 
         /// <summary>
@@ -736,44 +777,47 @@ namespace PSADT.Tests.FileSystem
         /// than failing the call, since the file it was recorded against did not refuse when it was recorded.
         /// </summary>
         /// <remarks>
-        /// The record is built by hand around a handle this process holds that refuses as unsupported, which an
-        /// event tracing registration does and the runtime always holds some of.
+        /// The record is built by hand around a handle a running ping holds that refuses as unsupported, which an
+        /// event tracing registration does and ping always holds some of.
         /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public void CloseHandles_LeavesAHandleThatRefusesToBeDuplicated()
+        public async Task CloseHandles_LeavesAHandleThatRefusesToBeDuplicatedAsync()
         {
             // Arrange: a record whose value has since been given out to something that refuses duplication
             [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int DuplicateHandle(SafeProcessHandle hSourceProcessHandle, IntPtr hSourceHandle, SafeProcessHandle hTargetProcessHandle, out SafeFileHandle lpTargetHandle, uint dwDesiredAccess, int bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions);
             static WIN32_ERROR DuplicateHandleError(SafeProcessHandle process, nuint value)
             {
-                int duplicated = DuplicateHandle(process, new IntPtr((long)value), process, out SafeFileHandle duplicate, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
+                using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+                int duplicated = DuplicateHandle(process, new IntPtr((long)value), currentProcess, out SafeFileHandle duplicate, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
                 WIN32_ERROR error = duplicated is 0 ? ExceptionUtilities.GetLastWin32Error() : WIN32_ERROR.NO_ERROR;
                 duplicate.Dispose();
                 return error;
             }
-            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+            using RunningPing ping = await RunningPing.StartAsync(Path.Join(Environment.SystemDirectory, "PING.EXE")).ConfigureAwait(true);
+            using SafeProcessHandle pingProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE, bInheritHandle: false, (uint)ping.Process.Id);
             nuint refusing = 0;
             for (nuint value = 4; value < 0x10000 && refusing is 0; value += 4)
             {
-                if (DuplicateHandleError(currentProcess, value) is WIN32_ERROR.ERROR_NOT_SUPPORTED)
+                if (DuplicateHandleError(pingProcess, value) is WIN32_ERROR.ERROR_NOT_SUPPORTED)
                 {
                     refusing = value;
                 }
             }
-            Assert.True(refusing is not 0, "No handle in this process refuses to be duplicated.");
+            Assert.True(refusing is not 0, "No handle in the ping refuses to be duplicated.");
             byte[] entry = new byte[Unsafe.SizeOf<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>()];
-            Unsafe.WriteUnaligned(ref entry[Marshal.OffsetOf<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>(nameof(SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX.UniqueProcessId)).ToInt32()], (nuint)PInvoke.GetCurrentProcessId());
+            Unsafe.WriteUnaligned(ref entry[Marshal.OffsetOf<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>(nameof(SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX.UniqueProcessId)).ToInt32()], (nuint)ping.Process.Id);
             Unsafe.WriteUnaligned(ref entry[Marshal.OffsetOf<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>(nameof(SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX.HandleValue)).ToInt32()], refusing);
             using TempDirectory temp = new();
             string path = temp.WriteFile("refused.txt", "content");
-            FileHandleInfo record = new(Unsafe.ReadUnaligned<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>(ref entry[0]), "PSADT.Tests", path, @"\Device\HarddiskVolume1\refused.txt", "File");
+            FileHandleInfo record = new(Unsafe.ReadUnaligned<SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX>(ref entry[0]), "PING", path, @"\Device\HarddiskVolume1\refused.txt", "File");
 
             // Act
             FileHandleManager.CloseHandles([record]);
 
             // Assert: the value still names what refused, rather than nothing
-            Assert.Equal(WIN32_ERROR.ERROR_NOT_SUPPORTED, DuplicateHandleError(currentProcess, refusing));
+            Assert.Equal(WIN32_ERROR.ERROR_NOT_SUPPORTED, DuplicateHandleError(pingProcess, refusing));
         }
 
         /// <summary>
@@ -781,11 +825,10 @@ namespace PSADT.Tests.FileSystem
         /// the operation to end, which it need never do.
         /// </summary>
         /// <remarks>
-        /// The handle is a duplicate of one a synchronous lock request is waiting on, so the two share the
-        /// file object the request holds until the lock it waits for is released.
+        /// The handle is a duplicate, given to a suspended process the test starts, of one a synchronous lock request is
+        /// waiting on, so the two share the file object the request holds until the lock it waits for is released.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
         [Fact]
         public async Task CloseHandles_LeavesAHandleASynchronousOperationIsPendingOnAsync()
         {
@@ -798,16 +841,12 @@ namespace PSADT.Tests.FileSystem
             static extern int GetThreadIOPendingFlag(SafeWaitHandle hThread, out int lpIOIsPending);
             [DllImport("kernelbase.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DuplicateHandle(SafeProcessHandle hSourceProcessHandle, IntPtr hSourceHandle, SafeProcessHandle hTargetProcessHandle, out IntPtr lpTargetHandle, uint dwDesiredAccess, int bInheritHandle, DUPLICATE_HANDLE_OPTIONS dwOptions);
             static bool IsIoPending(SafeWaitHandle thread)
             {
                 Assert.NotEqual(0, GetThreadIOPendingFlag(thread, out int pending));
                 return pending is not 0;
-            }
-            static SafeFileHandle Duplicate(SafeFileHandle handle)
-            {
-                using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
-                _ = NativeMethods.DuplicateHandle(currentProcess, handle, currentProcess, out SafeFileHandle duplicate, 0, bInheritHandle: false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
-                return duplicate;
             }
             const uint LOCKFILE_EXCLUSIVE_LOCK = 0x00000002;
             using TempDirectory temp = new();
@@ -818,9 +857,10 @@ namespace PSADT.Tests.FileSystem
             Assert.NotEqual(0, LockFileEx(owner, LOCKFILE_EXCLUSIVE_LOCK, dwReserved: 0, nNumberOfBytesToLockLow: 1, nNumberOfBytesToLockHigh: 0, ref ownedRange));
             using SafeFileHandle file = PInvoke.CreateFile(path, (uint)FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_ATTRIBUTE_NORMAL, hTemplateFile: null);
             Assert.False(file.IsInvalid, "The file could not be opened.");
-            using SafeFileHandle recorded = Duplicate(file);
-            nuint recordedValue = (nuint)recorded.DangerousGetHandle().ToInt64();
-            FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(temp.FullName), h => h.HandleInfo.UniqueProcessId == PInvoke.GetCurrentProcessId() && h.HandleInfo.HandleValue == recordedValue);
+            using SuspendedProcess holder = SuspendedProcess.Start();
+            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+            Assert.NotEqual(0, DuplicateHandle(currentProcess, file.DangerousGetHandle(), holder.Handle, out IntPtr given, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+            FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(temp.FullName), h => h.HandleInfo.UniqueProcessId == holder.Id && h.HandleInfo.HandleValue == (nuint)given.ToInt64());
 
             // Arrange: the request is on a thread of its own, and pending before anything is asked of the duplicate
             TaskCompletionSource<uint> waiterId = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -852,8 +892,10 @@ namespace PSADT.Tests.FileSystem
                 Assert.True(ReferenceEquals(finished, close), "The handle was waited on rather than left alone.");
                 await close.ConfigureAwait(true);
 
-                // Assert: the duplicate still names the file
-                Assert.NotEqual(0, CompareObjectHandles(file, recorded));
+                // Assert: the holder's value still names the file
+                Assert.NotEqual(0, DuplicateHandle(holder.Handle, given, currentProcess, out IntPtr taken, 0, bInheritHandle: 0, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS));
+                using SafeFileHandle stillHeld = new(taken, ownsHandle: true);
+                Assert.NotEqual(0, CompareObjectHandles(file, stillHeld));
             }
             finally
             {
@@ -862,10 +904,6 @@ namespace PSADT.Tests.FileSystem
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
                 _ = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);
-                if (CompareObjectHandles(file, recorded) is 0)
-                {
-                    recorded.SetHandleAsInvalid();
-                }
             }
         }
 
