@@ -312,6 +312,30 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that a file under folders named like its own volume's device is found at its real path, as only the
+        /// leading device name stands for the drive.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_SwapsOnlyTheLeadingDeviceNameForTheDrive()
+        {
+            // Arrange: folders spelling out the device name of the volume the temporary folder is on
+            using TempDirectory temp = new();
+            string drive = temp.FullName[..2];
+            string device = FileSystemUtilities.MakeNtPathLookupTable().First(pair => pair.Value.Equals(drive, StringComparison.OrdinalIgnoreCase)).Key;
+            string directory = Path.Join(temp.FullName, device);
+            _ = Directory.CreateDirectory(directory);
+            string path = Path.Join(directory, "held.txt");
+            File.WriteAllText(path, "content");
+
+            // Act
+            using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(temp.FullName);
+
+            // Assert
+            _ = Assert.Single(handles, h => h.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Verifies that a name query given up on returns only once the thread it terminated has gone, since
         /// the kernel can write the name into the buffer until then.
         /// </summary>

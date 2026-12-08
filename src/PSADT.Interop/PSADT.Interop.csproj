@@ -76,6 +76,7 @@
       M:System.IO.TextReader.ReadToEndAsync|
       M:System.Nullable.GetValueRefOrDefaultRef|
       M:System.ObjectDisposedException.ThrowIf(System.Boolean,System.Object)|
+      M:System.String.Concat(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char})|
       M:System.String.Contains(System.Char,System.StringComparison)|
       M:System.String.CopyTo|
       M:System.String.Create|
