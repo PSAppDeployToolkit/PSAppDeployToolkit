@@ -2408,7 +2408,7 @@ function Resolve-Error
     end
     {
         # Process the collected ErrorRecord objects.
-        try
+        $output = try
         {
             # If we've collected no ErrorRecord objects, choose the latest error that occurred.
             if (!$errRecords.Count)
@@ -2435,6 +2435,9 @@ function Resolve-Error
         {
             $PSCmdlet.ThrowTerminatingError($_)
         }
+
+        # Write the result after the catch to let downstream failures through.
+        $output
     }
 }
 
@@ -5194,7 +5197,7 @@ function Get-PEFileArchitecture
             return
         }
 
-        try
+        $output = try
         {
             if ($PSBoundParameters.ContainsKey('FilePath'))
             {
@@ -5246,6 +5249,9 @@ function Get-PEFileArchitecture
                 $PSCmdlet.ThrowTerminatingError($_)
             }
         }
+
+        # Write the result after the catch to let downstream failures through.
+        $output
     }
 }
 
