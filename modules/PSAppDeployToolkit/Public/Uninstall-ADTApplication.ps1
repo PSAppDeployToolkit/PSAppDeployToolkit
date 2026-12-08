@@ -398,7 +398,16 @@ function Uninstall-ADTApplication
                     }
                     try
                     {
-                        Start-ADTProcess @sapParams -CreateNoWindow:(![PSADT.FileSystem.ExecutableInfo]::Get($sapParams.FilePath).Subsystem.Equals([PSADT.Interop.IMAGE_SUBSYSTEM]::IMAGE_SUBSYSTEM_WINDOWS_GUI)) -ErrorAction $OriginalErrorAction
+                        # Hide a console window, judging a batch file by its extension.
+                        $createNoWindow = try
+                        {
+                            ![PSADT.FileSystem.ExecutableInfo]::Get($sapParams.FilePath).Subsystem.Equals([PSADT.Interop.IMAGE_SUBSYSTEM]::IMAGE_SUBSYSTEM_WINDOWS_GUI)
+                        }
+                        catch [System.BadImageFormatException]
+                        {
+                            [System.IO.Path]::GetExtension($sapParams.FilePath) -match '^\.(bat|cmd|com)$'
+                        }
+                        Start-ADTProcess @sapParams -CreateNoWindow:$createNoWindow -ErrorAction $OriginalErrorAction
                     }
                     catch
                     {

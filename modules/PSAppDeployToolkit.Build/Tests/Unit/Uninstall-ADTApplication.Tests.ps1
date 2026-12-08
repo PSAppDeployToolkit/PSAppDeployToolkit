@@ -225,6 +225,30 @@ Describe 'Uninstall-ADTApplication' {
             Test-ADTTestApplicationEntry -Name $name | Should -BeTrue
         }
 
+        It 'Runs an uninstall program that is a batch file' {
+            # A batch file has no executable header to read, so it is judged by its extension instead.
+            $name = New-ADTTestApplicationName
+            $batch = [System.IO.Path]::Combine($TestDrive, "$name.cmd")
+            [System.IO.File]::WriteAllText($batch, "@reg.exe delete `"$(Get-ADTTestApplicationKeyPath -Name $name -Native)`" /f`r`n")
+            New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "`"$batch`"" }
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
+            Test-ADTTestApplicationEntry -Name $name | Should -BeFalse
+        }
+
+        It 'Judges a <Extension> file with no header to read by its extension' -ForEach @(
+            @{ Extension = '.cmd'; Hidden = $true }
+            @{ Extension = '.txt'; Hidden = $false }
+        ) {
+            # A batch file runs in a console like a console program does, and anything else is left as it is.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $name = New-ADTTestApplicationName
+            $file = [System.IO.Path]::Combine($TestDrive, "$name$Extension")
+            [System.IO.File]::WriteAllText($file, "@exit /b 0`r`n")
+            New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "`"$file`"" }
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -ParameterFilter { ($FilePath -eq $file) -and ([System.Boolean]$CreateNoWindow -eq $Hidden) } -Times 1 -Exactly
+        }
+
         It 'Objects to an exit code nobody said was acceptable' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "$script:CmdPath /c exit 3" }
