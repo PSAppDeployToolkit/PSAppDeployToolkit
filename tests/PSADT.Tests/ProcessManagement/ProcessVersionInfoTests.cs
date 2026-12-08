@@ -349,9 +349,9 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData(VersionResourceEdit.TypeReadsAsA16BitKey)]
         public async Task GetVersionInfo_DescribesNothingForAMisshapenVersionResourceAsync(VersionResourceEdit edit)
         {
-            // Arrange: a copy with the edit, created suspended so that it never runs
+            // Arrange: a copy with the edit, held once its loader has listed it
             using TempDirectory directory = new();
-            using SuspendedProcess process = SuspendedProcess.Start(EditedVersionResourceImage.Write(directory, edit));
+            using LoadedProcess process = LoadedProcess.Start(EditedVersionResourceImage.Write(directory, edit));
 
             // Act: on a task of its own, so that a walk that never ends fails this test rather than stalling the run
             Task<ProcessVersionInfo> reading = Task.Run(() => ProcessVersionInfo.GetVersionInfo(process.Id), TestContext.Current.CancellationToken);
@@ -376,7 +376,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.TranslationMissing);
             FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
             Assert.False(string.IsNullOrWhiteSpace(expected.FileDescription), "The framework found no description to compare against.");
-            using SuspendedProcess process = SuspendedProcess.Start(image);
+            using LoadedProcess process = LoadedProcess.Start(image);
 
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
@@ -402,7 +402,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = EditedVersionResourceImage.Write(directory, edit);
             FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
             Assert.False(string.IsNullOrWhiteSpace(expected.ProductVersion), "The framework found no product version to compare against.");
-            using SuspendedProcess process = SuspendedProcess.Start(image);
+            using LoadedProcess process = LoadedProcess.Start(image);
 
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
@@ -423,7 +423,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.DescriptionPadded);
             FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
             Assert.True(expected.FileDescription is [' ', .., ' '], $"The framework read [{expected.FileDescription}], which is not padded at both ends.");
-            using SuspendedProcess process = SuspendedProcess.Start(image);
+            using LoadedProcess process = LoadedProcess.Start(image);
 
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
@@ -443,7 +443,7 @@ namespace PSADT.Tests.ProcessManagement
             using TempDirectory directory = new();
             string image = EditedVersionResourceImage.Write(directory, edit: null);
             FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
-            using SuspendedProcess process = SuspendedProcess.Start(image);
+            using LoadedProcess process = LoadedProcess.Start(image);
 
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);

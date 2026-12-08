@@ -816,10 +816,10 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData(VersionResourceEdit.FixedInfoEmpty)]
         public async Task Get_DescribesAProcessWithAMisshapenVersionResourceByItsNameAsync(VersionResourceEdit edit)
         {
-            // Arrange: a copy with the edit, created suspended so that it never runs
+            // Arrange: a copy with the edit, held once its loader has listed it
             using TempDirectory directory = new();
             string image = EditedVersionResourceImage.Write(directory, edit);
-            using SuspendedProcess process = SuspendedProcess.Start(image);
+            using LoadedProcess process = LoadedProcess.Start(image);
 
             // Act: on a task of its own, so that a walk that never ends fails this test rather than stalling the run
             Task<DisposableList<RunningProcessInfo>?> getting = Task.Run(() => RunningProcessInfo.Get([new(image)]), TestContext.Current.CancellationToken);
@@ -840,12 +840,12 @@ namespace PSADT.Tests.ProcessManagement
         [Fact(Skip = DebugPrivilegeSkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
         public void Get_TrimsTheWhiteSpaceAroundADescriptionReadFromMemory()
         {
-            // Arrange: a copy with its description padded, created suspended so that it never runs
+            // Arrange: a copy with its description padded, held once its loader has listed it
             using TempDirectory directory = new();
             string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.DescriptionPadded);
             string? padded = FileVersionInfo.GetVersionInfo(image).FileDescription;
             Assert.True(padded is [' ', .., ' '], $"The framework read [{padded}], which is not padded at both ends.");
-            using SuspendedProcess process = SuspendedProcess.Start(image);
+            using LoadedProcess process = LoadedProcess.Start(image);
 
             // Act
             using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(image)]);
