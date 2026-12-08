@@ -162,6 +162,20 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Get-SchedulerTask' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-SchedulerTask') }, $false).Extent.Text))
+            Mock Write-ADTLogEntry { }
+        }
+
+        It 'Names each task''s properties in English, as v3.10.2 did' {
+            # schtasks writes its header row in the system's language.
+            $task = Get-SchedulerTask -ContinueOnError $false | Select-Object -First 1
+            $task.PSObject.Properties.Name | Should -Contain 'TaskName'
+            $task.TaskName | Should -Match '^\\'
+        }
+    }
+
     Context 'Set-RegistryKey' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Set-RegistryKey') }, $false).Extent.Text))

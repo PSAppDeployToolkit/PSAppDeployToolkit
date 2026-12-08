@@ -3711,8 +3711,11 @@ function Get-SchedulerTask
                     throw (New-ADTErrorRecord @naerParams)
                 }
 
+                # Name the CSV's columns the way v3.10.2 did, in English.
+                $csvHeader = 'HostName', 'TaskName', 'Next Run Time', 'Status', 'Logon Mode', 'Last Run Time', 'Last Result', 'Author', 'Task To Run', 'Start In', 'Comment', 'Scheduled Task State', 'Idle Time', 'Power Management', 'Run As User', 'Delete Task If Not Rescheduled', 'Stop Task If Runs X Hours and X Mins', 'Schedule', 'Schedule Type', 'Start Time', 'Start Date', 'End Date', 'Days', 'Months', 'Repeat: Every', 'Repeat: Until: Time', 'Repeat: Until: Duration', 'Repeat: Stop If Still Running'
+
                 # Convert CSV data to objects and re-process to remove non-word characters before returning data to the caller.
-                if (($schTasks = $exeSchtasksResults | ConvertFrom-Csv | & { process { if (($_.TaskName -match '^\\') -and (!$PSBoundParameters.ContainsKey('TaskName') -or ($_.TaskName -match $TaskName))) { return $_ } } }))
+                if (($schTasks = $exeSchtasksResults | ConvertFrom-Csv -Header $csvHeader | & { process { if (($_.TaskName -match '^\\') -and (!$PSBoundParameters.ContainsKey('TaskName') -or ($_.TaskName -match $TaskName))) { return $_ } } }))
                 {
                     $schTasks | Select-Object -Property ($schTasks[0].PSObject.Properties.Name | & {
                             process
