@@ -334,10 +334,10 @@ namespace PSADT.Security
         /// <returns>A SafeAccessTokenHandle representing the user's primary access token. The caller is responsible for disposing of
         /// the handle when it is no longer needed.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the session Id is invalid or cannot be vended.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown if the caller is not an administrator or if an elevated token of type HighestMandatory cannot be
-        /// obtained.</exception>
-        /// <exception cref="InvalidProgramException">Thrown if the token broker fails to provide a valid token or if an invalid token length is received.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the token broker fails to provide a valid token or if an invalid token length is received.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the caller is the local system account, which uses WTS directly, or if the token
+        /// broker can't reach the client/server assemblies.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the token broker can't be run or doesn't hand over a valid token, such as when an
+        /// elevated token of type HighestMandatory can't be obtained; the failure is its inner exception.</exception>
         private static Task<SafeAccessTokenHandle> GetUserPrimaryTokenViaBrokerAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             // Internal worker to abstract parameter validation away from the task.

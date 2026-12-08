@@ -164,7 +164,8 @@ namespace PSADT.Utilities
         /// <remarks>This method is intended for internal use when interacting with the Windows shell. The
         /// returned handle can be used with other Windows API functions that require a reference to the taskbar
         /// window.</remarks>
-        /// <returns>A handle to the taskbar window, or <see cref="HWND.Null"/> if the taskbar is not found.</returns>
+        /// <returns>A handle to the taskbar window.</returns>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the taskbar is not found, as when no shell is running.</exception>
         private static HWND GetTrayWindowHandle()
         {
             return NativeMethods.FindWindow("Shell_TrayWnd");

@@ -160,10 +160,14 @@ namespace PSADT.FileSystem
         }
 
         /// <summary>
-        /// Determines whether the specified file path is valid.
+        /// Determines whether the specified string starts like a full file path.
         /// </summary>
-        /// <param name="path">The file path to validate. Cannot be <see langword="null"/> or empty.</param>
-        /// <returns><see langword="true"/> if the specified file path is valid; otherwise, <see langword="false"/>.</returns>
+        /// <param name="path">The string to check. Cannot be <see langword="null"/>, empty or white space.</param>
+        /// <returns><see langword="true"/> if the string starts with a UNC path, a drive path such as <c>C:\</c>, or a
+        /// POSIX-style drive path such as <c>/c/</c>; otherwise, <see langword="false"/>. Nothing after the start is
+        /// checked.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
         public static bool IsValidFilePath(string path)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -171,10 +175,13 @@ namespace PSADT.FileSystem
         }
 
         /// <summary>
-        /// Determines whether the specified file path is valid.
+        /// Determines whether the specified characters start like a full file path.
         /// </summary>
-        /// <param name="path">The file path to validate. Cannot be <see langword="null"/> or empty.</param>
-        /// <returns><see langword="true"/> if the specified file path is valid; otherwise, <see langword="false"/>.</returns>
+        /// <param name="path">The characters to check. Cannot be empty or white space.</param>
+        /// <returns><see langword="true"/> if the characters start with a UNC path, a drive path such as <c>C:\</c>, or a
+        /// POSIX-style drive path such as <c>/c/</c>; otherwise, <see langword="false"/>. Nothing after the start is
+        /// checked.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
         public static bool IsValidFilePath(ReadOnlySpan<char> path)
         {
             ArgumentException.ThrowIfEmptyOrWhiteSpace(path);
@@ -184,9 +191,9 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Returns true if the path is fixed to a specific drive or UNC path. This method does no
         /// validation of the path (URIs will be returned as relative as a result).
-        /// Returns false if the path specified is relative to the current drive or working directory.
+        /// Returns false if the path specified is relative to the current drive or working directory, or is empty or white space.
         /// </summary>
-        /// <param name="path">The file path to validate. Cannot be <see langword="null"/> or empty.</param>
+        /// <param name="path">The file path to check. Cannot be <see langword="null"/>.</param>
         /// <remarks>
         /// Handles paths that use the alternate directory separator. It is a frequent mistake to
         /// assume that rooted paths <see cref="Path.IsPathRooted(string)"/> are not relative. This isn't the case.
@@ -194,9 +201,7 @@ namespace PSADT.FileSystem
         /// for C: (rooted, but relative). "C:\a" is rooted and not relative (the current directory
         /// will not be used to modify the path).
         /// </remarks>
-        /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="path"/> is empty or whitespace.
-        /// </exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> is null.</exception>
         [StackTraceHidden]
         public static bool IsPathFullyQualified(string path)
         {
@@ -206,9 +211,9 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Returns true if the path is fixed to a specific drive or UNC path. This method does no
         /// validation of the path (URIs will be returned as relative as a result).
-        /// Returns false if the path specified is relative to the current drive or working directory.
+        /// Returns false if the path specified is relative to the current drive or working directory, or is empty or white space.
         /// </summary>
-        /// <param name="path">The file path to validate. Cannot be <see langword="null"/> or empty.</param>
+        /// <param name="path">The file path to check.</param>
         /// <remarks>
         /// Handles paths that use the alternate directory separator. It is a frequent mistake to
         /// assume that rooted paths <see cref="Path.IsPathRooted(string)"/> are not relative. This isn't the case.
@@ -216,9 +221,6 @@ namespace PSADT.FileSystem
         /// for C: (rooted, but relative). "C:\a" is rooted and not relative (the current directory
         /// will not be used to modify the path).
         /// </remarks>
-        /// <exception cref="ArgumentException">
-        /// Thrown if <paramref name="path"/> is empty or whitespace.
-        /// </exception>
         [StackTraceHidden]
         public static bool IsPathFullyQualified(ReadOnlySpan<char> path)
         {
@@ -237,7 +239,8 @@ namespace PSADT.FileSystem
         /// <param name="rootPath">The full path to the root directory whose contents will be scanned. Cannot be null, empty, or whitespace.
         /// The directory must exist.</param>
         /// <returns>The total logical size, in bytes, of all files within the specified directory and its subdirectories.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="rootPath"/> is null, empty, or consists only of whitespace.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="rootPath"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="rootPath"/> is empty or consists only of white space.</exception>
         /// <exception cref="DirectoryNotFoundException">Thrown if the directory specified by <paramref name="rootPath"/> does not exist.</exception>
         public static long GetLogicalSizeBytes(string rootPath)
         {
@@ -503,7 +506,8 @@ namespace PSADT.FileSystem
         /// process.</remarks>
         /// <param name="filePath">The path to the file to be verified. This parameter cannot be null or empty, and the file must exist.</param>
         /// <returns>true if the file is trusted; otherwise, false.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="filePath"/> is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="filePath"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="filePath"/> is empty.</exception>
         /// <exception cref="FileNotFoundException">Thrown if the specified file does not exist.</exception>
         public static bool IsAuthenticodeTrusted(string filePath)
         {

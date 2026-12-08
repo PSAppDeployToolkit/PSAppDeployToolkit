@@ -208,6 +208,7 @@ namespace PSADT.FileSystem
         /// If null, all open file handles are returned.</param>
         /// <returns>A read-only list of FileHandleInfo objects representing the open file handles that match the specified
         /// path.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
         public static IReadOnlyList<FileHandleInfo> GetOpenHandles(string? path = null)
         {

@@ -254,8 +254,9 @@ namespace PSADT.TerminalServices
         /// enumeration.</param>
         /// <param name="clientDirectory">The directory path of the client, or null if not available.</param>
         /// <param name="clientBuildNumber">The build number of the client, or null if not available.</param>
-        /// <exception cref="ArgumentNullException">Thrown if ntAccount, sid, userName, or domainName is null, or if userName or domainName is empty.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown if sessionId is less than or equal to zero.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="userName"/> or <paramref name="domainName"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="userName"/> or <paramref name="domainName"/> is empty or white space, or if
+        /// <paramref name="sessionName"/>, <paramref name="clientName"/> or <paramref name="clientDirectory"/> is given but empty or white space.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         private SessionInfo(
             NTAccount ntAccount,

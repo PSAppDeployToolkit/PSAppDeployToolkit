@@ -20,9 +20,14 @@ namespace PSADT.FileSystem
         /// <remarks>This method supports both 32-bit and 64-bit PE files. It validates the file structure
         /// before extracting information. Use this method to inspect executables for compatibility or metadata
         /// purposes.</remarks>
-        /// <param name="filePath">The path to the executable file to analyze. This parameter must not be null or empty.</param>
+        /// <param name="filePath">The path to the executable file to analyze. This parameter must not be null, empty or white space.</param>
         /// <returns>An ExecutableInfo instance containing details about the executable, such as machine type, subsystem,
         /// presence of a CLR header, entry point address, and image base.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="filePath"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="filePath"/> is empty or consists only of white space.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if the specified file does not exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the specified file can't be opened for reading.</exception>
+        /// <exception cref="IOException">Thrown if the specified file can't be opened or read.</exception>
         /// <exception cref="BadImageFormatException">Thrown if the specified file ends before its headers do, or does not have a valid PE header, PE signature, or optional header magic number.</exception>
         public static ExecutableInfo Get(string filePath)
         {
