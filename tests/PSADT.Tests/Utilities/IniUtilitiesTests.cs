@@ -578,7 +578,7 @@ namespace PSADT.Tests.Utilities
             IniUtilities.WriteSectionKeyValue(path, "Section", "Key", value);
 
             // Assert
-            Assert.Equal(byteOrderMark, File.ReadAllBytes(path)[..2]);
+            Assert.Equal(byteOrderMark, File.ReadAllBytes(path).AsSpan()[..2].ToArray());
             Assert.Equal(value, IniUtilities.GetSectionKeyValue(path, "Section", "Key"));
         }
 
