@@ -1128,7 +1128,7 @@ namespace PSADT.Tests.ProcessManagement
         /// </summary>
         /// <param name="definition">The definition to describe by, which names Windows PowerShell.</param>
         /// <param name="isExitingRefusal">Whether an exception a call raised is the refusal the process gives once it has begun exiting.</param>
-        /// <returns><see langword="true"/> if a call met the process exiting, raising that refusal and passing over it; otherwise, <see langword="false"/>.</returns>
+        /// <returns><see langword="true"/> if a call made once the process had begun exiting raised that refusal and passed over it; otherwise, <see langword="false"/>.</returns>
         /// <exception cref="InvalidOperationException">Thrown if Windows PowerShell could not be started.</exception>
         private static async Task<bool> CallUntilAProcessHasExitedAsync(ProcessDefinition definition, Predicate<Exception> isExitingRefusal)
         {
@@ -1168,7 +1168,9 @@ namespace PSADT.Tests.ProcessManagement
                     {
                         Assert.DoesNotContain(running, info => info.Process.Id == child.Id);
                     }
-                    observed |= thrown.Exists(isExitingRefusal);
+
+                    // Count a refusal only once this child has begun exiting.
+                    observed |= begunExiting && thrown.Exists(isExitingRefusal);
                 }
                 return observed;
             }
