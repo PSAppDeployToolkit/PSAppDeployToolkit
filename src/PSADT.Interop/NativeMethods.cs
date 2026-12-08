@@ -2668,15 +2668,12 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Opens an existing file or creates a new file, device, or named pipe, returning a handle with the specified
-        /// access rights and sharing mode.
+        /// Opens an existing file, returning a handle with the specified access rights and sharing mode.
         /// </summary>
-        /// <remarks>This method throws an exception if the file cannot be opened or created. The caller
-        /// is responsible for closing the returned SafeFileHandle when it is no longer needed. The method is intended
-        /// for advanced scenarios that require direct control over file creation and access flags, similar to the
-        /// Windows CreateFile API.</remarks>
-        /// <param name="lpFileName">The name or path of the file, device, or named pipe to be created or opened. This parameter cannot be null
-        /// or empty.</param>
+        /// <remarks>The file must already exist, so devices, named pipes and new files can't be opened here. This method
+        /// throws an exception if the file cannot be opened. The caller is responsible for closing the returned
+        /// SafeFileHandle when it is no longer needed.</remarks>
+        /// <param name="lpFileName">The path of the existing file to open. This parameter cannot be null or empty.</param>
         /// <param name="dwDesiredAccess">The access rights requested for the returned handle, such as read, write, or execute permissions. Specify
         /// one or more values from the FileSystemRights enumeration.</param>
         /// <param name="dwShareMode">The sharing mode for the file or device, determining how the file can be shared with other processes.
@@ -2690,8 +2687,9 @@ namespace PSADT.Interop
         /// Specify one or more values from the FileAttributes enumeration.</param>
         /// <param name="hTemplateFile">A handle to a template file with the desired attributes to apply to the file being created. Can be null if
         /// no template is needed.</param>
-        /// <returns>A SafeFileHandle representing the opened or newly created file, device, or named pipe. The handle is valid
-        /// and ready for use. If the operation fails, an exception is thrown.</returns>
+        /// <returns>A SafeFileHandle representing the opened file. The handle is valid and ready for use. If the operation fails,
+        /// an exception is thrown.</returns>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="lpFileName"/> names no existing file.</exception>
         internal static SafeFileHandle CreateFile(string lpFileName, FileSystemRights dwDesiredAccess, FILE_SHARE_MODE dwShareMode, in SECURITY_ATTRIBUTES? lpSecurityAttributes, FILE_CREATION_DISPOSITION dwCreationDisposition, FileAttributes dwFlagsAndAttributes, SafeHandle? hTemplateFile = null)
         {
             SafeFileHandle res = PInvoke.CreateFile(lpFileName.ThrowIfFileDoesNotExist(), (uint)dwDesiredAccess, dwShareMode, lpSecurityAttributes, dwCreationDisposition, (FILE_FLAGS_AND_ATTRIBUTES)dwFlagsAndAttributes, hTemplateFile);
@@ -2873,9 +2871,10 @@ namespace PSADT.Interop
         /// <summary>
         /// Opens a Windows Installer database and returns a handle to the opened database.
         /// </summary>
-        /// <remarks>The returned handle must be released by calling the appropriate close method to avoid
-        /// resource leaks. If the operation fails, an exception is thrown and the out parameter is not set.</remarks>
-        /// <param name="szDatabasePath">The path to the Windows Installer database file to open. Cannot be null or empty.</param>
+        /// <remarks>The database file must already exist, so a creating mode replaces the file there. The returned handle must
+        /// be released by calling the appropriate close method to avoid resource leaks. If the operation fails, an exception
+        /// is thrown and the out parameter is not set.</remarks>
+        /// <param name="szDatabasePath">The path to the existing Windows Installer database file to open. Cannot be null or empty.</param>
         /// <param name="szPersist">The persistence mode to use when opening the database, specifying whether the database is opened as
         /// read-only or read/write.</param>
         /// <param name="phDatabase">When this method returns, contains a handle to the opened database. This handle must be closed by the caller
