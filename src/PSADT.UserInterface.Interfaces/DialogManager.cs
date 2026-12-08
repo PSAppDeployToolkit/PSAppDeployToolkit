@@ -150,10 +150,6 @@ namespace PSADT.UserInterface.Interfaces
                         // entirely. Avoids constructing a WPF window only to immediately close it (which
                         // also produced an InvalidOperationException prior to the CloseAppsDialog fix).
                         await state.LogAction("Previously detected running processes are no longer running.", LogSeverity.Info).ConfigureAwait(false);
-                        if (stopProcessService)
-                        {
-                            await state.RunningProcessService.StopAsync().ConfigureAwait(false);
-                        }
                         return CloseAppsDialogResult.Continue;
                     }
                     if (processesToClose.Count > 0)

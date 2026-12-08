@@ -1,8 +1,12 @@
 ﻿using System;
 using System.Collections;
 using System.Threading.Tasks;
+using PSADT.ProcessManagement;
 using PSADT.UserInterface.DialogOptions;
+using PSADT.UserInterface.DialogResults;
+using PSADT.UserInterface.DialogState;
 using PSADT.UserInterface.Interfaces.Tests.TestHelpers;
+using PSAppDeployToolkit.Foundation;
 using Xunit;
 
 namespace PSADT.UserInterface.Interfaces.Tests
@@ -228,6 +232,29 @@ namespace PSADT.UserInterface.Interfaces.Tests
         {
             // Act & Assert
             _ = Assert.Throws<InvalidOperationException>(Calling(() => DialogManager.UpdateProgressDialogAsync(progressPercentage: percentage)));
+        }
+
+        /// <summary>
+        /// Verifies that the close-apps dialog is skipped where nothing it watches is running and closing them would continue,
+        /// with the process service it started stopped once, rather than a second stop failing the call.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ShowCloseAppsDialog_ContinuesWithoutTheDialogWhenNothingIsRunning()
+        {
+            // Arrange: a state watching a process nothing could be running under, and options that continue once all close
+            await using CloseAppsDialogState state = new([new ProcessDefinition("psadt-no-such-process-4f2b9c", "Nothing At All")], static (_, _, _) => default);
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["ContinueOnProcessClosure"] = true;
+            CloseAppsDialogOptions options = new(DeploymentType.Install, table);
+
+            // Act
+            CloseAppsDialogResult result = await DialogManager.ShowCloseAppsDialogAsync(DialogStyle.Fluent, options, state).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(CloseAppsDialogResult.Continue, result);
+            Assert.NotNull(state.RunningProcessService);
+            Assert.False(state.RunningProcessService.IsRunning);
         }
 
         /// <summary>
