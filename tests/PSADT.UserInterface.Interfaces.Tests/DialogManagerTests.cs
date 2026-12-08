@@ -254,7 +254,7 @@ namespace PSADT.UserInterface.Interfaces.Tests
             // Assert
             Assert.Equal(CloseAppsDialogResult.Continue, result);
             Assert.NotNull(state.RunningProcessService);
-            Assert.False(state.RunningProcessService.IsRunning);
+            Assert.False(NonPublic.Property<bool>(state.RunningProcessService, "IsRunning"));
         }
 
         /// <summary>
