@@ -11,7 +11,7 @@ function Install-ADTMSUpdates
         Installs all Microsoft Updates in a given directory.
 
     .DESCRIPTION
-        The `Install-ADTMSUpdates` function installs all Microsoft Updates of type ".msu" in a given directory (recursively searches directory).
+        The `Install-ADTMSUpdates` function installs all Microsoft Updates of type ".msu" in a given directory (recursively searches directory), through the Windows Update Standalone Installer (wusa.exe). An update that is already installed, or that is not applicable to the system, counts as installed.
 
     .PARAMETER LiteralPath
         Directory containing the updates.
@@ -92,11 +92,14 @@ function Install-ADTMSUpdates
         {
             Write-ADTLogEntry -Message "Installing Microsoft Update [$updates]."
         }
+        # A 32-bit PowerShell reaches the native installer through sysnative.
+        $wusaPath = [System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Windows), ('System32', 'sysnative')[[System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess], 'wusa.exe')
         foreach ($update in $updates)
         {
             if ($PSCmdlet.ShouldProcess("Microsoft Update [$($update.Name)]", 'Install'))
             {
-                Start-ADTProcess -FilePath $update.FullName -ArgumentList '/quiet /norestart' -WindowStyle 'Hidden'
+                # 0x240006 is already installed and 0x80240017 is not applicable.
+                Start-ADTProcess -FilePath $wusaPath -ArgumentList "`"$($update.FullName)`" /quiet /norestart" -WindowStyle 'Hidden' -SuccessExitCodes 0, 0x240006, -2145124329
             }
         }
     }

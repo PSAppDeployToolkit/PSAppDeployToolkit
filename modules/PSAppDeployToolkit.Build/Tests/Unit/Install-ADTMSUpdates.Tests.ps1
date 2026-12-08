@@ -37,4 +37,29 @@ Describe 'Install-ADTMSUpdates' {
             { Install-ADTMSUpdates -Directory "$TestDrive\NeverExisted" -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidLiteralPathParameterValue,Install-ADTMSUpdates'
         }
     }
+
+    Context 'Installation' {
+        # Driven through a mocked Start-ADTProcess, as a real installation would change the machine.
+        BeforeAll {
+            $script:update = "$TestDrive\Updates With Spaces\windows-kb0000001-x64.msu"
+            $null = New-Item -Path (Split-Path -Path $script:update -Parent) -ItemType Directory -Force
+            Set-Content -LiteralPath $script:update -Value 'not a real update'
+        }
+
+        BeforeEach {
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+        }
+
+        It 'Hands each update to the native standalone installer, quoted' {
+            # The update itself is no program, so CreateProcess can't start it.
+            Install-ADTMSUpdates -LiteralPath $script:update -ErrorAction Stop
+            $wusa = [System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Windows), ('System32', 'sysnative')[[System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess], 'wusa.exe')
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $FilePath -eq $wusa -and "$ArgumentList" -eq "`"$script:update`" /quiet /norestart" }
+        }
+
+        It 'Counts an update already installed or not applicable as success' {
+            Install-ADTMSUpdates -LiteralPath $script:update -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $SuccessExitCodes -contains 0 -and $SuccessExitCodes -contains 0x240006 -and $SuccessExitCodes -contains -2145124329 }
+        }
+    }
 }
