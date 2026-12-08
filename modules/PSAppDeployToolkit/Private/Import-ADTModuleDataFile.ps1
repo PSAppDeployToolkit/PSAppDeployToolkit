@@ -144,11 +144,14 @@ function Private:Import-ADTModuleDataFile
         $cultureNames.Insert(0, $culture.Name)
     }
     $cultureNames.Insert(0, [System.String]::Empty)
+
+    # Look culture names up in a set built once.
+    $allCultureNames = [System.Collections.Generic.HashSet[System.String]]::new([System.String[]][System.Globalization.CultureInfo]::GetCultures([System.Globalization.CultureTypes]::AllCultures).Name, [System.StringComparer]::OrdinalIgnoreCase)
     foreach ($policyKey in $policyKeys)
     {
         foreach ($cultureName in $cultureNames)
         {
-            if ($policySettings = Get-ChildItem -LiteralPath "$policyKey\$section$(if ($cultureName.Length) { "\$cultureName" })" -ErrorAction Ignore | & { process { if ($importedData.ContainsKey($_.PSChildName) -or ([System.Globalization.CultureInfo]::GetCultures([System.Globalization.CultureTypes]::AllCultures).Name -notcontains $_.PSChildName)) { return $_ } } } | Convert-ADTRegistryKeyToHashtable)
+            if ($policySettings = Get-ChildItem -LiteralPath "$policyKey\$section$(if ($cultureName.Length) { "\$cultureName" })" -ErrorAction Ignore | & { process { if ($importedData.ContainsKey($_.PSChildName) -or !$allCultureNames.Contains($_.PSChildName)) { return $_ } } } | Convert-ADTRegistryKeyToHashtable)
             {
                 Update-ADTImportedDataValues -DataFile $importedData -NewData $policySettings -Defaults $defaults
             }
