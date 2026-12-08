@@ -40,12 +40,12 @@ function Test-ADTServiceExists
     .OUTPUTS
         System.ServiceProcess.ServiceController
 
-        When the `-PassThru` parameter is provided and the service specified exists, a `ServiceController` object representing the service is returned, otherwise `$null`.
+        When the `-PassThru` parameter is provided and the service specified exists, a `ServiceController` object representing the service is returned, otherwise nothing is returned.
 
     .OUTPUTS
         Microsoft.Management.Infrastructure.CimInstance
 
-        When the `-PassThru` and `-UseCIM` parameters are provided and the service specified exists, a Win32_Service or Win32_BaseService `CimInstance` object representing the service is returned, otherwise `$null`.
+        When the `-PassThru` and `-UseCIM` parameters are provided and the service specified exists, a Win32_Service or Win32_BaseService `CimInstance` object representing the service is returned, otherwise nothing is returned.
 
     .EXAMPLE
         Test-ADTServiceExists -Name 'wuauserv'
@@ -158,7 +158,10 @@ function Test-ADTServiceExists
                 if (!$ServiceObject)
                 {
                     Write-ADTLogEntry -Message "Service [$(if ($Name) { $Name } else { $DisplayName })] does not exist."
-                    $false
+                    if (!$PassThru)
+                    {
+                        $false
+                    }
                 }
                 else
                 {

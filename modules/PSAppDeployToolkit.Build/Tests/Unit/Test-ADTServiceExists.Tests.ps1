@@ -49,8 +49,11 @@ Describe 'Test-ADTServiceExists' {
         It 'Should return $false' {
             Test-ADTServiceExists -Name $fakeServiceName -ErrorAction Stop | Should -BeFalse
             Test-ADTServiceExists -Name $fakeServiceName -UseCIM -ErrorAction Stop | Should -BeFalse
-            Test-ADTServiceExists -Name $fakeServiceName -PassThru -ErrorAction Stop | Should -BeFalse
-            Test-ADTServiceExists -Name $fakeServiceName -UseCIM -PassThru -ErrorAction Stop | Should -BeFalse
+        }
+        It 'Returns nothing with -PassThru for a service that does not exist' {
+            # Counting tells nothing apart from a false.
+            @(Test-ADTServiceExists -Name $fakeServiceName -PassThru -ErrorAction Stop).Count | Should -Be 0
+            @(Test-ADTServiceExists -Name $fakeServiceName -UseCIM -PassThru -ErrorAction Stop).Count | Should -Be 0
         }
         It 'Should pass through the service object' {
             Test-ADTServiceExists -Name $realServiceName -PassThru -ErrorAction Stop | Should -BeOfType ([System.ServiceProcess.ServiceController])
