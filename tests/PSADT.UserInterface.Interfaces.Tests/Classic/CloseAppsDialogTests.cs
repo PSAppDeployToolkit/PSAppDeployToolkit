@@ -610,8 +610,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         {
             object service = NonPublic.Field<object>(state, "RunningProcessService");
             IReadOnlyList<ProcessToClose> running = NonPublic.Property<IReadOnlyList<ProcessToClose>>(service, "ProcessesToClose");
-            Type changeType = typeof(ProcessToClose).Assembly.GetType("PSADT.ProcessManagement.ProcessesToCloseChangedEventArgs", throwOnError: true)!;
-            return Activator.CreateInstance(changeType, [running])!;
+            Type changeType = typeof(ProcessToClose).Assembly.GetType("PSADT.ProcessManagement.ProcessesToCloseChangedEventArgs", throwOnError: true);
+            return Activator.CreateInstance(changeType, [running]);
         }
 
         /// <summary>
