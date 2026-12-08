@@ -1042,7 +1042,7 @@ function Show-ADTInstallationWelcome
                             if ($deferHistoryRunIntervalLastTime -and (($deferRunIntervalNextTime = $deferHistoryRunIntervalLastTime.Add($DeferRunInterval)) -gt $currentDateTimeLocal))
                             {
                                 # -AllowDefer always prompts unless -ContinueOnProcessClosure is specified, whereas -AllowDeferCloseProcesses only prompts when processes are running.
-                                if (!($AllowDeferCloseProcesses -or $ContinueOnProcessClosure) -or (Get-ADTRunningProcessesUserCanClose))
+                                if (!($AllowDeferCloseProcesses -or $ContinueOnProcessClosure) -or ($runningApps = Get-ADTRunningProcessesUserCanClose))
                                 {
                                     Write-ADTLogEntry -Message "Next run interval not due until [$($deferRunIntervalNextTime.ToString('O'))], exiting gracefully."
                                     Close-ADTSession -ExitCode $adtConfig.UI.DeferExitCode
