@@ -738,6 +738,23 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that a dialog is disposed of when it closes even if something handling its closing fails.
+        /// </summary>
+        /// <remarks>Closing is called directly, as the window is never shown.</remarks>
+        [Fact]
+        public void OnClosed_DisposesTheDialogThoughAClosedHandlerFails()
+        {
+            // Act & Assert
+            WithDialog(SampleOptions.CustomDialog(), static dialog =>
+            {
+                InvalidOperationException failure = new("A handler failed.");
+                dialog.Closed += (_, _) => throw failure;
+                Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => NonPublic.Call(dialog, "OnClosed", EventArgs.Empty)));
+                Assert.True(NonPublic.Property<bool>(dialog, "Disposed"));
+            });
+        }
+
+        /// <summary>
         /// Verifies that disposing twice is harmless.
         /// </summary>
         /// <remarks>
