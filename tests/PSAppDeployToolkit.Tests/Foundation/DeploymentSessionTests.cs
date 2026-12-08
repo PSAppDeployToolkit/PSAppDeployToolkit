@@ -2321,6 +2321,34 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that pruning log archives counts only this deployment's own, so another install whose name extends this
+        /// one's keeps its archives.
+        /// </summary>
+        [Fact]
+        public void Close_PrunesOnlyThisDeploymentsOwnArchives()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.CompressLogs = true;
+            configuration.LogMaxHistory = 1;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = UniqueAppName();
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+            string other = Path.Join(Directory.CreateDirectory(configuration.LogPath).FullName, $"{session.InstallName}_{session.DeploymentType}_Tool_{session.DeploymentType}_2020-01-01T000000.zip");
+            File.WriteAllBytes(other, []);
+
+            // Act
+            _ = session.Close(exitMessage: null);
+
+            // Assert: the other install's archive is kept beside this one's new archive
+            Assert.True(File.Exists(other));
+            Assert.Equal(2, Directory.GetFiles(configuration.LogPath, "*.zip").Length);
+        }
+
+        /// <summary>
         /// Verifies that a session cannot be closed twice.
         /// </summary>
         /// <remarks>

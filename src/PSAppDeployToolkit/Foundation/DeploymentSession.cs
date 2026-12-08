@@ -514,7 +514,9 @@ namespace PSAppDeployToolkit.Foundation
                 bool callerOwnsLogPath = ModuleDatabase.GetConfigValue<bool>("Toolkit", "PathsBasedOnSystemContext") ? AccountUtilities.CallerIsLocalSystem : AccountUtilities.CallerIsAdmin;
 
                 // Generate the log filename to use. Append the username unless the caller owns the log path, since everybody else lacks the rights to modify files within it that belong to other users.
-                DefaultLogName = invalidChars.Replace($"{InstallName}_{SubstitutionPlaceholder}_{DeploymentType}{(!callerOwnsLogPath ? $"_{adtEnv.EnvUserName}" : string.Empty)}.log", string.Empty);
+                string logUserSuffix = !callerOwnsLogPath ? $"_{adtEnv.EnvUserName}" : string.Empty;
+                DefaultLogName = invalidChars.Replace($"{InstallName}_{SubstitutionPlaceholder}_{DeploymentType}{logUserSuffix}.log", string.Empty);
+                ArchiveNamePrefix = invalidChars.Replace($"{InstallName}_{DeploymentType}{logUserSuffix}", string.Empty);
                 LogName = !string.IsNullOrWhiteSpace(LogName) ? invalidChars.Replace(LogName, string.Empty) : NewLogFileName(appDeployToolkitName, fileNameOnly: true);
                 FileInfo logFile = new(Path.Join(LogPath.FullName, LogName));
                 int logMaxSize = ModuleDatabase.GetConfigValue<int>("Toolkit", "LogMaxSize");
@@ -1110,13 +1112,13 @@ namespace PSAppDeployToolkit.Foundation
             if (CompressLogs)
             {
                 // Archive the log files to zip format and then delete the temporary logs folder.
-                string destArchiveFileName = $"{InstallName}_{DeploymentType}_{SubstitutionPlaceholder}.zip";
+                string destArchiveFileName = $"{ArchiveNamePrefix}_{CurrentDateTime.ToString("O").Split('.')[0].Replace(":", newValue: null, StringComparison.Ordinal)}.zip";
                 DirectoryInfo destArchiveFilePath = new(Directory.CreateDirectory(ConfigLogPath.FullName).FullName);
                 try
                 {
-                    // Get all archive files sorted by last write time.
-                    FileInfo[] archiveFiles = [.. destArchiveFilePath.GetFiles(destArchiveFileName.Replace(SubstitutionPlaceholder, "*", StringComparison.Ordinal)).Where(static f => f.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).OrderBy(static f => f.LastWriteTime)];
-                    destArchiveFileName = destArchiveFileName.Replace(SubstitutionPlaceholder, CurrentDateTime.ToString("O").Split('.')[0].Replace(":", newValue: null, StringComparison.Ordinal), StringComparison.Ordinal);
+                    // Get this deployment's own archives by exact name, oldest first.
+                    Regex archiveFileNameRegex = new($"^{Regex.Escape(ArchiveNamePrefix)}_[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{6}}\\.zip$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                    FileInfo[] archiveFiles = [.. destArchiveFilePath.GetFiles($"{ArchiveNamePrefix}_*.zip").Where(f => archiveFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTime)];
 
                     // Compression of the log files, before any older archive is given up for it.
                     ZipFile.CreateFromDirectory(LogPath.FullName, Path.Join(destArchiveFilePath.FullName, destArchiveFileName), CompressionLevel.Optimal, includeBaseDirectory: false);
@@ -1858,6 +1860,11 @@ namespace PSAppDeployToolkit.Foundation
         /// Gets the default log file name, used when no override is specified.
         /// </summary>
         private readonly string DefaultLogName;
+
+        /// <summary>
+        /// The start of this deployment's log archive names, the user's name included where the log has it.
+        /// </summary>
+        private readonly string ArchiveNamePrefix;
 
         /// <summary>
         /// Specifies the style to use for log output.
