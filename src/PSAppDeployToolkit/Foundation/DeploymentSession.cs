@@ -1187,7 +1187,14 @@ namespace PSAppDeployToolkit.Foundation
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(logFileName);
             }
-            IReadOnlyList<LogEntry> logEntries = LogUtilities.WriteLogEntry(message, hostLogStreamType ?? GetHostLogStreamTypeMode(), debugMessage, severity, source, scriptSection ?? InstallPhase, logFileDirectory ?? (!DisableLogging && LogFileOpened ? LogPath?.FullName : null), logFileName ?? (!DisableLogging && LogFileOpened ? LogName : null), logStyle ?? LogStyle);
+            // Note where the session's own entries go, for the entries a client sends.
+            string sessionSection = InstallPhase;
+            string? sessionDirectory = !DisableLogging && LogFileOpened ? LogPath?.FullName : null;
+            string? sessionName = !DisableLogging && LogFileOpened ? LogName : null;
+            Volatile.Write(ref ClientScriptSection, sessionSection);
+            Volatile.Write(ref ClientLogFileDirectory, sessionDirectory);
+            Volatile.Write(ref ClientLogFileName, sessionName);
+            IReadOnlyList<LogEntry> logEntries = LogUtilities.WriteLogEntry(message, hostLogStreamType ?? GetHostLogStreamTypeMode(), debugMessage, severity, source, scriptSection ?? sessionSection, logFileDirectory ?? sessionDirectory, logFileName ?? sessionName, logStyle ?? LogStyle);
             lock (LogBufferLock)
             {
                 LogBuffer.AddRange(logEntries);
@@ -1475,6 +1482,28 @@ namespace PSAppDeployToolkit.Foundation
 
 
         #endregion Public methods.
+        #region Internal methods.
+
+
+        /// <summary>
+        /// Writes a log entry a client sent, from the server's log thread.
+        /// </summary>
+        /// <remarks>This never reads a v3 script's variables. Only the pipeline thread may read them. The entry goes to the section
+        /// and log file of the session's last entry, or to the section the session was last given.</remarks>
+        /// <param name="message">The log message.</param>
+        /// <param name="severity">The severity level.</param>
+        /// <param name="source">The source of the message.</param>
+        internal void WriteClientLogEntry(string message, LogSeverity severity, string source)
+        {
+            IReadOnlyList<LogEntry> logEntries = LogUtilities.WriteLogEntry([message], GetHostLogStreamTypeMode(), debugMessage: false, severity, source, Volatile.Read(ref ClientScriptSection), Volatile.Read(ref ClientLogFileDirectory), Volatile.Read(ref ClientLogFileName), LogStyle);
+            lock (LogBufferLock)
+            {
+                LogBuffer.AddRange(logEntries);
+            }
+        }
+
+
+        #endregion Internal methods.
         #region Private methods.
 
 
@@ -1842,7 +1871,15 @@ namespace PSAppDeployToolkit.Foundation
         /// <summary>
         /// Gets/sets the deployment session's installation phase.
         /// </summary>
-        public string InstallPhase { get => GetPropertyValue(in field); set => SetPropertyValue(ref field, value); } = "Initialization";
+        public string InstallPhase
+        {
+            get => GetPropertyValue(in field);
+            set
+            {
+                SetPropertyValue(ref field, value);
+                Volatile.Write(ref ClientScriptSection, value);
+            }
+        } = "Initialization";
 
 
         #endregion Public properties.
@@ -1863,6 +1900,21 @@ namespace PSAppDeployToolkit.Foundation
         /// Gets the deployment session's closing exit code.
         /// </summary>
         private int ExitCode;
+
+        /// <summary>
+        /// The section a client's entries take, from the session's last entry.
+        /// </summary>
+        private string? ClientScriptSection;
+
+        /// <summary>
+        /// The log directory a client's entries take, from the session's last entry.
+        /// </summary>
+        private string? ClientLogFileDirectory;
+
+        /// <summary>
+        /// The log file name a client's entries take, from the session's last entry.
+        /// </summary>
+        private string? ClientLogFileName;
 
         /// <summary>
         /// The log path as specified in the configuration.

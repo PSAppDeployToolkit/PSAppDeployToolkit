@@ -2761,6 +2761,71 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a client's entry takes the section the session was last given.
+        /// </summary>
+        [Fact]
+        public void WriteClientLogEntry_TakesTheSectionTheSessionWasLastGiven()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+            session.InstallPhase = "Pre-Install";
+
+            // Act
+            session.WriteClientLogEntry("A client entry.", LogSeverity.Info, "Invoke-SomethingOnTheClient");
+
+            // Assert
+            IReadOnlyList<LogEntry> buffer = session.GetLogBuffer();
+            LogEntry entry = buffer[buffer.Count - 1];
+            Assert.Equal("A client entry.", entry.Message);
+            Assert.Equal("Pre-Install", entry.ScriptSection);
+        }
+
+        /// <summary>
+        /// Verifies that a client's entry in a v3 session takes the section the script's last entry read, rather than
+        /// reading the script's variable itself.
+        /// </summary>
+        /// <remarks>
+        /// The log thread writes a client's entries while the script runs, and the script's variables are only safe to read
+        /// on the pipeline thread. A v3 script sets its phase variable directly. Its last entry is what records the phase.
+        /// </remarks>
+        [Fact]
+        public void WriteClientLogEntry_TakesTheSectionAV3ScriptsLastEntryRead()
+        {
+            // Arrange: a v3 session whose script set its phase, logged, then set it again without logging
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters.Add("DeployAppScriptSessionState", powerShell.ModuleSessionState);
+            try
+            {
+                DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: true);
+                powerShell.ModuleSessionState.PSVariable.Set(nameof(session.InstallPhase), "Installation");
+                session.WriteLogEntry("A script entry.");
+                powerShell.ModuleSessionState.PSVariable.Set(nameof(session.InstallPhase), "Post-Installation");
+
+                // Act
+                session.WriteClientLogEntry("A client entry.", LogSeverity.Info, "Invoke-SomethingOnTheClient");
+
+                // Assert
+                IReadOnlyList<LogEntry> buffer = session.GetLogBuffer();
+                LogEntry entry = buffer[buffer.Count - 1];
+                Assert.Equal("A client entry.", entry.Message);
+                Assert.Equal("Installation", entry.ScriptSection);
+            }
+            finally
+            {
+                foreach (string name in PublishedMemberNames())
+                {
+                    powerShell.ModuleSessionState.PSVariable.Remove(name);
+                }
+            }
+        }
+
+        /// <summary>
         /// The parameters for a session that has not been told which mode to run in.
         /// </summary>
         /// <returns>A fresh dictionary a test can add to.</returns>

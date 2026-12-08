@@ -929,7 +929,7 @@ namespace PSADT.ClientServer
                 {
                     // Deserialize the log message DTO.
                     LogMessagePayload logMessage = DataSerialization.DeserializeFromBytes<LogMessagePayload>(decrypted);
-                    ModuleDatabase.GetDeploymentSession().WriteLogEntry(logMessage.Message.Trim(), logMessage.Severity, logMessage.Source);
+                    ModuleDatabase.GetDeploymentSession().WriteClientLogEntry(logMessage.Message.Trim(), logMessage.Severity, logMessage.Source);
                 }
             }
             finally
