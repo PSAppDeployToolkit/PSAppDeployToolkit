@@ -529,13 +529,16 @@ namespace PSADT.Interop
                         {
                             fixed (STARTUPINFOEXW* lpStartupInfoExLocal = &lpStartupInfoEx)
                             {
-                                hToken.DangerousAddRef(ref hTokenAddRef);
-                                lpEnvironment?.DangerousAddRef(ref lpEnvironmentAddRef);
-                                if (!(res = PInvoke.CreateProcessAsUser((HANDLE)hToken.DangerousGetHandle(), lpApplicationNameLocal, plpCommandLine, NullableUtilities.ToPointer(in lpProcessAttributes), NullableUtilities.ToPointer(in lpThreadAttributes), bInheritHandles, dwCreationFlags, lpEnvironment?.DangerousGetHandle().ToPointer(), lpCurrentDirectoryLocal, (STARTUPINFOW*)lpStartupInfoExLocal, lpProcessInformationLocal)))
+                                fixed (SECURITY_ATTRIBUTES?* lpProcessAttributesLocal = &lpProcessAttributes, lpThreadAttributesLocal = &lpThreadAttributes)
                                 {
-                                    throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                                    hToken.DangerousAddRef(ref hTokenAddRef);
+                                    lpEnvironment?.DangerousAddRef(ref lpEnvironmentAddRef);
+                                    if (!(res = PInvoke.CreateProcessAsUser((HANDLE)hToken.DangerousGetHandle(), lpApplicationNameLocal, plpCommandLine, NullableUtilities.ToPointer(in *lpProcessAttributesLocal), NullableUtilities.ToPointer(in *lpThreadAttributesLocal), bInheritHandles, dwCreationFlags, lpEnvironment?.DangerousGetHandle().ToPointer(), lpCurrentDirectoryLocal, (STARTUPINFOW*)lpStartupInfoExLocal, lpProcessInformationLocal)))
+                                    {
+                                        throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                                    }
+                                    lpCommandLine = lpCommandLine[..((PWSTR)plpCommandLine).Length];
                                 }
-                                lpCommandLine = lpCommandLine[..((PWSTR)plpCommandLine).Length];
                             }
                         }
                     }
@@ -1944,12 +1947,15 @@ namespace PSADT.Interop
                         {
                             fixed (STARTUPINFOEXW* lpStartupInfoExLocal = &lpStartupInfoEx)
                             {
-                                lpEnvironment?.DangerousAddRef(ref lpEnvironmentAddRef);
-                                if (!(res = PInvoke.CreateProcess(lpApplicationNameLocal, plpCommandLine, NullableUtilities.ToPointer(in lpProcessAttributes), NullableUtilities.ToPointer(in lpThreadAttributes), bInheritHandles, dwCreationFlags, lpEnvironment?.DangerousGetHandle().ToPointer(), lpCurrentDirectoryLocal, (STARTUPINFOW*)lpStartupInfoExLocal, lpProcessInformationLocal)))
+                                fixed (SECURITY_ATTRIBUTES?* lpProcessAttributesLocal = &lpProcessAttributes, lpThreadAttributesLocal = &lpThreadAttributes)
                                 {
-                                    throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                                    lpEnvironment?.DangerousAddRef(ref lpEnvironmentAddRef);
+                                    if (!(res = PInvoke.CreateProcess(lpApplicationNameLocal, plpCommandLine, NullableUtilities.ToPointer(in *lpProcessAttributesLocal), NullableUtilities.ToPointer(in *lpThreadAttributesLocal), bInheritHandles, dwCreationFlags, lpEnvironment?.DangerousGetHandle().ToPointer(), lpCurrentDirectoryLocal, (STARTUPINFOW*)lpStartupInfoExLocal, lpProcessInformationLocal)))
+                                    {
+                                        throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                                    }
+                                    lpCommandLine = lpCommandLine[..((PWSTR)plpCommandLine).Length];
                                 }
-                                lpCommandLine = lpCommandLine[..((PWSTR)plpCommandLine).Length];
                             }
                         }
                     }
