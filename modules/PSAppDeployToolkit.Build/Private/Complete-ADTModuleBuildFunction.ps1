@@ -20,6 +20,6 @@ function Complete-ADTModuleBuildFunction
     }
     else
     {
-        Write-ADTBuildLogEntry -Message "Completed build function [$((Get-Variable -Name MyInvocation -Scope 1 -ValueOnly).MyCommand.Name)] in [$(([System.DateTime]::Now - (Get-Variable -Name functionStart -Scope 1 -ValueOnly)).TotalSeconds)] seconds." -ForegroundColor Green
+        Write-ADTBuildLogEntry -Message "Completed build function [$((Get-Variable -Name MyInvocation -Scope 1 -ValueOnly).MyCommand.Name)] in [$(([System.DateTime]::UtcNow - (Get-Variable -Name functionStart -Scope 1 -ValueOnly)).TotalSeconds)] seconds." -ForegroundColor Green
     }
 }

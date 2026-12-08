@@ -16,7 +16,7 @@ function Complete-ADTModuleBuild
     Write-Host -Object ('-' * 79) -ForegroundColor DarkMagenta
     if (!$PSBoundParameters.ContainsKey('ErrorRecord'))
     {
-        Write-Host -Object "Module build completed in [$(([System.DateTime]::Now - $Script:ModuleBuildState.StartTime).TotalSeconds)] seconds." -ForegroundColor Green
+        Write-Host -Object "Module build completed in [$(([System.DateTime]::UtcNow - $Script:ModuleBuildState.StartTime).TotalSeconds)] seconds." -ForegroundColor Green
         Write-Host -Object "Build output saved to [$($Script:ModuleConstants.Paths.BuildOutput)]."
     }
     else
