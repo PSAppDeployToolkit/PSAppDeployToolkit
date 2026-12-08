@@ -167,7 +167,8 @@ namespace PSADT.SMBIOS
         /// </summary>
         /// <param name="buffer">The SMBIOS buffer to parse version information from.</param>
         /// <returns>SMBIOS version information if available; otherwise null.</returns>
-        internal static SmbiosVersionInfo GetSmbiosVersion(ReadOnlySpan<byte> buffer = default)
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
+        private static SmbiosVersionInfo GetSmbiosVersion(ReadOnlySpan<byte> buffer = default)
         {
             if (buffer.IsEmpty)
             {

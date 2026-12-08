@@ -44,32 +44,6 @@ namespace PSADT.Security
         }
 
         /// <summary>
-        /// Determines whether the specified privilege is enabled for the current process.
-        /// </summary>
-        /// <remarks>This method requires the calling process to have the necessary permissions to query
-        /// the process token. It uses the current process's token to check the privilege status.</remarks>
-        /// <param name="privilege">The privilege to check for its enabled status in the current process.</param>
-        /// <returns>true if the specified privilege is enabled; otherwise, false.</returns>
-        internal static bool IsPrivilegeEnabled(SE_PRIVILEGE privilege)
-        {
-            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
-            return HasPrivilege(hToken, privilege, TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED);
-        }
-
-        /// <summary>
-        /// Enables the specified system privilege for the current process.
-        /// </summary>
-        /// <remarks>This method requires the calling process to have permission to adjust its own
-        /// privileges. Enabling certain privileges may be necessary to perform operations that require elevated rights,
-        /// such as accessing system resources or modifying security settings.</remarks>
-        /// <param name="privilege">The privilege to enable, specified as a value of the SE_PRIVILEGE enumeration.</param>
-        internal static void EnablePrivilege(SE_PRIVILEGE privilege)
-        {
-            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
-            EnablePrivilege(hToken, privilege);
-        }
-
-        /// <summary>
         /// Enables the specified privilege for the current process if it is not already enabled.
         /// </summary>
         /// <remarks>This method checks whether the given privilege is enabled for the current process and
@@ -192,6 +166,34 @@ namespace PSADT.Security
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Determines whether the specified privilege is enabled for the current process.
+        /// </summary>
+        /// <remarks>This method requires the calling process to have the necessary permissions to query
+        /// the process token. It uses the current process's token to check the privilege status.</remarks>
+        /// <param name="privilege">The privilege to check for its enabled status in the current process.</param>
+        /// <returns>true if the specified privilege is enabled; otherwise, false.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
+        private static bool IsPrivilegeEnabled(SE_PRIVILEGE privilege)
+        {
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            return HasPrivilege(hToken, privilege, TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED);
+        }
+
+        /// <summary>
+        /// Enables the specified system privilege for the current process.
+        /// </summary>
+        /// <remarks>This method requires the calling process to have permission to adjust its own
+        /// privileges. Enabling certain privileges may be necessary to perform operations that require elevated rights,
+        /// such as accessing system resources or modifying security settings.</remarks>
+        /// <param name="privilege">The privilege to enable, specified as a value of the SE_PRIVILEGE enumeration.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
+        private static void EnablePrivilege(SE_PRIVILEGE privilege)
+        {
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
+            EnablePrivilege(hToken, privilege);
         }
 
         /// <summary>

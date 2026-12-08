@@ -2,6 +2,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
@@ -223,7 +225,7 @@ namespace PSADT.Tests.Security
             using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
 
             // Act
-            using SafeAccessTokenHandle highest = TokenManager.GetHighestPrimaryToken(token);
+            using SafeAccessTokenHandle highest = GetHighestPrimaryToken(token);
 
             // Assert
             Assert.False(highest.IsInvalid);
@@ -238,7 +240,7 @@ namespace PSADT.Tests.Security
         /// A token has a linked counterpart only where it was split: an elevated process is linked to its
         /// filtered token and an unelevated member of the administrators group to its elevated one. A
         /// process running as an account that was never split has none at all, and asking throws - which
-        /// is why this is skipped for a token never split, and why <see cref="TokenManager.GetHighestPrimaryToken"/>
+        /// is why this is skipped for a token never split, and why <c language="csharp">TokenManager.GetHighestPrimaryToken</c>
         /// exists to paper over the difference.
         /// <para>
         /// The two halves belong to the same account, so the identifier is what ties them together; what
@@ -297,7 +299,7 @@ namespace PSADT.Tests.Security
         /// one, as it is handed only an identification-level copy of it.
         /// </summary>
         /// <remarks>
-        /// That refusal is what <see cref="TokenManager.GetHighestPrimaryToken"/> falls back from, for every
+        /// That refusal is what <c language="csharp">TokenManager.GetHighestPrimaryToken</c> falls back from, for every
         /// caller but one with that privilege.
         /// </remarks>
         [Fact]
@@ -306,7 +308,7 @@ namespace PSADT.Tests.Security
             // Arrange
             using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE);
             _ = SkipUnlessSplit(token);
-            Assert.SkipWhen(PrivilegeManager.IsPrivilegeEnabled(Interop.SE_PRIVILEGE.SeTcbPrivilege), "Requires a caller without SeTcbPrivilege enabled.");
+            Assert.SkipWhen(PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED).Contains(Interop.SE_PRIVILEGE.SeTcbPrivilege), "Requires a caller without SeTcbPrivilege enabled.");
 
             // Act
             Win32Exception refusal = Assert.Throws<Win32Exception>(() =>
@@ -391,6 +393,28 @@ namespace PSADT.Tests.Security
                 {
                     process.Dispose();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Gets the highest available primary token through the private <c language="csharp">TokenManager.GetHighestPrimaryToken</c>.
+        /// </summary>
+        /// <param name="tokenHandle">The token to start from.</param>
+        /// <returns>The primary token, which the caller must dispose of.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when TokenManager no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, as only the tests call it.")]
+        private static SafeAccessTokenHandle GetHighestPrimaryToken(SafeAccessTokenHandle tokenHandle)
+        {
+            MethodInfo method = typeof(TokenManager).GetMethod("GetHighestPrimaryToken", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("TokenManager no longer carries GetHighestPrimaryToken for the tests to call.");
+            try
+            {
+                return (SafeAccessTokenHandle?)method.Invoke(obj: null, [tokenHandle, false]) ?? throw new InvalidOperationException("GetHighestPrimaryToken returned no token.");
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
             }
         }
 

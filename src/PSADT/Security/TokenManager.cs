@@ -253,7 +253,8 @@ namespace PSADT.Security
         /// <param name="tokenHandle">A <see cref="SafeAccessTokenHandle"/> representing the token handle for which the primary token is to be retrieved.</param>
         /// <param name="uiAccess">A boolean value indicating whether the retrieved primary token should have UI access enabled.</param>
         /// <returns>A <see cref="SafeAccessTokenHandle"/> representing the highest available primary token.</returns>
-        internal static SafeAccessTokenHandle GetHighestPrimaryToken(SafeAccessTokenHandle tokenHandle, bool uiAccess = false)
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
+        private static SafeAccessTokenHandle GetHighestPrimaryToken(SafeAccessTokenHandle tokenHandle, bool uiAccess = false)
         {
             try
             {

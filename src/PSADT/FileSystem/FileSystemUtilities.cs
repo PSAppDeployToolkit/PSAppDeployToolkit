@@ -590,7 +590,8 @@ namespace PSADT.FileSystem
         /// <param name="fileHandle">A handle to the file, opened with the DELETE access right.</param>
         /// <param name="destinationPath">The full path to give the file.</param>
         /// <param name="replaceIfExists">Whether a file already at the new path is replaced rather than the rename failing.</param>
-        internal static void RenameFile(SafeFileHandle fileHandle, string destinationPath, bool replaceIfExists = false)
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
+        private static void RenameFile(SafeFileHandle fileHandle, string destinationPath, bool replaceIfExists = false)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
             Span<byte> fileInformation = new byte[FILE_RENAME_INFO.SizeOf(destinationPath.Length + 1)];

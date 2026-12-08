@@ -20,6 +20,7 @@
 
 using System;
 using System.IO;
+using System.Reflection;
 using PSADT.SMBIOS;
 using Xunit;
 
@@ -240,7 +241,7 @@ namespace PSADT.Tests.SMBIOS
         public void GetSmbiosVersion_ParsesVersionInformationFromBuffer()
         {
             byte[] buffer = SmbiosTestDataBuilder.BuildRawSmbios(3, 2, 1, []);
-            SmbiosVersionInfo version = SmbiosParsing.GetSmbiosVersion(buffer);
+            SmbiosVersionInfo version = GetSmbiosVersion(buffer);
             Assert.Equal("3.2", version.GetVersionString());
             Assert.Equal(SmbiosEntryPointType.Smbios3x, version.EntryPointType);
         }
@@ -254,7 +255,7 @@ namespace PSADT.Tests.SMBIOS
         [Fact]
         public void GetSmbiosVersion_ThrowsWhenBufferTooShort()
         {
-            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => SmbiosParsing.GetSmbiosVersion(new byte[4]));
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => GetSmbiosVersion(new byte[4]));
         }
 
         /// <summary>
@@ -270,6 +271,28 @@ namespace PSADT.Tests.SMBIOS
             ushort handle = (ushort)(buffer[offset + 2] | (buffer[offset + 3] << 8));
             return new(buffer[offset], length, handle);
         }
+
+        /// <summary>
+        /// Parses SMBIOS version information through the private <c language="csharp">SmbiosParsing.GetSmbiosVersion</c>.
+        /// </summary>
+        /// <remarks>Called through a delegate, as reflection cannot pass a span.</remarks>
+        /// <param name="buffer">The SMBIOS buffer to parse.</param>
+        /// <returns>The version information parsed.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when SmbiosParsing no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, as only the tests call it.")]
+        private static SmbiosVersionInfo GetSmbiosVersion(ReadOnlySpan<byte> buffer)
+        {
+            MethodInfo method = typeof(SmbiosParsing).GetMethod("GetSmbiosVersion", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("SmbiosParsing no longer carries GetSmbiosVersion for the tests to call.");
+            return ((GetSmbiosVersionCall)Delegate.CreateDelegate(typeof(GetSmbiosVersionCall), method))(buffer);
+        }
+
+        /// <summary>
+        /// The shape of <c language="csharp">SmbiosParsing.GetSmbiosVersion</c>, for calling it with a span.
+        /// </summary>
+        /// <param name="buffer">The SMBIOS buffer to parse.</param>
+        /// <returns>The version information parsed.</returns>
+        private delegate SmbiosVersionInfo GetSmbiosVersionCall(ReadOnlySpan<byte> buffer);
 
         /// <summary>
         /// Represents a System Management BIOS (SMBIOS) structure with type, length, and handle information.

@@ -6,6 +6,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -1047,7 +1049,7 @@ namespace PSADT.Tests.ProcessManagement
             RunningPing ping = await RunningPing.StartAsync(image).ConfigureAwait(true);
             try
             {
-                FileSystemUtilities.RenameFile(imageHandle, directory.GetPath($"{name}.renamed"));
+                RenameFile(imageHandle, directory.GetPath($"{name}.renamed"));
                 return ping;
             }
             catch
@@ -1243,6 +1245,28 @@ namespace PSADT.Tests.ProcessManagement
                 {
                     Assert.Equal(WIN32_ERROR.ERROR_SUCCESS, PInvoke.SetSecurityInfo((HANDLE)handle.DangerousGetHandle(), SE_OBJECT_TYPE.SE_KERNEL_OBJECT, OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION, psidOwner: default, psidGroup: default, pDacl: (ACL*)pAcl, pSacl: null));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Renames the file open on a handle through the private <c language="csharp">FileSystemUtilities.RenameFile</c>, raising what it raises.
+        /// </summary>
+        /// <param name="fileHandle">A handle to the file, opened with the DELETE access right.</param>
+        /// <param name="destinationPath">The full path to give the file.</param>
+        /// <exception cref="InvalidOperationException">Thrown when FileSystemUtilities no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, as only the tests call it.")]
+        private static void RenameFile(SafeFileHandle fileHandle, string destinationPath)
+        {
+            MethodInfo method = typeof(FileSystemUtilities).GetMethod("RenameFile", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("FileSystemUtilities no longer carries RenameFile for the tests to call.");
+            try
+            {
+                _ = method.Invoke(obj: null, [fileHandle, destinationPath, false]);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
             }
         }
 

@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using PSADT.Interop;
 using PSADT.Security;
 using PSADT.Tests.TestHelpers;
@@ -104,7 +106,7 @@ namespace PSADT.Tests.Security
         {
             // Act & Assert
             Assert.All(
-                PrivilegeManager.GetPrivileges().Where(static privilege => PrivilegeManager.IsPrivilegeEnabled(privilege)),
+                PrivilegeManager.GetPrivileges().Where(static privilege => IsPrivilegeEnabled(privilege)),
                 static privilege => Assert.True(PrivilegeManager.HasPrivilege(privilege), $"{privilege} was reported enabled but not held."));
         }
 
@@ -119,7 +121,7 @@ namespace PSADT.Tests.Security
             ReadOnlyCollection<SE_PRIVILEGE> enabled = PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED);
 
             // Act & Assert
-            Assert.All(enabled, static privilege => Assert.True(PrivilegeManager.IsPrivilegeEnabled(privilege), $"{privilege} was listed as enabled but reported as disabled."));
+            Assert.All(enabled, static privilege => Assert.True(IsPrivilegeEnabled(privilege), $"{privilege} was listed as enabled but reported as disabled."));
         }
 
         /// <summary>
@@ -130,11 +132,11 @@ namespace PSADT.Tests.Security
         public void EnablePrivilegeIfDisabled_IsHarmlessForAnEnabledPrivilege()
         {
             // Arrange: this one is enabled on every token by default
-            Assert.True(PrivilegeManager.IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
+            Assert.True(IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
 
             // Act & Assert
             Assert.Null(Record.Exception(static () => PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeChangeNotifyPrivilege)));
-            Assert.True(PrivilegeManager.IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
+            Assert.True(IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
         }
 
         /// <summary>
@@ -145,10 +147,10 @@ namespace PSADT.Tests.Security
         public void EnablePrivilege_LeavesAHeldPrivilegeEnabled()
         {
             // Act
-            PrivilegeManager.EnablePrivilege(SE_PRIVILEGE.SeChangeNotifyPrivilege);
+            EnablePrivilege(SE_PRIVILEGE.SeChangeNotifyPrivilege);
 
             // Assert
-            Assert.True(PrivilegeManager.IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
+            Assert.True(IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
         }
 
         /// <summary>
@@ -163,7 +165,7 @@ namespace PSADT.Tests.Security
         [Fact(Skip = "The local system account holds this privilege.", SkipWhen = nameof(TestEnvironment.IsLocalSystem), SkipType = typeof(TestEnvironment))]
         public void EnablePrivilege_RefusesAPrivilegeTheCallerDoesNotHold()
         {
-            _ = Assert.Throws<UnauthorizedAccessException>(static () => PrivilegeManager.EnablePrivilege(SE_PRIVILEGE.SeCreateTokenPrivilege));
+            _ = Assert.Throws<UnauthorizedAccessException>(static () => EnablePrivilege(SE_PRIVILEGE.SeCreateTokenPrivilege));
         }
 
         /// <summary>
@@ -174,6 +176,52 @@ namespace PSADT.Tests.Security
         public void EnablePrivilegeIfDisabled_RefusesAPrivilegeTheCallerDoesNotHold()
         {
             _ = Assert.Throws<UnauthorizedAccessException>(static () => PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeCreateTokenPrivilege));
+        }
+
+        /// <summary>
+        /// Asks the private <c language="csharp">PrivilegeManager.IsPrivilegeEnabled</c> whether a privilege is enabled.
+        /// </summary>
+        /// <param name="privilege">The privilege to ask about.</param>
+        /// <returns>Whether the privilege is enabled for this process.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when PrivilegeManager no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, as only the tests call it.")]
+        private static bool IsPrivilegeEnabled(SE_PRIVILEGE privilege)
+        {
+            MethodInfo method = typeof(PrivilegeManager).GetMethod("IsPrivilegeEnabled", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("PrivilegeManager no longer carries IsPrivilegeEnabled for the tests to call.");
+            return Invoke(method, privilege) is true;
+        }
+
+        /// <summary>
+        /// Enables a privilege through the private <c language="csharp">PrivilegeManager.EnablePrivilege</c>, raising what it raises.
+        /// </summary>
+        /// <param name="privilege">The privilege to enable.</param>
+        /// <exception cref="InvalidOperationException">Thrown when PrivilegeManager no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, as only the tests call it.")]
+        private static void EnablePrivilege(SE_PRIVILEGE privilege)
+        {
+            MethodInfo method = typeof(PrivilegeManager).GetMethod("EnablePrivilege", BindingFlags.NonPublic | BindingFlags.Static, binder: null, [typeof(SE_PRIVILEGE)], modifiers: null)
+                ?? throw new InvalidOperationException("PrivilegeManager no longer carries EnablePrivilege for the tests to call.");
+            _ = Invoke(method, privilege);
+        }
+
+        /// <summary>
+        /// Calls a static method by reflection and rethrows whatever it raised.
+        /// </summary>
+        /// <param name="method">The method to call.</param>
+        /// <param name="privilege">The privilege to pass it.</param>
+        /// <returns>Whatever the method returned.</returns>
+        private static object? Invoke(MethodInfo method, SE_PRIVILEGE privilege)
+        {
+            try
+            {
+                return method.Invoke(obj: null, [privilege]);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
         }
     }
 }

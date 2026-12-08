@@ -3,6 +3,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
@@ -330,7 +332,7 @@ namespace PSADT.Tests.FileSystem
             // Act
             using (SafeFileHandle file = OpenForRename(source))
             {
-                FileSystemUtilities.RenameFile(file, target);
+                RenameFile(file, target);
             }
 
             // Assert
@@ -353,7 +355,7 @@ namespace PSADT.Tests.FileSystem
             Win32Exception exception;
             using (SafeFileHandle file = OpenForRename(source))
             {
-                exception = Assert.Throws<Win32Exception>(() => FileSystemUtilities.RenameFile(file, target));
+                exception = Assert.Throws<Win32Exception>(() => RenameFile(file, target));
             }
 
             // Assert
@@ -376,7 +378,7 @@ namespace PSADT.Tests.FileSystem
             // Act
             using (SafeFileHandle file = OpenForRename(source))
             {
-                FileSystemUtilities.RenameFile(file, target, replaceIfExists: true);
+                RenameFile(file, target, replaceIfExists: true);
             }
 
             // Assert
@@ -398,7 +400,7 @@ namespace PSADT.Tests.FileSystem
             using SafeFileHandle file = OpenForRename(temp.WriteFile("source.txt", "contents"));
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentException>(() => FileSystemUtilities.RenameFile(file, destinationPath));
+            _ = Assert.Throws<ArgumentException>(() => RenameFile(file, destinationPath));
         }
 
         /// <summary>
@@ -936,7 +938,7 @@ namespace PSADT.Tests.FileSystem
             _ = NativeMethods.LookupPrivilegeValue(SE_PRIVILEGE.SeRestorePrivilege, out LUID luid);
             TOKEN_PRIVILEGES privileges = new() { PrivilegeCount = 1, Privileges = new() { e0 = new() { Luid = luid } } };
             _ = NativeMethods.AdjustTokenPrivileges(token, in privileges);
-            Assert.False(PrivilegeManager.IsPrivilegeEnabled(SE_PRIVILEGE.SeRestorePrivilege));
+            Assert.DoesNotContain(SE_PRIVILEGE.SeRestorePrivilege, PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED));
         }
 
         /// <summary>
@@ -957,6 +959,29 @@ namespace PSADT.Tests.FileSystem
         private static SafeFileHandle OpenForRename(string path)
         {
             return NativeMethods.CreateFile(path, FileSystemRights.Delete, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
+        }
+
+        /// <summary>
+        /// Renames the file open on a handle through the private <c language="csharp">FileSystemUtilities.RenameFile</c>, raising what it raises.
+        /// </summary>
+        /// <param name="fileHandle">A handle to the file, opened with the DELETE access right.</param>
+        /// <param name="destinationPath">The full path to give the file.</param>
+        /// <param name="replaceIfExists">Whether a file already at the new path is replaced.</param>
+        /// <exception cref="InvalidOperationException">Thrown when FileSystemUtilities no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, as only the tests call it.")]
+        private static void RenameFile(SafeFileHandle fileHandle, string destinationPath, bool replaceIfExists = false)
+        {
+            MethodInfo method = typeof(FileSystemUtilities).GetMethod("RenameFile", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("FileSystemUtilities no longer carries RenameFile for the tests to call.");
+            try
+            {
+                _ = method.Invoke(obj: null, [fileHandle, destinationPath, replaceIfExists]);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
         }
     }
 }
