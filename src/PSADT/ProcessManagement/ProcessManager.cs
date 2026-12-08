@@ -588,7 +588,7 @@ namespace PSADT.ProcessManagement
                             int handleListSize = handlesToInherit.Count * IntPtr.Size;
                             unsafe
                             {
-                                _ = hAttributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, new((void*)handlesPtr, handleListSize));
+                                _ = hAttributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, new(NativeMethods.ToPointer(handlesPtr), handleListSize));
                             }
                         }
 

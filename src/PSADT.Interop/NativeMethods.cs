@@ -4948,7 +4948,7 @@ namespace PSADT.Interop
         /// <param name="address">The address to convert.</param>
         /// <returns>A pointer holding the same bits.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked conversion of a high x86 address to a pointer overflows.")]
-        private static unsafe void* ToPointer(nint address)
+        internal static unsafe void* ToPointer(nint address)
         {
             return unchecked((void*)address);
         }

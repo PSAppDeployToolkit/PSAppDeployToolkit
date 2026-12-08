@@ -2053,20 +2053,14 @@ namespace PSADT.Interop.Tests
         /// Verifies that an address becomes a pointer bit for bit, a negative one included, rather than overflowing.
         /// </summary>
         /// <remarks>An x86 address above 2 GB is a negative native integer, as -1 is on any architecture.</remarks>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The helper is private to the wrappers it serves, so the test reaches it by reflection rather than widening it.")]
         [Fact]
         public unsafe void ToPointer_KeepsTheBitsOfANegativeAddress()
         {
-            // Arrange
-            MethodInfo? toPointer = typeof(NativeMethods).GetMethod("ToPointer", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.NotNull(toPointer);
-
             // Act
-            object? pointer = toPointer.Invoke(null, [(nint)(-1)]);
+            void* pointer = NativeMethods.ToPointer(-1);
 
             // Assert
-            Assert.NotNull(pointer);
-            Assert.Equal(~(nuint)0, (nuint)Pointer.Unbox(pointer));
+            Assert.Equal(~(nuint)0, (nuint)pointer);
         }
 
         /// <summary>
