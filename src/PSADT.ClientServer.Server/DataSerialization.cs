@@ -88,7 +88,8 @@ namespace PSADT.ClientServer
         /// <typeparam name="T">The type of the object to deserialize to.</typeparam>
         /// <param name="bytes">A byte array containing the binary XML to deserialize. Cannot be null or empty.</param>
         /// <returns>An instance of type T deserialized from the specified bytes.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="bytes"/> is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="bytes"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="bytes"/> is empty.</exception>
         /// <exception cref="SerializationException">Thrown if deserialization fails or results in a null object.</exception>
         [SuppressMessage("Design", "MA0109:Consider adding an overload with a Span<T> or Memory<T>", Justification = "The underlying MemoryStream only supports byte arrays.")]
         public static T DeserializeFromBytes<T>(byte[] bytes)
@@ -102,6 +103,9 @@ namespace PSADT.ClientServer
         /// <param name="bytes">The byte array containing the serialized data to deserialize. Cannot be null.</param>
         /// <param name="type">The type of the object to deserialize from the byte array. Cannot be null.</param>
         /// <returns>An object instance of the specified type reconstructed from the provided byte array.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="bytes"/> or <paramref name="type"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="bytes"/> is empty.</exception>
+        /// <exception cref="SerializationException">Thrown if deserialization fails or results in a null object.</exception>
         [SuppressMessage("Design", "MA0109:Consider adding an overload with a Span<T> or Memory<T>", Justification = "The underlying MemoryStream only supports byte arrays.")]
         public static object DeserializeFromBytes(byte[] bytes, Type type)
         {
@@ -114,8 +118,10 @@ namespace PSADT.ClientServer
         /// <typeparam name="T">The type of the object to deserialize.</typeparam>
         /// <param name="base64Xml">The Base64-encoded XML string to deserialize. Cannot be null or empty.</param>
         /// <returns>An object of type <typeparamref name="T"/> deserialized from the provided string.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="base64Xml"/> is null or empty.</exception>
-        /// <exception cref="SerializationException">Thrown if the deserialization process results in a null object.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="base64Xml"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="base64Xml"/> is empty.</exception>
+        /// <exception cref="FormatException">Thrown if <paramref name="base64Xml"/> is not Base64.</exception>
+        /// <exception cref="SerializationException">Thrown if deserialization fails or results in a null object.</exception>
         public static T DeserializeFromString<T>(string base64Xml)
         {
             return DeserializeFromBytes<T>(Convert.FromBase64String(base64Xml));
@@ -127,8 +133,10 @@ namespace PSADT.ClientServer
         /// <param name="base64Xml">The Base64-encoded XML string to deserialize. This parameter cannot be null or empty.</param>
         /// <param name="type">The <see cref="Type"/> to deserialize the XML into. This parameter cannot be null.</param>
         /// <returns>An object representing the deserialized data.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="base64Xml"/> is null or empty.</exception>
-        /// <exception cref="SerializationException">Thrown if the deserialization process results in a null object.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="base64Xml"/> or <paramref name="type"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="base64Xml"/> is empty.</exception>
+        /// <exception cref="FormatException">Thrown if <paramref name="base64Xml"/> is not Base64.</exception>
+        /// <exception cref="SerializationException">Thrown if deserialization fails or results in a null object.</exception>
         public static object DeserializeFromString(string base64Xml, Type type)
         {
             return DeserializeFromBytes(Convert.FromBase64String(base64Xml), 0, type);
@@ -163,7 +171,9 @@ namespace PSADT.ClientServer
         /// <param name="bytes">A byte array containing the binary XML to deserialize. Cannot be null or empty.</param>
         /// <param name="offset">An optional offset in the byte array to start deserialization from. Default is 0.</param>
         /// <returns>An instance of type T deserialized from the specified bytes.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="bytes"/> is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="bytes"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="bytes"/> is empty, or <paramref name="offset"/> is negative or
+        /// at or past its end.</exception>
         /// <exception cref="SerializationException">Thrown if deserialization fails or results in a null object.</exception>
         internal static T DeserializeFromBytes<T>(byte[] bytes, int offset)
         {
@@ -177,9 +187,10 @@ namespace PSADT.ClientServer
         /// <param name="offset">The zero-based index in the array at which to begin reading the data.</param>
         /// <param name="type">The type of the object to deserialize the data into. Cannot be null.</param>
         /// <returns>An object representing the deserialized data, cast to the specified type.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown if offset is less than 0.</exception>
-        /// <exception cref="ArgumentNullException">Thrown if bytes is null or if the length of bytes is less than or equal to offset.</exception>
-        /// <exception cref="SerializationException">Thrown if deserialization returns a null result.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="bytes"/> or <paramref name="type"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="bytes"/> is empty, or <paramref name="offset"/> is negative or
+        /// at or past its end.</exception>
+        /// <exception cref="SerializationException">Thrown if deserialization fails or returns a null result.</exception>
         [SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         private static object DeserializeFromBytes(byte[] bytes, int offset, Type type)
         {

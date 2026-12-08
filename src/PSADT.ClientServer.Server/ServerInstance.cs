@@ -351,14 +351,15 @@ namespace PSADT.ClientServer
         /// <remarks>This method allows updating various aspects of a progress dialog, including the main
         /// message, detailed message, progress percentage, and message alignment. Any parameter can be omitted by
         /// passing <see langword="null"/> to retain the current state of that aspect.</remarks>
-        /// <param name="progressMessage">The main progress message to display. If <see langword="null"/> or whitespace, no message will be displayed.</param>
-        /// <param name="progressDetailMessage">The detailed progress message to display. If <see langword="null"/> or whitespace, no detail message will be
-        /// displayed.</param>
-        /// <param name="progressPercentage">The progress percentage to display, as a value between 0 and 100. If <see langword="null"/>, no percentage
-        /// will be displayed.</param>
+        /// <param name="progressMessage">The main progress message to display, or <see langword="null"/> to keep the current one.</param>
+        /// <param name="progressDetailMessage">The detailed progress message to display, or <see langword="null"/> to keep the current one.</param>
+        /// <param name="progressPercentage">The progress percentage to display, as a value between 0 and 100, or <see langword="null"/> to keep the
+        /// current one.</param>
         /// <param name="messageAlignment">The alignment of the progress messages within the dialog. If <see langword="null"/>, the default alignment
         /// will be used.</param>
         /// <returns><see langword="true"/> if the progress dialog was successfully updated; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="progressMessage"/> or <paramref name="progressDetailMessage"/> is given
+        /// but empty or white space.</exception>
         public ValueTask<bool> UpdateProgressDialogAsync(string? progressMessage = null, string? progressDetailMessage = null, double? progressPercentage = null, DialogMessageAlignment? messageAlignment = null)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
