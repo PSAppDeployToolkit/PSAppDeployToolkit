@@ -157,7 +157,7 @@ function Get-ADTPendingReboot
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
 
-        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        # Write the result after the catches to let downstream failures through.
         $output
     }
 
