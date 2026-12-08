@@ -51,8 +51,8 @@ namespace PSADT.ClientServer.Server.Tests
     /// that without doing the thing.
     /// </para>
     /// <para>
-    /// Also not covered: the handler that disposes the instance when the process exits. It runs on the
-    /// application domain shutting down, which cannot be brought about without ending the test run.
+    /// The handler that kills a client still running when the host exits is called directly, as the host
+    /// cannot be made to exit without ending the test run.
     /// </para>
     /// </remarks>
     /// <param name="powerShell">The hosted engine, shared across the collection, for the tests that need a

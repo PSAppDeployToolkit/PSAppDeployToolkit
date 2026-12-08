@@ -6,15 +6,17 @@ using System.Threading.Tasks;
 namespace PSADT.ClientServer.Client.Tests.TestHelpers
 {
     /// <summary>
-    /// Reaches the members of <c language="csharp">ClientExecutable</c> that <c language="csharp">InternalsVisibleTo</c> does not.
+    /// Reaches the members of <c language="csharp">ClientExecutable</c>, and the one of <c language="csharp">ServerInstance</c> a client
+    /// session reads its answers with, that <c language="csharp">InternalsVisibleTo</c> does not.
     /// </summary>
     /// <remarks>
-    /// The type itself is internal, so the friend grant reaches it and its one internal method. Every
-    /// other member is private, and a static class cannot be derived from to reach them the way the
-    /// dialog tests derive a probe. Reflection is the only route, and it is used here for that reason
-    /// rather than by preference: it couples each test to a member's name.
+    /// The client's type itself is internal, so the friend grant reaches it and its one internal method. Every
+    /// other member is private, as is its nested close-apps state manager, and a static class cannot be derived
+    /// from to reach them the way the dialog tests derive a probe. The server's reader of a client's answers is
+    /// private too. Reflection is the only route, and it is used here for that reason rather than by preference:
+    /// it couples each test to a member's name.
     /// <para>
-    /// Two of the members under test are generic, which the ordinary lookup cannot call - a
+    /// Five of the members under test are generic, which the ordinary lookup cannot call - a
     /// <c language="csharp">MethodInfo</c> for an open generic has to be closed over the type argument first. Those go
     /// through <see cref="CallStaticGeneric{TResult}"/>.
     /// </para>
