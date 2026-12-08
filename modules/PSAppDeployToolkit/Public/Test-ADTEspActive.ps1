@@ -80,7 +80,7 @@ function Test-ADTEspActive
                 # Confirm that there's an actively logged on user.
                 elseif (!($runAsActiveUser = Get-ADTClientServerUser))
                 {
-                    Write-ADTLogEntry -Message "Current ESP state is [$false]. Reason: [There is actively logged on user]."
+                    Write-ADTLogEntry -Message "Current ESP state is [$false]. Reason: [There is no actively logged on user]."
                     $false
                 }
 

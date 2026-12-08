@@ -71,6 +71,12 @@ Describe 'Test-ADTEspActive' {
             Should -Invoke -ModuleName PSAppDeployToolkit Get-ItemProperty -Times 0 -Exactly
         }
 
+        It 'Says there is no user when nobody is logged on' {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { }
+            Test-ADTEspActive -ErrorAction Stop | Should -BeFalse
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { $Message -like '*Reason: `[There is no actively logged on user`]*' }
+        }
+
         It 'Reads the user''s enrolment state once wwahost runs in their session' {
             # The wwahost stood in for runs in this caller's session, so the caller is the user here.
             $user = [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser
