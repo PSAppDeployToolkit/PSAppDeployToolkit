@@ -479,7 +479,7 @@ namespace PSAppDeployToolkit.Foundation
                     // Create the hierarchical log path based on vendor, app name and version before checking whether we need to clean up old log folders.
                     string? versionLevel = GetHierarchyLevel(AppVersion);
                     string?[] hierarchyLevels = [GetHierarchyLevel(AppVendor), GetHierarchyLevel(AppName), versionLevel];
-                    LogPath = new(Directory.CreateDirectory(Path.Join(LogPath.FullName, string.Join(@"\", hierarchyLevels.OfType<string>()))).FullName);
+                    LogPath = new(Directory.CreateDirectory(Path.Join(LogPath.FullName, string.Join('\\', hierarchyLevels.OfType<string>()))).FullName);
 
                     // Old versions are pruned only when this session has a version folder.
                     if (versionLevel is not null)
