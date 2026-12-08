@@ -484,12 +484,23 @@ namespace PSADT.Security
                             _ = Marshal.FinalReleaseComObject(servicePtr);
                         }
 
+                        // Internal worker to read within the timeout on both runtimes.
+                        using CancellationTokenSource readTimeout = new(ClientServerUtilities.ClientOperationTimeout);
+                        async Task<int> ReadWithinTimeoutAsync(Memory<byte> buffer)
+                        {
+                            Task<int> read = pipe.ReadAsync(buffer, readTimeout.Token).AsTask();
+                            Task waited = read;
+                            await waited.WaitAsync(readTimeout.Token).ConfigureAwait(false);
+                            return await read.ConfigureAwait(false);
+                        }
+
                         // Read a single-byte token size indicator from the pipe.
-                        int tokenSizeIndicator = pipe.ReadByte();
-                        if (tokenSizeIndicator == -1)
+                        byte[] tokenBuf = new byte[sizeof(long)];
+                        if (await ReadWithinTimeoutAsync(tokenBuf.AsMemory(0, 1)).ConfigureAwait(false) is 0)
                         {
                             throw new InvalidProgramException("The token broker pipe closed before reading the token size indicator byte.");
                         }
+                        int tokenSizeIndicator = tokenBuf[0];
                         if (tokenSizeIndicator is not 4 and not 8)
                         {
                             throw new InvalidProgramException($"Invalid token size indicator of {tokenSizeIndicator.ToString(CultureInfo.InvariantCulture)} received from the token broker. Expected 4 or 8.");
@@ -498,11 +509,10 @@ namespace PSADT.Security
                         // Read the token payload based on the validated size indicator. A byte mode pipe may hand back
                         // fewer bytes than were asked for without having ended, so the payload is accumulated until it
                         // is whole rather than read once and measured.
-                        Span<byte> tokenBuf = stackalloc byte[tokenSizeIndicator];
                         int tokenBufReadLength = 0;
                         while (tokenBufReadLength < tokenSizeIndicator)
                         {
-                            int read = pipe.Read(tokenBuf[tokenBufReadLength..]);
+                            int read = await ReadWithinTimeoutAsync(tokenBuf.AsMemory(tokenBufReadLength, tokenSizeIndicator - tokenBufReadLength)).ConfigureAwait(false);
                             if (read is 0)
                             {
                                 throw new InvalidProgramException("The token broker pipe closed before reading the token payload.");
@@ -512,8 +522,8 @@ namespace PSADT.Security
 
                         // Return the token handle.
                         return tokenSizeIndicator is 8
-                            ? new((nint)tokenBuf.AsReadOnlyStructure<long>())
-                            : new((nint)tokenBuf.AsReadOnlyStructure<int>());
+                            ? new((nint)tokenBuf.AsSpan(0, tokenSizeIndicator).AsReadOnlyStructure<long>())
+                            : new((nint)tokenBuf.AsSpan(0, tokenSizeIndicator).AsReadOnlyStructure<int>());
                     }
                     catch (Exception ex)
                     {
