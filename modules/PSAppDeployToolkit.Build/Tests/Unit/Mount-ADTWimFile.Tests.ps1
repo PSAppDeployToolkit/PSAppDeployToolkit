@@ -93,6 +93,24 @@ Describe 'Mount-ADTWimFile' {
             Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 0 -Exactly
         }
 
+        It 'Empties and mounts a relative path in the same place, under PowerShell''s location' {
+            # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+            $location = (New-Item -Path "$TestDrive\RelativeBase" -ItemType Directory -Force).FullName
+            $null = New-Item -Path "$location\Relative" -ItemType Directory -Force
+            Set-Content -LiteralPath "$location\Relative\Leftover.txt" -Value 'x'
+            Push-Location -LiteralPath $location
+            try
+            {
+                Mount-ADTWimFile -ImagePath $script:NotEmptyImage -Path 'Relative' -Index 1 -Force -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            @(Get-ChildItem -LiteralPath "$location\Relative" -Force).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $Path -eq "$location\Relative" }
+        }
+
         It 'Empties it with -Force, taking a junction in it as a link and leaving what it points at' {
             # A read-only file and a subfolder go too, and the junction is the kind of thing a standard user can leave in a
             # folder they can write to.

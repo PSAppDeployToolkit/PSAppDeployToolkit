@@ -111,15 +111,18 @@ function Mount-ADTWimFile
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified input is null.'))
                 }
-                if ([System.Uri]::new($_.FullName).IsUnc)
+
+                # A relative path is taken from PowerShell's location, as the begin block takes it.
+                $fullPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $_.ToString()))
+                if ([System.Uri]::new($fullPath).IsUnc)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified mount path cannot be a network share.'))
                 }
-                if (Test-ADTPathIsReparsePoint -LiteralPath $_.FullName)
+                if (Test-ADTPathIsReparsePoint -LiteralPath $fullPath)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified mount path is a reparse point.'))
                 }
-                if (Get-ADTMountedWimFile -Path $_)
+                if (Get-ADTMountedWimFile -Path $fullPath)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified mount path has a pre-existing WIM mounted.'))
                 }
@@ -160,6 +163,9 @@ function Mount-ADTWimFile
             $PSCmdlet.ThrowTerminatingError($_)
         }
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
+
+        # Take a relative mount path from PowerShell's location, where -Force empties it, rather than the process's directory.
+        $Path = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $Path.ToString()))
     }
 
     process
