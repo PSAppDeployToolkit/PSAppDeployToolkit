@@ -1733,6 +1733,36 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a region of this process's memory is flushed.
+        /// </summary>
+        /// <remarks>No failure is tested, as Windows on x64 reports success even for a handle that names no process.</remarks>
+        [Fact]
+        public void FlushInstructionCache_FlushesARegionOfThisProcess()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            using SafeVirtualAllocHandle code = SafeVirtualAllocHandle.Alloc(16, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
+
+            // Act & Assert
+            Assert.True(NativeMethods.FlushInstructionCache(process, code, 16));
+        }
+
+        /// <summary>
+        /// Verifies that flushing memory a closed handle held is refused before the call is made.
+        /// </summary>
+        [Fact]
+        public void FlushInstructionCache_RefusesAClosedBuffer()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            SafeVirtualAllocHandle code = SafeVirtualAllocHandle.Alloc(16, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
+            code.Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => NativeMethods.FlushInstructionCache(process, code, 16));
+        }
+
+        /// <summary>
         /// Verifies that creating a thread in the process of an invalid handle is refused as a bad argument.
         /// </summary>
         [Fact]

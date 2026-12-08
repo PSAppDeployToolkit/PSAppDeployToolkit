@@ -3134,6 +3134,41 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Flushes the instruction cache for a region of a process's memory, so that code written there is what runs.
+        /// </summary>
+        /// <remarks>Code written into memory must be flushed before it runs, as an ARM64 processor may still hold the old
+        /// instructions.</remarks>
+        /// <param name="hProcess">A handle to the process whose instruction cache is flushed.</param>
+        /// <param name="lpBaseAddress">The memory holding the code that was written.</param>
+        /// <param name="dwSize">The size of the region to flush, in bytes.</param>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if either handle is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if either handle is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if either handle is invalid.</exception>
+        internal static BOOL FlushInstructionCache(SafeProcessHandle hProcess, SafeVirtualAllocHandle lpBaseAddress, nuint dwSize)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hProcess);
+            ArgumentException.ThrowIfNullOrInvalid(lpBaseAddress);
+            bool lpBaseAddressAddRef = false;
+            try
+            {
+                lpBaseAddress.DangerousAddRef(ref lpBaseAddressAddRef);
+                unsafe
+                {
+                    BOOL res = PInvoke.FlushInstructionCache(hProcess, lpBaseAddress.DangerousGetHandle().ToPointer(), dwSize);
+                    return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+                }
+            }
+            finally
+            {
+                if (lpBaseAddressAddRef)
+                {
+                    lpBaseAddress.DangerousRelease();
+                }
+            }
+        }
+
+        /// <summary>
         /// Creates a new thread in the specified process using the native NtCreateThreadEx system call.
         /// </summary>
         /// <remarks>This method is intended for advanced scenarios that require direct interaction with

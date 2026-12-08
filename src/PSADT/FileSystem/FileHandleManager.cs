@@ -520,6 +520,7 @@ namespace PSADT.FileSystem
             {
                 handle.DangerousAddRef(ref handleAddRef); buffers.Object.DangerousAddRef(ref objectBufferAddRef);
                 PatchStartRoutineBuffer(buffers.StartRoutine, handle.DangerousGetHandle(), buffers.Object.DangerousGetHandle(), buffers.Object.Length);
+                _ = NativeMethods.FlushInstructionCache(currentProcessHandle, buffers.StartRoutine, (nuint)buffers.StartRoutine.Length);
                 _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, buffers.StartRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
                 NTSTATUS res;
                 using (hThread)

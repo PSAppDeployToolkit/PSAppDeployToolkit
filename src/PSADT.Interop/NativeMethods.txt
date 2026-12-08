@@ -37,6 +37,7 @@ FILE_RENAME_INFO
 FindFirstFileEx
 FindNextFile
 FindWindow
+FlushInstructionCache
 FMTID_Intshcut
 FOLDERID_UserProfiles
 FormatMessage
