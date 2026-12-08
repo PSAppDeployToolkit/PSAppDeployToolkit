@@ -13,6 +13,8 @@ function Dismount-ADTWimFile
     .DESCRIPTION
         The `Dismount-ADTWimFile` function dismounts a WIM file from the specified mount point and discards all changes. This function ensures that the specified path is a valid WIM mount point before attempting to dismount.
 
+        A dismount that fails is logged and the function goes on to the next image, whatever `-ErrorAction` says, so the caller doesn't stop for it.
+
     .PARAMETER ImagePath
         The path to the WIM file.
 
