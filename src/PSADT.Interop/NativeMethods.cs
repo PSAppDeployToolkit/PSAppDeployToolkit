@@ -2798,29 +2798,6 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Retrieves the type of the specified file or device handle.
-        /// </summary>
-        /// <remarks>If the underlying system call fails, an exception is thrown. This method wraps the
-        /// native GetFileType function and provides error handling for Win32 errors.</remarks>
-        /// <param name="hFile">A safe handle to the file or device whose type is to be determined. The handle must be valid and open.</param>
-        /// <returns>A value of the FILE_TYPE enumeration that indicates the type of the specified handle. Returns
-        /// FILE_TYPE.FILE_TYPE_UNKNOWN if the type cannot be determined and no error occurred.</returns>
-        internal static FILE_TYPE GetFileType(SafeFileHandle hFile)
-        {
-            ArgumentException.ThrowIfNullOrInvalid(hFile);
-            FILE_TYPE res = PInvoke.GetFileType(hFile);
-            if (res is FILE_TYPE.FILE_TYPE_UNKNOWN)
-            {
-                WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
-                if (lastWin32Error is not WIN32_ERROR.NO_ERROR)
-                {
-                    throw ExceptionUtilities.GetException(lastWin32Error);
-                }
-            }
-            return res;
-        }
-
-        /// <summary>
         /// Retrieves the full name of the executable image for the specified process.
         /// </summary>
         /// <remarks>This method wraps the Windows API QueryFullProcessImageName function. The caller is

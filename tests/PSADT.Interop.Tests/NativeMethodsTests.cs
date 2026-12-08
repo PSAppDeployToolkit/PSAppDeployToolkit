@@ -1004,23 +1004,6 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
-        /// Verifies that a handle to a file on disk is reported as such. The wrapper has to separate a
-        /// genuine unknown type from a failed call, since both come back as the same value.
-        /// </summary>
-        [Fact]
-        public void GetFileType_ReportsAFileOnDiskAndCoversCreateFile()
-        {
-            // Arrange
-            string path = typeof(NativeMethodsTests).Assembly.Location;
-
-            // Act
-            using SafeFileHandle file = NativeMethods.CreateFile(path, FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
-
-            // Assert
-            Assert.Equal(FILE_TYPE.FILE_TYPE_DISK, NativeMethods.GetFileType(file));
-        }
-
-        /// <summary>
         /// Verifies that duplicating through an invalid handle is refused as a bad argument, whichever of the three it is.
         /// </summary>
         [Fact]

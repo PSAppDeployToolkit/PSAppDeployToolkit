@@ -35,6 +35,7 @@ EnableMenuItem
 EnumWindows
 FACILITY_CODE
 FILE_RENAME_INFO
+FILE_TYPE
 FindFirstFileEx
 FindNextFile
 FindWindow
@@ -49,7 +50,6 @@ GetCurrentThreadId
 GetDpiForWindow
 GetExitCodeProcess
 GetExitCodeThread
-GetFileType
 GetForegroundWindow
 GetLastInputInfo
 GetModuleFileNameEx
