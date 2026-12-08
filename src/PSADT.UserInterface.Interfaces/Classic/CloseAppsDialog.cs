@@ -197,6 +197,11 @@ namespace PSADT.UserInterface.Interfaces.Classic
             {
                 UpdateProcessesToClose(new(processesToClose));
             }
+            else if (continueOnProcessClosure && listBoxCloseProcesses.Items.Count is 0)
+            {
+                // Continue now if nothing was running when the dialog was built.
+                ButtonRight_Click(buttonContinue, EventArgs.Empty);
+            }
 
             // Start the counterdown timer if we have one.
             if (countdownStopwatch is not null)

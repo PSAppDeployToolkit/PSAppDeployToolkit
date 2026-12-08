@@ -596,6 +596,38 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that loading continues on its own when nothing was running from the start and the dialog is set to
+        /// continue once the applications close.
+        /// </summary>
+        /// <remarks>
+        /// The last application can close before the dialog is built, after the service has raised its one change. The
+        /// list is then empty from the start, and no later change would continue the dialog.
+        /// </remarks>
+        /// <param name="continueOnProcessClosure">Whether the dialog is set to continue once the applications close.</param>
+        /// <param name="expectedResult">The answer the dialog should hold once loaded.</param>
+        [Theory]
+        [InlineData(true, "Continue")]
+        [InlineData(false, "Timeout")]
+        public async Task FormLoad_ContinuesWhenNothingWasRunningFromTheStart(bool continueOnProcessClosure, string expectedResult)
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["ContinueOnProcessClosure"] = continueOnProcessClosure;
+            await using CloseAppsDialogState state = NothingRunning();
+            using CloseAppsDialog dialog = Build(table, state);
+
+            // Act: loaded as the first showing would, then closed so nothing it hooked outlives the test
+            DialogHost.Run(() =>
+            {
+                NonPublic.Call(dialog, "Form_Load", dialog, EventArgs.Empty);
+                NonPublic.Call(dialog, "Form_FormClosed", dialog, new FormClosedEventArgs(CloseReason.None));
+            });
+
+            // Assert
+            Assert.Equal(expectedResult, dialog.DialogResult.ToString());
+        }
+
+        /// <summary>
         /// The description given to the process the tests use as a running application.
         /// </summary>
         private const string RunningApplicationDescription = "The Test Host";
