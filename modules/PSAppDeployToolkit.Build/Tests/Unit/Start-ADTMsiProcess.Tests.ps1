@@ -135,6 +135,11 @@ Describe 'Start-ADTMsiProcess' {
             { Start-ADTMsiProcess -Action Install -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'ProductCodeInstallActionNotSupported,Start-ADTMsiProcess'
         }
 
+        It 'Refuses a piped product code for an install' {
+            # The refusal used to run in the begin block, before piped input is bound.
+            { $script:ProductCode | Start-ADTMsiProcess -Action Install -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'ProductCodeInstallActionNotSupported,Start-ADTMsiProcess'
+        }
+
         It 'Refuses a transform that is not there' {
             # Windows Installer would fail the install anyway, but only after the package had begun.
             { Start-ADTMsiProcess -Action Install -FilePath $script:Package -Transforms "$TestDrive\NeverExisted.mst" -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidTransformPathParameterValue,Start-ADTMsiProcess'

@@ -412,7 +412,17 @@ function Start-ADTMsiProcess
 
     begin
     {
-        # The use of a ProductCode with an Install action is not supported.
+        $adtConfig = if (!(Test-ADTModuleInitialized)) { Get-ADTDefaultConfig } else { Get-ADTConfig }
+        $adtSession = if (Test-ADTSessionActive)
+        {
+            Get-ADTSession
+        }
+        Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
+    }
+
+    process
+    {
+        # The use of a ProductCode with an Install action is not supported, piped or not.
         if ($ProductCode -and ($Action -eq 'Install'))
         {
             $naerParams = @{
@@ -424,16 +434,6 @@ function Start-ADTMsiProcess
             }
             $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
         }
-        $adtConfig = if (!(Test-ADTModuleInitialized)) { Get-ADTDefaultConfig } else { Get-ADTConfig }
-        $adtSession = if (Test-ADTSessionActive)
-        {
-            Get-ADTSession
-        }
-        Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-    }
-
-    process
-    {
         $ExecuteProcessSplat = $null
         $skipExitCode = $null
         try
