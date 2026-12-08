@@ -76,8 +76,7 @@
   <!--
     Consumers ask for this in place of GetTargetPath or BuiltProjectOutputGroup, either of which reports
     only the variant being built. The configuration file goes with each executable: it carries the binding
-    redirects, and a client launched without one dies on an assembly version mismatch before it can report
-    anything.
+    redirects. A client started without it applies them itself, through its own assembly resolver.
 
     Copy-local dependencies must accompany the variants too. A consumer with ReferenceOutputAssembly=false
     does not receive the client's dependency graph, so copying only executables and configs leaves a broker
