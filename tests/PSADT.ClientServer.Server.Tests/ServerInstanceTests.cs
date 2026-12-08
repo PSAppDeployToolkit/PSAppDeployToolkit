@@ -214,6 +214,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// Verifies that the restart dialog asks for the result the client writes, which reads back where a string can't.
         /// </summary>
         /// <remarks>The client writes every dialog's answer through the interface they share, so a string is refused.</remarks>
+        /// <exception cref="InvalidOperationException">Thrown if ServerInstance no longer declares the method.</exception>
         [Fact]
         public void ShowRestartDialogAsync_AsksForTheResultTheClientWrites()
         {
