@@ -339,6 +339,7 @@ ReleaseCapture
 RemoveFontResource
 RemoveMenu
 ResumeThread
+RPC_S_INVALID_TAG
 RT_ACCELERATOR
 RT_ANICURSOR
 RT_ANIICON

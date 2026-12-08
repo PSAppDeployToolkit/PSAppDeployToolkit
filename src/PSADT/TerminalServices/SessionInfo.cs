@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -16,7 +17,9 @@ using PSADT.ProcessManagement;
 using PSADT.Security;
 using PSADT.Utilities;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.System.RemoteDesktop;
+using Windows.Win32.System.Rpc;
 
 namespace PSADT.TerminalServices
 {
@@ -30,7 +33,8 @@ namespace PSADT.TerminalServices
         /// </summary>
         /// <remarks>This method enumerates all sessions available on the current server and returns their
         /// associated information. The returned collection is immutable and reflects the state of sessions at the time
-        /// of the call. Subsequent changes to session state are not reflected in the returned list.</remarks>
+        /// of the call. Subsequent changes to session state are not reflected in the returned list. A session that logs
+        /// off while it is being read is left out.</remarks>
         /// <returns>A read-only list of <see cref="SessionInfo"/> objects, each representing the details of an active session.
         /// The list is empty if no active sessions are found.</returns>
         public static async ValueTask<IReadOnlyList<SessionInfo>> GetAsync()
@@ -43,7 +47,7 @@ namespace PSADT.TerminalServices
         /// </summary>
         /// <param name="sessionId">The identifier of the session to retrieve information for.</param>
         /// <returns>A <see cref="SessionInfo"/> object containing details about the session if found; otherwise, <see
-        /// langword="null"/>.</returns>
+        /// langword="null"/>, as for a session that logs off while it is being read.</returns>
         public static ValueTask<SessionInfo?> GetAsync(uint sessionId)
         {
             return GetAllAsync(sessionId).FirstOrDefaultAsync(default);
@@ -56,7 +60,7 @@ namespace PSADT.TerminalServices
         /// <remarks>This method queries various session attributes, including user identity, session
         /// state, client protocol, and idle time. Administrative privileges may be required to retrieve certain
         /// information, such as idle time for sessions other than the current user. A session that does not represent a
-        /// valid user is passed over.</remarks>
+        /// valid user is passed over, as is one that logs off while it is being read.</remarks>
         /// <param name="sessionId">Optional session identifier to filter the results. If null, all sessions are returned.</param>
         /// <returns>An enumerable sequence of managed session snapshots created from the native session buffer.</returns>
         private static async IAsyncEnumerable<SessionInfo> GetAllAsync(uint? sessionId = null)
@@ -130,26 +134,40 @@ namespace PSADT.TerminalServices
                         bool isConsoleSession = wtsSessionId == PInvoke.WTSGetActiveConsoleSessionId();
                         bool isActiveUserSession = connectState is Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS.WTSActive;
                         bool isValidUserSession = isActiveUserSession || connectState is Windows.Win32.System.RemoteDesktop.WTS_CONNECTSTATE_CLASS.WTSDisconnected;
-                        ushort clientProtocolType = GetValue<ushort>(wtsSessionId, WTS_INFO_CLASS.WTSClientProtocolType);
-                        string? clientName = GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientName);
                         if (string.IsNullOrWhiteSpace(pWinStationName))
                         {
                             pWinStationName = null;
                         }
 
-                        // Get extended information about the session.
+                        // Query the client and extended information, passing over a session that has since logged off.
+                        ushort clientProtocolType; string? clientName; string? clientDirectory; uint? clientBuildNumber;
                         TimeSpan? idleTime; DateTime logonTime; DateTime? disconnectTime = null;
-                        _ = NativeMethods.WTSQuerySessionInformation(wtsSessionId, WTS_INFO_CLASS.WTSSessionInfoEx, out SafeWtsHandle pBuffer);
-                        using (pBuffer)
+                        try
                         {
-                            ref readonly WTSINFOEXW wtsInfoEx = ref pBuffer.AsReadOnlyStructure<WTSINFOEXW>();
-                            ref readonly WTSINFOEX_LEVEL1_W sessionInfo = ref wtsInfoEx.Data.WTSInfoExLevel1;
-                            if (sessionInfo.DisconnectTime != 0 && !isActiveUserSession)
+                            clientProtocolType = GetValue<ushort>(wtsSessionId, WTS_INFO_CLASS.WTSClientProtocolType);
+                            clientName = GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientName);
+                            clientDirectory = GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientDirectory);
+                            clientBuildNumber = (clientName is not null) ? GetValue<uint>(wtsSessionId, WTS_INFO_CLASS.WTSClientBuildNumber) : null;
+                            _ = NativeMethods.WTSQuerySessionInformation(wtsSessionId, WTS_INFO_CLASS.WTSSessionInfoEx, out SafeWtsHandle pBuffer);
+                            using (pBuffer)
                             {
-                                disconnectTime = DateTime.FromFileTime(sessionInfo.DisconnectTime);
+                                ref readonly WTSINFOEXW wtsInfoEx = ref pBuffer.AsReadOnlyStructure<WTSINFOEXW>();
+                                ref readonly WTSINFOEX_LEVEL1_W sessionInfo = ref wtsInfoEx.Data.WTSInfoExLevel1;
+                                if (sessionInfo.DisconnectTime != 0 && !isActiveUserSession)
+                                {
+                                    disconnectTime = DateTime.FromFileTime(sessionInfo.DisconnectTime);
+                                }
+                                idleTime = DateTime.UtcNow - DateTime.FromFileTimeUtc(sessionInfo.LastInputTime);
+                                logonTime = DateTime.FromFileTime(sessionInfo.LogonTime);
                             }
-                            idleTime = DateTime.UtcNow - DateTime.FromFileTimeUtc(sessionInfo.LastInputTime);
-                            logonTime = DateTime.FromFileTime(sessionInfo.LogonTime);
+                        }
+                        catch (FileNotFoundException ex) when (ex.InnerException is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_FILE_NOT_FOUND })
+                        {
+                            continue;
+                        }
+                        catch (Win32Exception ex) when (ex.NativeErrorCode is (int)RPC_STATUS.RPC_S_INVALID_TAG)
+                        {
+                            continue;
                         }
 
                         // If there's an active console session and we've got the privileges, get the idle time via GetLastInputInfo().
@@ -195,8 +213,8 @@ namespace PSADT.TerminalServices
                             disconnectTime,
                             clientName,
                             (WTS_PROTOCOL_TYPE)clientProtocolType,
-                            GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientDirectory),
-                            (clientName is not null) ? GetValue<uint>(wtsSessionId, WTS_INFO_CLASS.WTSClientBuildNumber) : null
+                            clientDirectory,
+                            clientBuildNumber
                         );
                     }
                 }

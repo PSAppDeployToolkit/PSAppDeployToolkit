@@ -22,6 +22,8 @@ using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Memory;
 using Windows.Win32.System.Power;
 using Windows.Win32.System.Registry;
+using Windows.Win32.System.RemoteDesktop;
+using Windows.Win32.System.Rpc;
 using Windows.Win32.System.Services;
 using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
@@ -2570,6 +2572,34 @@ namespace PSADT.Interop.Tests
 
             // Assert
             Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, exception.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies how asking about a session that does not exist fails, which is how a session that has logged off fails.
+        /// </summary>
+        /// <remarks>SessionInfo passes over a session failing either way, so a change in these errors would stop it doing
+        /// so.</remarks>
+        [Fact]
+        public void WTSQuerySessionInformation_RaisesASessionThatDoesNotExist()
+        {
+            // Arrange: a session ID far past any this machine will have handed out
+            const uint sessionId = 65535;
+
+            // Act
+            FileNotFoundException notFound = Assert.Throws<FileNotFoundException>(static () =>
+            {
+                _ = NativeMethods.WTSQuerySessionInformation(sessionId, WTS_INFO_CLASS.WTSClientProtocolType, out SafeWtsHandle buffer);
+                buffer.Dispose();
+            });
+            Win32Exception invalidTag = Assert.Throws<Win32Exception>(static () =>
+            {
+                _ = NativeMethods.WTSQuerySessionInformation(sessionId, WTS_INFO_CLASS.WTSSessionInfoEx, out SafeWtsHandle buffer);
+                buffer.Dispose();
+            });
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_FILE_NOT_FOUND, Assert.IsType<Win32Exception>(notFound.InnerException).NativeErrorCode);
+            Assert.Equal((int)RPC_STATUS.RPC_S_INVALID_TAG, invalidTag.NativeErrorCode);
         }
 
         /// <summary>
