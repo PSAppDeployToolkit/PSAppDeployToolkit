@@ -9,6 +9,7 @@ using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Navigation;
 using PSADT.UserInterface.DialogOptions;
 using PSADT.UserInterface.Interfaces.Fluent;
 using PSADT.UserInterface.Interfaces.Tests.TestHelpers;
