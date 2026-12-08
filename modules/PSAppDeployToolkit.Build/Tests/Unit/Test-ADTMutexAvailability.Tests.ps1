@@ -14,43 +14,23 @@ BeforeAll {
 Describe 'Test-ADTMutexAvailability' {
     Context 'Functionality' {
         It 'Should return $true when the mutex is not locked' {
-            $mutexName = $null
-            $maxAttempts = 100
-            $attempt = 0
-            $mutex = $null
-            $isMutexLocked = $false
-            while ($attempt -lt $maxAttempts)
+            # Held open but not owned, the name exists with nobody holding it.
+            $mutexName = "Global\PSADT_Pester_$([System.Guid]::NewGuid().Guid)"
+            $mutex = [System.Threading.Mutex]::new($false, $mutexName)
+            try
             {
-                $attempt++
-                $mutexName = "Global\PSADT_Pester_$([System.Guid]::NewGuid().Guid)"
-                try
-                {
-                    $mutex = [System.Threading.Mutex]::new($false, $mutexName)
-                    if ($isMutexLocked = $mutex.WaitOne(1))
-                    {
-                        break
-                    }
-                }
-                finally
-                {
-                    if ($null -ne $mutex)
-                    {
-                        if ($isMutexLocked)
-                        {
-                            $mutex.ReleaseMutex()
-                        }
-                        $mutex.Dispose()
-                        $mutex = $null
-                    }
-                }
+                Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+                Test-ADTMutexAvailability -MutexName $mutexName -ErrorAction Stop | Should -BeTrue
+                Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
             }
-            if (-not $isMutexLocked)
+            finally
             {
-                throw "Failed to acquire an unlocked mutex after $maxAttempts attempts."
+                $mutex.Dispose()
             }
-
+        }
+        It 'Should return $true when the mutex does not exist' {
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
-            Test-ADTMutexAvailability -MutexName $mutexName -ErrorAction Stop | Should -BeTrue
+            Test-ADTMutexAvailability -MutexName "Global\PSADT_Pester_$([System.Guid]::NewGuid().Guid)" -ErrorAction Stop | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
         }
         It 'Should return $false when the mutex is locked' {
@@ -164,8 +144,30 @@ Describe 'Test-ADTMutexAvailability' {
         }
         It 'Should return $false and name the MSI installation holding the installer mutex during a real installation' -Skip:(!$script:IsElevated) {
             # Nothing else may be installing, as the mutex found taken would then be another installation's.
+            # Probe the mutex directly, not through the function under test.
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
-            if (!(Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -MutexWaitTime ([System.TimeSpan]::Zero) -ErrorAction Stop))
+            $existing = $null
+            $taken = $false
+            if ([System.Threading.Mutex]::TryOpenExisting('Global\_MSIExecute', [ref]$existing))
+            {
+                try
+                {
+                    $taken = !$existing.WaitOne(0)
+                    if (!$taken)
+                    {
+                        $existing.ReleaseMutex()
+                    }
+                }
+                catch [System.Threading.AbandonedMutexException]
+                {
+                    $existing.ReleaseMutex()
+                }
+                finally
+                {
+                    $existing.Dispose()
+                }
+            }
+            if ($taken)
             {
                 Set-ItResult -Skipped -Because 'another installation is already in progress'
             }
