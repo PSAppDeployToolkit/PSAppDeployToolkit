@@ -176,6 +176,40 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Set-DeferHistory' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Set-DeferHistory') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+            Mock Set-ADTDeferHistory { }
+        }
+
+        It 'Reads the deferral deadline <Deadline> in <Culture> as v3 did' -ForEach @(
+            @{ Culture = 'en-GB'; Deadline = '25/08/2013 18:00:00' }
+            @{ Culture = 'en-US'; Deadline = '08/25/2013 18:00:00' }
+            @{ Culture = 'en-US'; Deadline = '2013-08-25 18:00:00Z' }
+        ) {
+            # Handed on as a string, the deadline was bound in the invariant culture.
+            $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($Culture)
+                Set-DeferHistory -DeferDeadline $Deadline
+            }
+            finally
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $current
+            }
+            Should -Invoke Set-ADTDeferHistory -Times 1 -Exactly -ParameterFilter { $DeferDeadline -eq [System.DateTime]::new(2013, 8, 25, 18, 0, 0) }
+        }
+
+        It 'Leaves out an empty deferral deadline as v3 did' {
+            Set-DeferHistory -DeferTimesRemaining 2 -DeferDeadline ''
+            Should -Invoke Set-ADTDeferHistory -Times 1 -Exactly -ParameterFilter { !$PesterBoundParameters.ContainsKey('DeferDeadline') }
+        }
+    }
+
     Context 'Set-RegistryKey' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Set-RegistryKey') }, $false).Extent.Text))

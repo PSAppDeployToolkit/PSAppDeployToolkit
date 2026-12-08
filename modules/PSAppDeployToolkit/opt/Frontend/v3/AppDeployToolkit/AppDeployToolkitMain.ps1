@@ -4930,6 +4930,19 @@ function Set-DeferHistory
     # Announce overall deprecation and any dead parameters before executing.
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Set-ADTDeferHistory]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
+    # Like v3, parse the deadline in the current culture and skip an empty one.
+    if ($PSBoundParameters.ContainsKey('DeferDeadline'))
+    {
+        if ([System.String]::IsNullOrWhiteSpace($DeferDeadline))
+        {
+            $null = $PSBoundParameters.Remove('DeferDeadline')
+        }
+        else
+        {
+            $PSBoundParameters.DeferDeadline = [System.DateTime]::Parse(($DeferDeadline -replace 'Z$'), [System.Globalization.CultureInfo]::CurrentCulture)
+        }
+    }
+
     # Invoke underlying function.
     $output = try
     {
