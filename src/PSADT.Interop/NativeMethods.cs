@@ -3154,6 +3154,7 @@ namespace PSADT.Interop
         /// <exception cref="ArgumentNullException">Thrown if either handle is null.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if either handle is closed.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if either handle is invalid.</exception>
+        /// <exception cref="Win32Exception">Thrown if the instruction cache can't be flushed.</exception>
         internal static BOOL FlushInstructionCache(SafeProcessHandle hProcess, SafeVirtualAllocHandle lpBaseAddress, nuint dwSize)
         {
             ArgumentException.ThrowIfNullOrInvalid(hProcess);
