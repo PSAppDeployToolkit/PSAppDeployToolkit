@@ -1798,6 +1798,37 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a wait given no time goes on until something ends it, rather than giving up at once.
+        /// </summary>
+        /// <remarks>The process is ended once the wait has run for half a second, so the wait is refused for its exit, which a
+        /// wait that gave up at once would have returned before.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task WaitForInputIdle_WaitsUntilSomethingEndsItWhenGivenNoTimeAsync()
+        {
+            // Arrange: a graphical program that never runs, so is never idle
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+            using ManualResetEventSlim begun = new();
+
+            // Act: the wait on a task of its own, still going half a second after it began, then the process ended
+            Task<bool> waiting = Task.Run(() =>
+            {
+                begun.Set();
+                return opened.WaitForInputIdle();
+            }, TestContext.Current.CancellationToken);
+            Assert.True(begun.Wait(30_000, TestContext.Current.CancellationToken), "The wait never began.");
+            Task early = await Task.WhenAny(waiting, Task.Delay(500, TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            Assert.False(ReferenceEquals(early, waiting), "The wait gave up before anything ended it.");
+            _ = NativeMethods.TerminateProcess(subject.Handle, 7);
+            Task late = await Task.WhenAny(waiting, Task.Delay(30_000, TestContext.Current.CancellationToken)).ConfigureAwait(true);
+            Assert.True(ReferenceEquals(late, waiting), "The wait went on after the process had been ended.");
+
+            // Assert: refused for the exit, which Windows reports as though the process were idle
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => waiting).ConfigureAwait(true);
+        }
+
+        /// <summary>
         /// Verifies that a graphical process that has started up is reported idle.
         /// </summary>
         /// <remarks>The session's shell stands in, as the test host starts no graphical process of its own. It is only asked about,
@@ -1812,6 +1843,20 @@ namespace PSADT.Tests.ProcessManagement
 
             // Act & Assert
             Assert.True(opened.WaitForInputIdle(30_000));
+        }
+
+        /// <summary>
+        /// Verifies that a graphical process that has yet to start up is reported not idle once the time given has passed.
+        /// </summary>
+        [Fact]
+        public void WaitForInputIdle_ReportsAGraphicalProcessThatHasYetToStartUpAsNotIdle()
+        {
+            // Arrange: a graphical program that never runs, so is never idle
+            using SuspendedProcess subject = SuspendedProcess.Start();
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
+
+            // Act & Assert
+            Assert.False(opened.WaitForInputIdle(0));
         }
 
         /// <summary>
