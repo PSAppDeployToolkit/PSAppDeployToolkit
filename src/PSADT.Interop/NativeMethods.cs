@@ -2668,6 +2668,21 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Creates a new directory with the specified security attributes.
+        /// </summary>
+        /// <remarks>The call fails if anything already exists at the path. It doesn't create missing parent directories.</remarks>
+        /// <param name="lpPathName">The path of the directory to create. This parameter cannot be null or empty.</param>
+        /// <param name="lpSecurityAttributes">A SECURITY_ATTRIBUTES structure holding the security descriptor the new directory gets. Can be null to
+        /// take the parent directory's inheritable security.</param>
+        /// <returns>A value indicating whether the operation succeeded. If the operation fails, an exception is thrown.</returns>
+        internal static BOOL CreateDirectory(string lpPathName, in SECURITY_ATTRIBUTES? lpSecurityAttributes)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(lpPathName);
+            BOOL res = PInvoke.CreateDirectory(lpPathName, lpSecurityAttributes);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
         /// Opens an existing file, returning a handle with the specified access rights and sharing mode.
         /// </summary>
         /// <remarks>The file must already exist, so devices, named pipes and new files can't be opened here. This method

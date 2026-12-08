@@ -8,8 +8,11 @@ using System.IO;
 using System.Linq;
 using System.Management.Automation;
 using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using PSADT.AccountManagement;
 using PSADT.PowerShellTestFixture;
 using PSADT.ProcessManagement;
 using PSAppDeployToolkit.Foundation;
@@ -1061,6 +1064,42 @@ namespace PSAppDeployToolkit.Tests.Foundation
             finally
             {
                 Delete(second.LogPath);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the staging folder is open only to SYSTEM, Administrators and the caller.
+        /// </summary>
+        /// <remarks>
+        /// SYSTEM's temporary directory can be C:\Windows\Temp, where users may create folders. A user who got into
+        /// the staging folder could plant a junction there for the archive to follow.
+        /// </remarks>
+        [Fact]
+        public void LogPath_StagingFolderIsOpenOnlyToSystemAdministratorsAndTheCaller()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.CompressLogs = true;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = UniqueAppName();
+
+            // Act
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            try
+            {
+                DirectorySecurity security = session.LogPath.GetAccessControl(AccessControlSections.Access);
+                HashSet<IdentityReference> granted = [.. security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(static rule => rule.IdentityReference)];
+                Assert.True(security.AreAccessRulesProtected);
+                Assert.True(granted.SetEquals([AccountUtilities.LocalSystemSid, new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, domainSid: null), AccountUtilities.CallerSid]));
+            }
+            finally
+            {
+                Delete(session.LogPath);
             }
         }
 

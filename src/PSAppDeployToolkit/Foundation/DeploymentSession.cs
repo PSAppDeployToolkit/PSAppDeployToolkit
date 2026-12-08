@@ -3,18 +3,19 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Management.Automation;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 using PSADT.AccountManagement;
 using PSADT.DeviceManagement;
+using PSADT.FileSystem;
 using PSADT.Foundation;
 using PSADT.Interop;
 using PSADT.ProcessManagement;
@@ -464,7 +465,14 @@ namespace PSAppDeployToolkit.Foundation
                     {
                         logTempFolder.Delete(recursive: true);
                     }
-                    LogPath = new(Directory.CreateDirectory(logTempFolder.FullName).FullName);
+
+                    // Only SYSTEM, Administrators and the caller may use the new folder.
+                    DirectorySecurity logTempFolderSecurity = new();
+                    logTempFolderSecurity.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+                    logTempFolderSecurity.AddAccessRule(new(AccountUtilities.LocalSystemSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+                    logTempFolderSecurity.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, domainSid: null), FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+                    logTempFolderSecurity.AddAccessRule(new(AccountUtilities.CallerSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+                    LogPath = FileSystemUtilities.CreateNewDirectory(logTempFolder.FullName, logTempFolderSecurity);
                 }
                 else
                 {
@@ -1126,7 +1134,7 @@ namespace PSAppDeployToolkit.Foundation
                     FileInfo[] archiveFiles = [.. destArchiveFilePath.GetFiles($"{ArchiveNamePrefix}_*.zip").Where(f => archiveFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTime)];
 
                     // Compression of the log files, before any older archive is given up for it.
-                    ZipFile.CreateFromDirectory(LogPath.FullName, Path.Join(destArchiveFilePath.FullName, destArchiveFileName), CompressionLevel.Optimal, includeBaseDirectory: false);
+                    FileSystemUtilities.CreateZipFromDirectory(LogPath, Path.Join(destArchiveFilePath.FullName, destArchiveFileName));
 
                     // Keep only the max number of archive files, counting the one just created.
                     int archiveFilesCount = archiveFiles.Length + 1;

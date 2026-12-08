@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
@@ -158,6 +159,70 @@ namespace PSADT.FileSystem
             // Apply the new owner to the file.
             FileSecurity fileSecurity = GetAccessControl(fileInfo, AccessControlSections.Owner);
             fileSecurity.SetOwner(identity); fileInfo.SetAccessControl(fileSecurity);
+        }
+
+        /// <summary>
+        /// Creates a new directory with the specified security, failing if anything already exists at the path.
+        /// </summary>
+        /// <remarks>Unlike <see cref="Directory.CreateDirectory(string)"/>, this never takes over an existing directory.
+        /// The parent directory must already exist.</remarks>
+        /// <param name="path">The full path of the directory to create.</param>
+        /// <param name="directorySecurity">The security the new directory is created with.</param>
+        /// <returns>The new directory.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="directorySecurity"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
+        /// <exception cref="Win32Exception">Thrown if anything already exists at <paramref name="path"/>, or the directory can't be created.</exception>
+        internal static DirectoryInfo CreateNewDirectory(string path, DirectorySecurity directorySecurity)
+        {
+            // Hand the security descriptor to the call from its pinned array.
+            ArgumentException.ThrowIfNullOrWhiteSpace(path); ArgumentNullException.ThrowIfNull(directorySecurity);
+            byte[] securityDescriptor = directorySecurity.GetSecurityDescriptorBinaryForm();
+            unsafe
+            {
+                fixed (byte* pSecurityDescriptor = securityDescriptor)
+                {
+                    _ = NativeMethods.CreateDirectory(path, new SECURITY_ATTRIBUTES { nLength = (uint)sizeof(SECURITY_ATTRIBUTES), lpSecurityDescriptor = pSecurityDescriptor });
+                }
+            }
+            return new(path);
+        }
+
+        /// <summary>
+        /// Creates a zip archive of a directory's files, including those in its subdirectories.
+        /// </summary>
+        /// <remarks>Unlike <see cref="ZipFile.CreateFromDirectory(string, string)"/>, this skips junctions, symbolic links and
+        /// other reparse points. The archive then holds only what is inside the directory. Empty subdirectories are left out.</remarks>
+        /// <param name="sourceDirectory">The directory whose files are archived.</param>
+        /// <param name="destinationArchiveFileName">The path of the archive to create. Nothing may exist there yet.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="sourceDirectory"/> or <paramref name="destinationArchiveFileName"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="destinationArchiveFileName"/> is empty or consists only of white space.</exception>
+        internal static void CreateZipFromDirectory(DirectoryInfo sourceDirectory, string destinationArchiveFileName)
+        {
+            // Internal helper to add a directory's files, then those of its subdirectories.
+            static void AddDirectory(ZipArchive archive, DirectoryInfo directory, string entryPrefix)
+            {
+                foreach (FileSystemInfo item in directory.EnumerateFileSystemInfos())
+                {
+                    // Never follow a junction or symbolic link.
+                    if ((item.Attributes & FileAttributes.ReparsePoint) is FileAttributes.ReparsePoint)
+                    {
+                        continue;
+                    }
+                    if (item is DirectoryInfo subdirectory)
+                    {
+                        AddDirectory(archive, subdirectory, $"{entryPrefix}{subdirectory.Name}/");
+                    }
+                    else
+                    {
+                        _ = archive.CreateEntryFromFile(item.FullName, $"{entryPrefix}{item.Name}", CompressionLevel.Optimal);
+                    }
+                }
+            }
+
+            // Create the archive and add the directory's contents to it.
+            ArgumentNullException.ThrowIfNull(sourceDirectory); ArgumentException.ThrowIfNullOrWhiteSpace(destinationArchiveFileName);
+            using ZipArchive archive = ZipFile.Open(destinationArchiveFileName, ZipArchiveMode.Create);
+            AddDirectory(archive, sourceDirectory, string.Empty);
         }
 
         /// <summary>

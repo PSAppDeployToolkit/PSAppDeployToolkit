@@ -28,6 +28,13 @@
   </ItemGroup>
 
   <!--
+    The archive tests read zips, and .NET Framework keeps ZipArchive in an assembly referenced by hand.
+  -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+
+  <!--
     Fixtures the tests read but never install or execute. They are copied rather than embedded because
     the code under test takes a path and opens the file itself, so a stream would not exercise it, and
     they land in a folder of the same name beside the assembly so that TestEnvironment can find them.

@@ -17,6 +17,7 @@ CancelIoEx
 CloseHandle
 CLSID_InternetShortcut
 CoCreateInstance
+CreateDirectory
 CreateEnvironmentBlock
 CreateFile
 CreateIoCompletionPort

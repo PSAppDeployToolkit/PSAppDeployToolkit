@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -856,6 +857,128 @@ namespace PSADT.Tests.FileSystem
             _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.SetOwner((DirectoryInfo)null!, identity.User));
             _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.SetOwner(file, null!));
             _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.SetOwner(temp.Directory, null!));
+        }
+
+        /// <summary>
+        /// Verifies that a new directory gets exactly the security it was created with.
+        /// </summary>
+        [Fact]
+        public void CreateNewDirectory_AppliesTheGivenSecurity()
+        {
+            // Arrange: a protected rule set open only to the caller
+            using TempDirectory temp = new();
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            Assert.NotNull(identity.User);
+            DirectorySecurity security = new();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            security.AddAccessRule(new FileSystemAccessRule(identity.User, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+
+            // Act
+            DirectoryInfo directory = FileSystemUtilities.CreateNewDirectory(temp.GetPath("private"), security);
+
+            // Assert
+            DirectorySecurity applied = FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Access);
+            Assert.True(directory.Exists);
+            Assert.True(applied.AreAccessRulesProtected);
+            FileSystemAccessRule rule = Assert.IsType<FileSystemAccessRule>(Assert.Single(applied.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))));
+            Assert.Equal(identity.User, rule.IdentityReference);
+        }
+
+        /// <summary>
+        /// Verifies that a directory or junction already at the path is refused rather than taken over.
+        /// </summary>
+        /// <param name="asJunction">Whether what is already there is a junction.</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CreateNewDirectory_RefusesWhatIsAlreadyThere(bool asJunction)
+        {
+            // Arrange
+            using TempDirectory elsewhere = new();
+            using TempDirectory temp = new();
+            string path = asJunction ? temp.CreateJunction("taken", elsewhere.FullName) : temp.CreateSubdirectory("taken").FullName;
+
+            // Act
+            Win32Exception thrown = Assert.Throws<Win32Exception>(() => FileSystemUtilities.CreateNewDirectory(path, new DirectorySecurity()));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_ALREADY_EXISTS, thrown.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a blank path or missing security is refused before anything is created.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void CreateNewDirectory_RefusesBlankArguments()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => FileSystemUtilities.CreateNewDirectory(" ", new DirectorySecurity()));
+            _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.CreateNewDirectory(temp.GetPath("unused"), null!));
+        }
+
+        /// <summary>
+        /// Verifies that the archive holds every file in the tree, each under its path within the directory.
+        /// </summary>
+        [Fact]
+        public void CreateZipFromDirectory_ArchivesEveryFileInTheTree()
+        {
+            // Arrange
+            using TempDirectory source = new();
+            using TempDirectory destination = new();
+            _ = source.WriteFile("top.log", "top");
+            _ = source.CreateSubdirectory("nested");
+            _ = source.WriteFile(Path.Join("nested", "inner.log"), "inner");
+            string archivePath = destination.GetPath("logs.zip");
+
+            // Act
+            FileSystemUtilities.CreateZipFromDirectory(source.Directory, archivePath);
+
+            // Assert
+            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            Assert.Equal(["nested/inner.log", "top.log"], archive.Entries.Select(static entry => entry.FullName).OrderBy(static name => name, StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// Verifies that the archive leaves out what a junction inside the tree points at.
+        /// </summary>
+        [Fact]
+        public void CreateZipFromDirectory_LeavesOutWhatAJunctionPointsAt()
+        {
+            // Arrange
+            using TempDirectory elsewhere = new();
+            using TempDirectory source = new();
+            using TempDirectory destination = new();
+            _ = elsewhere.WriteFile("secret.txt", "not for the archive");
+            _ = source.WriteFile("top.log", "top");
+            _ = source.CreateJunction("planted", elsewhere.FullName);
+            string archivePath = destination.GetPath("logs.zip");
+
+            // Act
+            FileSystemUtilities.CreateZipFromDirectory(source.Directory, archivePath);
+
+            // Assert
+            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            Assert.Equal("top.log", Assert.Single(archive.Entries).FullName);
+        }
+
+        /// <summary>
+        /// Verifies that a missing directory or blank archive path is refused before anything is created.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void CreateZipFromDirectory_RefusesBlankArguments()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.CreateZipFromDirectory(null!, temp.GetPath("logs.zip")));
+            _ = Assert.Throws<ArgumentException>(() => FileSystemUtilities.CreateZipFromDirectory(temp.Directory, " "));
+            Assert.False(File.Exists(temp.GetPath("logs.zip")));
         }
 
         /// <summary>

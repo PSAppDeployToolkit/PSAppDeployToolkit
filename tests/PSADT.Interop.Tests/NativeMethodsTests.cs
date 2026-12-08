@@ -1147,6 +1147,53 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a directory the call can create is created.
+        /// </summary>
+        [Fact]
+        public void CreateDirectory_CreatesTheDirectory()
+        {
+            // Arrange
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "created");
+
+                // Act
+                BOOL result = NativeMethods.CreateDirectory(path, lpSecurityAttributes: null);
+
+                // Assert
+                Assert.True(result);
+                Assert.True(Directory.Exists(path));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a native failure is raised rather than returned. The call refuses a path that already exists.
+        /// </summary>
+        [Fact]
+        public void CreateDirectory_RaisesANativeFailure()
+        {
+            // Arrange
+            string directory = CreateScratchDirectory();
+            try
+            {
+                // Act
+                Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.CreateDirectory(directory, lpSecurityAttributes: null));
+
+                // Assert
+                Assert.Equal((int)WIN32_ERROR.ERROR_ALREADY_EXISTS, thrown.NativeErrorCode);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a missing file is refused before the call is made. The wrapper only opens existing
         /// files, so the guard is what turns a creation disposition mistake into a clear failure.
         /// </summary>
