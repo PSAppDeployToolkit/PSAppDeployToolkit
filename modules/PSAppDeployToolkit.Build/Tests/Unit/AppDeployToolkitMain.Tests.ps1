@@ -152,6 +152,17 @@ Describe 'AppDeployToolkitMain.ps1' {
             Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
+        It 'Accepts <Case> as v3 did' -ForEach @(
+            @{ Case = '-Silent:$false'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; Silent = $false } }
+            @{ Case = '-Silent with -PersistPrompt'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; Silent = $true; PersistPrompt = $true } }
+            @{ Case = '-Silent with -AllowDefer and -DeferTimes'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; Silent = $true; AllowDefer = $true; DeferTimes = 3 } }
+        ) {
+            # v4's parameter sets used to be unresolvable for each of these.
+            Mock Show-ADTInstallationWelcome { }
+            { Show-InstallationWelcome @Arguments -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke Show-ADTInstallationWelcome -Times 1 -Exactly
+        }
+
         It 'Reads the deferral deadline <Deadline> in <Culture> as v3 did' -ForEach @(
             @{ Culture = 'en-GB'; Deadline = '25/08/2013 18:00:00' }
             @{ Culture = 'en-US'; Deadline = '08/25/2013 18:00:00' }

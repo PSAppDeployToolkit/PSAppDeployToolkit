@@ -1438,15 +1438,19 @@ function Show-InstallationWelcome
             }
         })
 
-    # MinimizeWindows, NotTopMost and CustomMessage only exist in v4's interactive parameter sets.
+    # v4 splits its parameters between silent and interactive sets.
     if ($Silent)
     {
-        $null = $PSBoundParameters.Remove('MinimizeWindows')
-        $null = $PSBoundParameters.Remove('TopMost')
-        $null = $PSBoundParameters.Remove('CustomText')
+        # Drop what v4's silent sets don't take, which v3 ignored.
+        foreach ($name in 'CloseProcessesCountdown', 'ForceCloseProcessesCountdown', 'ForceCountdown', 'PromptToSave', 'PersistPrompt', 'AllowDefer', 'AllowDeferCloseProcesses', 'DeferTimes', 'DeferDays', 'DeferDeadline', 'MinimizeWindows', 'TopMost', 'CustomText')
+        {
+            $null = $PSBoundParameters.Remove($name)
+        }
     }
     else
     {
+        # v4 takes -Silent only in its silent sets.
+        $null = $PSBoundParameters.Remove('Silent')
         if ($PSBoundParameters.ContainsKey('TopMost'))
         {
             $PSBoundParameters.Add('NotTopMost', !$PSBoundParameters.TopMost)
