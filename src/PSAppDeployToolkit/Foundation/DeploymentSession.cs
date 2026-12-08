@@ -440,6 +440,11 @@ namespace PSAppDeployToolkit.Foundation
                     InstallName = $"{((Settings & DeploymentSettings.UseDefaultMsi) is not DeploymentSettings.UseDefaultMsi ? $"{AppVendor}_" : null)}{AppName}_{AppVersion}_{AppArch}_{AppLang}_{AppRevision}";
                 }
                 InstallName = invalidChars.Replace(DoubleUnderscoreRegex.Replace(InstallName.Trim('_').Replace(" ", newValue: null, StringComparison.Ordinal), "_"), string.Empty);
+                if (InstallName.Trim('.').Length is 0)
+                {
+                    // An empty or all-dot name would point at the deferral history's own key or above.
+                    throw new ArgumentException($"The install name [{InstallName}] holds nothing a file or registry key name can keep.", nameof(parameters));
+                }
 
                 // Set the Defer History registry path.
                 RegKeyDeferBase = $@"{ModuleDatabase.GetConfigValue<string>("Toolkit", "RegPath")}\{appDeployToolkitName}\DeferHistory";

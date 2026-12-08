@@ -1964,6 +1964,33 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that an install name with nothing left once sanitised, or only dots, is refused rather than naming the
+        /// deferral history's parent key.
+        /// </summary>
+        /// <param name="installName">The install name to refuse.</param>
+        [Theory]
+        [InlineData("_")]
+        [InlineData("???")]
+        [InlineData("_ _")]
+        [InlineData("..")]
+        public void InstallName_IsRefusedWhenNothingUsableIsLeft(string installName)
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["InstallName"] = installName;
+
+            // Act
+            ApplicationException thrown = ThrowsLeavingTheProcessExitCodeAlone<ApplicationException>(
+                () => new DeploymentSession(parameters, noExitOnClose: true, compatibilityMode: false));
+
+            // Assert
+            Assert.Equal("parameters", Assert.IsType<ArgumentException>(thrown.InnerException).ParamName);
+        }
+
+        /// <summary>
         /// Verifies that compatibility mode cannot be asked for without somewhere to put the variables.
         /// </summary>
         /// <remarks>
