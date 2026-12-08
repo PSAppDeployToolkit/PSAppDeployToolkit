@@ -83,6 +83,32 @@ Describe 'Set-ADTActiveSetup' {
         }
     }
 
+    Context 'Copying a stub the session ships' {
+        BeforeAll {
+            # A session whose Files folder holds the stub, standing in for a real deployment.
+            $script:Files = (New-Item -Path "$TestDrive\Files" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$script:Files\Shipped.vbs" -Value "' a shipped stub"
+            Mock -ModuleName PSAppDeployToolkit Test-ADTSessionActive { $true }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTSession { [pscustomobject]@{ InstallName = 'ShippedStub'; DirFiles = $script:Files } }
+        }
+
+        It 'Copies it to where an environment variable in the path points' {
+            # The copy used to take the variable's name as a folder of its own, under the current location.
+            $env:ADTTESTSTUBDEST = "$TestDrive\Expanded"
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                Set-ADTActiveSetup -StubExePath '%ADTTESTSTUBDEST%\Shipped.vbs' -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+                $env:ADTTESTSTUBDEST = $null
+            }
+            Test-Path -LiteralPath "$TestDrive\Expanded\Shipped.vbs" -PathType Leaf | Should -BeTrue
+        }
+    }
+
     Context 'Purging a registration' {
         BeforeAll {
             # The caller's own profile alone, whose hive is loaded by definition. Any other user's would be
