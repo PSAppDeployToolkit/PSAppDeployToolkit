@@ -3348,7 +3348,6 @@ function Set-RegistryKey
         [System.String]$Name,
 
         [Parameter(Mandatory = $false)]
-        [PSAppDeployToolkit.Attributes.ValidateNotNullOrWhiteSpace()]
         [System.Object]$Value,
 
         [Parameter(Mandatory = $false)]

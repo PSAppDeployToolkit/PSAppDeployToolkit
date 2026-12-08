@@ -145,6 +145,25 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Set-RegistryKey' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Set-RegistryKey') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+            Mock Set-ADTRegistryKey { }
+        }
+
+        It 'Accepts <Case> for -Value as v3 did' -ForEach @(
+            @{ Case = 'an empty string'; Value = '' }
+            @{ Case = 'nothing'; Value = $null }
+        ) {
+            # v3 put no check on the value, and v4 takes these.
+            { Set-RegistryKey -Key 'HKCU:\Software\ADTNoSuchKey' -Name 'A' -Value $Value } | Should -Not -Throw
+            Should -Invoke Set-ADTRegistryKey -Times 1 -Exactly
+        }
+    }
+
     Context 'Get-UniversalDate' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-UniversalDate') }, $false).Extent.Text))
