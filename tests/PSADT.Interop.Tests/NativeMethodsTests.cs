@@ -2738,6 +2738,82 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that activating a window when none was active is reported as success with no previous window.
+        /// </summary>
+        /// <remarks>Windows answers a null handle both for this and for a failure.</remarks>
+        [Fact]
+        public void SetActiveWindow_ReportsNoPreviousWindowWithoutRaising()
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr GetActiveWindow();
+            const uint WS_POPUP = 0x80000000;
+            RunOnOwnDesktop(static () =>
+            {
+                // Arrange: a window on a desktop where none is active
+                IntPtr window = CreateWindowExW(0, "STATIC", nameof(SetActiveWindow_ReportsNoPreviousWindowWithoutRaising), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                Assert.NotEqual(IntPtr.Zero, window);
+                try
+                {
+                    // Act
+                    HWND previous = NativeMethods.SetActiveWindow((HWND)window);
+
+                    // Assert
+                    Assert.Equal(HWND.Null, previous);
+                    Assert.Equal(window, GetActiveWindow());
+                }
+                finally
+                {
+                    _ = DestroyWindow(window);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Verifies that focusing a window when none had the focus is reported as success with no previous window.
+        /// </summary>
+        /// <remarks>Windows answers a null handle both for this and for a failure, and sets an error even when it succeeds.</remarks>
+        [Fact]
+        public void SetFocus_ReportsNoPreviousFocusWithoutRaising()
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr GetFocus();
+            [DllImport("user32.dll", EntryPoint = "SetFocus", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr ClearFocus(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            RunOnOwnDesktop(static () =>
+            {
+                // Arrange: an active window whose focus has been taken away
+                IntPtr window = CreateWindowExW(0, "STATIC", nameof(SetFocus_ReportsNoPreviousFocusWithoutRaising), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                Assert.NotEqual(IntPtr.Zero, window);
+                try
+                {
+                    _ = NativeMethods.SetActiveWindow((HWND)window);
+                    _ = ClearFocus(IntPtr.Zero);
+                    Assert.Equal(IntPtr.Zero, GetFocus());
+
+                    // Act
+                    HWND previous = NativeMethods.SetFocus((HWND)window);
+
+                    // Assert
+                    Assert.Equal(HWND.Null, previous);
+                    Assert.Equal(window, GetFocus());
+                }
+                finally
+                {
+                    _ = DestroyWindow(window);
+                }
+            });
+        }
+
+        /// <summary>
         /// Verifies that a posted message is queued for the window it was posted to.
         /// </summary>
         [Fact]
@@ -2828,6 +2904,42 @@ namespace PSADT.Interop.Tests
         private static string CreateScratchDirectory()
         {
             return Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid():N}")).FullName;
+        }
+
+        /// <summary>
+        /// Runs an action on a thread attached to a desktop of this test's own, where no other window lives.
+        /// </summary>
+        /// <remarks>A thread with windows can't change desktops, so the action gets a thread of its own.</remarks>
+        /// <param name="action">The action to run, which may make windows there.</param>
+        private static void RunOnOwnDesktop(Action action)
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateDesktopW(string lpszDesktop, IntPtr lpszDevice, IntPtr pDevmode, uint dwFlags, uint dwDesiredAccess, IntPtr lpsa);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int CloseDesktop(IntPtr hDesktop);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int SetThreadDesktop(IntPtr hDesktop);
+            const uint GENERIC_ALL = 0x10000000;
+            IntPtr desktop = CreateDesktopW($"PSADT.Interop.Tests.{Guid.NewGuid():N}", IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, desktop);
+            try
+            {
+                Exception? failure = null;
+                Thread thread = new(() => failure = SetThreadDesktop(desktop) is not 0 ? Record.Exception(action) : new InvalidOperationException("The thread could not join the test's desktop."))
+                {
+                    IsBackground = true,
+                };
+                thread.Start();
+                Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "The thread was still running after thirty seconds.");
+                if (failure is not null)
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+                }
+            }
+            finally
+            {
+                _ = CloseDesktop(desktop);
+            }
         }
 
         /// <summary>

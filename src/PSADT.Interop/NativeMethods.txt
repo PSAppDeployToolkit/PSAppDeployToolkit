@@ -44,12 +44,14 @@ FMTID_Intshcut
 FOLDERID_UserProfiles
 FormatMessage
 GENERIC_MAPPING
+GetActiveWindow
 GetCurrentProcess
 GetCurrentProcessId
 GetCurrentThreadId
 GetDpiForWindow
 GetExitCodeProcess
 GetExitCodeThread
+GetFocus
 GetForegroundWindow
 GetLastInputInfo
 GetModuleFileNameEx

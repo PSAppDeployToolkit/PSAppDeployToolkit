@@ -3880,8 +3880,10 @@ namespace PSADT.Interop
         /// <summary>
         /// Activates the specified window and returns a handle to the previously active window.
         /// </summary>
+        /// <remarks>Windows answers a null handle both for a failure and when no window was active before, so the call is
+        /// judged by whether the window became active.</remarks>
         /// <param name="hWnd">A handle to the window to be activated. Must be a valid window handle.</param>
-        /// <returns>A handle to the window that was previously active.</returns>
+        /// <returns>A handle to the window that was previously active, or a null handle if none was.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static HWND SetActiveWindow(HWND hWnd)
         {
@@ -3890,16 +3892,23 @@ namespace PSADT.Interop
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
             }
             HWND res = PInvoke.SetActiveWindow(hWnd);
-            return res == HWND.Null ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            if (res != HWND.Null)
+            {
+                return res;
+            }
+            WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+            return PInvoke.GetActiveWindow() == hWnd ? res : throw ExceptionUtilities.GetException(lastWin32Error);
         }
 
         /// <summary>
         /// Sets the keyboard focus to the specified window.
         /// </summary>
         /// <remarks>If the specified window cannot receive focus, an exception is thrown. The caller must
-        /// ensure that the window handle is valid and that the window is able to receive input focus.</remarks>
+        /// ensure that the window handle is valid and that the window is able to receive input focus. Windows answers a
+        /// null handle both for a failure and when no window had the focus before, so the call is judged by whether the
+        /// window received it.</remarks>
         /// <param name="hWnd">The handle to the window that will receive keyboard input. Must be a valid window handle.</param>
-        /// <returns>A handle to the window that previously had the keyboard focus.</returns>
+        /// <returns>A handle to the window that previously had the keyboard focus, or a null handle if none had.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static HWND SetFocus(HWND hWnd)
         {
@@ -3908,7 +3917,12 @@ namespace PSADT.Interop
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
             }
             HWND res = PInvoke.SetFocus(hWnd);
-            return res == HWND.Null ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            if (res != HWND.Null)
+            {
+                return res;
+            }
+            WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+            return PInvoke.GetFocus() == hWnd ? res : throw ExceptionUtilities.GetException(lastWin32Error);
         }
 
         /// <summary>
