@@ -227,7 +227,7 @@ namespace PSADT.ClientServer.Server.Tests
             // Assert
             Assert.Equal(typeof(ValueTask<RestartDialogResult>), asked);
             Assert.Equal(RestartDialogResult.Restart, DeserializeResponse<RestartDialogResult>(response));
-            _ = Assert.Throws<ServerException>(() => DeserializeResponse<string>([(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes<IDialogResult>(RestartDialogResult.Restart)]));
+            _ = Assert.Throws<ServerException>(static () => DeserializeResponse<string>([(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes<IDialogResult>(RestartDialogResult.Restart)]));
         }
 
         /// <summary>
