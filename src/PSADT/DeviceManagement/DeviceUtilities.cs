@@ -36,10 +36,10 @@ namespace PSADT.DeviceManagement
                 {
                     deviceEnumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eConsole, out microphoneDevice);
                 }
-                catch
+                catch (COMException ex) when (ex.HResult == unchecked((int)0x80070490))
                 {
+                    // Windows answers E_NOTFOUND when there's no capture device.
                     return false;
-                    throw;
                 }
 
                 // Activate the session manager for the capture device and enumerate through each session.

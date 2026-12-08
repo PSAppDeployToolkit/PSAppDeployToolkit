@@ -186,8 +186,9 @@ namespace PSADT.TerminalServices
                                     using ProcessResult result = await ClientServerUtilities.StartClientOperationAsync(["/GetLastInputTime"], user).ConfigureAwait(false);
                                     idleTime = new(long.Parse(result.StdOut[0], CultureInfo.InvariantCulture));
                                 }
-                                catch (Exception ex) when (ex.Message is not null)
+                                catch (Exception ex) when (ex is IOException or InvalidOperationException or NotSupportedException or Win32Exception or UnauthorizedAccessException or ArgumentOutOfRangeException or FormatException or OverflowException)
                                 {
+                                    // A client that can't answer leaves the idle time unknown.
                                     idleTime = null;
                                 }
                             }

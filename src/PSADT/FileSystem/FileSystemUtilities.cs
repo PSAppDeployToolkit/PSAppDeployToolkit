@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -378,10 +379,10 @@ namespace PSADT.FileSystem
                 using SafeFileHandle hFile = NativeMethods.CreateFile(path.FullName, desiredAccess, dwShareMode, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
                 return !hFile.IsInvalid;
             }
-            catch
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
+                // Refused, in use or missing all mean it can't be opened.
                 return false;
-                throw;
             }
         }
 
@@ -574,10 +575,10 @@ namespace PSADT.FileSystem
                 {
                     length = NativeMethods.QueryDosDevice(drive, targetPath);
                 }
-                catch
+                catch (Exception ex) when (ex is FileNotFoundException or Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER })
                 {
+                    // Leave out a drive that's gone or whose target is too long.
                     continue;
-                    throw;
                 }
                 foreach (string path in targetPath[..(int)length].ToString().Split(['\0'], StringSplitOptions.RemoveEmptyEntries).Where(path => path.Length > 0 && !lookupTable.ContainsKey(path)))
                 {
