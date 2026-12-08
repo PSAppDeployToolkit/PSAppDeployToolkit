@@ -124,6 +124,14 @@ Describe 'Get-ADTUserProfiles' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTUserProfiles') } -Times 0 -Exactly
         }
 
+        It 'Returns the system profile and the rest when every kind is included' {
+            # Including every kind leaves nothing to exclude, which used to be joined into a pattern from nothing.
+            $splat = @{ IncludeSystemProfiles = $true; IncludeServiceProfiles = $true; IncludeIISAppPoolProfiles = $true; IncludeEpmProfiles = $true }
+            $all = @(Get-ADTUserProfiles @splat -ErrorAction Stop)
+            $all | & { process { if ($_.SID.Value.Equals('S-1-5-18')) { return $_ } } } | Should -Not -BeNullOrEmpty
+            $all.Count | Should -BeGreaterThan $script:Profiles.Count
+        }
+
         It 'Lets the failure of a downstream command through as itself, without going on to the next profile' {
             # Not caught as the profile's own failure and passed over, or wrapped by the call that wrote the profile out.
             $script:Ran = 0

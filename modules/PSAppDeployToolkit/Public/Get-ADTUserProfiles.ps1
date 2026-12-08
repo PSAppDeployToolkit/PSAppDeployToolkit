@@ -147,7 +147,7 @@ function Get-ADTUserProfiles
                 Path = "$userProfileListRegKey\*"
             }
         }
-        $excludedSecurityIdentifiers = "^S-1-5-($([System.String]::Join('|', $(
+        $excludedAuthorities = $(
             if (!$IncludeSystemProfiles)
             {
                 18  # System (or LocalSystem)
@@ -166,7 +166,13 @@ function Get-ADTUserProfiles
             {
                 110  # EPM SID
             }
-        ))))"
+        )
+
+        # Every kind of profile included leaves nothing to exclude.
+        $excludedSecurityIdentifiers = if ($excludedAuthorities)
+        {
+            "^S-1-5-($([System.String]::Join('|', $excludedAuthorities)))"
+        }
     }
 
     process
@@ -198,7 +204,7 @@ function Get-ADTUserProfiles
                 {
                     # Return early if the SID is to be excluded.
                     $securityIdentifier = [System.Security.Principal.SecurityIdentifier]$regProfile.PSChildName
-                    if ($securityIdentifier -match $excludedSecurityIdentifiers)
+                    if ($excludedSecurityIdentifiers -and ($securityIdentifier -match $excludedSecurityIdentifiers))
                     {
                         continue
                     }
