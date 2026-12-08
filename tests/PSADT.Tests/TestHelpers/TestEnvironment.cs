@@ -142,6 +142,13 @@ namespace PSADT.Tests.TestHelpers
         public static bool HasTakeOwnershipPrivilege { get; } = PSADT.Security.PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeTakeOwnershipPrivilege);
 
         /// <summary>
+        /// Whether the caller holds both privileges needed to make any account the owner of a file or directory,
+        /// rather than only itself or one of its own groups.
+        /// </summary>
+        /// <remarks>A backup operator holds the restore privilege without the take-ownership one, so both are asked.</remarks>
+        public static bool CanAssignAnyOwner { get; } = HasTakeOwnershipPrivilege && PSADT.Security.PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeRestorePrivilege);
+
+        /// <summary>
         /// The 32-bit Windows PowerShell, which the tests needing a WOW64 caller run the code under test in.
         /// </summary>
         public static FileInfo Wow64PowerShellExecutable { get; } = new(Path.Join(

@@ -129,6 +129,12 @@ Describe 'Set-ADTItemPermission' {
             (Get-Acl -LiteralPath $script:Target).GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -BeExactly $script:AdminsSid
         }
 
+        It 'Makes an account outside the caller''s own groups the owner' {
+            # Windows allows LocalService as the owner only with the restore privilege enabled.
+            Set-ADTItemPermission -LiteralPath $script:Target -Owner '*S-1-5-19' -ErrorAction Stop
+            (Get-Acl -LiteralPath $script:Target).GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -BeExactly 'S-1-5-19'
+        }
+
         It 'Leaves the rules alone when only the owner was asked for' {
             # Taking ownership to regain access is a step of its own, ahead of deciding what the rules
             # should become.

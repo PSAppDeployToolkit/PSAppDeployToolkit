@@ -8,8 +8,10 @@ using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using PSADT.FileSystem;
 using PSADT.Interop;
+using PSADT.Security;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32.Foundation;
+using Windows.Win32.Security;
 using Windows.Win32.Storage.FileSystem;
 using Xunit;
 
@@ -789,6 +791,52 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that an account outside the caller's own groups can be made the owner of a file.
+        /// </summary>
+        /// <remarks>
+        /// Windows refuses such an owner unless the restore privilege is enabled. The test disables it first, so the
+        /// method has to enable it itself.
+        /// </remarks>
+        [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
+        public void SetOwner_MakesAnotherAccountTheOwnerOfAFile()
+        {
+            // Arrange: LocalService, which is never one of the caller's own groups
+            using TempDirectory temp = new();
+            FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
+            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, null);
+            DisableRestorePrivilege();
+
+            // Act
+            FileSystemUtilities.SetOwner(file, localService);
+
+            // Assert
+            Assert.Equal(localService, FileSystemUtilities.GetAccessControl(file, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
+        }
+
+        /// <summary>
+        /// Verifies that an account outside the caller's own groups can be made the owner of a directory.
+        /// </summary>
+        /// <remarks>
+        /// Windows refuses such an owner unless the restore privilege is enabled. The test disables it first, so the
+        /// method has to enable it itself.
+        /// </remarks>
+        [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
+        public void SetOwner_MakesAnotherAccountTheOwnerOfADirectory()
+        {
+            // Arrange: LocalService, which is never one of the caller's own groups
+            using TempDirectory temp = new();
+            DirectoryInfo directory = temp.CreateSubdirectory("owner");
+            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, null);
+            DisableRestorePrivilege();
+
+            // Act
+            FileSystemUtilities.SetOwner(directory, localService);
+
+            // Assert
+            Assert.Equal(localService, FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
+        }
+
+        /// <summary>
         /// Verifies that a null argument is refused by both owner overloads.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
@@ -877,6 +925,18 @@ namespace PSADT.Tests.FileSystem
         private static FileSystemAccessRule[] ExplicitRules(FileInfo file)
         {
             return [.. FileSystemUtilities.GetAccessControl(file, AccessControlSections.Access).GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()];
+        }
+
+        /// <summary>
+        /// Disables the restore privilege in this process's token, so only the code under test can enable it.
+        /// </summary>
+        private static void DisableRestorePrivilege()
+        {
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
+            _ = NativeMethods.LookupPrivilegeValue(SE_PRIVILEGE.SeRestorePrivilege, out LUID luid);
+            TOKEN_PRIVILEGES privileges = new() { PrivilegeCount = 1, Privileges = new() { e0 = new() { Luid = luid } } };
+            _ = NativeMethods.AdjustTokenPrivileges(token, in privileges);
+            Assert.False(PrivilegeManager.IsPrivilegeEnabled(SE_PRIVILEGE.SeRestorePrivilege));
         }
 
         /// <summary>

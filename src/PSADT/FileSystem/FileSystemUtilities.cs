@@ -92,16 +92,18 @@ namespace PSADT.FileSystem
         }
 
         /// <summary>
-        /// Sets the owner of the specified directory, enabling the take-ownership privilege as required.
+        /// Sets the owner of the specified directory, enabling the take-ownership and restore privileges as required.
         /// </summary>
         /// <remarks>The <see cref="SE_PRIVILEGE.SeTakeOwnershipPrivilege"/> is required to reassign
         /// ownership when the caller does not already own the item (for example, when a folder was pre-created by
-        /// another account). This privilege is held by the SYSTEM account and members of the local Administrators
-        /// group.</remarks>
+        /// another account). The <see cref="SE_PRIVILEGE.SeRestorePrivilege"/> is enabled too when held, as Windows
+        /// lets a caller without it make only itself or one of its own groups the owner. Both privileges are held by
+        /// the SYSTEM account and members of the local Administrators group.</remarks>
         /// <param name="directoryInfo">The directory whose owner is to be set.</param>
         /// <param name="identity">The identity to set as the owner of the item.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="directoryInfo"/> or <paramref name="identity"/> is <see langword="null"/>.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown when the current process does not hold the required <see cref="SE_PRIVILEGE.SeTakeOwnershipPrivilege"/>.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the identity can't be the owner, such as another account when the current process does not hold the <see cref="SE_PRIVILEGE.SeRestorePrivilege"/>.</exception>
         public static void SetOwner(DirectoryInfo directoryInfo, IdentityReference identity)
         {
             // Confirm we've got the take-ownership privilege so we can reassign ownership of items owned by other accounts.
@@ -112,22 +114,30 @@ namespace PSADT.FileSystem
             }
             PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTakeOwnershipPrivilege);
 
+            // Enable the restore privilege if held, so any account can be the owner.
+            if (PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeRestorePrivilege))
+            {
+                PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeRestorePrivilege);
+            }
+
             // Apply the new owner to the directory.
             DirectorySecurity directorySecurity = GetAccessControl(directoryInfo, AccessControlSections.Owner);
             directorySecurity.SetOwner(identity); directoryInfo.SetAccessControl(directorySecurity);
         }
 
         /// <summary>
-        /// Sets the owner of the specified file, enabling the take-ownership privilege as required.
+        /// Sets the owner of the specified file, enabling the take-ownership and restore privileges as required.
         /// </summary>
         /// <remarks>The <see cref="SE_PRIVILEGE.SeTakeOwnershipPrivilege"/> is required to reassign
         /// ownership when the caller does not already own the item (for example, when a folder was pre-created by
-        /// another account). This privilege is held by the SYSTEM account and members of the local Administrators
-        /// group.</remarks>
+        /// another account). The <see cref="SE_PRIVILEGE.SeRestorePrivilege"/> is enabled too when held, as Windows
+        /// lets a caller without it make only itself or one of its own groups the owner. Both privileges are held by
+        /// the SYSTEM account and members of the local Administrators group.</remarks>
         /// <param name="fileInfo">The file whose owner is to be set.</param>
         /// <param name="identity">The identity to set as the owner of the item.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="fileInfo"/> or <paramref name="identity"/> is <see langword="null"/>.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown when the current process does not hold the required <see cref="SE_PRIVILEGE.SeTakeOwnershipPrivilege"/>.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the identity can't be the owner, such as another account when the current process does not hold the <see cref="SE_PRIVILEGE.SeRestorePrivilege"/>.</exception>
         public static void SetOwner(FileInfo fileInfo, IdentityReference identity)
         {
             // Confirm we've got the take-ownership privilege so we can reassign ownership of items owned by other accounts.
@@ -137,6 +147,12 @@ namespace PSADT.FileSystem
                 throw new UnauthorizedAccessException("The current process does not have the required SeTakeOwnershipPrivilege to change the owner of the target item.");
             }
             PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTakeOwnershipPrivilege);
+
+            // Enable the restore privilege if held, so any account can be the owner.
+            if (PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeRestorePrivilege))
+            {
+                PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeRestorePrivilege);
+            }
 
             // Apply the new owner to the file.
             FileSecurity fileSecurity = GetAccessControl(fileInfo, AccessControlSections.Owner);
