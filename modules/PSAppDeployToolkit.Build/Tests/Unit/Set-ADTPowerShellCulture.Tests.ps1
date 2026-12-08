@@ -14,6 +14,11 @@ Describe 'Set-ADTPowerShellCulture' {
         BeforeEach {
             $script:OriginalCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
             $script:OriginalUICulture = [System.Threading.Thread]::CurrentThread.CurrentUICulture
+
+            # The function also sets the cultures PowerShell's resolver caches on some releases.
+            $resolver = [System.Reflection.Assembly]::Load('System.Management.Automation').GetType('Microsoft.PowerShell.NativeCultureResolver')
+            $script:ResolverFields = @(if ($resolver) { $resolver.GetFields([System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static).Where({ $_.Name -match '^m_(ui)?Culture$' }) })
+            $script:ResolverValues = @($script:ResolverFields | ForEach-Object { $_.GetValue($null) })
         }
 
         AfterEach {
@@ -21,6 +26,10 @@ Describe 'Set-ADTPowerShellCulture' {
             # with is not necessarily one the function would accept.
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $script:OriginalCulture
             [System.Threading.Thread]::CurrentThread.CurrentUICulture = $script:OriginalUICulture
+            for ($i = 0; $i -lt $script:ResolverFields.Count; $i++)
+            {
+                $script:ResolverFields[$i].SetValue($null, $script:ResolverValues[$i])
+            }
         }
 
         It 'Changes the culture PowerShell resolves against' {

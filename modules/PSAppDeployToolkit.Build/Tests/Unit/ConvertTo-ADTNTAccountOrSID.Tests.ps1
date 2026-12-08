@@ -8,13 +8,14 @@
 
 Describe 'ConvertTo-ADTNTAccountOrSID' {
     Context 'Functionality' {
-        It 'Turns <AccountName> into <Sid>' -ForEach @(
-            @{ AccountName = 'BUILTIN\Administrators'; Sid = 'S-1-5-32-544' }
-            @{ AccountName = 'NT AUTHORITY\SYSTEM'; Sid = 'S-1-5-18' }
-            @{ AccountName = 'BUILTIN\Users'; Sid = 'S-1-5-32-545' }
+        It 'Turns the name of the account <Sid> into that SID' -ForEach @(
+            @{ Sid = 'S-1-5-32-544' }
+            @{ Sid = 'S-1-5-18' }
+            @{ Sid = 'S-1-5-32-545' }
         ) {
-            # Well-known accounts, so the expected values hold on any Windows install regardless of locale.
-            $result = ConvertTo-ADTNTAccountOrSID -AccountName $AccountName -ErrorAction Stop
+            # Use this machine's own name for each well-known account.
+            $accountName = ([System.Security.Principal.SecurityIdentifier]$Sid).Translate([System.Security.Principal.NTAccount]).Value
+            $result = ConvertTo-ADTNTAccountOrSID -AccountName $accountName -ErrorAction Stop
             $result | Should -BeOfType ([System.Security.Principal.SecurityIdentifier])
             $result.Value | Should -BeExactly $Sid
         }
@@ -47,7 +48,8 @@ Describe 'ConvertTo-ADTNTAccountOrSID' {
         ) {
             # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
             # or, by default, passed over as non-terminating.
-            $failure = { ConvertTo-ADTNTAccountOrSID -AccountName 'BUILTIN\Administrators' -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $administrators = ([System.Security.Principal.SecurityIdentifier]'S-1-5-32-544').Translate([System.Security.Principal.NTAccount]).Value
+            $failure = { ConvertTo-ADTNTAccountOrSID -AccountName $administrators -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'ConvertTo-ADTNTAccountOrSID') } -Times 0 -Exactly

@@ -89,7 +89,7 @@ MyKey2=MyValue2
                 'NullKey' = $null
             }
             Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection -ErrorAction Stop
-            $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nStringKey=StringValue\r\nEmptyKey=\r\nIntKey=123\r\nDoubleKey=1.23\r\nBoolKey=True\r\nNullKey=\r\n'
+            $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nStringKey=StringValue\r\nEmptyKey=\r\nIntKey=123\r\nDoubleKey=1\.23\r\nBoolKey=True\r\nNullKey=\r\n'
         }
         It 'Adds the section to an existing file that holds no sections' {
             [System.IO.File]::WriteAllText($IniPath, '')
