@@ -360,6 +360,35 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that an update listing applications keeps a forced countdown's wording.
+        /// </summary>
+        /// <remarks>
+        /// The constructor words a forced countdown as a deferral even with applications running. An update has to agree,
+        /// or the label changes meaning whenever the list does.
+        /// </remarks>
+        [Fact]
+        public async Task ProcessesToCloseChanged_KeepsAForcedCountdownsWording()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["CountdownDuration"] = TimeSpan.FromMinutes(5);
+            table["ForcedCountdown"] = true;
+            await using CloseAppsDialogState state = SomethingRunning();
+            using CloseAppsDialog dialog = Build(table, state);
+            object change = ListingWhatIsRunning(state);
+
+            // Act
+            string label = DialogHost.Run(() =>
+            {
+                NonPublic.Call(dialog, "UpdateProcessesToClose", change);
+                return FormControls.Find<Label>(dialog, "labelCountdownMessage").Text;
+            });
+
+            // Assert
+            Assert.Equal("counting down to defer (Install)", label);
+        }
+
+        /// <summary>
         /// Verifies that no custom message means the custom message label is taken out of the layout.
         /// </summary>
         [Fact]

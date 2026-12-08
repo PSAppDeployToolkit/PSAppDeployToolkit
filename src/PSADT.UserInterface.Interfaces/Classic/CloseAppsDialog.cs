@@ -370,7 +370,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
                 object[] runningApps = [.. e.ProcessesToClose.Select(static p => p.Description)];
                 toolTipButtonContinue.SetToolTip(buttonContinue, buttonContinueToolTipText);
                 listBoxCloseProcesses.Items.AddRange(runningApps);
-                labelCountdownMessage.Text = countdownClose;
+                labelCountdownMessage.Text = forcedCountdown ? countdownDefer : countdownClose;
                 flowLayoutPanelCloseApps.Visible = true;
                 buttonCloseProcesses.Enabled = true;
                 buttonCloseProcesses.Visible = true;
