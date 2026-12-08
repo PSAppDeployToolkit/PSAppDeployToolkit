@@ -638,8 +638,7 @@ namespace PSADT.Interop
         /// Modifies an access control list (ACL) by adding or updating the specified access control entries (ACEs).
         /// </summary>
         /// <remarks>This method uses the Windows API function <c language="csharp">SetEntriesInAcl</c> to modify the ACL.
-        /// The caller must ensure that the <paramref name="OldAcl"/> handle, if provided, is valid and not closed. The
-        /// <paramref name="NewAcl"/> handle must be released by the caller to avoid memory leaks.</remarks>
+        /// The <paramref name="NewAcl"/> handle must be released by the caller to avoid memory leaks.</remarks>
         /// <param name="pListOfExplicitEntries">A read-only span of <see cref="EXPLICIT_ACCESS_W"/> structures that define the access control entries to be
         /// added or updated in the ACL.</param>
         /// <param name="OldAcl">An optional handle to the existing ACL to be modified. If <see langword="null"/>, a new ACL is created.</param>
@@ -647,14 +646,17 @@ namespace PSADT.Interop
         /// for releasing this handle.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation is successful.</returns>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="OldAcl"/> is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="OldAcl"/> is invalid.</exception>
         internal static WIN32_ERROR SetEntriesInAcl(ReadOnlySpan<EXPLICIT_ACCESS_W> pListOfExplicitEntries, LocalFreeSafeHandle? OldAcl, out LocalFreeSafeHandle NewAcl)
         {
             bool OldAclAddRef = false;
             WIN32_ERROR res;
             try
             {
-                if ((OldAcl?.IsClosed) is false)
+                if (OldAcl is not null)
                 {
+                    ArgumentException.ThrowIfNullOrInvalid(OldAcl);
                     OldAcl.DangerousAddRef(ref OldAclAddRef);
                 }
                 unsafe

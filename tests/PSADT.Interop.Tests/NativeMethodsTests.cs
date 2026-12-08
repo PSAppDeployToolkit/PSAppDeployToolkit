@@ -255,6 +255,20 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a closed old ACL is refused before its freed memory reaches the API.
+        /// </summary>
+        [Fact]
+        public void SetEntriesInAcl_RefusesAClosedOldAcl()
+        {
+            // Arrange
+            LocalFreeSafeHandle closed = new();
+            closed.Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => NativeMethods.SetEntriesInAcl([], closed, out _));
+        }
+
+        /// <summary>
         /// Verifies that the token of the running process names the running user. The buffer is sized by
         /// asking with nothing, which the wrapper deliberately does not treat as a failure, and the user
         /// identifier is read straight out of the returned block.
