@@ -1320,6 +1320,85 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a value filling all but two characters of the buffer is returned whole. Windows answers that length
+        /// for key names cut short, never for one value.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileString_ReturnsAValueFillingAllButTwoOfTheBuffer()
+        {
+            // Arrange
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Section]\r\nKey=abcdef\r\n");
+                char[] buffer = new char[8];
+
+                // Act
+                uint length = NativeMethods.GetPrivateProfileString("Section", "Key", lpDefault: null, buffer, path);
+
+                // Assert
+                Assert.Equal("abcdef", new string(buffer, 0, (int)length));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a value cut short by the buffer is raised rather than returned in part.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileString_RaisesAValueTooLongForTheBuffer()
+        {
+            // Arrange
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Section]\r\nKey=abcdefgh\r\n");
+                char[] buffer = new char[8];
+
+                // Act
+                Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.GetPrivateProfileString("Section", "Key", lpDefault: null, buffer, path));
+
+                // Assert
+                Assert.Equal((int)WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER, thrown.NativeErrorCode);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that key names too many for the buffer are raised rather than returned in part.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileString_RaisesKeyNamesTooManyForTheBuffer()
+        {
+            // Arrange: two names, which take fourteen characters with their terminators
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Section]\r\nFirst=1\r\nSecond=2\r\n");
+                char[] buffer = new char[8];
+
+                // Act
+                Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.GetPrivateProfileString("Section", lpKeyName: null, lpDefault: null, buffer, path));
+
+                // Assert
+                Assert.Equal((int)WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER, thrown.NativeErrorCode);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a registry key opens for reading and reports a shape consistent with a key that
         /// exists, which covers both wrappers and the handle handed between them.
         /// </summary>

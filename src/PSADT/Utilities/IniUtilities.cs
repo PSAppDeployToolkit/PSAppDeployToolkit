@@ -21,13 +21,13 @@ namespace PSADT.Utilities
         /// Retrieves the value associated with the specified key from a given section in an INI configuration file.
         /// </summary>
         /// <remarks>This method uses the Windows API function GetPrivateProfileString to read values from
-        /// INI files. Ensure that the specified file exists and is accessible. The method does not throw an exception
-        /// if the key or section is not found; instead, it returns an empty string.</remarks>
+        /// INI files. The method does not throw an exception if the file, the section or the key is not found; instead, it
+        /// returns null. A value of 4,095 characters or more is raised as too long for its buffer.</remarks>
         /// <param name="filepath">The path to the INI configuration file to read from. Must be a valid file path.</param>
         /// <param name="section">The name of the section within the INI file that contains the key. Cannot be null or empty.</param>
         /// <param name="key">The name of the key whose value is to be retrieved. Cannot be null or empty.</param>
-        /// <returns>A string containing the value associated with the specified key in the specified section. Returns an empty
-        /// string if the key does not exist.</returns>
+        /// <returns>The value associated with the key, trimmed, or null if the file, the section or the key does not
+        /// exist.</returns>
         public static string? GetSectionKeyValue(string filepath, string section, string key)
         {
             Span<char> buffer = stackalloc char[4096];

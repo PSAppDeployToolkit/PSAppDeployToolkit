@@ -1596,8 +1596,9 @@ namespace PSADT.Interop
         /// <summary>
         /// Retrieves a string value from the specified section and key in an initialization (INI) file.
         /// </summary>
-        /// <remarks>If the buffer is too small to hold the result, an exception is thrown. This method
-        /// throws an exception if a Windows error occurs during the operation.</remarks>
+        /// <remarks>A value filling all but the buffer's last character, or key names filling all but its last two, are raised
+        /// as too long for it, as those are the lengths Windows answers for a result cut short. This method throws an exception
+        /// if a Windows error occurs during the operation.</remarks>
         /// <param name="lpAppName">The name of the section containing the key. Cannot be null.</param>
         /// <param name="lpKeyName">The name of the key whose value is to be retrieved. If null, all key names in the specified section are
         /// returned.</param>
@@ -1621,7 +1622,7 @@ namespace PSADT.Interop
             WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
             return lastWin32Error is not WIN32_ERROR.NO_ERROR
                 ? throw ExceptionUtilities.GetException(lastWin32Error)
-                : res == lpReturnedString.Length - 1 || res == lpReturnedString.Length - 2
+                : res == lpReturnedString.Length - 1 || (lpKeyName is null && res == lpReturnedString.Length - 2)
                 ? throw ExceptionUtilities.GetException(WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER)
                 : res;
         }

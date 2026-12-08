@@ -109,6 +109,21 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that the longest value the read's buffer holds whole is returned, rather than raised as cut short.
+        /// </summary>
+        [Fact]
+        public void GetSectionKeyValue_ReturnsTheLongestValueItsBufferHolds()
+        {
+            // Arrange: 4,094 characters, which leaves two of the 4,096-character buffer free
+            using TempDirectory temp = new();
+            string value = new('x', 4094);
+            string path = temp.WriteFile("long.ini", $"[Section]\r\nKey={value}\r\n");
+
+            // Act & Assert
+            Assert.Equal(value, IniUtilities.GetSectionKeyValue(path, "Section", "Key"));
+        }
+
+        /// <summary>
         /// Verifies that a value can be removed by writing nothing in its place.
         /// </summary>
         [Fact]
