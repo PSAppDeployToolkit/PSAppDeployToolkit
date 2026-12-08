@@ -339,6 +339,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the lockdown leaves the process's owner no right to read or change its access list, so a process of the
+        /// same user can't put back the rights it took away.
+        /// </summary>
+        [Fact]
+        public void DenyProcessTermination_LeavesItsOwnerNoRightToChangeTheAccessList()
+        {
+            // Arrange: a suspended PING this host started, and so owned by this host's user or its administrators
+            using SuspendedProcess process = SuspendedProcess.Start(Path.Join(Environment.SystemDirectory, "PING.EXE"));
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
+            // Act
+            DenyProcessTermination(process.Handle);
+
+            // Assert: an owner may otherwise always read and change the access list
+            WindowsIdentity.RunImpersonated(token, () =>
+            {
+                _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_WRITE_DAC, bInheritHandle: false, process.Id).Dispose());
+                _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_READ_CONTROL, bInheritHandle: false, process.Id).Dispose());
+            });
+        }
+
+        /// <summary>
         /// Verifies that a refusal to apply the lockdown, as EDR software has made in real deployments, is swallowed so the launch
         /// goes ahead without it.
         /// </summary>

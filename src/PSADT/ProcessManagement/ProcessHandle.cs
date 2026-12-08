@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
+using System.Security.Principal;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
@@ -282,11 +283,12 @@ namespace PSADT.ProcessManagement
 
             // Create a restricted access control list (ACL) for the client process so the user can't terminate it.
             using SafePinnedGCHandle pinnedUserSid = SafePinnedGCHandle.Alloc(runAsActiveUser.SID.GetBinaryForm());
-            bool pinnedUserSidAddRef = false;
+            using SafePinnedGCHandle pinnedOwnerRightsSid = SafePinnedGCHandle.Alloc(new SecurityIdentifier("S-1-3-4").GetBinaryForm());
+            bool pinnedUserSidAddRef = false; bool pinnedOwnerRightsSidAddRef = false;
             try
             {
                 // Generate an explicit access control entry (ACE) for the user SID.
-                pinnedUserSid.DangerousAddRef(ref pinnedUserSidAddRef);
+                pinnedUserSid.DangerousAddRef(ref pinnedUserSidAddRef); pinnedOwnerRightsSid.DangerousAddRef(ref pinnedOwnerRightsSidAddRef);
                 TRUSTEE_W aceTrustee = new()
                 {
                     TrusteeForm = TRUSTEE_FORM.TRUSTEE_IS_SID,
@@ -320,8 +322,21 @@ namespace PSADT.ProcessManagement
                     Trustee = aceTrustee,
                 };
 
+                // Grant the owner nothing through OWNER RIGHTS, as an owner may otherwise always change the ACL back.
+                EXPLICIT_ACCESS_W ownerRightsAce = new()
+                {
+                    grfAccessPermissions = 0,
+                    grfAccessMode = ACCESS_MODE.GRANT_ACCESS,
+                    grfInheritance = ACE_FLAGS.NO_INHERITANCE,
+                    Trustee = new()
+                    {
+                        TrusteeForm = TRUSTEE_FORM.TRUSTEE_IS_SID,
+                        ptstrName = new(pinnedOwnerRightsSid.DangerousGetHandle()),
+                    },
+                };
+
                 // Apply the ACL and potentially change the owner of the client process. DENY ACEs are processed before GRANT ACEs by Windows.
-                _ = NativeMethods.SetEntriesInAcl([denyAce, grantAce], out LocalFreeSafeHandle pAcl);
+                _ = NativeMethods.SetEntriesInAcl([denyAce, grantAce, ownerRightsAce], out LocalFreeSafeHandle pAcl);
                 using (pAcl)
                 {
                     if (changeOwner)
@@ -346,6 +361,10 @@ namespace PSADT.ProcessManagement
                 if (pinnedUserSidAddRef)
                 {
                     pinnedUserSid.DangerousRelease();
+                }
+                if (pinnedOwnerRightsSidAddRef)
+                {
+                    pinnedOwnerRightsSid.DangerousRelease();
                 }
             }
         }
