@@ -57,6 +57,10 @@ namespace PSADT.ProcessManagement
         /// supported.</param>
         /// <param name="noTerminateOnTimeout">true to prevent the process from being terminated when a timeout occurs; otherwise, false.</param>
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, or if verb or workingDirectory is given but empty or white
+        /// space.</exception>
+        /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser or
+        /// standardInput, or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3254:Default parameter values should not be passed as arguments", Justification = "This overload intentionally selects the internal constructor and must pass explicit defaults for the intermediate internal-only parameters.")]
         public ProcessLaunchInfo(string filePath, IEnumerable<string>? argumentList, string? workingDirectory, RunAsActiveUser? runAsActiveUser, bool inheritEnvironmentVariables, bool expandEnvironmentVariables, bool denyUserTermination, ElevatedTokenType? elevatedTokenType, IReadOnlyList<string>? standardInput, bool useShellExecute, string? verb, bool createNoWindow, bool waitForChildProcesses, bool killChildProcessesWithParent, Encoding? streamEncoding, ProcessWindowStyle? windowStyle, ProcessPriorityClass? priorityClass, CancellationToken? cancellationToken, bool noTerminateOnTimeout) : this(filePath, argumentList, workingDirectory, runAsActiveUser, inheritEnvironmentVariables, expandEnvironmentVariables, denyUserTermination, elevatedTokenType, runAsInvoker: false, uiAccess: false, bypassIfeo: false, standardInput, handlesToInherit: null, useShellExecute, verb, createNoWindow, waitForChildProcesses, killChildProcessesWithParent, streamEncoding, windowStyle, priorityClass, cancellationToken, noTerminateOnTimeout)
@@ -98,6 +102,10 @@ namespace PSADT.ProcessManagement
         /// supported.</param>
         /// <param name="noTerminateOnTimeout">true to prevent the process from being terminated when a timeout occurs; otherwise, false.</param>
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, or if verb or workingDirectory is given but empty or white
+        /// space.</exception>
+        /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser or
+        /// standardInput, or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD002:Avoid problematic synchronous waits", Justification = "Synchronous wait is necessary for constructor initialization.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls, even when the calling method must become async", Justification = "This is necessary here.")]
@@ -468,10 +476,6 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Gets an optional collection of handles that the child process should inherit.
-        /// When specified, a STARTUPINFOEX structure with PROC_THREAD_ATTRIBUTE_HANDLE_LIST is used.
-        /// </summary>
-        /// <summary>
         /// The working directory's resolved path, which is what actually gets serialized.
         /// </summary>
         /// <remarks>
@@ -486,6 +490,9 @@ namespace PSADT.ProcessManagement
         [DataMember]
         private readonly string? WorkingDirectoryPath;
 
+        /// <summary>
+        /// The values of the handles the child process should inherit, which is what actually gets serialized.
+        /// </summary>
         [DataMember]
         private readonly EquatableList<long>? HandlesToInheritValues;
 
