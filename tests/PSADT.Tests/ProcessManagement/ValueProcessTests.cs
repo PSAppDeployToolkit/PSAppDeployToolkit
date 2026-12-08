@@ -1803,6 +1803,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <remarks>The process is ended once the wait has run for half a second, so the wait is refused for its exit, which a
         /// wait that gave up at once would have returned before.</remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The wait is started by this test.")]
         [Fact]
         public async Task WaitForInputIdle_WaitsUntilSomethingEndsItWhenGivenNoTimeAsync()
         {
