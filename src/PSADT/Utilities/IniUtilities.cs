@@ -84,7 +84,8 @@ namespace PSADT.Utilities
         /// </summary>
         /// <param name="filepath">Path to the INI file</param>
         /// <param name="section">The section name</param>
-        /// <returns>OrderedDictionary of key/value pairs in the section</returns>
+        /// <returns>The section's key/value pairs in file order. Keys match without regard to case, and a key given twice keeps
+        /// its first value, as Windows reads them.</returns>
         /// <exception cref="ArgumentException">Thrown if the section name is null, empty or white space.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the INI file holds no such section, including when it holds none.</exception>
         /// <exception cref="FileNotFoundException">Thrown if the INI file does not exist.</exception>
@@ -116,7 +117,7 @@ namespace PSADT.Utilities
                 ArrayPool<char>.Shared.Return(buffer);
             }
 
-            OrderedDictionary dictionary = [];
+            OrderedDictionary dictionary = new(StringComparer.OrdinalIgnoreCase);
             foreach (string entry in entries.Split(['\0'], StringSplitOptions.RemoveEmptyEntries))
             {
                 if (string.IsNullOrWhiteSpace(entry))
@@ -130,15 +131,11 @@ namespace PSADT.Utilities
                     continue;
                 }
 
+                // Windows reads the first of a duplicated key.
                 string key = entry[..separatorIndex];
-                string value = entry[(separatorIndex + 1)..];
-                if (dictionary.Contains(key))
+                if (!dictionary.Contains(key))
                 {
-                    dictionary[key] = value;
-                }
-                else
-                {
-                    dictionary.Add(key, value);
+                    dictionary.Add(key, entry[(separatorIndex + 1)..]);
                 }
             }
             return dictionary;

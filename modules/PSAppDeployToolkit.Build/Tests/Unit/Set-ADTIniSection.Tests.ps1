@@ -25,6 +25,14 @@ MyKey2=MyValue2
             Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyNewValue\r\nMyKey2=MyValue2\r\n'
         }
+        It 'Merges a key spelled in other case into the existing key' {
+            $IniSection = [ordered]@{
+                'mykey' = 'MyNewValue'
+            }
+            Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop
+            $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyNewValue\r\nMyKey2=MyValue2\r\n'
+            $IniPath | Should -Not -FileContentMatchExactly 'mykey=MyNewValue'
+        }
         It 'Should overwrite a section when required' {
             $IniSection = [ordered]@{
                 'MyKey' = 'MyNewValue'

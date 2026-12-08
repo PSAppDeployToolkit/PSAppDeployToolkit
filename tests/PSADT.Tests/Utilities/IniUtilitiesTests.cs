@@ -184,23 +184,42 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
-        /// Verifies that a key appearing twice in a section keeps its first position but takes its last
-        /// value, which is how the reader resolves the duplicate.
+        /// Verifies that a key appearing twice in a section, in any case, keeps its first position and its first value,
+        /// which is the one Windows reads.
         /// </summary>
         [Fact]
-        public void GetSection_TakesTheLastValueOfADuplicatedKey()
+        public void GetSection_TakesTheFirstValueOfADuplicatedKey()
         {
-            // Arrange
+            // Arrange: the key again, spelled in other case
             using TempDirectory temp = new();
-            string path = temp.WriteFile("duplicate.ini", "[Section]\r\nKey=first\r\nOther=x\r\nKey=second\r\n");
+            string path = temp.WriteFile("duplicate.ini", "[Section]\r\nKey=first\r\nOther=x\r\nKEY=second\r\n");
 
             // Act
             OrderedDictionary? section = IniUtilities.GetSection(path, "Section");
 
             // Assert
             Assert.NotNull(section);
-            Assert.Equal("second", section["Key"]);
+            Assert.Equal("first", section["Key"]);
+            Assert.Equal(IniUtilities.GetSectionKeyValue(path, "Section", "Key"), section["Key"]);
             Assert.Equal(["Key", "Other"], section.Keys.Cast<string>(), StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a key is found without regard to case, as Windows matches it.
+        /// </summary>
+        [Fact]
+        public void GetSection_MatchesAKeyWithoutRegardToCase()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("keycase.ini", "[Section]\r\nKey=value\r\n");
+
+            // Act
+            OrderedDictionary? section = IniUtilities.GetSection(path, "Section");
+
+            // Assert
+            Assert.NotNull(section);
+            Assert.Equal("value", section["KEY"]);
         }
 
         /// <summary>
