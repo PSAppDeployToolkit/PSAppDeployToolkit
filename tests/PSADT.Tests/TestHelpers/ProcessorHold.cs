@@ -170,8 +170,10 @@ namespace PSADT.Tests.TestHelpers
         private static ulong GetAffinity()
         {
             using Process current = Process.GetCurrentProcess();
-            // Unchecked and unsigned keep the top processor's bit from overflowing.
-            return unchecked((nuint)current.ProcessorAffinity);
+            nint affinity = current.ProcessorAffinity;
+
+            // Keep the top processor's bit without overflowing or sign-extending it.
+            return Environment.Is64BitProcess ? unchecked((ulong)affinity.ToInt64()) : unchecked((uint)affinity.ToInt32());
         }
 
         /// <summary>
