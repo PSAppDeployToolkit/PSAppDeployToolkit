@@ -4,7 +4,7 @@
     <OutputType>Library</OutputType>
     <Product>PSAppDeployToolkit PowerShell Module Library</Product>
     <AssemblyTitle>PSAppDeployToolkit PowerShell Module Library</AssemblyTitle>
-    <AssemblyDescription>This assembly contains all PowerShell-specific elements of the solution.</AssemblyDescription>
+    <Description>This assembly contains all PowerShell-specific elements of the solution.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>SYSLIB1045</NoWarn>
   </PropertyGroup>

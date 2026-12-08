@@ -6,7 +6,7 @@
     <RootNamespace>PSADT.PowerShellTestFixture</RootNamespace>
     <Product>PSAppDeployToolkit PowerShell Test Fixture Library</Product>
     <AssemblyTitle>PSAppDeployToolkit PowerShell Test Fixture Library</AssemblyTitle>
-    <AssemblyDescription>This assembly hosts a PowerShell runspace so that the PowerShell-dependent types in PSAppDeployToolkit can be exercised through their real constructors.</AssemblyDescription>
+    <Description>This assembly hosts a PowerShell runspace so that the PowerShell-dependent types in PSAppDeployToolkit can be exercised through their real constructors.</Description>
   </PropertyGroup>
 
   <ItemGroup>

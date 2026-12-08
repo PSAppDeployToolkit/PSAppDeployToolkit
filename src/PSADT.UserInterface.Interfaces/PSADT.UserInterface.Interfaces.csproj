@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Product>PSAppDeployToolkit User Interface Dialog Library</Product>
     <AssemblyTitle>PSAppDeployToolkit User Interface Dialog Library</AssemblyTitle>
-    <AssemblyDescription>This product provides user interface capabilities to PSAppDeployToolkit.</AssemblyDescription>
+    <Description>This product provides user interface capabilities to PSAppDeployToolkit.</Description>
     <NoWarn>SYSLIB1045</NoWarn>
   </PropertyGroup>
 
