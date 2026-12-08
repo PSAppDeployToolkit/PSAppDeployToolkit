@@ -721,7 +721,9 @@ namespace PSADT.Interop
         /// Pass <see langword="null"/> to leave the SACL unchanged.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation succeeds.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="handle"/> is null or closed.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="handle"/> is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="handle"/> or a given owner, group, DACL or SACL handle is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="handle"/> or a given owner, group, DACL or SACL handle is invalid.</exception>
         internal static WIN32_ERROR SetSecurityInfo(SafeHandle handle, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, SafeHandle? psidOwner, SafeHandle? psidGroup, LocalFreeSafeHandle? pDacl, LocalFreeSafeHandle? pSacl)
         {
             ArgumentException.ThrowIfNullOrInvalid(handle);
@@ -3212,7 +3214,9 @@ namespace PSADT.Interop
         /// <param name="MaximumStackSize">The maximum size, in bytes, of the stack for the new thread. If zero, the default maximum is used.</param>
         /// <returns>An NTSTATUS code indicating the result of the operation. STATUS_SUCCESS indicates success; otherwise, the
         /// code specifies the error.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null or closed, or if StartRoutine is null, closed, or invalid.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="ProcessHandle"/> or <paramref name="StartRoutine"/> is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="ProcessHandle"/> or <paramref name="StartRoutine"/> is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="ProcessHandle"/> or <paramref name="StartRoutine"/> is invalid.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
         internal static NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, SafeProcessHandle ProcessHandle, SafeVirtualAllocHandle StartRoutine, nint? Argument = null, THREAD_CREATE_FLAGS CreateFlags = 0, nuint ZeroBits = 0, nuint StackSize = 0, nuint MaximumStackSize = 0)
         {
@@ -3275,7 +3279,9 @@ namespace PSADT.Interop
         /// <param name="ExitStatus">The exit status code to assign to the thread being terminated.</param>
         /// <returns>An NTSTATUS value indicating the result of the operation. Returns STATUS_SUCCESS if the thread was
         /// terminated successfully; otherwise, returns an error code.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if ThreadHandle is null or has already been closed.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="ThreadHandle"/> is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="ThreadHandle"/> is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="ThreadHandle"/> is invalid.</exception>
         internal static NTSTATUS NtTerminateThread(SafeWaitHandle ThreadHandle, NTSTATUS ExitStatus)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -3296,7 +3302,9 @@ namespace PSADT.Interop
         /// must not be closed.</param>
         /// <returns>An NTSTATUS value indicating the result of the operation. Returns STATUS_SUCCESS if the process was
         /// resumed; otherwise, returns an error code.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null or has already been closed.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="ProcessHandle"/> is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="ProcessHandle"/> is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="ProcessHandle"/> is invalid.</exception>
         internal static NTSTATUS NtResumeProcess(SafeProcessHandle ProcessHandle)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
