@@ -1047,16 +1047,17 @@ namespace PSADT.Tests.ProcessManagement
 
             // Opened before the launch: a new image's first run can be held briefly without sharing deletion.
             using SafeFileHandle imageHandle = NativeMethods.CreateFile(image, FileSystemRights.Delete, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
-            RunningPing ping = await RunningPing.StartAsync(image).ConfigureAwait(true);
+            RunningPing? ping = await RunningPing.StartAsync(image).ConfigureAwait(true);
             try
             {
                 RenameFile(imageHandle, directory.GetPath($"{name}.renamed"));
-                return ping;
+                RunningPing renamed = ping;
+                ping = null;
+                return renamed;
             }
-            catch
+            finally
             {
-                ping.Dispose();
-                throw;
+                ping?.Dispose();
             }
         }
 
