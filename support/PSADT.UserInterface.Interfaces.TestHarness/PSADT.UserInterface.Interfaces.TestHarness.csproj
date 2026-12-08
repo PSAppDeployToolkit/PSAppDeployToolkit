@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <Product>PSAppDeployToolkit User Interface Test Harness</Product>
     <AssemblyTitle>PSAppDeployToolkit User Interface Test Harness</AssemblyTitle>
-    <Description>This product serves as a test bed for PSADT.UserInterface, our client display server for PSAppDeployToolkit.</Description>
+    <Description>This product serves as a test bed for the dialogs that PSADT.UserInterface.Interfaces shows for PSAppDeployToolkit.</Description>
     <ApplicationIcon>..\..\src\PSADT.Invoke\Properties\appIcon.ico</ApplicationIcon>
     <StartupObject>PSADT.UserInterface.Interfaces.TestHarness.Program</StartupObject>
   </PropertyGroup>
