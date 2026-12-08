@@ -244,7 +244,7 @@ namespace PSADT.ProcessManagement
                 // Perform initial setup and get started with the process creation. Only a debug object this launch creates is released
                 // afterwards, by the caller or here on failure, as CreateProcess attaches the process to one the thread already has.
                 bool ownsDebugObject = launchInfo.BypassIfeo && NativeMethods.DbgUiGetThreadDebugObject().IsNull;
-                stdOutErrHandles = null; stdInHandle = null;
+                stdOutErrHandles = null; stdInHandle = null; ProcessReadStream? stdOutHandle = null;
                 try
                 {
                     // Set up the startup information for the process.
@@ -294,7 +294,7 @@ namespace PSADT.ProcessManagement
                             (startupInfo.hStdInput, stdInHandle) = CreateWritePipe(launchInfo.StandardInput, launchInfo.StreamEncoding);
                             handlesToInherit.Add(startupInfo.hStdInput);
                         }
-                        (startupInfo.hStdOutput, ProcessReadStream stdOutHandle) = CreateReadPipe(interleavedData, launchInfo.StreamEncoding);
+                        (startupInfo.hStdOutput, stdOutHandle) = CreateReadPipe(interleavedData, launchInfo.StreamEncoding);
                         (startupInfo.hStdError, ProcessReadStream stdErrHandle) = CreateReadPipe(interleavedData, launchInfo.StreamEncoding);
                         handlesToInherit.Add(startupInfo.hStdOutput); handlesToInherit.Add(startupInfo.hStdError);
                         stdOutErrHandles = (stdOutHandle, stdErrHandle, interleavedData);
@@ -361,7 +361,7 @@ namespace PSADT.ProcessManagement
                 }
                 catch (Exception ex)
                 {
-                    using (stdOutErrHandles?.StdOut)
+                    using (stdOutHandle)
                     using (stdOutErrHandles?.StdErr)
                     using (stdInHandle)
                     {
@@ -375,7 +375,7 @@ namespace PSADT.ProcessManagement
                 }
                 finally
                 {
-                    stdOutErrHandles?.StdOut.DisposeLocalCopyOfClientHandle();
+                    stdOutHandle?.DisposeLocalCopyOfClientHandle();
                     stdOutErrHandles?.StdErr.DisposeLocalCopyOfClientHandle();
                     stdInHandle?.DisposeLocalCopyOfClientHandle();
                 }
