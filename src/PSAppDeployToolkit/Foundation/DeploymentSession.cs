@@ -268,7 +268,7 @@ namespace PSAppDeployToolkit.Foundation
 
 
                 // If the default frontend hasn't been modified, and there's not already a mounted WIM file, check for WIM files and modify the install accordingly.
-                // The extension is compared here, as a pattern also matches a longer one through its short name.
+                // Check the extension exactly to skip matches through short names.
                 if ((string.IsNullOrWhiteSpace(AppName) || (Settings & DeploymentSettings.ForceWimDetection) is DeploymentSettings.ForceWimDetection) && DirFiles?.GetFiles("*", SearchOption.TopDirectoryOnly).Where(static f => f.Extension.Equals(".wim", StringComparison.OrdinalIgnoreCase)).ToArray() is { Length: > 0 } wimFiles)
                 {
                     // Mount the WIM file and reset DirFiles to the mount point.
