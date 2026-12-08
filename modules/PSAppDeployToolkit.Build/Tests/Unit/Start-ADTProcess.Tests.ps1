@@ -166,6 +166,12 @@ Describe 'Start-ADTProcess' {
             $elapsed.Elapsed.TotalSeconds | Should -BeLessThan 15
         }
 
+        It 'Starts the timeout once the process starts, after any wait for the MSI mutex' {
+            # A long wait for the mutex used to use up the timeout, so the process was ended as soon as it started.
+            Mock -ModuleName PSAppDeployToolkit Test-ADTMutexAvailability { Start-Sleep -Seconds 2; $true }
+            (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -Timeout ([System.TimeSpan]::FromSeconds(1)) -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
+        }
+
         It 'Reports a timeout rather than a cancellation when it left the process running' {
             # -NoTerminateOnTimeout is for GUI installers that are expected to outlive the wait, so the
             # distinction is what tells the caller whether anything was killed.
