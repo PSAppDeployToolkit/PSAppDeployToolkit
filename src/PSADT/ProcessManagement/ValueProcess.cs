@@ -1453,7 +1453,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>A copy of its own, as the base's is, so that the thread pool's reference to it keeps it open however the
         /// original is closed meanwhile.</remarks>
-        private sealed class ProcessWaitHandle : WaitHandle
+        internal sealed class ProcessWaitHandle : WaitHandle
         {
             /// <summary>
             /// Initializes a new instance of the <see cref="ProcessWaitHandle"/> class over a copy of the given handle.

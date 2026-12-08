@@ -79,6 +79,7 @@ namespace PSADT.ProcessManagement
                 // Wait for the process to exit or for a cancellation request, and handle the exit code accordingly.
                 CancellationToken cancellationToken = launchInfo.CancellationToken ?? CancellationToken.None;
                 const uint timeoutExitCode = unchecked((uint)ProcessManager.TimeoutExitCode);
+                const uint processExitedCode = uint.MaxValue;
                 int exitCode = ProcessManager.TimeoutExitCode; bool processFinished = false;
 
                 // Set the client/server success flag if the client started a ShellExecuteEx process invocation.
@@ -97,43 +98,61 @@ namespace PSADT.ProcessManagement
                         await System.Threading.Tasks.Task.Factory.StartNew(() =>
                         {
                             using CancellationTokenRegistration? ctr = cancellationToken.CanBeCanceled ? cancellationToken.Register(() => NativeMethods.PostQueuedCompletionStatus(ioCompletionPort, timeoutExitCode, default)) : null;
-                            while (true)
+
+                            // Post our own packet once the process ends, in case Windows loses the job's.
+                            using ValueProcess.ProcessWaitHandle processExit = new(Process.SafeHandle);
+                            using ManualResetEvent unregistered = new(initialState: false);
+                            RegisteredWaitHandle registration = ThreadPool.RegisterWaitForSingleObject(processExit, (_, _) => NativeMethods.PostQueuedCompletionStatus(ioCompletionPort, processExitedCode, default), state: null, Timeout.Infinite, executeOnlyOnce: true);
+                            bool terminated = false;
+                            try
                             {
-                                _ = NativeMethods.GetQueuedCompletionStatus(ioCompletionPort, out uint lpCompletionCode, out _, out nuint lpOverlapped, PInvoke.INFINITE);
-                                if (lpCompletionCode == timeoutExitCode)
+                                while (true)
                                 {
-                                    if (launchInfo.NoTerminateOnTimeout)
+                                    _ = NativeMethods.GetQueuedCompletionStatus(ioCompletionPort, out uint lpCompletionCode, out _, out nuint lpOverlapped, PInvoke.INFINITE);
+                                    if (lpCompletionCode == timeoutExitCode)
                                     {
-                                        // Closing a job that ends the children ends the process too, so the process is given the job.
-                                        if (launchInfo.KillChildProcessesWithParent)
+                                        if (launchInfo.NoTerminateOnTimeout)
                                         {
-                                            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
-                                            try
+                                            // Closing a job that ends the children ends the process too, so the process is given the job.
+                                            if (launchInfo.KillChildProcessesWithParent)
                                             {
-                                                // No access, as the copy only keeps the job open until the process ends.
-                                                _ = NativeMethods.DuplicateHandle(currentProcess, jobObject, Process.SafeHandle, out SafeFileHandle processJob, default, bInheritHandle: false, default);
-                                                using (processJob)
+                                                using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+                                                try
                                                 {
-                                                    // The copy is the process's to close, not this one's.
-                                                    processJob.SetHandleAsInvalid();
+                                                    // No access, as the copy only keeps the job open until the process ends.
+                                                    _ = NativeMethods.DuplicateHandle(currentProcess, jobObject, Process.SafeHandle, out SafeFileHandle processJob, default, bInheritHandle: false, default);
+                                                    using (processJob)
+                                                    {
+                                                        // The copy is the process's to close, not this one's.
+                                                        processJob.SetHandleAsInvalid();
+                                                    }
+                                                }
+                                                catch (UnauthorizedAccessException) when (Process.HasExited)
+                                                {
+                                                    // The process has just ended, so closing the job ends its children as it would have.
                                                 }
                                             }
-                                            catch (UnauthorizedAccessException) when (Process.HasExited)
-                                            {
-                                                // The process has just ended, so closing the job ends its children as it would have.
-                                            }
+                                            break;
                                         }
+                                        _ = NativeMethods.TerminateJobObject(jobObject, timeoutExitCode);
+                                        terminated = true;
+                                    }
+                                    // An exit code Windows counts as abnormal, such as a crash's or Ctrl+C's, comes as its own message in place of the usual one.
+                                    else if ((lpCompletionCode is (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_EXIT_PROCESS or (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS && (uint)lpOverlapped == Process.Id && !launchInfo.WaitForChildProcesses) || (lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) || (lpCompletionCode == processExitedCode && (terminated || !launchInfo.WaitForChildProcesses)))
+                                    {
+                                        _ = NativeMethods.GetExitCodeProcess(Process.SafeHandle, out uint lpExitCode);
+                                        exitCode = unchecked((int)lpExitCode);
+                                        processFinished = true;
                                         break;
                                     }
-                                    _ = NativeMethods.TerminateJobObject(jobObject, timeoutExitCode);
                                 }
-                                // An exit code Windows counts as abnormal, such as a crash's or Ctrl+C's, comes as its own message in place of the usual one.
-                                else if ((lpCompletionCode is (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_EXIT_PROCESS or (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS && (uint)lpOverlapped == Process.Id && !launchInfo.WaitForChildProcesses) || (lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO))
+                            }
+                            finally
+                            {
+                                // Let a post under way finish before the port closes.
+                                if (registration.Unregister(unregistered))
                                 {
-                                    _ = NativeMethods.GetExitCodeProcess(Process.SafeHandle, out uint lpExitCode);
-                                    exitCode = unchecked((int)lpExitCode);
-                                    processFinished = true;
-                                    break;
+                                    _ = unregistered.WaitOne();
                                 }
                             }
                         }, CancellationToken.None, System.Threading.Tasks.TaskCreationOptions.LongRunning, System.Threading.Tasks.TaskScheduler.Default).ConfigureAwait(false);
