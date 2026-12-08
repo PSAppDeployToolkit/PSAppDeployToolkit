@@ -295,6 +295,15 @@ Describe 'Start-ADTMsiProcess' {
             { Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
 
+        It 'Judges each piped package on its own' {
+            # The first is installed and the second is not, so only the second goes on to msiexec.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $stranger = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\Piped.msi" -NewProductCode)).FullName
+            $script:Package, $stranger | Start-ADTMsiProcess -Action Install -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains $stranger }
+        }
+
         It 'Names the log from the registration of a product missing from the installed applications' {
             # Windows Installer still knows the product, and its registration holds the version as a number.
             Mock -ModuleName PSAppDeployToolkit Get-ADTApplication { }

@@ -522,14 +522,20 @@ function Start-ADTMsiProcess
                     [PSADT.WindowsInstaller.MsiUtilities]::ExtractPatchXmlData($msiProduct).MsiPatch.TargetProduct
                 }
 
+                # Start from the application handed in, not one found for an earlier piped item.
+                $msiApplication = if ($PSCmdlet.ParameterSetName.Contains('InstalledApplication'))
+                {
+                    $InstalledApplication
+                }
+
                 # Get the ProductCode of the MSI.
                 [System.Guid[]]$msiProductCode = if ($ProductCode)
                 {
                     $ProductCode
                 }
-                elseif ($InstalledApplication)
+                elseif ($msiApplication)
                 {
-                    $InstalledApplication.ProductCode
+                    $msiApplication.ProductCode
                 }
                 elseif ($msiPropertyTable)
                 {
@@ -544,7 +550,7 @@ function Start-ADTMsiProcess
                 $msiInstalled = if ($msiProductCode -and !$SkipMSIAlreadyInstalledCheck)
                 {
                     # If we've already got an InstalledApplication object, then we're done.
-                    if (!$InstalledApplication)
+                    if (!$msiApplication)
                     {
                         Write-ADTLogEntry -Message "Determining whether the MSI is already installed on this system."
                         if ($installedApps = Get-ADTApplication -ProductCode $msiProductCode -IncludeUpdatesAndHotfixes:$IncludeUpdatesAndHotfixes -Force -InformationAction SilentlyContinue)
@@ -562,7 +568,7 @@ function Start-ADTMsiProcess
                                 throw (New-ADTErrorRecord @naerParams)
                             }
                             Write-ADTLogEntry -Message "Found an installed instance of the product via [Get-ADTApplication -ProductCode]."
-                            !!($InstalledApplication = $installedApps)
+                            !!($msiApplication = $installedApps)
                         }
                         elseif ($msiProductCode.Length -eq 1 -and ($msiProductState = [PSADT.WindowsInstaller.MsiUtilities]::QueryProductState($msiProductCode[0])).Equals([PSADT.Interop.INSTALLSTATE]::INSTALLSTATE_DEFAULT))
                         {
@@ -592,7 +598,7 @@ function Start-ADTMsiProcess
                                 throw (New-ADTErrorRecord @naerParams)
                             }
                             Write-ADTLogEntry -Message "Found an installed instance of the product via [Get-ADTApplication -FilterScript]."
-                            !!($InstalledApplication = $installedApps)
+                            !!($msiApplication = $installedApps)
                         }
                         elseif ($Action -eq 'Install')
                         {
@@ -601,7 +607,7 @@ function Start-ADTMsiProcess
                     }
                     else
                     {
-                        !!$InstalledApplication
+                        !!$msiApplication
                     }
                 }
                 else
@@ -661,28 +667,28 @@ function Start-ADTMsiProcess
                 }
                 elseif (!$adtSession -or !$adtSession.DisableLogging)
                 {
-                    if ($InstalledApplication)
+                    if ($msiApplication)
                     {
                         if ($msiPatchData)
                         {
                             if ($msiPatchData.ChildNodes.LocalName.Contains('UpdatedVersion'))
                             {
-                                (Remove-ADTInvalidFileNameChars -Name ($InstalledApplication.DisplayName + '_' + ($msiPatchData.UpdatedVersion | Select-Object -First 1))) -replace '\s+'
+                                (Remove-ADTInvalidFileNameChars -Name ($msiApplication.DisplayName + '_' + ($msiPatchData.UpdatedVersion | Select-Object -First 1))) -replace '\s+'
                             }
                             else
                             {
-                                (Remove-ADTInvalidFileNameChars -Name $InstalledApplication.DisplayName) -replace '\s+'
+                                (Remove-ADTInvalidFileNameChars -Name $msiApplication.DisplayName) -replace '\s+'
                             }
                         }
                         else
                         {
-                            if (![System.String]::IsNullOrWhiteSpace($InstalledApplication.DisplayVersion))
+                            if (![System.String]::IsNullOrWhiteSpace($msiApplication.DisplayVersion))
                             {
-                                (Remove-ADTInvalidFileNameChars -Name ($InstalledApplication.DisplayName + '_' + $InstalledApplication.DisplayVersion)) -replace '\s+'
+                                (Remove-ADTInvalidFileNameChars -Name ($msiApplication.DisplayName + '_' + $msiApplication.DisplayVersion)) -replace '\s+'
                             }
                             else
                             {
-                                (Remove-ADTInvalidFileNameChars -Name $InstalledApplication.DisplayName) -replace '\s+'
+                                (Remove-ADTInvalidFileNameChars -Name $msiApplication.DisplayName) -replace '\s+'
                             }
                         }
                     }
