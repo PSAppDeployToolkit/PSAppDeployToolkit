@@ -4589,7 +4589,6 @@ namespace PSADT.Interop
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); ArgumentException.ThrowIfNullOrInvalid(hDatabaseReference);
             WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiCreateTransformSummaryInfo(hDatabase, hDatabaseReference, szTransformFile.ThrowIfFileDoesNotExist(), iErrorConditions, iValidation)).ThrowOnFailure();
-            _ = szTransformFile.ThrowIfFileDoesNotExist();
             return res;
         }
 
