@@ -18,7 +18,7 @@ Describe 'Set-ADTPreferenceVariables' {
                     [System.String]$Variable
                 )
 
-                $target = (New-Module -ScriptBlock { }).SessionState
+                $target = (New-Module { }).SessionState
                 InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ State = $target } {
                     Set-ADTPreferenceVariables -SessionState $State -ErrorAction Stop
                 }
