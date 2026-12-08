@@ -1040,6 +1040,7 @@ namespace PSADT.ProcessManagement
         /// records the exit code and raises <see cref="Process.Exited"/> as it would. Otherwise any exit code but 259
         /// (STILL_ACTIVE) says it has, and for 259, which a running process reports too, so does its absence from the
         /// process snapshot, which a process leaves when it exits even while handles still hold it.</remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this has been disposed of.</exception>
         [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Allowed here as it's our safe wrapper, which asks the base only once the process has signalled.")]
         public new bool HasExited
         {
