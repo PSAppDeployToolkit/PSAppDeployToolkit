@@ -89,8 +89,7 @@ Describe 'Get-ADTExecutableInfo' {
             @{ Preference = 'Continue' }
         ) {
             # The files read before the missing one used to come out as raw FileInfo objects.
-            $output = Get-ADTExecutableInfo -LiteralPath $script:Notepad, "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null
-            $output | Should -BeNullOrEmpty
+            @(Get-ADTExecutableInfo -LiteralPath $script:Notepad, "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null).Count | Should -Be 0
         }
     }
 }

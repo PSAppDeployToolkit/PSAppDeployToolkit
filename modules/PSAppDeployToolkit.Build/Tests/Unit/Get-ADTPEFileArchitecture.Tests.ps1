@@ -89,8 +89,7 @@ Describe 'Get-ADTPEFileArchitecture' {
             @{ Preference = 'Continue' }
         ) {
             # The files read before the missing one used to come out as raw FileInfo objects.
-            $output = Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null
-            $output | Should -BeNullOrEmpty
+            @(Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null).Count | Should -Be 0
         }
 
         It 'Rejects the same path twice' {
