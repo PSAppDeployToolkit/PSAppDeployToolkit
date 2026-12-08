@@ -30,12 +30,15 @@ Describe 'Invoke-ADTClientServerOperation' {
             # The open instance is stood in for, answering with a value of its own. The caller's variable is one a lookup up
             # the scope chain would otherwise find.
             Mock -ModuleName PSAppDeployToolkit Test-ADTClientServerActive { $true }
+
+            # The user is looked up here, out of the mock's reach.
+            $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerInstance {
-                $instance = [pscustomobject]@{ RunAsActiveUser = (Get-ADTClientServerUser -ErrorAction Stop); IsRunning = $true }
+                $instance = [pscustomobject]@{ RunAsActiveUser = $user; IsRunning = $true }
                 $instance | Add-Member -MemberType ScriptMethod -Name GetUserNotificationStateAsync -Value { [System.Threading.Tasks.Task]::FromResult('from the open instance') }
                 $instance | Add-Member -MemberType ScriptMethod -Name GetLogWriterException -Value { $null }
                 $instance
-            }
+            }.GetNewClosure()
             $result = InModuleScope -ModuleName PSAppDeployToolkit {
                 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'clientServerInstance', Justification = 'Only the function under test reads it, through the scope chain.')]
                 $clientServerInstance = 'a caller''s variable'
