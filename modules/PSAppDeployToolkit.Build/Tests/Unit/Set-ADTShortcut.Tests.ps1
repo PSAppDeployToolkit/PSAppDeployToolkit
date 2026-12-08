@@ -242,6 +242,20 @@ Describe 'Set-ADTShortcut' {
             (Get-ADTShortcut -LiteralPath $script:PipedPath -ErrorAction Stop).Description | Should -BeExactly 'After'
         }
 
+        It 'Resolves a path taken off the pipeline by property name' {
+            # A path bound from the pipeline arrives with its item, after the begin block.
+            Push-Location -LiteralPath (Split-Path -Path $script:PipedPath -Parent)
+            try
+            {
+                [pscustomobject]@{ LiteralPath = Split-Path -Path $script:PipedPath -Leaf } | Set-ADTShortcut -Description 'After' -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            (Get-ADTShortcut -LiteralPath $script:PipedPath -ErrorAction Stop).Description | Should -BeExactly 'After'
+        }
+
         It 'Takes one as -InputObject' {
             Set-ADTShortcut -InputObject (Get-ADTShortcut -LiteralPath $script:PipedPath -ErrorAction Stop) -Description 'After' -ErrorAction Stop
             (Get-ADTShortcut -LiteralPath $script:PipedPath -ErrorAction Stop).Description | Should -BeExactly 'After'

@@ -176,44 +176,6 @@ function Set-ADTShortcut
             }
             $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
         }
-
-        # Throw if the target doesn't exist and the caller hasn't specified a target path.
-        $exists = $true; if ($PSCmdlet.ParameterSetName -eq 'LiteralPath')
-        {
-            try
-            {
-                $LiteralPath = Resolve-ADTFileSystemPath -LiteralPath $LiteralPath -File
-            }
-            catch
-            {
-                if ($_.Exception -is [System.IO.FileNotFoundException])
-                {
-                    $LiteralPath = $_.TargetObject.ResolvedPath
-                    $exists = $false
-                    if (!$Force)
-                    {
-                        $PSCmdlet.ThrowTerminatingError($_)
-                        return
-                    }
-                }
-                else
-                {
-                    $PSCmdlet.ThrowTerminatingError($_)
-                    return
-                }
-            }
-            if (!$exists -and [System.String]::IsNullOrWhiteSpace($TargetPath))
-            {
-                $naerParams = @{
-                    Exception = [System.InvalidOperationException]::new("The [-TargetPath] parameter must be specified when forcibly creating a new shortcut.")
-                    Category = [System.Management.Automation.ErrorCategory]::InvalidArgument
-                    ErrorId = 'NoTargetPathForNonPreExistingShortcut'
-                    TargetObject = $PSBoundParameters
-                    RecommendedAction = "Please review the provided input and try again."
-                }
-                $PSCmdlet.ThrowTerminatingError((New-ADTErrorRecord @naerParams))
-            }
-        }
     }
 
     process
@@ -222,9 +184,39 @@ function Set-ADTShortcut
         {
             try
             {
+                # Each item's path is resolved here, where a piped one has arrived.
+                $exists = $true
                 if ($PSCmdlet.ParameterSetName -eq 'InputObject')
                 {
                     $LiteralPath = $InputObject.FilePath
+                }
+                else
+                {
+                    # Throw if the target doesn't exist and the caller hasn't specified a target path.
+                    try
+                    {
+                        $LiteralPath = Resolve-ADTFileSystemPath -LiteralPath $LiteralPath -File
+                    }
+                    catch
+                    {
+                        if (($_.Exception -isnot [System.IO.FileNotFoundException]) -or !$Force)
+                        {
+                            throw
+                        }
+                        $LiteralPath = $_.TargetObject.ResolvedPath
+                        $exists = $false
+                    }
+                    if (!$exists -and [System.String]::IsNullOrWhiteSpace($TargetPath))
+                    {
+                        $naerParams = @{
+                            Exception = [System.InvalidOperationException]::new("The [-TargetPath] parameter must be specified when forcibly creating a new shortcut.")
+                            Category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+                            ErrorId = 'NoTargetPathForNonPreExistingShortcut'
+                            TargetObject = $PSBoundParameters
+                            RecommendedAction = "Please review the provided input and try again."
+                        }
+                        throw (New-ADTErrorRecord @naerParams)
+                    }
                 }
 
                 # Return early if we shouldn't process.
