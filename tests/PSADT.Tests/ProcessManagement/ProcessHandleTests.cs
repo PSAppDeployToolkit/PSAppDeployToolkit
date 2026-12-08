@@ -283,7 +283,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                await SignalAsync(signal).ConfigureAwait(true);
+                Signal(signal);
             }
         }
 
@@ -314,7 +314,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                await SignalAsync(signal).ConfigureAwait(true);
+                Signal(signal);
             }
         }
 
@@ -402,16 +402,15 @@ namespace PSADT.Tests.ProcessManagement
         /// Signals a waitfor, ending it.
         /// </summary>
         /// <param name="signal">The signal it waits on.</param>
-        /// <returns>A task that represents the asynchronous operation.</returns>
         /// <exception cref="InvalidOperationException">Thrown if waitfor could not be started.</exception>
-        private static async Task SignalAsync(string signal)
+        private static void Signal(string signal)
         {
             using Process signaller = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "waitfor.exe"), $"/si {signal}")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
             }) ?? throw new InvalidOperationException("waitfor could not be started to send the signal.");
-            await signaller.WaitForExitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            _ = signaller.WaitForExit(30_000);
         }
 
         /// <summary>
