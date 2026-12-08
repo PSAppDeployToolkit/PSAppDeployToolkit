@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Windows.Win32;
 using Windows.Win32.System.Threading;
@@ -277,6 +278,21 @@ namespace PSADT.Invoke
         /// <exception cref="FileNotFoundException">Thrown if the specified PowerShell script file cannot be found at the resolved path.</exception>
         private static string GetPowerShellArguments(List<string> argv)
         {
+            // Internal helper to double each character PowerShell takes for a single quote.
+            static string EscapeSingleQuotes(string value)
+            {
+                StringBuilder escaped = new(value.Length);
+                foreach (char c in value)
+                {
+                    _ = escaped.Append(c);
+                    if (c is '\'' or '\u2018' or '\u2019' or '\u201A' or '\u201B')
+                    {
+                        _ = escaped.Append(c);
+                    }
+                }
+                return escaped.ToString();
+            }
+
             // Check for the App Deploy Script file being specified.
             if (argv.Exists(static x => x.StartsWith("-Command", StringComparison.OrdinalIgnoreCase)))
             {
@@ -323,7 +339,7 @@ namespace PSADT.Invoke
             }
 
             // Return the full arguments we give to PowerShell.exe (Note that we use -Command resolve issues with WDAC and Constrained Language Mode).
-            return $"{pwshDefaultArgs} -Command \"try {{ & '{adtFrontendPath}'{(argv.Count > 0 ? $" {string.Join(" ", argv)}" : null)} }} catch {{ throw }}; exit $Global:LASTEXITCODE\"";
+            return $"{pwshDefaultArgs} -Command \"try {{ & '{EscapeSingleQuotes(adtFrontendPath)}'{(argv.Count > 0 ? $" {string.Join(" ", argv)}" : null)} }} catch {{ throw }}; exit $Global:LASTEXITCODE\"";
         }
 
         /// <summary>

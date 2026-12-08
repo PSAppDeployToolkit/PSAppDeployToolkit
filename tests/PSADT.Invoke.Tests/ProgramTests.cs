@@ -552,6 +552,26 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
+        /// Verifies that a script whose path holds single quotes, plain or typographic, still runs, as PowerShell would otherwise
+        /// end the quoted path at the first of them.
+        /// </summary>
+        [Fact]
+        public static void Main_RunsAScriptWhosePathHoldsSingleQuotes()
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            string scriptDirectory = Path.Join(temporaryDirectory.DirectoryPath, "O'Brien\u2019s \u2018Quoted\u2019 \u201AScripts\u201B");
+            _ = Directory.CreateDirectory(scriptDirectory);
+            string scriptPath = Path.Join(scriptDirectory, "Invoke-AppDeployToolkit.ps1");
+            File.WriteAllText(scriptPath, GetExitScript(23), Encoding.UTF8);
+
+            using Process process = StartInvokerWithArguments(invokerPath, $"-File \"{scriptPath}\"");
+            WaitForInvokerExit(process, "SingleQuotes");
+
+            Assert.Equal(23, process.ExitCode);
+        }
+
+        /// <summary>
         /// Verifies that the script runs in the launcher's directory, whichever directory the launcher was started in.
         /// </summary>
         /// <param name="invocationMode">The launcher invocation mode.</param>
