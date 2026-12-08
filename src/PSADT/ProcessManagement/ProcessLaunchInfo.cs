@@ -101,6 +101,8 @@ namespace PSADT.ProcessManagement
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. If null, cancellation is not
         /// supported.</param>
         /// <param name="noTerminateOnTimeout">true to prevent the process from being terminated when a timeout occurs; otherwise, false.</param>
+        /// <param name="removeClrLoaderVariables">true to leave out of an environment built for another user the variables that have .NET load code
+        /// into the process; otherwise, false.</param>
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
         /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, or if verb or workingDirectory is given but empty or white
         /// space.</exception>
