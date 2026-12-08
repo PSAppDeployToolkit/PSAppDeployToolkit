@@ -18,6 +18,7 @@ using PSADT.Security;
 using PSADT.Utilities;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.Security;
 using Windows.Win32.System.RemoteDesktop;
 using Windows.Win32.System.Rpc;
 
@@ -126,7 +127,7 @@ namespace PSADT.TerminalServices
                         }
                         else
                         {
-                            sid = AccountUtilities.CallerSid; isLocalAdmin = AccountUtilities.CallerIsAdmin;
+                            sid = AccountUtilities.CallerSid; isLocalAdmin = AccountUtilities.CallerIsAdmin || CallerLinkedTokenIsAdministrative();
                         }
 
                         // Set up the remaining session information values.
@@ -226,6 +227,22 @@ namespace PSADT.TerminalServices
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Gets whether the caller's linked token holds the Administrators group.
+        /// </summary>
+        /// <remarks>Only a filtered token has an elevated one linked to it.</remarks>
+        /// <returns><see langword="true"/> if the caller's token is filtered and its linked token is administrative.</returns>
+        private static bool CallerLinkedTokenIsAdministrative()
+        {
+            using SafeAccessTokenHandle hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            if (TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(hToken, TOKEN_INFORMATION_CLASS.TokenElevationType) is not TOKEN_ELEVATION_TYPE.TokenElevationTypeLimited)
+            {
+                return false;
+            }
+            using SafeAccessTokenHandle hLinkedToken = TokenManager.GetLinkedToken(hToken);
+            return TokenUtilities.IsTokenAdministrative(hLinkedToken);
         }
 
         /// <summary>
