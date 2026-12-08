@@ -191,7 +191,7 @@ namespace PSADT.Tests.TestHelpers
         /// <summary>
         /// Whether this host is an x64 process, which the jump <see cref="NativeExportHook"/> writes is encoded for.
         /// </summary>
-        public static bool IsX64Process => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture is System.Runtime.InteropServices.Architecture.X64;
+        public static bool IsX64Process => RuntimeInformation.ProcessArchitecture is Architecture.X64;
 
         /// <summary>
         /// Whether the client/server executables are present where <c language="csharp">ClientServerUtilities</c> looks
