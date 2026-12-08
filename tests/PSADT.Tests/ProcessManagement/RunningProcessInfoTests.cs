@@ -1146,7 +1146,7 @@ namespace PSADT.Tests.ProcessManagement
             {
                 // Arrange: in the job that ends it with the host, and held open with the right to wait on it, which is what tells exiting from exited
                 HelperProcessJob.Add(child.SafeHandle);
-                Assert.Equal("ready", await child.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+                Assert.Equal("ready", await BoundedRead.LineAsync(child.StandardOutput).ConfigureAwait(true));
                 using ValueProcess exiting = ValueProcess.GetProcessById(child.Id);
                 bool observed = false;
 

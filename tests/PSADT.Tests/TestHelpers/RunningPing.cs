@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
-using Xunit;
 
 namespace PSADT.Tests.TestHelpers
 {
@@ -70,7 +69,7 @@ namespace PSADT.Tests.TestHelpers
             }) ?? throw new InvalidOperationException($"Failed to start [{imagePath}]."));
             try
             {
-                _ = await ping.Process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+                _ = await BoundedRead.LineAsync(ping.Process.StandardOutput).ConfigureAwait(false);
                 return ping;
             }
             catch

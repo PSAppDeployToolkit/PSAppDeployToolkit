@@ -65,7 +65,7 @@ namespace PSADT.Tests.TestHelpers
             try
             {
                 HelperProcessJob.Add(started.Process.SafeHandle);
-                Assert.Equal("ready", await started.Process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken).ConfigureAwait(false));
+                Assert.Equal("ready", await BoundedRead.LineAsync(started.Process.StandardOutput).ConfigureAwait(false));
                 EditedLoaderProcess process = started;
                 started = null;
                 return process;
