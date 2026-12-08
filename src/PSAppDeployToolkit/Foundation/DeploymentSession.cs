@@ -1250,7 +1250,7 @@ namespace PSAppDeployToolkit.Foundation
                 return null;
             }
             WriteLogEntry("Getting deferral history...");
-            if (ModuleDatabase.GetSessionState().InvokeProvider.Property.Get(RegKeyDeferHistory, providerSpecificPickList: null).FirstOrDefault() is not PSObject history)
+            if (ModuleDatabase.GetSessionState().InvokeProvider.Property.Get([RegKeyDeferHistory], providerSpecificPickList: null, literalPath: true).FirstOrDefault() is not PSObject history)
             {
                 return null;
             }
@@ -1313,7 +1313,7 @@ namespace PSAppDeployToolkit.Foundation
             if (!string.IsNullOrWhiteSpace(RegKeyDeferHistory) && TestDeferHistoryPath())
             {
                 WriteLogEntry("Removing deferral history...");
-                ModuleDatabase.GetSessionState().InvokeProvider.Item.Remove(RegKeyDeferHistory, recurse: true);
+                ModuleDatabase.GetSessionState().InvokeProvider.Item.Remove([RegKeyDeferHistory], recurse: true, force: false, literalPath: true);
             }
         }
 

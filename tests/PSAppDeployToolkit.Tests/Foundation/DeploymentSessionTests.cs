@@ -1497,6 +1497,33 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a deferral history is read back and taken away when the install name carries brackets.
+        /// </summary>
+        /// <remarks>Brackets are ordinary in a file name, so the install name keeps them, but a provider path reads them as
+        /// a wildcard.</remarks>
+        [Fact]
+        public void DeferHistory_IsReadAndResetWhenTheInstallNameCarriesBrackets()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using TempRegistryKey registry = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp, registry), powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters.Add("InstallName", "Test[1]App");
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Act
+            session.SetDeferHistory(deferTimesRemaining: 2, deferDeadline: null, deferRunInterval: null, deferRunIntervalLastTime: null);
+            DeferHistory? recorded = session.GetDeferHistory();
+            session.ResetDeferHistory();
+
+            // Assert
+            Assert.Equal(2u, recorded?.DeferTimesRemaining);
+            Assert.Null(session.GetDeferHistory());
+        }
+
+        /// <summary>
         /// Verifies that a session can be closed with an exit message that carries braces.
         /// </summary>
         /// <remarks>
