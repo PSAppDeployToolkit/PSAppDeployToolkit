@@ -11,6 +11,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.Win32;
 using PSADT.AccountManagement;
 using PSADT.DeviceManagement;
@@ -1167,7 +1168,10 @@ namespace PSAppDeployToolkit.Foundation
                 ArgumentException.ThrowIfNullOrWhiteSpace(logFileName);
             }
             IReadOnlyList<LogEntry> logEntries = LogUtilities.WriteLogEntry(message, hostLogStreamType ?? GetHostLogStreamTypeMode(), debugMessage, severity, source, scriptSection ?? InstallPhase, logFileDirectory ?? (!DisableLogging && LogFileOpened ? LogPath?.FullName : null), logFileName ?? (!DisableLogging && LogFileOpened ? LogName : null), logStyle ?? LogStyle);
-            LogBuffer.AddRange(logEntries);
+            lock (LogBufferLock)
+            {
+                LogBuffer.AddRange(logEntries);
+            }
             return logEntries;
         }
 
@@ -1878,6 +1882,12 @@ namespace PSAppDeployToolkit.Foundation
         /// Buffer for log entries.
         /// </summary>
         private readonly List<LogEntry> LogBuffer = [];
+
+        /// <summary>
+        /// Lets one thread at a time add to <see cref="LogBuffer"/>.
+        /// </summary>
+        /// <remarks>A deployment's log thread adds what its client sends while the script adds its own entries.</remarks>
+        private readonly Lock LogBufferLock = new();
 
         /// <summary>
         /// Whether the log file has taken the buffered entries, so later entries are written straight to it.

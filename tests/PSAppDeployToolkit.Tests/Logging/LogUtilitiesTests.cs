@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using PSADT.PowerShellTestFixture;
 using PSAppDeployToolkit.Foundation;
 using PSAppDeployToolkit.Logging;
@@ -244,6 +245,31 @@ namespace PSAppDeployToolkit.Tests.Logging
             string written = File.ReadAllText(temp.GetPath("test.log"));
             Assert.Contains("first", written, StringComparison.Ordinal);
             Assert.Contains("second", written, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that writers on several threads all reach one file, rather than refusing each other its use.
+        /// </summary>
+        /// <remarks>A deployment's log thread writes what its client sends while the script writes its own entries.</remarks>
+        [Fact]
+        public void WriteLogEntry_LetsSeveralThreadsWriteOneFile()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            const int Writers = 8;
+            const int Writes = 50;
+
+            // Act
+            _ = Parallel.For(0, Writers, new ParallelOptions { MaxDegreeOfParallelism = Writers }, writer =>
+            {
+                for (int write = 0; write < Writes; write++)
+                {
+                    _ = Write([$"writer {writer} write {write}"], logFileDirectory: temp.FullName, logFileName: "test.log", logStyle: LogStyle.Legacy);
+                }
+            });
+
+            // Assert
+            Assert.Equal(Writers * Writes, File.ReadAllLines(temp.GetPath("test.log")).Length);
         }
 
         /// <summary>

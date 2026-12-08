@@ -102,6 +102,7 @@
       T:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute|
       T:System.Runtime.CompilerServices.InterpolatedStringHandlerAttribute|
       T:System.Runtime.CompilerServices.ModuleInitializerAttribute|
+      T:System.Threading.Lock|
     </MeziantouPolyfill_IncludedPolyfills>
     <DefineConstants>$(DefineConstants);MEZIANTOU_POLYFILL_SKIP_MICROSOFT_CODEANALYSIS_EMBEDDEDATTRIBUTE</DefineConstants>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>

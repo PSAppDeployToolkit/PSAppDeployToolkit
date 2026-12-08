@@ -11,6 +11,7 @@ using System.Management.Automation.Runspaces;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using PSAppDeployToolkit.Foundation;
 
 namespace PSAppDeployToolkit.Logging
@@ -122,22 +123,25 @@ namespace PSAppDeployToolkit.Logging
                 throw new InvalidOperationException("No valid log messages were provided to log.");
             }
 
-            // Write out all messages to disk if configured/permitted to do so.
+            // Write out all messages to disk if configured/permitted to do so, one writer at a time.
             if (canLogToDisk)
             {
-                using StreamWriter logFileWriter = new(Path.Join(logFileDirectory, logFileName), append: true, LogEncoding);
-                if (logStyle.Value is LogStyle.CMTrace)
+                lock (LogFileLock)
                 {
-                    foreach (LogEntry logEntry in logEntries)
+                    using StreamWriter logFileWriter = new(Path.Join(logFileDirectory, logFileName), append: true, LogEncoding);
+                    if (logStyle.Value is LogStyle.CMTrace)
                     {
-                        logFileWriter.WriteLine(logEntry.CMTraceLogLine);
+                        foreach (LogEntry logEntry in logEntries)
+                        {
+                            logFileWriter.WriteLine(logEntry.CMTraceLogLine);
+                        }
                     }
-                }
-                else
-                {
-                    foreach (LogEntry logEntry in logEntries)
+                    else
                     {
-                        logFileWriter.WriteLine(logEntry.LegacyLogLine);
+                        foreach (LogEntry logEntry in logEntries)
+                        {
+                            logFileWriter.WriteLine(logEntry.LegacyLogLine);
+                        }
                     }
                 }
             }
@@ -200,6 +204,12 @@ namespace PSAppDeployToolkit.Logging
         /// Gets the log divider string.
         /// </summary>
         internal const string LogDivider = "-------------------------------------------------------------------------------";
+
+        /// <summary>
+        /// Lets one thread at a time write to a log file.
+        /// </summary>
+        /// <remarks>A deployment's log thread writes what its client sends while the script writes its own entries.</remarks>
+        private static readonly Lock LogFileLock = new();
 
         /// <summary>
         /// Gets the log severity colors.

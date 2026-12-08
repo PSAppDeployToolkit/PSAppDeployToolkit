@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Management.Automation;
 using System.Reflection;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 using PSADT.PowerShellTestFixture;
 using PSADT.ProcessManagement;
@@ -2499,6 +2500,35 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Assert: a list is written as one entry per line rather than as one joined entry.
             Assert.Equal(LogSeverity.Info, entries[3].Severity);
             Assert.Equal(LogSeverity.Info, entries[4].Severity);
+        }
+
+        /// <summary>
+        /// Verifies that entries written from several threads are all kept, rather than lost to each other.
+        /// </summary>
+        /// <remarks>A deployment's log thread writes what its client sends while the script writes its own entries.</remarks>
+        [Fact]
+        public void WriteLogEntry_KeepsEveryEntryWrittenFromSeveralThreads()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+            int before = session.GetLogBuffer().Count;
+            const int Writers = 8;
+            const int Writes = 50;
+
+            // Act
+            _ = Parallel.For(0, Writers, new ParallelOptions { MaxDegreeOfParallelism = Writers }, writer =>
+            {
+                for (int write = 0; write < Writes; write++)
+                {
+                    _ = session.WriteLogEntry([$"writer {writer} write {write}"], debugMessage: false, hostLogStreamType: HostLogStreamType.None);
+                }
+            });
+
+            // Assert
+            Assert.Equal(before + (Writers * Writes), session.GetLogBuffer().Count);
         }
 
         /// <summary>
