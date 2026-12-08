@@ -205,8 +205,8 @@ function Invoke-ADTCommandWithRetries
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -Silent
         }
 
-        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself rather than
-        # being retried as the command's own. Not checked for null, so that a null the command handed back still is.
+        # Write the result after the retries to let downstream failures through.
+        # A null the command handed back is written too.
         $output
     }
 
