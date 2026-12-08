@@ -256,7 +256,7 @@ function Mount-ADTWimFile
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage 'Error occurred while attemping to mount WIM file.'
         }
 
-        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        # Write the result after the catches to let downstream failures through.
         $output
     }
 
