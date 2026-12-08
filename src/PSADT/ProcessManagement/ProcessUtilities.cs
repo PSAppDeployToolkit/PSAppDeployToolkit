@@ -522,7 +522,7 @@ namespace PSADT.ProcessManagement
             string ntDeviceName = ntDeviceNameEnd < 0 ? ntPath : ntPath[..ntDeviceNameEnd];
             return !ntPathLookupTable.TryGetValue(ntDeviceName, out string? driveLetter)
                 ? throw new FormatException($"Unable to find drive letter for NT device [{ntDeviceName}], derived from NT path [{ntPath}].")
-                : ntPath.Replace(ntDeviceName, driveLetter, StringComparison.OrdinalIgnoreCase);
+                : string.Concat(driveLetter.AsSpan(), ntPath.AsSpan(ntDeviceName.Length));
         }
 
         /// <summary>

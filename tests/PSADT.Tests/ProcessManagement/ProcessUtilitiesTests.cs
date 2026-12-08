@@ -782,6 +782,30 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process started from under folders named like its volume's device is named at its real path, as
+        /// only the leading device name stands for the drive.
+        /// </summary>
+        [Fact]
+        public async Task QuerySystemProcessIdInformationImageName_SwapsOnlyTheLeadingDeviceNameForTheDriveAsync()
+        {
+            // Arrange: a copy of PING under folders spelling out the device name of the volume it is on
+            using TempDirectory directory = new();
+            string drive = directory.FullName[..2];
+            string device = FileSystemUtilities.MakeNtPathLookupTable().First(pair => pair.Value.Equals(drive, StringComparison.OrdinalIgnoreCase)).Key;
+            string folder = directory.CreateSubdirectory(device.TrimStart('\\')).FullName;
+            string image = System.IO.Path.Join(folder, $"PSADT{Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture)}.exe");
+            string source = System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE");
+            System.IO.File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            using RunningPing ping = await RunningPing.StartAsync(image).ConfigureAwait(true);
+
+            // Act
+            System.IO.FileInfo imageName = QuerySystemProcessIdInformationImageName((uint)ping.Process.Id);
+
+            // Assert
+            Assert.Equal(image, imageName.FullName, ignoreCase: true);
+        }
+
+        /// <summary>
         /// Verifies that the process behind a running service is found, and is a process that exists.
         /// </summary>
         /// <remarks>
