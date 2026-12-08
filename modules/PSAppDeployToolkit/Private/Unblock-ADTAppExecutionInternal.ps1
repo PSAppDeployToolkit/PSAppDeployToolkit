@@ -26,7 +26,8 @@ function Private:Unblock-ADTAppExecutionInternal
             # Debugger is absent on keys carrying only FilterFullPath, and under StrictMode reading it then
             # throws, which at the startup task's ErrorActionPreference of Continue skips this return. Asked
             # for by name, as a list of names is searched case-sensitively while the registry's are not.
-            if (!$_.PSObject.Properties['Debugger'] -or ($_.Debugger -notlike '*PSAppDeployToolkit*'))
+            # Earlier debuggers name the toolkit's key, and the current one names the toolkit's launcher.
+            if (!$_.PSObject.Properties['Debugger'] -or (($_.Debugger -notlike '*PSAppDeployToolkit*') -and ($_.Debugger -notlike '*PSADT.ClientServer.Client.Launcher*')))
             {
                 return
             }

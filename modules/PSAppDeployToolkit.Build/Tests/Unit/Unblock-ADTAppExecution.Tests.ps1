@@ -21,7 +21,7 @@ BeforeDiscovery {
     $script:NothingBlocked = !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
             process
             {
-                if ($_.Debugger -like '*PSAppDeployToolkit*')
+                if (($_.Debugger -like '*PSAppDeployToolkit*') -or ($_.Debugger -like '*PSADT.ClientServer.Client.Launcher*'))
                 {
                     return $_
                 }
@@ -50,7 +50,7 @@ Describe 'Unblock-ADTAppExecution' -Skip:(!$script:NothingBlocked) {
 
         It 'Leaves the execution options alone' {
             Unblock-ADTAppExecution -ErrorAction Stop
-            @(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & { process { if ($_.Debugger -like '*PSAppDeployToolkit*') { return $_ } } }).Count | Should -Be 0
+            @(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & { process { if (($_.Debugger -like '*PSAppDeployToolkit*') -or ($_.Debugger -like '*PSADT.ClientServer.Client.Launcher*')) { return $_ } } }).Count | Should -Be 0
         }
 
         It 'Can be called repeatedly' {

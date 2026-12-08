@@ -34,7 +34,7 @@ BeforeDiscovery {
     $script:NothingBlocked = !$blockArgumentsFound -and !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\MyFilter', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
             process
             {
-                if ($_.Debugger -like '*PSAppDeployToolkit*')
+                if (($_.Debugger -like '*PSAppDeployToolkit*') -or ($_.Debugger -like '*PSADT.ClientServer.Client.Launcher*'))
                 {
                     return $_
                 }
@@ -172,6 +172,20 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
                     Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
+                    PSParentPath = 'TestRegistry:\Ours'
+                    PSPath = 'TestRegistry:\Ours\app.exe'
+                    PSChildName = 'app.exe'
+                }
+            }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Debugger' }
+        }
+
+        It 'Removes a key the toolkit wrote from a module whose path does not name it' {
+            # The current debugger names the toolkit's launcher and no registry key, so only its file name is certain.
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
+                [pscustomobject]@{
+                    Debugger = '"C:\Deploy\Toolkit\lib\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog -BlockExecution True'
                     PSParentPath = 'TestRegistry:\Ours'
                     PSPath = 'TestRegistry:\Ours\app.exe'
                     PSChildName = 'app.exe'
