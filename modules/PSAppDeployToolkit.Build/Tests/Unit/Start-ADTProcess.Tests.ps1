@@ -469,6 +469,25 @@ Describe 'Start-ADTProcess' {
             { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
         }
 
+        It 'Records the exit code of a process an extension module starts' {
+            # An extension's module name starts like the toolkit's own, which used to count it as the toolkit.
+            $extension = New-Module -Name 'PSAppDeployToolkit.Extensions' -ScriptBlock {
+                function Invoke-ADTTestExtensionProcess
+                {
+                    Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3010' -CreateNoWindow -ErrorAction Stop
+                }
+            } | Import-Module -PassThru
+            try
+            {
+                Invoke-ADTTestExtensionProcess
+                $script:Session.GetExitCode() | Should -Be 3010
+            }
+            finally
+            {
+                Remove-Module -ModuleInfo $extension
+            }
+        }
+
         It 'Takes the deployment''s reboot exit codes without being told them' {
             # The session carries the codes the package is known to return, so a caller does not have to
             # repeat them at every call.
