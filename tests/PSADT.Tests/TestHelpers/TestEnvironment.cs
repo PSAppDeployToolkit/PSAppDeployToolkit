@@ -1,13 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using PSADT.Utilities;
 using Windows.Win32.Foundation;
@@ -343,40 +341,6 @@ namespace PSADT.Tests.TestHelpers
         private static bool HasDdeDefaultCommand(ASSOCF flags, string association)
         {
             return NativeMethods.AssocQueryString(flags, ASSOCSTR.ASSOCSTR_DDECOMMAND, association, pszExtra: null, default, out _) == HRESULT.S_FALSE;
-        }
-
-        /// <summary>
-        /// Lists the classes root's subkeys until Windows reports there are no more, as <see cref="RegistryKey.GetSubKeyNames"/> does on .NET.
-        /// </summary>
-        /// <remarks>
-        /// On .NET Framework, <see cref="RegistryKey.GetSubKeyNames"/> counts them first and throws if any go before it reaches the
-        /// end, as they do when a <see cref="DdeFileType"/> is removed in a test running beside this probe, in this test host or another.
-        /// </remarks>
-        /// <returns>The names of the subkeys, less any that went while they were listed.</returns>
-        /// <exception cref="Win32Exception">Thrown if Windows could not list them for any other reason.</exception>
-        private static IReadOnlyList<string> GetClassNames()
-        {
-            [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern WIN32_ERROR RegEnumKeyExW(SafeRegistryHandle hKey, uint dwIndex, ref char lpName, ref uint lpcchName, IntPtr lpReserved, IntPtr lpClass, IntPtr lpcchClass, IntPtr lpftLastWriteTime);
-
-            // Reading a base key's handle opens the key again, and the handle is the reader's to close.
-            using SafeRegistryHandle classes = Registry.ClassesRoot.Handle;
-            List<string> names = [];
-            Span<char> name = stackalloc char[256];
-            while (true)
-            {
-                uint length = (uint)name.Length;
-                WIN32_ERROR result = RegEnumKeyExW(classes, (uint)names.Count, ref MemoryMarshal.GetReference(name), ref length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-                if (result is WIN32_ERROR.ERROR_NO_MORE_ITEMS)
-                {
-                    return names;
-                }
-                if (result is not WIN32_ERROR.ERROR_SUCCESS)
-                {
-                    throw new Win32Exception((int)result);
-                }
-                names.Add(name[..(int)length].ToString());
-            }
         }
 
         /// <summary>
