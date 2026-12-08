@@ -527,10 +527,10 @@ namespace PSAppDeployToolkit.Foundation
                         string archiveLogFileName = $"{logFileNameOnly}_{logFileTimestamp}{logFileExtension}";
                         string archiveLogFilePath = Path.Join(LogPath.FullName, archiveLogFileName);
 
-                        // Log message about archiving the log file.
+                        // Note the rotation in the log about to be archived too.
                         if (logFileSizeExceeded)
                         {
-                            WriteLogEntry($"Maximum log file size [{logMaxSize.ToString(CultureInfo.InvariantCulture)} MB] reached. Rename log file to [{archiveLogFileName}].", LogSeverity.Warning);
+                            _ = WriteLogEntry([$"Maximum log file size [{logMaxSize.ToString(CultureInfo.InvariantCulture)} MB] reached. Rename log file to [{archiveLogFileName}]."], debugMessage: false, LogSeverity.Warning, logFileDirectory: !DisableLogging ? LogPath.FullName : null, logFileName: !DisableLogging ? LogName : null);
                         }
 
                         // Rename the file.
@@ -571,6 +571,7 @@ namespace PSAppDeployToolkit.Foundation
                         logFileWriter.WriteLine(line);
                     }
                 }
+                LogFileOpened = true;
 
                 // Open log file with commencement message.
                 WriteInitialDivider(ref writtenDivider);
@@ -1164,7 +1165,7 @@ namespace PSAppDeployToolkit.Foundation
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(logFileName);
             }
-            IReadOnlyList<LogEntry> logEntries = LogUtilities.WriteLogEntry(message, hostLogStreamType ?? GetHostLogStreamTypeMode(), debugMessage, severity, source, scriptSection ?? InstallPhase, logFileDirectory ?? (!DisableLogging ? LogPath?.FullName : null), logFileName ?? (!DisableLogging ? LogName : null), logStyle ?? LogStyle);
+            IReadOnlyList<LogEntry> logEntries = LogUtilities.WriteLogEntry(message, hostLogStreamType ?? GetHostLogStreamTypeMode(), debugMessage, severity, source, scriptSection ?? InstallPhase, logFileDirectory ?? (!DisableLogging && LogFileOpened ? LogPath?.FullName : null), logFileName ?? (!DisableLogging && LogFileOpened ? LogName : null), logStyle ?? LogStyle);
             LogBuffer.AddRange(logEntries);
             return logEntries;
         }
@@ -1871,6 +1872,12 @@ namespace PSAppDeployToolkit.Foundation
         /// Buffer for log entries.
         /// </summary>
         private readonly List<LogEntry> LogBuffer = [];
+
+        /// <summary>
+        /// Whether the log file has taken the buffered entries, so later entries are written straight to it.
+        /// </summary>
+        /// <remarks>Until then entries are only buffered, so none reaches the file twice.</remarks>
+        private readonly bool LogFileOpened;
 
         /// <summary>
         /// Gets the mounted WIM files within this session.

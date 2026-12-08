@@ -1215,6 +1215,37 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a log rotated for its size says so once in the new log and once in the archive.
+        /// </summary>
+        /// <remarks>Entries made before the log is opened are buffered and written when it is, so one written straight to
+        /// the file before then would appear twice.</remarks>
+        [Fact]
+        public void LogFile_SizeRotationIsNotedOnceInEachLog()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogAppend = true;
+            configuration.LogMaxSize = 1;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            string logDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
+            File.WriteAllText(Path.Join(logDirectory, "rotate.log"), new string('x', 1_200_000));
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters.Add("LogName", "rotate.log");
+
+            // Act
+            _ = new DeploymentSession(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            string newLog = File.ReadAllText(Path.Join(logDirectory, "rotate.log"));
+            string archive = File.ReadAllText(Assert.Single(Directory.GetFiles(logDirectory, "rotate_*.log")));
+            Assert.Equal(1, CountOccurrences(newLog, "Maximum log file size"));
+            Assert.Equal(1, CountOccurrences(newLog, "Previous log file was renamed"));
+            Assert.Equal(1, CountOccurrences(archive, "Maximum log file size"));
+        }
+
+        /// <summary>
         /// Verifies that archiving a log removes the oldest archives beyond the configured history.
         /// </summary>
         /// <remarks>
@@ -2465,6 +2496,17 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// What a log left behind by an earlier run is taken to contain.
         /// </summary>
         private const string PreviousContent = "a previous deployment wrote this";
+
+        /// <summary>
+        /// Counts how many times a piece of text appears in another.
+        /// </summary>
+        /// <param name="text">The text to search.</param>
+        /// <param name="value">The piece to count.</param>
+        /// <returns>The number of times it appears.</returns>
+        private static int CountOccurrences(string text, string value)
+        {
+            return (text.Length - text.Replace(value, string.Empty, StringComparison.Ordinal).Length) / value.Length;
+        }
 
         /// <summary>
         /// The parameters every session needs, which name the application and keep it out of the interactive path.
