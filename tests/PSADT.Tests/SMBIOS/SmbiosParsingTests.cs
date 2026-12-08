@@ -109,6 +109,27 @@ namespace PSADT.Tests.SMBIOS
         }
 
         /// <summary>
+        /// Verifies that a string the firmware pads with spaces comes back without them, so a padded date still parses.
+        /// </summary>
+        [Fact]
+        public void GetSmbiosString_TrimsThePaddingFirmwareGivesAString()
+        {
+            // Arrange
+            byte[] data =
+            [
+                0x00, 0x00, 0x00, 0x00,
+                (byte)' ', (byte)'1', (byte)'2', (byte)'/', (byte)'3', (byte)'1', (byte)'/', (byte)'2', (byte)'0', (byte)'2', (byte)'0', (byte)' ', 0x00,
+                0x00,
+            ];
+
+            // Act
+            string? date = SmbiosParsing.GetSmbiosString(data, 4, 1);
+
+            // Assert
+            Assert.Equal("12/31/2020", date);
+        }
+
+        /// <summary>
         /// Verifies that a structure declaring a length the table cannot hold is refused.
         /// </summary>
         /// <remarks>The length is declared by the structure itself, so it is the firmware's to get wrong. One

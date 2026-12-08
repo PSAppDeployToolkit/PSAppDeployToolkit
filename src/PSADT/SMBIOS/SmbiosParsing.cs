@@ -117,7 +117,8 @@ namespace PSADT.SMBIOS
         /// <param name="buffer">The SMBIOS buffer containing the string data.</param>
         /// <param name="stringTableOffset">The offset to the string table within the buffer.</param>
         /// <param name="stringIndex">The 1-based index of the string to retrieve.</param>
-        /// <returns>The requested string, or null if the index is 0 or the string is not found.</returns>
+        /// <returns>The requested string without the padding firmware may give it, or null if the index is 0, the string is
+        /// not found or it is blank.</returns>
         internal static string? GetSmbiosString(ReadOnlySpan<byte> buffer, int stringTableOffset, byte stringIndex)
         {
             // SMBIOS string indices are 1-based; 0 means no string.
@@ -153,7 +154,7 @@ namespace PSADT.SMBIOS
                             result = Encoding.ASCII.GetString(pString, offset - start);
                         }
                     }
-                    return !string.IsNullOrWhiteSpace(result) ? result : null;
+                    return !string.IsNullOrWhiteSpace(result) ? result.Trim() : null;
                 }
 
                 // Move past the null terminator.
