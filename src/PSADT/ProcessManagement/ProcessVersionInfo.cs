@@ -148,6 +148,7 @@ namespace PSADT.ProcessManagement
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="BadImageFormatException">Thrown if the process has cleared its image base, or does not have a valid PE header or resource directory.</exception>
         /// <exception cref="FileFormatException">Thrown if the process does not contain a valid RT_VERSION resource.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked native integer addition can overflow on x86.")]
         private static byte[] ReadVersionResource(SafeProcessHandle hProcess, nint baseAddress)
         {
             // A process can clear the image base its PEB records, which leaves no image to read.
@@ -226,6 +227,7 @@ namespace PSADT.ProcessManagement
         /// <returns>A byte array containing the version resource data.</returns>
         /// <exception cref="FileFormatException">Thrown if the process does not contain an RT_VERSION resource in its Level 1 data.</exception>
         /// <exception cref="BadImageFormatException">Thrown if the version resource is not laid out as names, then languages, then data no larger than a version resource can be.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked native integer addition can overflow on x86.")]
         private static byte[] FindVersionResource(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress)
         {
             // Read the resource directory
