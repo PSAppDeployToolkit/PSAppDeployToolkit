@@ -197,7 +197,7 @@ namespace PSADT.Invoke
         /// <remarks>This method is typically used by applications that do not have a console by default,
         /// such as Windows Forms or WPF applications, to enable console input and output. If a console is already
         /// allocated for the process, this method will fail.</remarks>
-        /// <returns>true if the console was successfully allocated; otherwise, false.</returns>
+        /// <returns>true once the console is allocated. A failure throws instead.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying system call fails. The exception's error code corresponds to the Win32 error code
         /// returned by the system.</exception>
         internal static BOOL AllocConsole()
@@ -212,7 +212,7 @@ namespace PSADT.Invoke
         /// <remarks>This method is typically used to obtain the native window handle for interop
         /// scenarios or advanced console manipulation. The returned handle is valid only if the process has an
         /// associated console window.</remarks>
-        /// <returns>An <see cref="nint"/> that represents the handle to the console window. If the process does not have a
+        /// <returns>An <see cref="HWND"/> that represents the handle to the console window. If the process does not have a
         /// console window, an exception is thrown.</returns>
         /// <exception cref="Win32Exception">Thrown if the handle to the console window cannot be retrieved.</exception>
         internal static HWND GetConsoleWindow()
@@ -227,7 +227,7 @@ namespace PSADT.Invoke
         /// <remarks>After calling this method, the process will no longer have access to its console
         /// window. Subsequent attempts to write to or read from the console may fail until a new console is allocated
         /// or attached.</remarks>
-        /// <returns>true if the process was successfully detached from its console; otherwise, false.</returns>
+        /// <returns>true once the process is detached from its console. A failure throws instead.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying system call fails. The exception's error code corresponds to the Win32 error code
         /// returned by the operating system.</exception>
         internal static BOOL FreeConsole()

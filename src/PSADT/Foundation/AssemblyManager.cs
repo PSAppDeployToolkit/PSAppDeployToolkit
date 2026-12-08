@@ -5,11 +5,9 @@ using Windows.Win32;
 namespace PSADT.Foundation
 {
     /// <summary>
-    /// Provides utility methods and fields for managing assembly-related file system operations, including permission
-    /// remediation and assembly path discovery.
+    /// Provides the path of the process the toolkit is running in.
     /// </summary>
-    /// <remarks>This class is intended for internal use to facilitate file system permission checks and
-    /// access to assembly locations required by the application. It is not intended to be used directly by external
+    /// <remarks>This class is intended for internal use. It is not intended to be used directly by external
     /// consumers.</remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0182: Avoid unused internal types.", Justification = "This is used across InternalsVisibleTo boundaries.")]
     internal static class AssemblyManager
