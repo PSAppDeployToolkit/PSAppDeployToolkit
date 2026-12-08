@@ -61,13 +61,13 @@ namespace PSADT.Tests.TestHelpers
         /// <summary>
         /// Returns the code an export runs, following any stub that only jumps through an import slot.
         /// </summary>
-        /// <param name="moduleName">The loaded module exporting the function.</param>
+        /// <param name="moduleName">The System32 module exporting the function.</param>
         /// <param name="exportName">The function's export name.</param>
         /// <returns>The address of the code.</returns>
         private static nint GetCode(string moduleName, string exportName)
         {
             nint code;
-            using (FreeLibrarySafeHandle module = PInvoke.GetModuleHandle(moduleName))
+            using (FreeLibrarySafeHandle module = NativeMethods.LoadLibraryEx(moduleName))
             {
                 code = NativeMethods.GetProcAddress(module, exportName).Value;
             }
