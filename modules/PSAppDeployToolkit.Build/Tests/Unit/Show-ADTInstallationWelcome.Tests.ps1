@@ -235,6 +235,13 @@ Describe 'Show-ADTInstallationWelcome' {
             Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
         }
 
+        It 'Logs that it skips the disk space check when the deployment has no files to size it from' {
+            # A catch-all used to skip it without a word, along with any other failure on the way.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTSessionCacheScriptDirectory { throw [System.IO.DirectoryNotFoundException]::new('No Files folder.') }
+            Show-ADTInstallationWelcome -Silent -CheckDiskSpace -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { $Message -like 'Skipping the disk space check*' }
+        }
+
         It 'Runs the OnDefer callbacks before handing back a deferral with -PassThru' {
             $script:Found = New-RunningApp -Description 'Pester'
             $script:Checks.Enqueue($script:Found)

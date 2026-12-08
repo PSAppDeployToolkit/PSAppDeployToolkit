@@ -995,9 +995,28 @@ function Show-ADTInstallationWelcome
                 # Check disk space requirements if specified
                 if ($CheckDiskSpace -or $PSBoundParameters.ContainsKey('RequiredDiskSpace'))
                 {
-                    if (!$PSBoundParameters.ContainsKey('RequiredDiskSpace') -and ($scriptDir = try { Get-ADTSessionCacheScriptDirectory } catch { $null = $null }) -and (Get-ChildItem -LiteralPath $scriptDir -Force -ErrorAction Ignore))
+                    if (!$PSBoundParameters.ContainsKey('RequiredDiskSpace'))
                     {
-                        $RequiredDiskSpace = [System.Math]::Max([PSADT.FileSystem.FileSystemUtilities]::GetLogicalSizeBytes($scriptDir) / 1MB, 1)
+                        # Size the check from the deployment's own files, where it has any.
+                        $scriptDir = if ($adtSession)
+                        {
+                            try
+                            {
+                                Get-ADTSessionCacheScriptDirectory
+                            }
+                            catch [System.IO.DirectoryNotFoundException]
+                            {
+                                $null = $null
+                            }
+                        }
+                        if ($scriptDir -and (Get-ChildItem -LiteralPath $scriptDir -Force -ErrorAction Ignore))
+                        {
+                            $RequiredDiskSpace = [System.Math]::Max([PSADT.FileSystem.FileSystemUtilities]::GetLogicalSizeBytes($scriptDir) / 1MB, 1)
+                        }
+                        else
+                        {
+                            Write-ADTLogEntry -Message 'Skipping the disk space check, as there are no deployment files to size it from and no -RequiredDiskSpace was given.' -Severity Warning
+                        }
                     }
                     if ($RequiredDiskSpace -gt 0)
                     {
