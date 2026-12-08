@@ -773,6 +773,35 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that each level of a hierarchy loses the characters a folder name can't carry, and that a level left with
+        /// nothing is left out rather than nesting the rest wrongly.
+        /// </summary>
+        /// <remarks>
+        /// Windows PowerShell's .NET refuses a colon inside a path as a format it doesn't support, which the session then
+        /// reported as a deferral, and a slash would otherwise make two levels of one.
+        /// </remarks>
+        [Fact]
+        public void LogPath_StripsWhatAFolderNameCannotCarryWhenLoggingToAHierarchy()
+        {
+            // Arrange: a vendor of nothing a folder name can carry, a colon and a slash in the name, and a wildcard in the version
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogToHierarchy = true;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = "Test:App/One";
+            parameters["AppVersion"] = "1.0*";
+            parameters.Add("AppVendor", "<>|");
+
+            // Act
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(Path.Join(configuration.LogPath, "TestAppOne", "1.0"), session.LogPath.FullName, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Verifies that a hierarchy keeps only the configured number of previous versions.
         /// </summary>
         /// <remarks>

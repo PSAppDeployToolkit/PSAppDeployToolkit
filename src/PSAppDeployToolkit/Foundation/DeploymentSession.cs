@@ -464,11 +464,20 @@ namespace PSAppDeployToolkit.Foundation
                 // Append subfolder path if configured to do so.
                 if (ModuleDatabase.GetConfigValue<bool>("Toolkit", "LogToHierarchy"))
                 {
+                    // Internal helper to strip what a folder name can't carry, giving nothing for a blank level.
+                    string? GetHierarchyLevel(string? value)
+                    {
+                        string level = invalidChars.Replace(value ?? string.Empty, string.Empty);
+                        return !string.IsNullOrWhiteSpace(level) ? level : null;
+                    }
+
                     // Create the hierarchical log path based on vendor, app name and version before checking whether we need to clean up old log folders.
-                    LogPath = new(Directory.CreateDirectory(Path.Join(LogPath.FullName, $@"{AppVendor}\{AppName}\{AppVersion}".Replace(@"\\", newValue: null, StringComparison.Ordinal))).FullName);
+                    string? versionLevel = GetHierarchyLevel(AppVersion);
+                    string?[] hierarchyLevels = [GetHierarchyLevel(AppVendor), GetHierarchyLevel(AppName), versionLevel];
+                    LogPath = new(Directory.CreateDirectory(Path.Join(LogPath.FullName, string.Join(@"\", hierarchyLevels.OfType<string>()))).FullName);
 
                     // Old versions are pruned only when this session has a version folder.
-                    if (!string.IsNullOrWhiteSpace(AppVersion))
+                    if (versionLevel is not null)
                     {
                         // Check how many hierarchy levels to keep based on configuration.
                         DirectoryInfo[] hierarchyDirectories = [.. LogPath.Parent!.GetDirectories().Where(d => !d.FullName.Equals(LogPath.FullName, StringComparison.OrdinalIgnoreCase)).OrderBy(static d => d.CreationTime)];
