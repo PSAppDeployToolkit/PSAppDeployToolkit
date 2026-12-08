@@ -48,7 +48,7 @@ function Start-ADTMsiProcess
         Hides all arguments passed to the MSI or MSP file from the toolkit log file.
 
     .PARAMETER WorkingDirectory
-        Overrides the default working directory. The default working directory is the location of the MSI file.
+        Overrides the default working directory. The default working directory is the folder holding the MSI or MSP file. Given a product code or an installed application, the default is left to `Start-ADTProcess`.
 
     .PARAMETER Transforms
         The name(s) of the transform file(s) to be applied to the MSI. The transform files should be in the same directory as the MSI file.
@@ -827,12 +827,6 @@ function Start-ADTMsiProcess
                     }
                 }
 
-                # Set the working directory of the MSI.
-                if ($PSCmdlet.ParameterSetName.Contains('FilePath') -and !$workingDirectory)
-                {
-                    $WorkingDirectory = [System.IO.Path]::GetDirectoryName($msiProduct)
-                }
-
                 # Start building the MsiExec command line starting with the base action and file.
                 $msiArgs = [System.Collections.Generic.List[System.String]]@($option, $msiProduct)
 
@@ -917,6 +911,12 @@ function Start-ADTMsiProcess
                             $ExecuteProcessSplat.Add($_.Key, $_.Value)
                         }
                     }
+                }
+
+                # Run msiexec from the package's folder unless the caller named one.
+                if ($PSCmdlet.ParameterSetName.Contains('FilePath') -and !$PSBoundParameters.ContainsKey('WorkingDirectory'))
+                {
+                    $ExecuteProcessSplat.Add('WorkingDirectory', [System.IO.Path]::GetDirectoryName($msiProduct))
                 }
             }
             catch

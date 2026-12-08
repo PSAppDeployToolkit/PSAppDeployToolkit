@@ -181,6 +181,24 @@ Describe 'Start-ADTMsiProcess' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $NoWait -and ($ArgumentList -contains $package) }
         }
 
+        It 'Runs msiexec from the folder of each package it is given' {
+            # Piped one after another, so that the second does not keep the first one's folder.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $null = New-Item -Path "$TestDrive\First", "$TestDrive\Second" -ItemType Directory -Force
+            $first = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\First\Package.msi" -NewProductCode)).FullName
+            $second = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\Second\Package.msi" -NewProductCode)).FullName
+            $first, $second | Start-ADTMsiProcess -Action Install -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -contains $first) -and ($WorkingDirectory -eq [System.IO.Path]::GetDirectoryName($first)) }
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -contains $second) -and ($WorkingDirectory -eq [System.IO.Path]::GetDirectoryName($second)) }
+        }
+
+        It 'Runs msiexec from the folder the caller names' {
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $package = Copy-TestPackage -Destination "$TestDrive\Named.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -WorkingDirectory $env:SystemRoot -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $WorkingDirectory -eq $env:SystemRoot }
+        }
+
         It 'Takes a relative transform alongside the package' {
             # A deployment keeps its transform next to its package, and refers to it by name.
             $null = New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Relative.mst" -TransformProperties @{ ADTTESTONLY = 'a value' } -ErrorAction Stop
