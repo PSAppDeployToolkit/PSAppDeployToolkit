@@ -101,6 +101,13 @@ Describe 'Invoke-ADTCommandWithRetries' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' } -Times 0 -Exactly
         }
 
+        It 'Passes on the last failure of one of the toolkit''s own commands as it stands, without handling it again' {
+            # The toolkit's commands report their own failures.
+            # Their last one passes over this function's catches whatever -ErrorAction says.
+            { Invoke-ADTCommandWithRetries -Command (Get-Command Get-ADTShortcut) -LiteralPath "$TestDrive\Missing.lnk" -Retries 1 -SleepDuration ([System.TimeSpan]::FromMilliseconds(10)) -ErrorAction SilentlyContinue } | Should -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Invoke-ADTCommandWithRetries') } -Times 0 -Exactly
+        }
+
         It 'Passes remaining arguments through to the command' {
             Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -Return 'passed-through' -ErrorAction Stop | Should -BeExactly 'passed-through'
         }

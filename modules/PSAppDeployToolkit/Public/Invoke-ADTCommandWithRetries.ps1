@@ -11,7 +11,7 @@ function Invoke-ADTCommandWithRetries
         Drop-in replacement for any cmdlet/function where a retry is desirable due to transient issues.
 
     .DESCRIPTION
-        The `Invoke-ADTCommandWithRetries` function invokes the specified cmdlet/function, accepting all of its parameters but retries an operation for the configured value before throwing.
+        The `Invoke-ADTCommandWithRetries` function invokes the specified cmdlet/function, accepting all of its parameters but retries an operation for the configured value before throwing. The last failure of one of the toolkit's own commands, which reports its failures itself, is thrown on as a terminating error whatever `-ErrorAction` says, while any other command's goes through this function's own error handling.
 
     .PARAMETER Command
         The name of the command to invoke.
@@ -166,7 +166,7 @@ function Invoke-ADTCommandWithRetries
                         {
                             if (($maxElapsedStopwatch.Elapsed -ge $MaximumElapsedTime) -or ($PSBoundParameters.ContainsKey('Retries') -and ($i -ge $Retries)))
                             {
-                                if ($commandObj.Module -eq $MyInvocation.MyCommand.Module.Name)
+                                if ($commandObj.ModuleName -eq $MyInvocation.MyCommand.ModuleName)
                                 {
                                     $PSCmdlet.ThrowTerminatingError($_)
                                 }
@@ -175,7 +175,7 @@ function Invoke-ADTCommandWithRetries
                         }
                         elseif ($i -ge $Retries)
                         {
-                            if ($commandObj.Module -eq $MyInvocation.MyCommand.Module.Name)
+                            if ($commandObj.ModuleName -eq $MyInvocation.MyCommand.ModuleName)
                             {
                                 $PSCmdlet.ThrowTerminatingError($_)
                             }
