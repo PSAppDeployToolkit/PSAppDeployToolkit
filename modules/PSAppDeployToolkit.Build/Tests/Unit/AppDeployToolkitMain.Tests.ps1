@@ -64,4 +64,41 @@ Describe 'AppDeployToolkitMain.ps1' {
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
         }
     }
+
+    Context 'Show-InstallationWelcome' {
+        BeforeAll {
+            # Define Show-InstallationWelcome alone, standing in for the v4 command it calls.
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Show-InstallationWelcome') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+            Mock Show-ADTInstallationWelcome { $DeferDeadline }
+
+            # A v3 script always runs in a session, which supplies the title the v4 command needs.
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WelcomeV3' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+        }
+
+        AfterAll {
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+        }
+
+        It 'Reads the deferral deadline <Deadline> in <Culture> as v3 did' -ForEach @(
+            @{ Culture = 'en-GB'; Deadline = '25/08/2013 18:00:00' }
+            @{ Culture = 'en-US'; Deadline = '08/25/2013 18:00:00' }
+            @{ Culture = 'en-US'; Deadline = '2013-08-25 18:00:00Z' }
+        ) {
+            # A universal time is taken as given, as v3 took it, rather than moved into this time zone.
+            $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($Culture)
+                $deadline = Show-InstallationWelcome -AllowDefer -DeferDeadline $Deadline
+            }
+            finally
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $current
+            }
+            $deadline | Should -Be ([System.DateTime]::new(2013, 8, 25, 18, 0, 0))
+        }
+    }
 }

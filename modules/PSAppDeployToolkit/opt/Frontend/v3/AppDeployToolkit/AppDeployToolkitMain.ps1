@@ -1465,6 +1465,12 @@ function Show-InstallationWelcome
         }
     }
 
+    # Parse a deferral deadline in the current culture like v3 did.
+    if ($PSBoundParameters.ContainsKey('DeferDeadline'))
+    {
+        $PSBoundParameters.DeferDeadline = [System.DateTime]::Parse(($DeferDeadline -replace 'Z$'), [System.Globalization.CultureInfo]::CurrentCulture)
+    }
+
     # Invoke function with amended parameters.
     $output = try
     {
