@@ -239,6 +239,36 @@ namespace PSADT.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that an elevated caller's access is answered from the limited token its clients can run with.
+        /// </summary>
+        /// <remarks>The extra file grants read and execute to Administrators alone, as Intune's content cache does. The
+        /// elevated token holds that and the limited one doesn't, so only an answer from the limited one repairs the file.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task RemediateAsync_AnswersAnElevatedCallerFromItsLimitedTokenAsync()
+        {
+            // Arrange
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            Assert.SkipUnless(TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType) is TOKEN_ELEVATION_TYPE.TokenElevationTypeFull, "Requires an elevated caller whose token is split.");
+            using SafeAccessTokenHandle limited = TokenManager.GetLinkedToken(token);
+            Assert.SkipUnless(ReachesEveryClientServerFile(limited), ClientAccessRequired);
+            using TempDirectory temp = new();
+            FileInfo extra = new(temp.WriteFile("administrators-only.txt", "contents"));
+            FileSecurity administratorsOnly = new();
+            administratorsOnly.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            administratorsOnly.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            administratorsOnly.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl, AccessControlType.Allow));
+            FileSystemUtilities.SetAccessControl(extra, administratorsOnly);
+            Assert.False(FileSystemUtilities.TestEffectiveAccess(extra, limited, FileSystemRights.ReadAndExecute));
+
+            // Act
+            await ClientServerPermissions.RemediateAsync(AccountUtilities.CallerRunAsActiveUser, [extra]).ConfigureAwait(true);
+
+            // Assert
+            Assert.True(FileSystemUtilities.TestEffectiveAccess(extra, limited, FileSystemRights.ReadAndExecute));
+        }
+
+        /// <summary>
         /// Determines whether the caller's own token reaches the client executable.
         /// </summary>
         /// <returns><see langword="true"/> if it does; otherwise, <see langword="false"/>.</returns>

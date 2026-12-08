@@ -102,7 +102,22 @@ namespace PSADT.Foundation
             // Our own token needs nothing brokered, and describes our own session exactly.
             if (runAsActiveUser == AccountUtilities.CallerRunAsActiveUser)
             {
-                return TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+                SafeAccessTokenHandle? hToken = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+                try
+                {
+                    if (TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(hToken, TOKEN_INFORMATION_CLASS.TokenElevationType) is not TOKEN_ELEVATION_TYPE.TokenElevationTypeFull)
+                    {
+                        SafeAccessTokenHandle res = hToken; hToken = null;
+                        return res;
+                    }
+
+                    // Test the limited token an elevated caller's clients can run with.
+                    return TokenManager.GetLinkedToken(hToken);
+                }
+                finally
+                {
+                    hToken?.Dispose();
+                }
             }
 
             // A user with no session of their own has no token to get, and nor has one whose token cannot be

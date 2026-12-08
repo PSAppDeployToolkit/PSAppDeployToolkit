@@ -30,7 +30,7 @@ namespace PSADT.ClientServer
         {
             // Check for null before calling an async method.
             ArgumentNullException.ThrowIfNull(runAsActiveUser);
-            return ClientServerPermissions.RemediateAsync(runAsActiveUser, extraPaths, ClientServerUtilities.DefaultElevationType);
+            return ClientServerPermissions.RemediateAsync(runAsActiveUser, extraPaths);
         }
     }
 }
