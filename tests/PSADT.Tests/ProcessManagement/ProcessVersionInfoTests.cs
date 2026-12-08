@@ -31,8 +31,10 @@ namespace PSADT.Tests.ProcessManagement
     /// <para>
     /// The subject is the test host, which is certain to be running and whose image is known, except where a
     /// 32-bit process is needed: a copy of the 32-bit PING to read, or 32-bit Windows PowerShell to read from.
-    /// A process whose loader has listed nothing, or ntdll first, is a second test host held suspended, or a
-    /// Windows PowerShell that has edited its loader's data, read against a copy of its image.
+    /// A second test host held suspended has yet to run, and is refused. A process whose loader has listed
+    /// nothing or ntdll first, or that has cleared its image base, is a Windows PowerShell that has edited its
+    /// loader's data, read against a copy of its image. An edited version resource is read from a copy of
+    /// rundll32 held once its loader has listed it, before any of its own code runs.
     /// </para>
     /// </remarks>
     public sealed class ProcessVersionInfoTests

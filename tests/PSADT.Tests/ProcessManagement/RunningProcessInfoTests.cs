@@ -38,10 +38,11 @@ namespace PSADT.Tests.ProcessManagement
     /// are known, and it is owned by the caller - which is what the matching needs in order to report an owner
     /// at all. The exceptions start copies of PING under names no other process has, renaming the image where a
     /// test has to show where a description was read from, and starting it through a junction or by a short path
-    /// where one has to show which path it was matched by. Eight start Windows PowerShell: two as a 32-bit caller,
-    /// two to be ended while they are described and four that have edited their own command lines, the last six describing
-    /// every other Windows PowerShell running too.
-    /// One names csrss, which no caller may end.
+    /// where one has to show which path it was matched by. Some hold a copy suspended, where a process has to stay
+    /// still or must not run, and copies of rundll32 whose version resource is edited are held once their loader has
+    /// listed them. Fourteen start Windows PowerShell: three as a 32-bit caller, two to be ended while they are
+    /// described, four that have edited their own command lines and five that have edited their loader's data, the
+    /// last eleven describing every other Windows PowerShell running too. One names csrss, which no caller may end.
     /// </remarks>
     public sealed class RunningProcessInfoTests
     {

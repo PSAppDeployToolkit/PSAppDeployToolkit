@@ -22,14 +22,16 @@ namespace PSADT.Tests.ProcessManagement
     /// Tests launching a process and collecting what it did.
     /// </summary>
     /// <remarks>
-    /// Every launch here is the command interpreter running a single built-in command and exiting, in the
-    /// caller's own account and with no window. Nothing installed, nothing configured, nothing left
-    /// behind - the machine is in the same state afterwards as before, and the one test that starts a
-    /// long-running process cancels it, which terminates it.
+    /// Almost every launch here is the command interpreter running a single built-in command and exiting,
+    /// in the caller's own account and with no window, or a hidden one where it goes through the shell. The
+    /// rest have the interpreter start a ping that would run for two minutes, which each test sees ended,
+    /// whether by cancelling the launch or through the job that takes a process's children with it. Nothing
+    /// is installed, configured or left behind, so the machine is in the same state afterwards as before.
     /// <para>
     /// Launching as another user is not exercised. It brokers a token, which registers a scheduled task
     /// to run a broker as the local system account, and it cannot succeed on a machine with no second
-    /// session signed in regardless.
+    /// session signed in regardless. Whether such a launch could leave a job is checked without making one,
+    /// in a 32-bit Windows PowerShell that puts itself in a job first.
     /// </para>
     /// <para>
     /// Note that the streams are only captured for a console application launched with no window: a

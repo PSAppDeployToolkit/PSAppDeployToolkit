@@ -24,10 +24,11 @@ namespace PSADT.Tests.FileSystem
     public sealed class ExecutableInfoTests
     {
         /// <summary>
-        /// Verifies that the test host reads as a managed console application, which is what it is.
+        /// Verifies that the test host reads as a console application, which is what it is on either framework.
         /// </summary>
+        /// <remarks>Whether it is managed is not asked, as on .NET it is a native host beside a managed library.</remarks>
         [Fact]
-        public void Get_ReadsTheTestHostAsAManagedConsoleApplication()
+        public void Get_ReadsTheTestHostAsAConsoleApplication()
         {
             // Arrange
             string testHost = TestEnvironment.TestHostExecutable.FullName;
