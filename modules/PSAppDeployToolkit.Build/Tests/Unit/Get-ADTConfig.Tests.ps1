@@ -36,15 +36,9 @@ Describe 'Get-ADTConfig' {
             $script:Config.$Section | Should -BeOfType ([System.Collections.Hashtable])
         }
 
-        It 'Expanded the environment variables in its paths' {
-            # The shipped defaults are written with $env: references, so an unexpanded value would be
-            # handed to the file system verbatim.
-            $script:Config.Toolkit.RegPath | Should -Not -BeLike '*$env:*'
-        }
-
         It 'Hands back the same table the module holds' {
             # Not a copy: the toolkit mutates config in place during a deployment, and a copy would drop it.
-            $script:Config | Should -Be (InModuleScope PSAppDeployToolkit { $Module.State.Config })
+            [System.Object]::ReferenceEquals($script:Config, (InModuleScope PSAppDeployToolkit { $Module.State.Config })) | Should -BeTrue
         }
 
         It 'Lets the failure of a downstream command through as itself' {
@@ -52,6 +46,31 @@ Describe 'Get-ADTConfig' {
             $failure = { Get-ADTConfig -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+        }
+    }
+
+    Context 'With the shipped paths' {
+        BeforeAll {
+            # Start fresh, without the test module's replacement paths.
+            Import-ADTModuleUnderTest -Force
+            Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop
+            $script:Config = Get-ADTConfig -ErrorAction Stop
+        }
+
+        AfterAll {
+            Import-ADTModuleUnderTest -Force
+        }
+
+        It 'Expanded the environment variables in its <Setting>' -ForEach @(
+            @{ Setting = 'CachePath' }
+            @{ Setting = 'CachePathNoAdminRights' }
+            @{ Setting = 'LogPath' }
+            @{ Setting = 'TempPath' }
+        ) {
+            # The shipped defaults are written with $env: references, so an unexpanded value would be
+            # handed to the file system verbatim.
+            $script:Config.Toolkit.$Setting | Should -Not -BeNullOrEmpty
+            $script:Config.Toolkit.$Setting | Should -Not -BeLike '*$env:*'
         }
     }
 }

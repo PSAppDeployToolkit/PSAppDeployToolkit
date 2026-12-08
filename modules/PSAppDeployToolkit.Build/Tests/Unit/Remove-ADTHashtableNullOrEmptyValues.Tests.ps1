@@ -32,6 +32,12 @@ Describe 'Remove-ADTHashtableNullOrEmptyValues' {
                     return $false
                 }
 
+                # Equal counts make the one-way key check below an exact match.
+                if ($Left.Count -ne $Right.Count)
+                {
+                    return $false
+                }
+
                 foreach ($section in $Left.GetEnumerator())
                 {
                     if (-not $Right.ContainsKey($section.Key))
@@ -139,6 +145,11 @@ Describe 'Remove-ADTHashtableNullOrEmptyValues' {
         $NoRecurse.Remove('Whitespace')
 
         $Recurse5 = Copy-ADTHashtable -Hashtable $NoRecurse
+        $Recurse5.Layer1.Remove('Empty')
+        $Recurse5.Layer1.Remove('EmptyCollection')
+        $Recurse5.Layer1.Remove('Null')
+        $Recurse5.Layer1.Remove('NullString')
+        $Recurse5.Layer1.Remove('Whitespace')
         $Recurse5.Layer1.Layer2.Layer3.Layer4.Remove('Empty')
         $Recurse5.Layer1.Layer2.Layer3.Layer4.Remove('EmptyCollection')
         $Recurse5.Layer1.Layer2.Layer3.Layer4.Remove('Null')

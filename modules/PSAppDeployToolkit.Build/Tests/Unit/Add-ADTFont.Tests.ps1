@@ -214,12 +214,10 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $script:InstalledFontFile = Split-Path $testFont -Leaf
             $destPath = Join-Path $script:FontsDir $script:InstalledFontFile
 
-            # Pre-copy the file to Fonts directory
+            # Pre-copy the file to Fonts directory, with a date no copy could have
             Copy-Item -Path $testFont -Destination $destPath -Force
-            $originalWriteTime = (Get-Item $destPath).LastWriteTime
-
-            # Small delay to ensure timestamp would change if file was overwritten
-            Start-Sleep -Milliseconds 100
+            $originalWriteTime = [System.DateTime]::new(2001, 1, 1, 0, 0, 0, [System.DateTimeKind]::Local)
+            (Get-Item $destPath).LastWriteTime = $originalWriteTime
 
             Add-ADTFont -Path $testFont -ErrorAction Stop
 

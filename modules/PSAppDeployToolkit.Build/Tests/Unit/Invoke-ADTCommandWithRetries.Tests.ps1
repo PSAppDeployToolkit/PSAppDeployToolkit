@@ -129,11 +129,12 @@ Describe 'Invoke-ADTCommandWithRetries' {
         }
 
         It 'Stops retrying once the maximum elapsed time has passed' {
-            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.2 -MaximumElapsedTime 0.5 -FailTimes 99 -ErrorAction Stop } | Should -Throw -ExpectedMessage 'deliberate failure *' }
+            $elapsed = Measure-Command { { Invoke-ADTCommandWithRetries -Command $script:Probe -Retries 20 -SleepDuration 0.2 -MaximumElapsedTime 0.5 -FailTimes 99 -ErrorAction Stop } | Should -Throw -ExpectedMessage 'deliberate failure *' }
             # The clock is checked after sleeping, so it can overshoot by one sleep, but it must give up well
-            # before the default three retries would have.
+            # before the twenty retries would have.
             $elapsed.TotalSeconds | Should -BeLessThan 2
             $script:ProbeAttempts | Should -BeGreaterThan 1
+            $script:ProbeAttempts | Should -BeLessThan 10
         }
     }
 

@@ -52,6 +52,34 @@ Describe 'Complete-ADTFunction' {
             }
         }
 
+        It 'Writes its debug entry when debug messages are being logged' {
+            $config = Get-ADTConfig -ErrorAction Stop
+            $original = $config.Toolkit.LogDebugMessage
+            $config.Toolkit.LogDebugMessage = $true
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'CompleteProbeDebug' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+            try
+            {
+                function Test-Probe
+                {
+                    [CmdletBinding()]
+                    param
+                    (
+                    )
+
+                    Complete-ADTFunction -Cmdlet $PSCmdlet
+                }
+                Test-Probe
+
+                $log = Get-ChildItem -LiteralPath $config.Toolkit.LogPath -Recurse -File -Filter '*CompleteProbeDebug*' | Select-Object -First 1
+                [System.IO.File]::ReadAllText($log.FullName) | Should -BeLike '*Function End*'
+            }
+            finally
+            {
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+                $config.Toolkit.LogDebugMessage = $original
+            }
+        }
+
         It 'Requires a cmdlet to work against' {
             Test-ADTMandatoryParameter -Command (Get-Command Complete-ADTFunction) -Parameter Cmdlet | Should -BeTrue
         }

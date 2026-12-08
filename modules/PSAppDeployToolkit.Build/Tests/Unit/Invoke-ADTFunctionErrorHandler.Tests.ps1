@@ -120,7 +120,9 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
         }
 
         It 'Stays quiet with -Silent' {
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
             { Test-Probe -HandlerSplat @{ Silent = $true } -ErrorAction Stop } | Should -Throw -ExpectedMessage '*the deliberate failure*'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 
         It 'Rejects -Silent alongside a log message' {
