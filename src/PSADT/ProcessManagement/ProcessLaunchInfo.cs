@@ -213,6 +213,8 @@ namespace PSADT.ProcessManagement
                     {
                         string ExpandEnvironmentVariables(string name)
                         {
+                            // Refuse a blank and keep any spaces, like the caller's own path.
+                            ArgumentException.ThrowIfNullOrWhiteSpace(name);
                             unsafe
                             {
                                 fixed (char* pInputArgument = name)
@@ -223,7 +225,7 @@ namespace PSADT.ProcessManagement
                                     {
                                         pOutputString = new() { Buffer = pOutputArgument, Length = 0, MaximumLength = (ushort)requiredBytes };
                                         _ = NativeMethods.RtlExpandEnvironmentStrings_U(lpEnvironment, in pInputString, ref pOutputString, out _);
-                                        return pOutputString.ToManagedString();
+                                        return new(pOutputArgument, 0, pOutputString.Length / sizeof(char));
                                     }
                                 }
                             }
