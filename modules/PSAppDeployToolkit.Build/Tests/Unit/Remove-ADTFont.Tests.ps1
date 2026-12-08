@@ -29,17 +29,18 @@ BeforeAll {
 
         $uniqueName = "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8))$Extension"
 
-        # Find a source font (skip N fonts to allow getting different source fonts for multiple installs)
+        # One of the tests' own fonts, named so that no registration of theirs can replace an installed font's.
+        # Skip picks the second TrueType font, whose name differs from the first's.
         $sourceFont = switch ($Extension)
         {
-            '.ttf' { Get-ChildItem "$env:SystemRoot\Fonts\*.ttf" | Select-Object -Skip $Skip -First 1 -ExpandProperty FullName }
-            '.ttc' { Get-ChildItem "$env:SystemRoot\Fonts\*.ttc" | Select-Object -Skip $Skip -First 1 -ExpandProperty FullName }
-            '.otf' { Get-ChildItem "$env:SystemRoot\Fonts\*.otf" | Select-Object -Skip $Skip -First 1 -ExpandProperty FullName }
+            '.ttf' { @("$PSScriptRoot\..\Assets\PSADT Test Font One.ttf", "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf")[$Skip] }
+            '.ttc' { "$PSScriptRoot\..\Assets\PSADT Test Font Collection.ttc" }
+            '.otf' { "$PSScriptRoot\..\Assets\PSADT Test Font OpenType.otf" }
         }
 
         if (-not $sourceFont)
         {
-            throw "Could not find a system font with extension $Extension"
+            throw "Could not find a test font with extension $Extension"
         }
 
         # Copy to TestDrive first
@@ -145,13 +146,13 @@ BeforeAll {
         }
     }
 
-    # Clears anything an earlier run left installed, however long ago. Matching only this file's own
-    # prefix means it can touch nothing but fonts these tests created.
+    # Clears anything an earlier run left installed, however long ago. Matching only the tests' own font
+    # names and this file's prefix means it can touch nothing but fonts these tests created.
     function Remove-OrphanedTestFont
     {
         foreach ($value in @((Get-Item -LiteralPath $script:FontRegKey -ErrorAction SilentlyContinue).Property))
         {
-            if ((Get-ItemPropertyValue -LiteralPath $script:FontRegKey -Name $value) -match '^PesterRemoveTest_')
+            if (($value -like 'PSADT Test Font*') -or ((Get-ItemPropertyValue -LiteralPath $script:FontRegKey -Name $value) -match '^PesterRemoveTest_'))
             {
                 Write-Warning "Removing orphaned registry entry [$value] left behind by an earlier run."
                 Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $value -Force

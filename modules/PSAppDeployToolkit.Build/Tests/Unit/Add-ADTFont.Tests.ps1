@@ -16,7 +16,17 @@ BeforeAll {
     $script:FontsDir = "$env:SystemRoot\Fonts"
     $script:FontRegKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
 
-    # Helper function to create a test font file by copying a system font
+    # The tests' own fonts, named so that no registration of theirs can replace an installed font's.
+    $script:TestFontSources = @{
+        '.ttf' = "$PSScriptRoot\..\Assets\PSADT Test Font One.ttf"
+        '.ttc' = "$PSScriptRoot\..\Assets\PSADT Test Font Collection.ttc"
+        '.otf' = "$PSScriptRoot\..\Assets\PSADT Test Font OpenType.otf"
+    }
+
+    # Every name a test here gives a font file it installs starts with one of these.
+    $script:TestFontFilePattern = '^(PesterTest|DirTest1|DirTest2|MixedTest|NoRecurseRoot|NoRecurseSub|RecurseRoot|RecurseSub|WildcardA|WildcardB)_'
+
+    # Helper function to create a test font file by copying one of the tests' own fonts
     function New-TestFontFile
     {
         param(
@@ -31,17 +41,12 @@ BeforeAll {
         # Find a source font if not specified
         if (-not $SourceFont)
         {
-            switch ($Extension)
-            {
-                '.ttf' { $SourceFont = Get-ChildItem "$env:SystemRoot\Fonts\*.ttf" | Select-Object -First 1 -ExpandProperty FullName }
-                '.ttc' { $SourceFont = Get-ChildItem "$env:SystemRoot\Fonts\*.ttc" | Select-Object -First 1 -ExpandProperty FullName }
-                '.otf' { $SourceFont = Get-ChildItem "$env:SystemRoot\Fonts\*.otf" | Select-Object -First 1 -ExpandProperty FullName }
-            }
+            $SourceFont = $script:TestFontSources[$Extension]
         }
 
         if (-not $SourceFont -or -not (Test-Path $SourceFont))
         {
-            throw "Could not find a system font with extension $Extension"
+            throw "Could not find a test font with extension $Extension"
         }
 
         Copy-Item -Path $SourceFont -Destination $destPath -Force
@@ -101,19 +106,19 @@ BeforeAll {
         }
     }
 
-    # Clears anything an earlier run left installed, however long ago. Matching only this file's own
-    # prefix means it can touch nothing but fonts these tests created.
+    # Clears anything an earlier run left installed, however long ago. Matching only the tests' own font
+    # names and file names means it can touch nothing but fonts these tests created.
     function Remove-OrphanedTestFont
     {
         foreach ($value in @((Get-Item -LiteralPath $script:FontRegKey -ErrorAction SilentlyContinue).Property))
         {
-            if ((Get-ItemPropertyValue -LiteralPath $script:FontRegKey -Name $value) -match '^PesterTest_')
+            if (($value -like 'PSADT Test Font*') -or ((Get-ItemPropertyValue -LiteralPath $script:FontRegKey -Name $value) -match $script:TestFontFilePattern))
             {
                 Write-Warning "Removing orphaned registry entry [$value] left behind by an earlier run."
                 Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $value -Force
             }
         }
-        foreach ($orphan in @(Get-ChildItem -LiteralPath $script:FontsDir -Filter 'PesterTest_*' -ErrorAction SilentlyContinue))
+        foreach ($orphan in @(Get-ChildItem -LiteralPath $script:FontsDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $script:TestFontFilePattern }))
         {
             Write-Warning "Removing orphaned test font [$($orphan.Name)] left behind by an earlier run."
             Remove-TestFont -FontFileName $orphan.Name
@@ -166,7 +171,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $regEntry | Should -Match '\(TrueType\)$'
         }
 
-        It 'Should install a .ttc (TrueType Collection) font file' -Skip:(-not (Test-Path "$env:SystemRoot\Fonts\*.ttc")) {
+        It 'Should install a .ttc (TrueType Collection) font file' {
             $testFont = New-TestFontFile -Extension '.ttc'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
 
@@ -185,7 +190,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $regEntry | Should -Match '\(TrueType\)$'
         }
 
-        It 'Should install a .otf (OpenType) font file' -Skip:(-not (Test-Path "$env:SystemRoot\Fonts\*.otf")) {
+        It 'Should install a .otf (OpenType) font file' {
             $testFont = New-TestFontFile -Extension '.otf'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
 
