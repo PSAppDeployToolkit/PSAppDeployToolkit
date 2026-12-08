@@ -118,6 +118,33 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Get-PEFileArchitecture' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-PEFileArchitecture') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+        }
+
+        It 'Names the architecture of <File> as v3 did, <Shape>' -ForEach @(
+            @{ File = 'cmd.exe'; Shape = 'on its own'; PassThru = $false }
+            @{ File = 'cmd.exe'; Shape = 'on the file with -PassThru'; PassThru = $true }
+        ) {
+            # With -PassThru the cast to a machine type used to fail, and the default -ContinueOnError hid it.
+            $expected = ('32BIT', '64BIT')[[System.Environment]::Is64BitProcess]
+            $result = Get-PEFileArchitecture -FilePath ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $File)) -PassThru:$PassThru
+            if ($PassThru)
+            {
+                $result | Should -BeOfType ([System.IO.FileInfo])
+                $result.BinaryType | Should -BeExactly $expected
+            }
+            else
+            {
+                $result | Should -BeExactly $expected
+            }
+        }
+    }
+
     Context 'Get-UniversalDate' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-UniversalDate') }, $false).Extent.Text))

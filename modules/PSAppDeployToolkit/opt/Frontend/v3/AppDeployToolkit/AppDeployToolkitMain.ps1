@@ -5249,7 +5249,9 @@ function Get-PEFileArchitecture
             $filePaths | Get-ADTPEFileArchitecture @PSBoundParameters | & {
                 process
                 {
-                    switch ([System.UInt16]$_)
+                    # With -PassThru, v4 hands back the file with its machine type as BinaryType.
+                    $result = $_
+                    $architecture = switch ([System.UInt16]$(if ($PassThru) { $result.BinaryType } else { $result }))
                     {
                         0
                         {
@@ -5282,6 +5284,15 @@ function Get-PEFileArchitecture
                         }
                     }
 
+                    # v3 handed back the file with the name of its architecture instead.
+                    if ($PassThru)
+                    {
+                        $result | Add-Member -MemberType NoteProperty -Name BinaryType -Value $architecture -Force -PassThru
+                    }
+                    else
+                    {
+                        $architecture
+                    }
                 }
             }
         }
