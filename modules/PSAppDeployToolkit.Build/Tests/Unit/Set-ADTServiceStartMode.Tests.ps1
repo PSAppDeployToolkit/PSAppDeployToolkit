@@ -129,10 +129,10 @@ Describe 'Set-ADTServiceStartMode' {
         }
 
         It 'Surfaces a failure when sc.exe could not be started' {
-            # Start-ADTProcess hands back nothing for a process it could not start, which once read as success.
-            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            # Start-ADTProcess throws for a process it can't start, whatever -ErrorAction it's given.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { throw [System.ComponentModel.Win32Exception]::new(2) }
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction SilentlyContinue -ErrorVariable scError
-            $reported = @($scError | & { process { if (($_ -is [System.Management.Automation.ErrorRecord]) -and $_.FullyQualifiedErrorId.Equals('ScConfigNotStarted,Set-ADTServiceStartMode')) { return $_ } } })
+            $reported = @($scError | & { process { if (($_ -is [System.Management.Automation.ErrorRecord]) -and ($_.Exception -is [System.ComponentModel.Win32Exception])) { return $_ } } })
             $reported | Should -Not -BeNullOrEmpty
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like 'Successfully set service*' } -Times 0 -Exactly
         }
