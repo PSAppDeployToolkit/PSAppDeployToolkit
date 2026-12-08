@@ -308,6 +308,7 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData(VersionResourceEdit.DataIsNotAVersionBlock)]
         [InlineData(VersionResourceEdit.FixedInfoEmpty)]
         [InlineData(VersionResourceEdit.BlockReachesPastItsData)]
+        [InlineData(VersionResourceEdit.TypeReadsAsA16BitKey)]
         public async Task GetVersionInfo_DescribesNothingForAMisshapenVersionResourceAsync(VersionResourceEdit edit)
         {
             // Arrange: a copy with the edit, created suspended so that it never runs

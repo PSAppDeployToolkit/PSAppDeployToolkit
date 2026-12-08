@@ -263,7 +263,8 @@ namespace PSADT.ProcessManagement
         /// <param name="baseAddress">The base address of the module in the process's memory.</param>
         /// <param name="offsetToData">The offset to the version resource data.</param>
         /// <returns>A byte array containing the version resource data.</returns>
-        /// <exception cref="BadImageFormatException">Thrown if the version resource is not laid out as names, then languages, then data no larger than a version resource can be.</exception>
+        /// <exception cref="BadImageFormatException">Thrown if the version resource is not laid out as names, then languages, then data no larger than a version resource can be,
+        /// or its block is not a 32-bit one.</exception>
         private static byte[] ReadVersionResourceData(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
         {
             // The type's entry leads to its names, and the first name's to its languages, the first of which must be data.
@@ -288,8 +289,14 @@ namespace PSADT.ProcessManagement
             const uint slack = 8;
             byte[] buffer = new byte[dataEntry.Size + slack];
             _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer.AsSpan(0, (int)dataEntry.Size), out _);
-            return buffer.AsSpan().AsReadOnlyStructure<ushort>() > dataEntry.Size
-                ? throw new BadImageFormatException("The specified process has a version resource longer than its data.")
+            if (buffer.AsSpan().AsReadOnlyStructure<ushort>() > dataEntry.Size)
+            {
+                throw new BadImageFormatException("The specified process has a version resource longer than its data.");
+            }
+
+            // A 32-bit block's type is 0 or 1, where a 16-bit block starts its key.
+            return buffer.AsSpan(4).AsReadOnlyStructure<ushort>() is not (0 or 1)
+                ? throw new BadImageFormatException("The specified process has a 16-bit version resource, which VerQueryValue overruns.")
                 : buffer;
         }
 

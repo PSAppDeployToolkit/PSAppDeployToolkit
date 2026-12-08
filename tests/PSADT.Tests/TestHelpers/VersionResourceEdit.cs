@@ -83,5 +83,11 @@
         /// FileDescription given spaces in place of its first and last characters, so that its text is padded at both ends.
         /// </summary>
         DescriptionPadded = 14,
+
+        /// <summary>
+        /// The block's type given the ANSI "VS" a 16-bit block starts its key with, which sends VerQueryValue down the path that
+        /// writes past the end of the block.
+        /// </summary>
+        TypeReadsAsA16BitKey = 15,
     }
 }

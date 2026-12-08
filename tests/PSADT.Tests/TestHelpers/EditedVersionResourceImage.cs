@@ -149,6 +149,13 @@ namespace PSADT.Tests.TestHelpers
                         At<char>(image, value + ((At<ushort>(image, description + sizeof(ushort)) - 2) * sizeof(char))) = ' ';
                         break;
                     }
+                case VersionResourceEdit.TypeReadsAsA16BitKey:
+                    {
+                        // The type follows the block's length and its value's.
+                        image[block + 4] = (byte)'V';
+                        image[block + 5] = (byte)'S';
+                        break;
+                    }
                 default:
                     throw new ArgumentOutOfRangeException(nameof(edit), edit, "The edit is not one of those defined.");
             }
