@@ -1,39 +1,17 @@
-﻿BeforeDiscovery {
-    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
-
-    # Windows keeps a cached copy of every installed package under its Installer directory, which is the
-    # only MSI guaranteed to be on hand. Reading it needs elevation, so the tests skip without it rather
-    # than shipping an MSI into the repository purely to be edited.
-    $script:HasMsi = (Test-ADTCallerElevated) -and !!(Get-ChildItem -LiteralPath "$env:SystemRoot\Installer" -Filter '*.msi' -ErrorAction Ignore | Select-Object -First 1)
-}
-
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    function Copy-CachedMsi
-    {
-        [CmdletBinding()]
-        [OutputType([System.String])]
-        param
-        (
-            [Parameter(Mandatory = $true)]
-            [System.String]$Destination
-        )
-
-        # The smallest cached package, since every test works against its own copy and the largest of them
-        # runs to hundreds of megabytes.
-        $source = Get-ChildItem -LiteralPath "$env:SystemRoot\Installer" -Filter '*.msi' | Sort-Object -Property Length | Select-Object -First 1
-        Copy-Item -LiteralPath $source.FullName -Destination $Destination -Force
-        return $Destination
-    }
+    # The package built for the tests, which each test edits a copy of.
+    $script:Source = "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi"
 }
-Describe 'New-ADTMsiTransform' -Skip:(!$script:HasMsi) {
+Describe 'New-ADTMsiTransform' {
     BeforeEach {
-        $script:Package = Copy-CachedMsi -Destination "$TestDrive\Package$([System.Guid]::NewGuid().ToString('N')).msi"
+        $script:Package = "$TestDrive\Package$([System.Guid]::NewGuid().ToString('N')).msi"
+        Copy-Item -LiteralPath $script:Source -Destination $script:Package -Force
     }
 
     Context 'Functionality' {
