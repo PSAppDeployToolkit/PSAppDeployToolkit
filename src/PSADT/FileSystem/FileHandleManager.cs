@@ -46,6 +46,9 @@ namespace PSADT.FileSystem
             using (FreeLibrarySafeHandle hKernel32Ptr = NativeMethods.LoadLibraryEx("kernel32.dll"))
             using (FreeLibrarySafeHandle hNtdllPtr = NativeMethods.LoadLibraryEx("ntdll.dll"))
             {
+                // Find GetFileType, which a thread starts at to ask a handle's type.
+                GetFileTypeRoutine = NativeMethods.GetProcAddress(hKernel32Ptr, "GetFileType");
+
                 // Build the start routine stub to call NtQueryObject and exit the thread once done.
                 FARPROC ntQueryObject = NativeMethods.GetProcAddress(hNtdllPtr, "NtQueryObject");
                 FARPROC exitThread = NativeMethods.GetProcAddress(hKernel32Ptr, "ExitThread");
@@ -494,44 +497,53 @@ namespace PSADT.FileSystem
         /// answered within half a second. Termination only starts that thread on its way out, and the kernel can still
         /// write the name until it has gone, so that is waited for. The thread is started without the DLL thread attach
         /// notifications, which keeps it off the loader lock: one terminated while holding that lock orphans it and
-        /// hangs every later load. Its routine reaches everything through addresses baked into it.</remarks>
+        /// hangs every later load. Its routine reaches everything through addresses baked into it. Asking a redirected
+        /// file its type can wait the same way, so the type is asked for first on a thread of the same kind, started at
+        /// GetFileType itself and read from its exit code. A handle whose type isn't given in time, or at all, is passed
+        /// over.</remarks>
         /// <param name="handle">The handle to name. Must be held by this process.</param>
         /// <param name="currentProcessHandle">A handle to this process, which the thread is created in.</param>
         /// <param name="buffers">The buffers the name is written to and the executable copy of the routine the thread runs.</param>
-        /// <returns>The NT path the handle names, or null where it names none, does not name a file on disk, or was not named in time.</returns>
+        /// <returns>The NT path the handle names, or null where it names none, does not name a file on disk, or was not typed or named in time.</returns>
         private static string? GetHandleNtPath(SafeFileHandle handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle Object, SafeVirtualAllocHandle StartRoutine) buffers)
         {
-            // Only a file on disk is named, as nothing else is looked for.
-            try
+            // Internal helper to wait for a query thread, terminating it if it hasn't answered in time.
+            static uint WaitForQueryThread(SafeWaitHandle hThread)
             {
-                if (NativeMethods.GetFileType(handle) is not FILE_TYPE.FILE_TYPE_DISK)
+                // Terminate the thread if it's taking longer than our timeout (the query has hung), then wait for it to have gone; otherwise just get the exit code.
+                if (NativeMethods.WaitForSingleObject(hThread, 500) is not WAIT_EVENT.WAIT_OBJECT_0)
                 {
-                    return null;
+                    _ = NativeMethods.NtTerminateThread(hThread, NTSTATUS.STATUS_TIMEOUT);
+                    _ = NativeMethods.WaitForSingleObject(hThread, PInvoke.INFINITE);
                 }
-            }
-            catch (Win32Exception ex) when (ex.NativeErrorCode is ((int)WIN32_ERROR.ERROR_INVALID_HANDLE) or ((int)WIN32_ERROR.ERROR_INVALID_FUNCTION))
-            {
-                return null;
+                _ = NativeMethods.GetExitCodeThread(hThread, out uint exitCode);
+                return exitCode;
             }
 
-            // Ask on a thread of its own, keeping the handle and buffer alive until it has gone.
+            // Ask on threads of their own, keeping the handle and buffer alive until each has gone.
             bool handleAddRef = false; bool objectBufferAddRef = false;
             try
             {
-                handle.DangerousAddRef(ref handleAddRef); buffers.Object.DangerousAddRef(ref objectBufferAddRef);
+                // Only a file on disk is named, as nothing else is looked for.
+                handle.DangerousAddRef(ref handleAddRef);
+                _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hTypeThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, GetFileTypeRoutine, handle.DangerousGetHandle(), THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
+                using (hTypeThread)
+                {
+                    if (WaitForQueryThread(hTypeThread) is not (uint)FILE_TYPE.FILE_TYPE_DISK)
+                    {
+                        return null;
+                    }
+                }
+
+                // Ask for its name, through the patched routine.
+                buffers.Object.DangerousAddRef(ref objectBufferAddRef);
                 PatchStartRoutineBuffer(buffers.StartRoutine, handle.DangerousGetHandle(), buffers.Object.DangerousGetHandle(), buffers.Object.Length);
                 _ = NativeMethods.FlushInstructionCache(currentProcessHandle, buffers.StartRoutine, (nuint)buffers.StartRoutine.Length);
                 _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, buffers.StartRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
                 NTSTATUS res;
                 using (hThread)
                 {
-                    // Terminate the thread if it's taking longer than our timeout (NtQueryObject() has hung), then wait for it to have gone; otherwise just get the exit code.
-                    if (NativeMethods.WaitForSingleObject(hThread, 500) is not WAIT_EVENT.WAIT_OBJECT_0)
-                    {
-                        _ = NativeMethods.NtTerminateThread(hThread, NTSTATUS.STATUS_TIMEOUT);
-                        _ = NativeMethods.WaitForSingleObject(hThread, PInvoke.INFINITE);
-                    }
-                    _ = NativeMethods.GetExitCodeThread(hThread, out uint exitCode); res = unchecked((NTSTATUS)(int)exitCode);
+                    res = unchecked((NTSTATUS)(int)WaitForQueryThread(hThread));
                 }
 
                 // Handle the result of the NtQueryObject call; returning early on certain expected failure codes.
@@ -626,6 +638,11 @@ namespace PSADT.FileSystem
         /// The pre-built StartRoutine template.
         /// </summary>
         private static readonly (byte[] Bytes, int HandleOffset, int BufferOffset, int BufferLengthOffset) NtQueryObjectStartRoutineTemplate;
+
+        /// <summary>
+        /// The address of GetFileType, which a thread starts at to ask a handle's type.
+        /// </summary>
+        private static readonly FARPROC GetFileTypeRoutine;
 
         /// <summary>
         /// The length of the buffer a handle's name is written to, which holds the longest a UNICODE_STRING can be, so no

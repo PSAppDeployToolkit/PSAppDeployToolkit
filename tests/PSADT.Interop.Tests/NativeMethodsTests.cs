@@ -1866,6 +1866,71 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a thread started at an exported function runs it with the argument given, and ends with what it
+        /// returns.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_StartsAThreadAtAnExportedFunction()
+        {
+            // Arrange: GetFileType, which takes one argument as a thread routine does, asked about a file on disk
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.txt");
+                File.WriteAllText(path, "contents");
+                using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using FreeLibrarySafeHandle kernel32 = NativeMethods.LoadLibraryEx("kernel32.dll");
+                FARPROC getFileType = NativeMethods.GetProcAddress(kernel32, "GetFileType");
+                using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+
+                // Act
+                _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle thread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, process, getFileType, file.SafeFileHandle.DangerousGetHandle(), THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
+                uint exitCode;
+                using (thread)
+                {
+                    Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(thread, 30_000));
+                    _ = NativeMethods.GetExitCodeThread(thread, out exitCode);
+                }
+
+                // Assert
+                Assert.Equal((uint)FILE_TYPE.FILE_TYPE_DISK, exitCode);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a thread is refused a start routine that is null.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_RefusesANullStartRoutine()
+        {
+            // Arrange
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => NativeMethods.NtCreateThreadEx(out _, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, process, default(FARPROC)));
+        }
+
+        /// <summary>
+        /// Verifies that starting a thread at an exported function is refused for a process handle without the right to
+        /// create threads in it, with the access denial the wrapper has to translate.
+        /// </summary>
+        [Fact]
+        public void NtCreateThreadEx_RaisesAFailureStartingAnExportedFunctionWithoutTheRight()
+        {
+            // Arrange: a function the refused call never runs
+            using SafeProcessHandle limited = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, PInvoke.GetCurrentProcessId());
+            using FreeLibrarySafeHandle kernel32 = NativeMethods.LoadLibraryEx("kernel32.dll");
+            FARPROC getFileType = NativeMethods.GetProcAddress(kernel32, "GetFileType");
+
+            // Act & Assert
+            _ = Assert.Throws<UnauthorizedAccessException>(() => NativeMethods.NtCreateThreadEx(out _, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, limited, getFileType));
+        }
+
+        /// <summary>
         /// Verifies that a handle to something other than a thread is raised as the failure Windows reports, rather than
         /// handed back as a status for the caller to overlook.
         /// </summary>

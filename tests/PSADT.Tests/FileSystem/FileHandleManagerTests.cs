@@ -513,6 +513,97 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that a handle whose type isn't given in time is passed over, rather than holding up the caller.
+        /// </summary>
+        /// <remarks>
+        /// Asking a file reached through a redirector its type waits behind a synchronous request pending on it, here a lock
+        /// another handle holds, reached through this machine's administrative share. Releasing the lock afterwards frees
+        /// anything still waiting.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The name query is deliberately private, so the tests reach it by reflection rather than widening it.")]
+        [Fact]
+        public async Task GetHandleNtPath_PassesOverAHandleWhoseTypeIsNotGivenInTimeAsync()
+        {
+            // Arrange: a synchronous lock request waits on a redirected file, so asking its type waits on the request
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int LockFileEx(SafeFileHandle hFile, uint dwFlags, uint dwReserved, uint nNumberOfBytesToLockLow, uint nNumberOfBytesToLockHigh, ref NativeOverlapped lpOverlapped);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern SafeWaitHandle OpenThread(THREAD_ACCESS_RIGHTS dwDesiredAccess, int bInheritHandle, uint dwThreadId);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int GetThreadIOPendingFlag(SafeWaitHandle hThread, out int lpIOIsPending);
+            static bool IsIoPending(SafeWaitHandle thread)
+            {
+                Assert.NotEqual(0, GetThreadIOPendingFlag(thread, out int pending));
+                return pending is not 0;
+            }
+            static SafeFileHandle Open(string path)
+            {
+                return PInvoke.CreateFile(path, (uint)FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_ATTRIBUTE_NORMAL, hTemplateFile: null);
+            }
+            const uint LOCKFILE_EXCLUSIVE_LOCK = 0x00000002;
+            using TempDirectory temp = new();
+            string local = temp.WriteFile("locked.txt", "content");
+            string redirected = $@"\\localhost\{local[0]}$\{local[3..]}";
+            using SafeFileHandle owner = Open(redirected);
+            Assert.SkipWhen(owner.IsInvalid, "Requires this drive's administrative share, which only an elevated administrator can open.");
+            NativeOverlapped ownedRange = default;
+            Assert.NotEqual(0, LockFileEx(owner, LOCKFILE_EXCLUSIVE_LOCK, dwReserved: 0, nNumberOfBytesToLockLow: 1, nNumberOfBytesToLockHigh: 0, ref ownedRange));
+            using SafeFileHandle file = Open(redirected);
+            Assert.False(file.IsInvalid, "The file could not be opened a second time.");
+            FieldInfo? startRoutineTemplate = typeof(FileHandleManager).GetField("NtQueryObjectStartRoutineTemplate", BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo? getHandleNtPath = typeof(FileHandleManager).GetMethod("GetHandleNtPath", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.NotNull(startRoutineTemplate);
+            Assert.NotNull(getHandleNtPath);
+            byte[] startRoutine = Assert.IsType<(byte[] Bytes, int HandleOffset, int BufferOffset, int BufferLengthOffset)>(startRoutineTemplate.GetValue(null)).Bytes;
+            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+            using SafePinnedGCHandle objectBuffer = SafePinnedGCHandle.Alloc(new byte[Unsafe.SizeOf<OBJECT_NAME_INFORMATION>() + ushort.MaxValue]);
+            using SafeVirtualAllocHandle startRoutineBuffer = SafeVirtualAllocHandle.Alloc(startRoutine.Length, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
+            _ = startRoutineBuffer.Write(startRoutine);
+            TaskCompletionSource<uint> waiterId = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Thread waiter = new(() =>
+            {
+                waiterId.SetResult(PInvoke.GetCurrentThreadId());
+                NativeOverlapped range = default;
+                _ = LockFileEx(file, LOCKFILE_EXCLUSIVE_LOCK, dwReserved: 0, nNumberOfBytesToLockLow: 1, nNumberOfBytesToLockHigh: 0, ref range);
+            })
+            {
+                IsBackground = true,
+            };
+            waiter.Start();
+            Task<object?>? naming = null;
+            try
+            {
+                using SafeWaitHandle waiterThread = OpenThread(THREAD_ACCESS_RIGHTS.THREAD_QUERY_INFORMATION, bInheritHandle: 0, await waiterId.Task.ConfigureAwait(true));
+                Assert.False(waiterThread.IsInvalid, "The waiting thread could not be opened.");
+                Stopwatch waited = Stopwatch.StartNew();
+                while (!IsIoPending(waiterThread) && waited.Elapsed < TimeSpan.FromSeconds(10))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                }
+                Assert.True(IsIoPending(waiterThread), "The lock request was not pending within ten seconds.");
+
+                // Act: on a thread of its own, as a call asking on the caller's thread waits as long as the request does
+                naming = Task.Factory.StartNew(() => getHandleNtPath.Invoke(null, [file, currentProcess, (objectBuffer, startRoutineBuffer)]), TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                Task finished = await Task.WhenAny(naming, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+
+                // Assert
+                Assert.Same(naming, finished);
+                Assert.Null(await naming.ConfigureAwait(true));
+            }
+            finally
+            {
+                // Releasing the lock grants the request, which frees anything still asking.
+                owner.Dispose();
+                _ = waiter.Join(TimeSpan.FromSeconds(30));
+                if (naming is not null)
+                {
+                    _ = await Task.WhenAny(naming, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
+                }
+            }
+        }
+
+        /// <summary>
         /// Verifies that the process a snapshot entry describes is opened only while it is still that process, so
         /// handles are never taken from a later process given its identifier.
         /// </summary>

@@ -3208,6 +3208,45 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Creates a new thread in the specified process that starts at an exported function, using the native
+        /// NtCreateThreadEx system call.
+        /// </summary>
+        /// <remarks>The function is called with <paramref name="Argument"/> as its only argument, and the thread ends with what
+        /// it returns as its exit code, so it must take one pointer-sized argument as a thread routine does.</remarks>
+        /// <param name="ThreadHandle">When this method returns, contains a SafeWaitHandle representing the newly created thread. This parameter
+        /// is passed uninitialized.</param>
+        /// <param name="DesiredAccess">The access rights requested for the new thread. Specify a combination of THREAD_ACCESS_RIGHTS flags that
+        /// determine the permitted operations on the thread.</param>
+        /// <param name="ProcessHandle">A SafeProcessHandle representing the process in which to create the thread. The handle must have appropriate
+        /// access rights for thread creation and must not be null or closed.</param>
+        /// <param name="StartRoutine">The function the thread starts at, as GetProcAddress gives it. It must not be null.</param>
+        /// <param name="Argument">The value passed to the function, or default if it takes none.</param>
+        /// <param name="CreateFlags">Flags that control the creation of the thread. This value can be zero or a combination of thread creation
+        /// flags as defined by the native API.</param>
+        /// <param name="ZeroBits">The number of high-order address bits that must be zero in the stack's base address. Typically set to zero.</param>
+        /// <param name="StackSize">The initial size, in bytes, of the stack for the new thread. If zero, the default stack size for the
+        /// executable is used.</param>
+        /// <param name="MaximumStackSize">The maximum size, in bytes, of the stack for the new thread. If zero, the default maximum is used.</param>
+        /// <returns>An NTSTATUS code indicating the result of the operation. STATUS_SUCCESS indicates success; otherwise, the
+        /// code specifies the error.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null, or if StartRoutine is null.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
+        internal static NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, SafeProcessHandle ProcessHandle, FARPROC StartRoutine, nint? Argument = null, THREAD_CREATE_FLAGS CreateFlags = 0, nuint ZeroBits = 0, nuint StackSize = 0, nuint MaximumStackSize = 0)
+        {
+            // ZeroBits and the two stack sizes are SIZE_T, so pointer-sized.
+            [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, SafeProcessHandle ProcessHandle, FARPROC StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, nuint ZeroBits, nuint StackSize, nuint MaximumStackSize, nint AttributeList);
+            ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
+            if (StartRoutine.IsNull)
+            {
+                throw new ArgumentNullException(nameof(StartRoutine), "The start routine cannot be null.");
+            }
+            NTSTATUS res = NtCreateThreadEx(out ThreadHandle, DesiredAccess, default, ProcessHandle, StartRoutine, Argument ?? default, CreateFlags, ZeroBits, StackSize, MaximumStackSize, default).ThrowOnFailure();
+            InvalidOperationException.ThrowIfNullOrInvalid(ThreadHandle, "Failed to create thread.");
+            return res;
+        }
+
+        /// <summary>
         /// Terminates the specified thread and sets its exit status code.
         /// </summary>
         /// <remarks>This method wraps the native NtTerminateThread function from ntdll.dll. Terminating a
