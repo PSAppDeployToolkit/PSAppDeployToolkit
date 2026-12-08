@@ -157,7 +157,8 @@ Describe 'Remove-ADTHashtableNullOrEmptyValues' {
         $Recurse5.Layer1.Layer2.Layer3.Layer4.Remove('Whitespace')
 
         $Recurse6 = Copy-ADTHashtable -Hashtable $Recurse5
-        $Recurse6.Layer1.Layer2.Layer3.Layer4.Remove('Layer5')
+        # Emptied of Layer5, Layer4 is removed along with it.
+        $Recurse6.Layer1.Layer2.Layer3.Remove('Layer4')
 
         # Removing null/whitespace values on this hashtable causes it to flatten down to an empty hashtable.
         $Empty = Copy-ADTHashtable -Hashtable $TestData
