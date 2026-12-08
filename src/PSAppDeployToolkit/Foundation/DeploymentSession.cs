@@ -1255,7 +1255,12 @@ namespace PSAppDeployToolkit.Foundation
                 return null;
             }
             DateTime? deferDeadline = history.Properties["DeferDeadline"]?.Value is string deferDeadlineString ? DateTime.Parse(deferDeadlineString, CultureInfo.InvariantCulture) : null;
-            uint? deferTimesRemaining = history.Properties["DeferTimesRemaining"]?.Value is int deferTimesRemainingInt ? (uint)deferTimesRemainingInt : null;
+            uint? deferTimesRemaining = history.Properties["DeferTimesRemaining"]?.Value switch
+            {
+                int deferTimesRemainingInt => (uint)deferTimesRemainingInt,
+                string deferTimesRemainingString when uint.TryParse(deferTimesRemainingString, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint deferTimesRemainingParsed) => deferTimesRemainingParsed,
+                _ => null,
+            };
             DateTime? deferRunIntervalLastTime = history.Properties["DeferRunIntervalLastTime"]?.Value is string deferRunIntervalLastTimeString ? DateTime.Parse(deferRunIntervalLastTimeString, CultureInfo.InvariantCulture) : null;
             TimeSpan? deferRunInterval = history.Properties["DeferRunInterval"]?.Value is string deferRunIntervalString ? TimeSpan.Parse(deferRunIntervalString, CultureInfo.InvariantCulture) : null;
             return deferRunIntervalLastTime is not null || deferTimesRemaining is not null || deferDeadline is not null || deferRunInterval is not null

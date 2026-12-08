@@ -1442,6 +1442,31 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a count of deferrals remaining written as a string, as 4.0 wrote it, is read back as the number it
+        /// holds.
+        /// </summary>
+        [Fact]
+        public void GetDeferHistory_ReadsADeferralCountWrittenAsAString()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using TempRegistryKey registry = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp, registry), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+            using (RegistryKey history = Registry.CurrentUser.CreateSubKey(FieldOf<string>(session, "RegKeyDeferHistory")[@"HKCU:\".Length..]))
+            {
+                history.SetValue("DeferTimesRemaining", "3", RegistryValueKind.String);
+            }
+
+            // Act
+            DeferHistory? recorded = session.GetDeferHistory();
+
+            // Assert
+            Assert.Equal(3u, recorded?.DeferTimesRemaining);
+        }
+
+        /// <summary>
         /// Verifies that a session given nothing to record writes no deferral history at all.
         /// </summary>
         /// <remarks>
