@@ -38,6 +38,16 @@ Describe 'Convert-ADTRegistryPath' {
             Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
         }
 
+        It 'Should honour -Wow6432Node for a key that names its provider' {
+            # The provider used to be stripped only after the view was applied.
+            Convert-ADTRegistryPath -Key 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Foo'
+            Convert-ADTRegistryPath -Key 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Foo'
+        }
+
+        It 'Should expand a short hive name behind a provider' {
+            Convert-ADTRegistryPath -Key 'Registry::HKLM\SOFTWARE\Foo' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo'
+        }
+
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
