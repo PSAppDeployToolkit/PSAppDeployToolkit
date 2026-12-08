@@ -550,6 +550,7 @@ function Set-ADTActiveSetup
                 }
 
                 # Copy file to $StubExePath from the 'Files' subdirectory of the script directory (if it exists there).
+                $stubCopied = $false
                 if ($adtSession -and $adtSession.DirFiles)
                 {
                     $StubExeFile = (Join-Path -Path $adtSession.DirFiles -ChildPath $ActiveSetupFileName).Trim()
@@ -557,11 +558,12 @@ function Set-ADTActiveSetup
                     {
                         # This will overwrite the StubPath file if $StubExePath already exists on target.
                         Copy-ADTFile -Path $StubExeFile -Destination ([PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables($StubExePath)) -ErrorAction Stop
+                        $stubCopied = $true
                     }
                 }
 
-                # Check if the $StubExePath file exists.
-                if (($StubExePath -notmatch '%\w+%') -and !(Test-Path -LiteralPath $StubExePath -PathType Leaf))
+                # Check if the $StubExePath file exists, unless -WhatIf only pretended to copy it.
+                if (!$stubCopied -and ($StubExePath -notmatch '%\w+%') -and !(Test-Path -LiteralPath $StubExePath -PathType Leaf))
                 {
                     $naerParams = @{
                         Exception = [System.IO.FileNotFoundException]::new("Active Setup StubPath file [$ActiveSetupFileName] is missing.", $ActiveSetupFileName)

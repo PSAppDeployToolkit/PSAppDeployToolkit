@@ -107,6 +107,13 @@ Describe 'Set-ADTActiveSetup' {
             }
             Test-Path -LiteralPath "$TestDrive\Expanded\Shipped.vbs" -PathType Leaf | Should -BeTrue
         }
+
+        It 'Copies and registers nothing with -WhatIf, rather than failing' {
+            # The copy honoured -WhatIf, then the check for the copied file failed.
+            { Set-ADTActiveSetup -StubExePath "$TestDrive\WhatIf\Shipped.vbs" -Key $script:Key -Description 'Test only' -NoExecute -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Test-Path -LiteralPath "$TestDrive\WhatIf\Shipped.vbs" | Should -BeFalse
+            Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
+        }
     }
 
     Context 'Purging a registration' {
