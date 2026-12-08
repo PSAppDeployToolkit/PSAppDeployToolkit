@@ -151,9 +151,24 @@ function Private:Import-ADTModuleDataFile
     {
         foreach ($cultureName in $cultureNames)
         {
-            if ($policySettings = Get-ChildItem -LiteralPath "$policyKey\$section$(if ($cultureName.Length) { "\$cultureName" })" -ErrorAction Ignore | & { process { if ($importedData.ContainsKey($_.PSChildName) -or !$allCultureNames.Contains($_.PSChildName)) { return $_ } } } | Convert-ADTRegistryKeyToHashtable)
+            if (!($sectionKeys = Get-ChildItem -LiteralPath "$policyKey\$section$(if ($cultureName.Length) { "\$cultureName" })" -ErrorAction Ignore))
             {
-                Update-ADTImportedDataValues -DataFile $importedData -NewData $policySettings -Defaults $defaults
+                continue
+            }
+            try
+            {
+                if ($policySettings = $sectionKeys | & { process { if ($importedData.ContainsKey($_.PSChildName) -or !$allCultureNames.Contains($_.PSChildName)) { return $_ } } } | Convert-ADTRegistryKeyToHashtable)
+                {
+                    Update-ADTImportedDataValues -DataFile $importedData -NewData $policySettings -Defaults $defaults
+                }
+            }
+            finally
+            {
+                # Close every key the listing opened, including those passed over.
+                foreach ($sectionKey in $sectionKeys)
+                {
+                    $sectionKey.Dispose()
+                }
             }
         }
     }
