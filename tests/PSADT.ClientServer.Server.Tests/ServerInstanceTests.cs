@@ -862,8 +862,8 @@ namespace PSADT.ClientServer.Server.Tests
         [Fact(Skip = "Requires the client executables and a caller that is the logged-on user.", SkipUnless = nameof(TestEnvironment.CanLaunchClient), SkipType = typeof(TestEnvironment))]
         public async Task IsRunning_IsFalseOnceTheInstanceHasBeenDisposed()
         {
-            // Arrange
-            ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            // Arrange: the outer disposal only matters if an assertion fails first
+            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
             await instance.OpenAsync().ConfigureAwait(true);
             Assert.True(instance.IsRunning);
 
