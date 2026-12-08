@@ -403,7 +403,7 @@ namespace PSADT.ClientServer
             using ECDiffieHellman remoteEcdh = ECDiffieHellman.Create(remoteParams);
             byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remoteEcdh.PublicKey);
 #else
-            ECDiffieHellmanPublicKey remotePubKey = ECDiffieHellmanCngPublicKey.FromByteArray(remotePublicKey, CngKeyBlobFormat.EccPublicBlob);
+            using ECDiffieHellmanPublicKey remotePubKey = ECDiffieHellmanCngPublicKey.FromByteArray(remotePublicKey, CngKeyBlobFormat.EccPublicBlob);
             byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remotePubKey);
 #endif
 
