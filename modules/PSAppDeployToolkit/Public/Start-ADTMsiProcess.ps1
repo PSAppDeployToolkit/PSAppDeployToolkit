@@ -483,17 +483,20 @@ function Start-ADTMsiProcess
                     }
                 }
 
-                # Fix up any bad file paths.
+                # Fix up any bad file paths in this package's own copies.
+                $msiTransforms = $Transforms
+                $msiPatches = $Patches
                 if ([System.IO.Path]::GetExtension($msiProduct) -eq '.msi')
                 {
                     # Iterate transforms.
                     if ($Transforms)
                     {
-                        for ($i = 0; $i -lt $Transforms.Length; $i++)
+                        $msiTransforms = [System.String[]]$Transforms.Clone()
+                        for ($i = 0; $i -lt $msiTransforms.Length; $i++)
                         {
-                            if (Test-Path -LiteralPath ($fullPath = (Join-Path -Path (Get-Item -LiteralPath $msiProduct).DirectoryName -ChildPath $Transforms[$i].Replace('.\', [System.Management.Automation.Language.NullString]::Value)).Trim()) -PathType Leaf)
+                            if (Test-Path -LiteralPath ($fullPath = (Join-Path -Path (Get-Item -LiteralPath $msiProduct).DirectoryName -ChildPath $msiTransforms[$i].Replace('.\', [System.Management.Automation.Language.NullString]::Value)).Trim()) -PathType Leaf)
                             {
-                                $Transforms[$i] = $fullPath
+                                $msiTransforms[$i] = $fullPath
                             }
                         }
                     }
@@ -501,11 +504,12 @@ function Start-ADTMsiProcess
                     # Iterate patches.
                     if ($Patches)
                     {
-                        for ($i = 0; $i -lt $Patches.Length; $i++)
+                        $msiPatches = [System.String[]]$Patches.Clone()
+                        for ($i = 0; $i -lt $msiPatches.Length; $i++)
                         {
-                            if (Test-Path -LiteralPath ($fullPath = (Join-Path -Path (Get-Item -LiteralPath $msiProduct).DirectoryName -ChildPath $Patches[$i].Replace('.\', [System.Management.Automation.Language.NullString]::Value)).Trim()) -PathType Leaf)
+                            if (Test-Path -LiteralPath ($fullPath = (Join-Path -Path (Get-Item -LiteralPath $msiProduct).DirectoryName -ChildPath $msiPatches[$i].Replace('.\', [System.Management.Automation.Language.NullString]::Value)).Trim()) -PathType Leaf)
                             {
-                                $Patches[$i] = $fullPath
+                                $msiPatches[$i] = $fullPath
                             }
                         }
                     }
@@ -514,7 +518,7 @@ function Start-ADTMsiProcess
                 # If the provided MSI was a file path, get the Property table and store it.
                 $msiPropertyTable = if ([System.IO.Path]::GetExtension($msiProduct) -eq '.msi')
                 {
-                    $gmtpParams = @{ Path = $msiProduct; Table = 'Property' }; if ($Transforms) { $gmtpParams.Add('TransformPath', $Transforms) }
+                    $gmtpParams = @{ Path = $msiProduct; Table = 'Property' }; if ($msiTransforms) { $gmtpParams.Add('TransformPath', $msiTransforms) }
                     Get-ADTMsiTableProperty @gmtpParams -InformationAction SilentlyContinue
                 }
                 $msiPatchData = if ([System.IO.Path]::GetExtension($msiProduct) -eq '.msp')
@@ -831,16 +835,16 @@ function Start-ADTMsiProcess
                 $msiArgs = [System.Collections.Generic.List[System.String]]@($option, $msiProduct)
 
                 # Add MST.
-                if ($Transforms)
+                if ($msiTransforms)
                 {
-                    $msiArgs.Add("TRANSFORMS=`"$([System.String]::Join([System.IO.Path]::PathSeparator, $Transforms))`"")
+                    $msiArgs.Add("TRANSFORMS=`"$([System.String]::Join([System.IO.Path]::PathSeparator, $msiTransforms))`"")
                     $msiArgs.Add("TRANSFORMSSECURE=1")
                 }
 
                 # Add MSP.
-                if ($Patches)
+                if ($msiPatches)
                 {
-                    $msiArgs.Add("PATCH=`"$([System.String]::Join([System.IO.Path]::PathSeparator, $Patches))`"")
+                    $msiArgs.Add("PATCH=`"$([System.String]::Join([System.IO.Path]::PathSeparator, $msiPatches))`"")
                 }
 
                 # Replace default parameters if specified.

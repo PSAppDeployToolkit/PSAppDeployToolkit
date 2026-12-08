@@ -195,6 +195,19 @@ Describe 'Start-ADTMsiProcess' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -contains $second) -and ($WorkingDirectory -eq [System.IO.Path]::GetDirectoryName($second)) }
         }
 
+        It 'Resolves a relative patch beside each piped package, leaving the list it was given alone' {
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $first = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$((New-Item -Path "$TestDrive\FirstPatched" -ItemType Directory -Force).FullName)\Package.msi" -NewProductCode)).FullName
+            $second = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$((New-Item -Path "$TestDrive\SecondPatched" -ItemType Directory -Force).FullName)\Package.msi" -NewProductCode)).FullName
+            Set-Content -LiteralPath "$TestDrive\FirstPatched\Fix.msp" -Value 'not a patch'
+            Set-Content -LiteralPath "$TestDrive\SecondPatched\Fix.msp" -Value 'not a patch'
+            $patches = [System.String[]]@('Fix.msp')
+            $first, $second | Start-ADTMsiProcess -Action Install -Patches $patches -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "*PATCH=`"$(Split-Path -Path $first -Parent)\Fix.msp`"*" }
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "*PATCH=`"$(Split-Path -Path $second -Parent)\Fix.msp`"*" }
+            $patches | Should -BeExactly 'Fix.msp'
+        }
+
         It 'Runs msiexec from the folder the caller names' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $package = Copy-TestPackage -Destination "$TestDrive\Named.msi" -NewProductCode
