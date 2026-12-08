@@ -43,10 +43,9 @@ namespace PSADT.Interop.Tests
     /// back safe handles. Each test here targets one of those.
     /// </summary>
     /// <remarks>
-    /// Every call made here queries state and changes none, apart from creating hidden windows, starting the
-    /// short-lived 32-bit process one test inspects and the command prompt another runs, writing a file of its own in a temporary directory, setting a
-    /// debug object on a thread of its own before clearing it, and setting this host's priority class, priority
-    /// boost, affinity and working set sizes to the values they already have.
+    /// The tests change only state of their own: hidden windows and the desktops they make for them, threads and
+    /// short-lived processes they start, a job, files in a temporary directory, an impersonation they revert, a debug
+    /// object they clear, and this host's settings set to the values they already have.
     /// Where a wrapper can only be exercised with elevation the test is written but skipped, so an unelevated
     /// run reports what it could not cover rather than silently omitting it.
     /// </remarks>
