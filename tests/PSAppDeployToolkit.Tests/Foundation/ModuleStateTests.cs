@@ -92,6 +92,26 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the time spent initializing is measured in universal time, whichever kind of time the caller passed.
+        /// </summary>
+        /// <remarks>
+        /// Local times shift when daylight saving starts or ends, so subtracting them puts an hour into a duration that spans
+        /// the change. A start time already in universal time shows the conversion happens.
+        /// </remarks>
+        [Fact]
+        public void Constructor_MeasuresTheInitializationInUniversalTime()
+        {
+            // Arrange
+            DateTime started = DateTime.UtcNow.AddSeconds(-5);
+
+            // Act
+            ModuleState state = NewState(started);
+
+            // Assert
+            Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
+        }
+
+        /// <summary>
         /// Verifies that a state missing something it cannot work without is refused.
         /// </summary>
         /// <remarks>

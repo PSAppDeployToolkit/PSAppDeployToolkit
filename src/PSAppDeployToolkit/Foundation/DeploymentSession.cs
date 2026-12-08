@@ -1049,7 +1049,6 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>The exit code.</returns>
         /// <exception cref="ObjectDisposedException">Thrown if this method is called after the session has already been closed.</exception>
         /// <exception cref="InvalidProgramException">Thrown if the last exit code is not available.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S6561:Avoid using \"DateTime.Now\" for benchmarking or timing operations", Justification = "We don't require nanosecond precision here.")]
         public int Close(string? exitMessage = null)
         {
             // Throw if this object has already been disposed.
@@ -1080,7 +1079,7 @@ namespace PSAppDeployToolkit.Foundation
             }
 
             // Process resulting exit code.
-            string deployString = string.Create(CultureInfo.InvariantCulture, $"{(!string.IsNullOrWhiteSpace(InstallName) ? $"[{InstallName}] {DeploymentType.ToString().ToLowerInvariant()}" : $"{ModuleDatabase.GetEnvironment().AppDeployToolkitName} deployment")} {SubstitutionPlaceholder} in [{(DateTime.Now - CurrentDateTime).TotalSeconds}] seconds with exit code [{ExitCode}]{(exitMessage is not null && !string.IsNullOrWhiteSpace(exitMessage) ? $": {exitMessage.TrimEnd('.')}" : null)}.");
+            string deployString = string.Create(CultureInfo.InvariantCulture, $"{(!string.IsNullOrWhiteSpace(InstallName) ? $"[{InstallName}] {DeploymentType.ToString().ToLowerInvariant()}" : $"{ModuleDatabase.GetEnvironment().AppDeployToolkitName} deployment")} {SubstitutionPlaceholder} in [{(DateTime.UtcNow - CurrentDateTime.ToUniversalTime()).TotalSeconds}] seconds with exit code [{ExitCode}]{(exitMessage is not null && !string.IsNullOrWhiteSpace(exitMessage) ? $": {exitMessage.TrimEnd('.')}" : null)}.");
             switch (deploymentStatus)
             {
                 case DeploymentStatus.FastRetry:

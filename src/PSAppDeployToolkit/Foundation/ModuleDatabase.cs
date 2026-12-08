@@ -58,7 +58,6 @@ namespace PSAppDeployToolkit.Foundation
         /// <exception cref="InvalidOperationException">Thrown if the method is called from outside the PSAppDeployToolkit module context, or the
         /// database has already been initialized.</exception>
         /// <exception cref="ArgumentNullException">Thrown if the <paramref name="sessionState"/> or <paramref name="database"/> parameter is null.</exception>
-        [SuppressMessage("Major Code Smell", "S6561:Avoid using \"DateTime.Now\" for benchmarking or timing operations", Justification = "This is OK, we don't need nanosecond precision..")]
         public static void Init(SessionState sessionState, ModuleDatabase database, DateTime importStartTime)
         {
             if (!ScriptBlock.Create("Get-PSCallStack | & { process { if ($_.Command.Equals('PSAppDeployToolkit.psm1') -and $_.InvocationInfo.MyCommand.ScriptBlock.Module.Name.Equals('PSAppDeployToolkit')) { return $_ } } }").Invoke().Count.Equals(1))
@@ -70,7 +69,7 @@ namespace PSAppDeployToolkit.Foundation
                 throw new InvalidOperationException("The ModuleDatabase class has already been initialized.");
             }
             Module = (sessionState ?? throw new ArgumentNullException(nameof(sessionState)), database ?? throw new ArgumentNullException(nameof(database)));
-            database.ImportDuration = DateTime.Now - importStartTime;
+            database.ImportDuration = DateTime.UtcNow - importStartTime.ToUniversalTime();
         }
 
         /// <summary>

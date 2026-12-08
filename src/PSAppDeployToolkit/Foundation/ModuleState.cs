@@ -25,7 +25,6 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="initStartDateTime">The initialization start date and time for the module.</param>
         /// <exception cref="ArgumentNullException">Thrown when any of the parameters are null.</exception>
         /// <exception cref="ArgumentException">Thrown when the configuration or strings hashtable is empty.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S6561:Avoid using \"DateTime.Now\" for benchmarking or timing operations", Justification = "This is OK, we don't need nanosecond precision..")]
         public ModuleState(ReadOnlyCollection<DirectoryInfo> scriptDirectories, ReadOnlyCollection<DirectoryInfo>? configDirectories, ReadOnlyCollection<DirectoryInfo>? stringDirectories, EnvironmentTable environment, Hashtable config, Hashtable stringTable, CultureInfo language, DateTime initStartDateTime)
         {
             Directories = new(scriptDirectories, configDirectories, stringDirectories);
@@ -33,7 +32,7 @@ namespace PSAppDeployToolkit.Foundation
             Config = config ?? throw new ArgumentNullException(nameof(config));
             StringTable = stringTable ?? throw new ArgumentNullException(nameof(stringTable));
             Language = language ?? throw new ArgumentNullException(nameof(language));
-            InitDuration = DateTime.Now - initStartDateTime;
+            InitDuration = DateTime.UtcNow - initStartDateTime.ToUniversalTime();
             if (config.Count is 0)
             {
                 throw new ArgumentException("Configuration hashtable cannot be empty.", nameof(config));
