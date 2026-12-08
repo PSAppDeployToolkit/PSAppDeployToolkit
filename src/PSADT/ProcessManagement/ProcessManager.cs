@@ -54,9 +54,9 @@ namespace PSADT.ProcessManagement
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="launchInfo"/> is null.</exception>
         public static ProcessHandle? LaunchAsync(ProcessLaunchInfo launchInfo)
         {
-            // Only use ShellExecuteEx for non-console apps if we're not capturing stdio.
+            // Use the shell for any verb, and for anything we needn't capture.
             ArgumentNullException.ThrowIfNull(launchInfo);
-            return launchInfo.UseShellExecute && (!launchInfo.IsCliApplication() || !launchInfo.CreateNoWindow)
+            return launchInfo.UseShellExecute && (launchInfo.Verb is not null || !launchInfo.IsCliApplication() || !launchInfo.CreateNoWindow)
                 ? LaunchWithShellExecuteExAsync(launchInfo)
                 : LaunchWithCreateProcessAsync(launchInfo);
         }

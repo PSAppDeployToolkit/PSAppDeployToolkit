@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -554,6 +555,23 @@ namespace PSADT.Tests.ProcessManagement
 
             // Act & Assert
             Assert.NotNull(Record.Exception(() => ProcessManager.LaunchAsync(launchInfo)));
+        }
+
+        /// <summary>
+        /// Verifies that a hidden console program given a verb goes to the shell, which knows verbs, rather than to a
+        /// direct launch that would ignore it.
+        /// </summary>
+        [Fact]
+        public void LaunchAsync_ShellExecute_HandsAVerbToTheShellForAHiddenConsoleProgram()
+        {
+            // Arrange: a verb nothing registers, which the shell refuses
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 3"], useShellExecute: true, verb: "PSADTNoSuchVerb", createNoWindow: true);
+
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(() => ProcessManager.LaunchAsync(launchInfo));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_NO_ASSOCIATION, exception.NativeErrorCode);
         }
 
         /// <summary>
