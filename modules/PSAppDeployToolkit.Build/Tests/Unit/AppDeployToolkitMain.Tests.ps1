@@ -118,6 +118,23 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Get-UniversalDate' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-UniversalDate') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+        }
+
+        It 'Formats <DateTime> without converting it, as v3.10.2 did' -ForEach @(
+            @{ DateTime = '2013-08-22 11:51:52Z'; Expected = '2013-08-22 11:51:52Z' }
+            @{ DateTime = '2013-08-22 11:51:52'; Expected = '2013-08-22 11:51:52Z' }
+        ) {
+            # A time without a Z used to be taken as local and moved by the machine's offset.
+            Get-UniversalDate -DateTime $DateTime | Should -BeExactly $Expected
+        }
+    }
+
     Context 'Show-InstallationWelcome' {
         BeforeAll {
             # Define Show-InstallationWelcome alone, standing in for the v4 command it calls.

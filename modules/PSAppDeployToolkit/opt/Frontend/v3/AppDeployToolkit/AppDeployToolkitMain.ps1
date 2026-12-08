@@ -2126,9 +2126,10 @@ function Get-UniversalDate
         $DateTime = [System.DateTime]::Now.ToString([System.Globalization.DateTimeFormatInfo]::CurrentInfo.UniversalSortableDateTimePattern).TrimEnd('Z')
     }
 
+    # Like v3.10.2, drop a trailing Z and format the time without converting it.
     $output = try
     {
-        [System.DateTime]::Parse($DateTime, $Host.CurrentCulture).ToUniversalTime().ToString([System.Globalization.DateTimeFormatInfo]::CurrentInfo.UniversalSortableDateTimePattern)
+        [System.DateTime]::Parse(($DateTime -replace 'Z$'), $Host.CurrentCulture).ToString([System.Globalization.DateTimeFormatInfo]::CurrentInfo.UniversalSortableDateTimePattern)
     }
     catch
     {
