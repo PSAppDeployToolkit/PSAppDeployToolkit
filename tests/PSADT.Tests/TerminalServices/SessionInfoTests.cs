@@ -43,11 +43,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                // A session with no interactive user is not described at all, which is covered separately.
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Assert: it is the session the caller is sitting in, whoever owns it
             Assert.Equal(AccountUtilities.CallerSessionId, session.SessionId);
@@ -80,10 +76,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Assert
             Assert.Equal($@"{session.DomainName}\{session.UserName}", session.NTAccount.Value, StringComparer.OrdinalIgnoreCase);
@@ -99,10 +92,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Assert: an active session is by definition a valid one, and has nobody disconnected from it
             Assert.Contains(session.ConnectState, EnumValues.Declared<Interop.WTS_CONNECTSTATE_CLASS>());
@@ -129,10 +119,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Assert
             Assert.True(session.LogonTime <= DateTime.Now, "The session reports having been signed in to in the future.");
@@ -156,10 +143,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Assert: matched exactly as the type itself matches them, so the two cannot drift apart
             bool isWindowStation = session.SessionName is string name
@@ -183,10 +167,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Assert: the two cannot both be true
             Assert.False(session.IsConsoleSession && session.IsRdpSession);
@@ -258,10 +239,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Act
             PSADT.Foundation.RunAsActiveUser user = session.ToRunAsActiveUser();
@@ -283,10 +261,7 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Act
             string described = session.ToString();
@@ -305,14 +280,17 @@ namespace PSADT.Tests.TerminalServices
         {
             // Arrange
             SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            if (session is null)
-            {
-                return;
-            }
+            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
 
             // Act & Assert
             Assert.Equal(session.SID, (SecurityIdentifier)session.NTAccount.Translate(typeof(SecurityIdentifier)));
         }
+
+        /// <summary>
+        /// The reason a test of the caller's own session is skipped where that session is not described, spelled once.
+        /// </summary>
+        /// <remarks>A session with no interactive user is not described at all, which is covered separately.</remarks>
+        private const string NoInteractiveUserSkipReason = "Requires the caller's session to have an interactive user to describe.";
 
         /// <summary>
         /// Tests that a session's idle time is measured between instants rather than between local times, which a change of
