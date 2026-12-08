@@ -1040,6 +1040,7 @@ namespace PSADT.Interop.Tests
         /// Verifies that a read another thread is waiting on is cancelled, as stopping a process's output once it has ended needs.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls in a sync method (need to make calling method async)", Justification = "CancelIoEx is tested against a read that blocks its thread.")]
         [Fact]
         public async Task CancelIoEx_CancelsAReadAnotherThreadIsWaitingOnAsync()
         {
