@@ -219,26 +219,42 @@ Describe 'Show-ADTInstallationWelcome' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTRunningProcesses { if ($script:Checks.Count) { $script:Checks.Dequeue() } }
         }
 
-        It 'Hands back <Answer> just the once with -PassThru, leaving the session to the caller' -ForEach @(
+        It 'Hands back <Answer> just the once with -PassThru, recording it but leaving the session to the caller' -ForEach @(
             @{ Answer = 'Timeout' }
             @{ Answer = 'Defer' }
         ) {
-            # Without -PassThru, either answer records what deferral there is to record and closes the session.
+            # The deferral used to go unrecorded under -PassThru, so -DeferTimes never ran out.
             $script:Found = New-RunningApp -Description 'Pester'
             $script:Checks.Enqueue($script:Found)
             $answer = [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::$Answer
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { $answer }.GetNewClosure() -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
-            $splat = @{ CloseProcesses = @{ Name = 'anything' }; Subtitle = 'Pester'; PassThru = $true }
-            if ($Answer -eq 'Defer')
-            {
-                $splat.AllowDefer = $true
-                $splat.DeferTimes = 2
-            }
-            $result = @(Show-ADTInstallationWelcome @splat -ErrorAction Stop)
+            $result = @(Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Subtitle 'Pester' -AllowDefer -DeferTimes 2 -PassThru -ErrorAction Stop)
             $result.Count | Should -Be 1
             $result[0] | Should -Be $answer
-            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTDeferHistory -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTDeferHistory -Times 1 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
+        }
+
+        It 'Runs the OnDefer callbacks before handing back a deferral with -PassThru' {
+            $script:Found = New-RunningApp -Description 'Pester'
+            $script:Checks.Enqueue($script:Found)
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Defer } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+            $script:CallbackRan = $false
+            function Test-DeferCallback
+            {
+                $script:CallbackRan = $true
+            }
+            Add-ADTModuleCallback -Hookpoint OnDefer -Callback (Get-Command Test-DeferCallback) -ErrorAction Stop
+            try
+            {
+                Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Subtitle 'Pester' -AllowDefer -DeferTimes 2 -PassThru -ErrorAction Stop | Should -Be ([PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::Defer)
+                $script:CallbackRan | Should -BeTrue
+                Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
+            }
+            finally
+            {
+                Clear-ADTModuleCallback -Hookpoint OnDefer -ErrorAction Stop
+            }
         }
 
         It 'Hands back nothing an OnDefer callback writes' {

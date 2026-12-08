@@ -107,7 +107,7 @@ function Show-ADTInstallationWelcome
         If this parameter is specified without the `-RequiredDiskSpace` parameter, the required disk space is calculated automatically based on the size of the script source and associated files.
 
     .PARAMETER PassThru
-        Returns the user's prompt choice to the caller for further decision making.
+        Returns the user's prompt choice to the caller for further decision making. A deferral or timeout is still recorded in the deferral history, and a deferral still runs the OnDefer callbacks, but the session is left open for the caller to close.
 
     .INPUTS
         None
@@ -1334,6 +1334,12 @@ function Show-ADTInstallationWelcome
                                 Invoke-ADTClientServerOperation -RestoreAllWindows -User $runAsActiveUser
                             }
 
+                            # If there's an active session, update deferral values.
+                            if ($adtSession)
+                            {
+                                Update-ADTDeferHistory
+                            }
+
                             # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                             if ($PassThru)
                             {
@@ -1342,10 +1348,9 @@ function Show-ADTInstallationWelcome
                                 return
                             }
 
-                            # If there's an active session, update deferral values and close it out.
+                            # Otherwise close the session out.
                             if ($adtSession)
                             {
-                                Update-ADTDeferHistory
                                 $sessionClosed = $true; Close-ADTSession -ExitCode $adtConfig.UI.DefaultExitCode
                             }
                             return
@@ -1362,6 +1367,16 @@ function Show-ADTInstallationWelcome
                                 Invoke-ADTClientServerOperation -RestoreAllWindows -User $runAsActiveUser
                             }
 
+                            # If there's an active session, record the deferral and run the OnDefer callbacks.
+                            if ($adtSession)
+                            {
+                                Update-ADTDeferHistory
+                                foreach ($callback in (Get-ADTModuleCallback -Hookpoint OnDefer | & { process { return $_ } }))
+                                {
+                                    $null = & $callback
+                                }
+                            }
+
                             # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                             if ($PassThru)
                             {
@@ -1370,14 +1385,9 @@ function Show-ADTInstallationWelcome
                                 return
                             }
 
-                            # If there's an active session, update deferral values and close it out.
+                            # Otherwise close the session out.
                             if ($adtSession)
                             {
-                                Update-ADTDeferHistory
-                                foreach ($callback in (Get-ADTModuleCallback -Hookpoint OnDefer | & { process { return $_ } }))
-                                {
-                                    $null = & $callback
-                                }
                                 $sessionClosed = $true; Close-ADTSession -ExitCode $adtConfig.UI.DeferExitCode
                             }
                             return
