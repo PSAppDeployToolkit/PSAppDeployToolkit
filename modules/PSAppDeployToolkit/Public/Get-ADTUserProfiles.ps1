@@ -324,7 +324,7 @@ function Get-ADTUserProfiles
                 Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to enumerate the user profile [$($regProfile.PSChildName)]." -ErrorAction SilentlyContinue
             }
 
-            # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+            # Write the result after the catches to let downstream failures through.
             if ($null -ne $output)
             {
                 $output
@@ -406,7 +406,7 @@ function Get-ADTUserProfiles
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
 
-        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        # Write the result after the catches to let downstream failures through.
         if ($null -ne $output)
         {
             $output
