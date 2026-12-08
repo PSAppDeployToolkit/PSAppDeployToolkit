@@ -512,6 +512,66 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a key or value that would write more than itself into the file is refused, and nothing is written.
+        /// </summary>
+        /// <param name="key">The key to write, with control characters spelled out.</param>
+        /// <param name="value">The value to write, with control characters spelled out.</param>
+        [Theory]
+        [InlineData("Path", "C:\\One<NUL>Injected=1")]
+        [InlineData("Note", "line1<CR><LF>[Other]<CR><LF>Evil=2")]
+        [InlineData("Note", "line1<LF>Evil=2")]
+        [InlineData("Bad=Key", "value")]
+        [InlineData("Bad<CR><LF>Key", "value")]
+        public void WriteSection_RejectsAKeyOrValueThatWouldWriteMore(string key, string value)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("injected.ini");
+            OrderedDictionary content = new() { { Unescape(key), Unescape(value) } };
+
+            // Act
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSection(path, "Section", content));
+
+            // Assert
+            Assert.False(File.Exists(path));
+        }
+
+        /// <summary>
+        /// Verifies that a single key or value that would write more than itself into the file is refused, through both writers.
+        /// </summary>
+        /// <param name="key">The key to write, with control characters spelled out.</param>
+        /// <param name="value">The value to write, with control characters spelled out.</param>
+        [Theory]
+        [InlineData("Path", "C:\\One<NUL>Injected=1")]
+        [InlineData("Note", "line1<CR><LF>[Other]<CR><LF>Evil=2")]
+        [InlineData("Bad=Key", "value")]
+        [InlineData("Bad<LF>Key", "value")]
+        public void WriteSectionKeyValue_RejectsAKeyOrValueThatWouldWriteMore(string key, string value)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("injected.ini");
+
+            // Act
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSectionKeyValue(path, "Section", Unescape(key), Unescape(value)));
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSectionKeyUnverifiedValue(path, "Section", Unescape(key), Unescape(value)));
+
+            // Assert
+            Assert.False(File.Exists(path));
+        }
+
+        /// <summary>
+        /// Turns the control characters spelled out in test data back into themselves.
+        /// </summary>
+        /// <remarks>Spelled out so that the test names stay printable.</remarks>
+        /// <param name="text">The text with control characters spelled out.</param>
+        /// <returns>The text with them in place.</returns>
+        private static string Unescape(string text)
+        {
+            return text.Replace("<NUL>", "\0", StringComparison.Ordinal).Replace("<CR>", "\r", StringComparison.Ordinal).Replace("<LF>", "\n", StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Verifies that the verified write reports a directory that does not exist, rather than silently
         /// writing nothing as the profile API would.
         /// </summary>

@@ -55,8 +55,10 @@ namespace PSADT.Utilities
         /// not exist, it will be created.</param>
         /// <param name="key">The name of the key to write within the specified section. If null, the entire section is deleted.</param>
         /// <param name="value">The value to assign to the specified key. If null, the key is removed from the section.</param>
+        /// <exception cref="ArgumentException">Thrown if the key holds a NUL, a line break or an equals sign, or the value a NUL or a line break.</exception>
         public static void WriteSectionKeyValue(string filepath, string section, string? key, string? value)
         {
+            ThrowIfNotWritable(key, isKey: true, nameof(key)); ThrowIfNotWritable(value, isKey: false, nameof(value));
             _ = NativeMethods.WritePrivateProfileString(section, key, value, filepath);
         }
 
@@ -71,9 +73,11 @@ namespace PSADT.Utilities
         /// not exist, it will be created.</param>
         /// <param name="key">The name of the key to write within the specified section. If null, the entire section is deleted.</param>
         /// <param name="value">The value to assign to the specified key. If null, the key is removed from the section.</param>
+        /// <exception cref="ArgumentException">Thrown if the section is blank, the key holds a NUL, a line break or an equals sign, or the value a NUL or a line break.</exception>
         public static void WriteSectionKeyUnverifiedValue(string filepath, string section, string? key, string? value)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(section);
+            ThrowIfNotWritable(key, isKey: true, nameof(key)); ThrowIfNotWritable(value, isKey: false, nameof(value));
             if (!PInvoke.WritePrivateProfileString(section, key, value, filepath.ThrowIfFileDirectoryDoesNotExist()))
             {
                 throw ExceptionUtilities.GetExceptionForLastWin32Error();
@@ -196,9 +200,11 @@ namespace PSADT.Utilities
                     {
                         throw new ArgumentException($"Invalid value type: [{entry.Value.GetType().FullName}] for key '{entry.Key}'. Values must be null, string, numeric, or boolean.", nameof(content));
                     }
+                    string value = Convert.ToString(entry.Value, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+                    ThrowIfNotWritable(key, isKey: true, nameof(content)); ThrowIfNotWritable(value, isKey: false, nameof(content));
                     _ = entries.Append(key);
                     _ = entries.Append('=');
-                    _ = entries.Append(Convert.ToString(entry.Value, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty);
+                    _ = entries.Append(value);
                     _ = entries.Append('\0');
                 }
             }
@@ -208,6 +214,21 @@ namespace PSADT.Utilities
             }
             _ = entries.Append('\0');
             _ = NativeMethods.WritePrivateProfileSection(section, entries.ToString(), filepath);
+        }
+
+        /// <summary>
+        /// Refuses a key or value that would write more than itself into an INI file.
+        /// </summary>
+        /// <param name="text">The key or value, or null for none.</param>
+        /// <param name="isKey">Whether it is a key, which can't hold an equals sign either.</param>
+        /// <param name="paramName">The parameter the text came from.</param>
+        /// <exception cref="ArgumentException">Thrown if the text holds a NUL or a line break, or a key holds an equals sign.</exception>
+        private static void ThrowIfNotWritable(string? text, bool isKey, string paramName)
+        {
+            if (text is not null && text.AsSpan().IndexOfAny(isKey ? "\0\r\n=" : "\0\r\n") >= 0)
+            {
+                throw new ArgumentException($"The {(isKey ? "key" : "value")} [{text}] holds a character an INI file can't keep.", paramName);
+            }
         }
 
         /// <summary>
