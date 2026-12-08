@@ -240,7 +240,10 @@ namespace PSADT.Utilities
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filepath);
             using FileStream stream = new(filepath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return stream.ReadByte() == 0xEF && stream.ReadByte() == 0xBB && stream.ReadByte() == 0xBF;
+            int first = stream.ReadByte();
+            int second = stream.ReadByte();
+            int third = stream.ReadByte();
+            return first is 0xEF && second is 0xBB && third is 0xBF;
         }
     }
 }
