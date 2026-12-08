@@ -79,6 +79,9 @@ namespace PSADT.ClientServer
         /// <typeparam name="T">The type of the object to serialize.</typeparam>
         /// <param name="obj">The object to serialize. Cannot be <see langword="null"/>.</param>
         /// <returns>A Base64-encoded string containing the XML representation of the specified object.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="obj"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="obj"/> is a string that is empty or white space.</exception>
+        /// <exception cref="SerializationException">Thrown if serialization fails.</exception>
         public static string SerializeToString<T>(T obj)
         {
             return Convert.ToBase64String(SerializeToBytes(obj));

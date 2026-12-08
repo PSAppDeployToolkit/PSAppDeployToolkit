@@ -224,14 +224,14 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Displays a custom dialog with the specified style and options, and returns the result as a string.
+        /// Displays a custom dialog with the specified style and options, and returns its result.
         /// </summary>
         /// <remarks>Use this method to display a modal custom dialog to the user. The dialog's behavior
         /// and appearance are determined by the provided <paramref name="dialogStyle"/> and <paramref
         /// name="options"/>.</remarks>
         /// <param name="dialogStyle">The style of the dialog, which determines its appearance and behavior.</param>
         /// <param name="options">The options to configure the dialog, such as title, message, and input settings.</param>
-        /// <returns>A string representing the result of the dialog interaction. The value depends on the dialog's configuration and user input.</returns>
+        /// <returns>The <see cref="CustomDialogResult"/> of the dialog interaction, which depends on the dialog's configuration and user input.</returns>
         public ValueTask<CustomDialogResult> ShowCustomDialogAsync(DialogStyle dialogStyle, CustomDialogOptions options)
         {
             return ShowModalDialogAsync<CustomDialogResult>(DialogType.CustomDialog, dialogStyle, options);
@@ -308,8 +308,8 @@ namespace PSADT.ClientServer
         /// Displays a modal dialog box with the specified options, and returns the result of the dialog interaction.
         /// </summary>
         /// <remarks>Use this method to display a modal dialog box that requires user input or
-        /// confirmation. The dialog box will block the calling thread until the user closes it, and the result will
-        /// indicate the user's action (e.g., OK, Cancel).</remarks>
+        /// confirmation. The returned task completes once the user closes it, and the result will indicate the user's
+        /// action (e.g., OK, Cancel).</remarks>
         /// <param name="options">The options to configure the dialog box, such as title, message, and input fields.</param>
         /// <returns>A <see cref="DialogBoxResult"/> that represents the result of the user's interaction with the dialog box.</returns>
         public ValueTask<DialogBoxResult> ShowDialogBoxAsync(DialogBoxOptions options)
@@ -355,8 +355,8 @@ namespace PSADT.ClientServer
         /// <param name="progressDetailMessage">The detailed progress message to display, or <see langword="null"/> to keep the current one.</param>
         /// <param name="progressPercentage">The progress percentage to display, as a value between 0 and 100, or <see langword="null"/> to keep the
         /// current one.</param>
-        /// <param name="messageAlignment">The alignment of the progress messages within the dialog. If <see langword="null"/>, the default alignment
-        /// will be used.</param>
+        /// <param name="messageAlignment">The alignment of the progress messages within the dialog, or <see langword="null"/> to keep the current
+        /// one.</param>
         /// <returns><see langword="true"/> if the progress dialog was successfully updated; otherwise, <see langword="false"/>.</returns>
         /// <exception cref="ArgumentException">Thrown if <paramref name="progressMessage"/> or <paramref name="progressDetailMessage"/> is given
         /// but empty or white space.</exception>
@@ -538,7 +538,7 @@ namespace PSADT.ClientServer
         /// Retrieves the value of the specified environment variable from the remote environment.
         /// </summary>
         /// <param name="variable">The name of the environment variable to retrieve. Cannot be null or empty.</param>
-        /// <returns>The value of the specified environment variable, or null if the variable is not found.</returns>
+        /// <returns>The value of the specified environment variable, or <see cref="SuccessSentinel"/> if the variable is not found.</returns>
         public ValueTask<string> GetEnvironmentVariableAsync(string variable)
         {
             return InvokeAsync<EnvironmentVariablePayload, string>(PipeCommand.GetEnvironmentVariable, new(variable));
@@ -604,8 +604,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Gets the current toast notification mode for the user session.
         /// </summary>
-        /// <returns>A value of the <see cref="int"/> enumeration that indicates the user's toast notification
-        /// mode.</returns>
+        /// <returns>The user's toast notification mode, or -1 where it can't be determined.</returns>
         public ValueTask<int> GetUserToastNotificationModeAsync()
         {
             return InvokeAsync<int>(PipeCommand.GetUserToastNotificationMode);
@@ -798,6 +797,7 @@ namespace PSADT.ClientServer
         /// <returns>The result from the client, deserialized to type <typeparamref name="TResult"/>.</returns>
         /// <exception cref="ServerException">Thrown when the request cannot be written, the response cannot be read or deserialized, or the
         /// client returns an error or no data.</exception>
+        /// <exception cref="SerializationException">Thrown when the payload can't be serialized.</exception>
         private async ValueTask<TResult> InvokeAsync<TPayload, TResult>(PipeCommand command, TPayload payload) where TPayload : IClientServerPayload
         {
             // Build and send the request: [1-byte command][serialized payload], the payload serialized straight after the command.
@@ -951,9 +951,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Represents the session information for the current user.
         /// </summary>
-        /// <remarks>This field stores details about the user's session, such as authentication or
-        /// user-specific data. It is intended for internal use and should not be exposed directly to external
-        /// consumers.</remarks>
+        /// <remarks>This is the user the client is started for.</remarks>
         public RunAsActiveUser RunAsActiveUser { get; }
 
         /// <summary>
@@ -963,7 +961,7 @@ namespace PSADT.ClientServer
         public bool IsRunning => _clientProcess is { Task.IsCompleted: false } clientProcess && !clientProcess.Process.HasExited;
 
         /// <summary>
-        /// Represents the sentinel character used to indicate a successful operation or status.
+        /// Represents the sentinel character a client answers with for success, and for a value it did not find.
         /// </summary>
         /// <remarks>The value of this constant is the Unicode character U+001F (Unit Separator). It can
         /// be used as a marker in protocols or data streams to signify success. Ensure that the receiving system
