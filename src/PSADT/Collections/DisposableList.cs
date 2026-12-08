@@ -50,7 +50,8 @@ namespace PSADT.Collections
         /// </summary>
         /// <param name="items">The elements to take ownership of. They are copied, so the caller may go on using its own collection.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="items"/> is <see langword="null"/>.</exception>
-        internal DisposableList(IEnumerable<T> items) : base([.. items ?? throw new ArgumentNullException(nameof(items))]) { }
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
+        private DisposableList(IEnumerable<T> items) : base([.. items ?? throw new ArgumentNullException(nameof(items))]) { }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DisposableList{T}"/> class around the given list, which it wraps rather than copies.

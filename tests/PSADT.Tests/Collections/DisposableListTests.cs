@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using PSADT.Collections;
 using Xunit;
 
@@ -24,7 +26,7 @@ namespace PSADT.Tests.Collections
         {
             // Arrange
             Spy[] items = NewSpies(3);
-            using DisposableList<Spy> list = new(items);
+            using DisposableList<Spy> list = Copy(items);
 
             // Act
             list.Dispose();
@@ -42,7 +44,7 @@ namespace PSADT.Tests.Collections
         {
             // Arrange
             Spy[] items = NewSpies(2);
-            using DisposableList<Spy> list = new(items);
+            using DisposableList<Spy> list = Copy(items);
 
             // Act
             list.Dispose();
@@ -61,7 +63,7 @@ namespace PSADT.Tests.Collections
         {
             // Arrange: the middle one throws
             Spy[] items = NewSpies(3, thrower: 1);
-            using DisposableList<Spy> list = new(items);
+            using DisposableList<Spy> list = Copy(items);
 
             // Act
             AggregateException thrown = Assert.Throws<AggregateException>(list.Dispose);
@@ -80,7 +82,7 @@ namespace PSADT.Tests.Collections
         {
             // Arrange
             List<Spy> items = [.. NewSpies(2)];
-            using DisposableList<Spy> list = new(items);
+            using DisposableList<Spy> list = Copy(items);
 
             // Act: what the list did not copy is not its to dispose of either
             using Spy added = new();
@@ -98,7 +100,7 @@ namespace PSADT.Tests.Collections
         {
             // Arrange
             Spy[] items = NewSpies(3);
-            using DisposableList<Spy> list = new(items);
+            using DisposableList<Spy> list = Copy(items);
 
             // Act & Assert
             Assert.Equal(3, list.Count);
@@ -114,7 +116,7 @@ namespace PSADT.Tests.Collections
         [Fact]
         public void Constructor_RefusesNothingInPlaceOfTheElements()
         {
-            _ = Assert.Throws<ArgumentNullException>(static () => new DisposableList<Spy>(null!));
+            _ = Assert.Throws<ArgumentNullException>(static () => Copy(null!));
         }
 
         /// <summary>
@@ -159,6 +161,26 @@ namespace PSADT.Tests.Collections
         public void TakeOwnershipOf_RefusesNothingInPlaceOfTheList()
         {
             _ = Assert.Throws<ArgumentNullException>(static () => DisposableList<Spy>.TakeOwnershipOf(null!));
+        }
+
+        /// <summary>
+        /// Builds a list holding a copy of the given elements, through the private constructor that copies them.
+        /// </summary>
+        /// <param name="items">The elements to copy.</param>
+        /// <returns>The list, which owns the elements.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "Production makes no list this way, so the constructor is private and reached by reflection.")]
+        private static DisposableList<Spy> Copy(IEnumerable<Spy> items)
+        {
+            ConstructorInfo constructor = typeof(DisposableList<Spy>).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [typeof(IEnumerable<Spy>)], modifiers: null) ?? throw new InvalidOperationException("The copying constructor is gone.");
+            try
+            {
+                return (DisposableList<Spy>)constructor.Invoke([items]);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
         }
 
         /// <summary>
