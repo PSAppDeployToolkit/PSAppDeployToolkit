@@ -2,12 +2,12 @@
     # Read the v3 front end without running it.
     $frontend = [System.Management.Automation.Language.Parser]::ParseFile([System.IO.Path]::GetFullPath([System.IO.Path]::Combine($PSScriptRoot, '..', '..', '..', 'PSAppDeployToolkit', 'opt', 'Frontend', 'v3', 'AppDeployToolkit', 'AppDeployToolkitMain.ps1')), [ref]$null, [ref]$null)
 
-    # Each wrapper that calls its v4 command inside a try.
+    # Each wrapper with a try anywhere in it.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'Wrappers', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:Wrappers = $frontend.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false) | & {
         process
         {
-            if ($_.Body.EndBlock -and ($_.Body.EndBlock.Statements | Where-Object { ($_ -is [System.Management.Automation.Language.TryStatementAst]) -or (($_ -is [System.Management.Automation.Language.AssignmentStatementAst]) -and ($_.Right -is [System.Management.Automation.Language.TryStatementAst])) }))
+            if ($_.Body.Find({ $args[0] -is [System.Management.Automation.Language.TryStatementAst] }, $true))
             {
                 @{ Name = $_.Name }
             }
@@ -36,9 +36,26 @@ AfterAll {
 Describe 'AppDeployToolkitMain.ps1' {
     Context 'Compatibility wrappers' {
         It 'Writes what <Name> hands back after its catch' -ForEach $script:Wrappers {
-            # Output written inside the try reaches its catch on downstream failure.
+            # Output written inside a try reaches its catch on downstream failure, in whichever block or statement the try sits.
             $function = $script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq $Name) }, $false)
-            @($function.Body.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TryStatementAst] }).Count | Should -Be 0
+            $unassigned = $function.Body.FindAll({
+                    param ($ast)
+                    if ($ast -isnot [System.Management.Automation.Language.TryStatementAst])
+                    {
+                        return $false
+                    }
+
+                    # An inner try's output goes to the outer one.
+                    for ($parent = $ast.Parent; $parent -ne $function.Body; $parent = $parent.Parent)
+                    {
+                        if ($parent -is [System.Management.Automation.Language.TryStatementAst])
+                        {
+                            return $false
+                        }
+                    }
+                    return !(($ast.Parent -is [System.Management.Automation.Language.AssignmentStatementAst]) -and ($ast.Parent.Right -eq $ast))
+                }, $true)
+            @($unassigned).Count | Should -Be 0
         }
     }
 

@@ -166,7 +166,7 @@ function Write-Log
         # Process provided messages if we have any.
         if ($messages.Count)
         {
-            try
+            $output = try
             {
                 $PSBoundParameters.Message = $messages
                 Write-ADTLogEntry @PSBoundParameters
@@ -178,6 +178,9 @@ function Write-Log
                     $PSCmdlet.ThrowTerminatingError($_)
                 }
             }
+
+            # Write the result after the catch to let downstream failures through.
+            $output
         }
     }
 }
@@ -382,7 +385,7 @@ function Remove-InvalidFileNameChars
         # Process provided names if we have any.
         if ($names.Count)
         {
-            try
+            $output = try
             {
                 $names | Remove-ADTInvalidFileNameChars
             }
@@ -390,6 +393,9 @@ function Remove-InvalidFileNameChars
             {
                 $PSCmdlet.ThrowTerminatingError($_)
             }
+
+            # Write the result after the catch to let downstream failures through.
+            $output
         }
     }
 }
@@ -1086,7 +1092,7 @@ function Copy-FileToUserProfiles
         # Process provided paths if we have any.
         if ($srcPaths.Count)
         {
-            try
+            $output = try
             {
                 $PSBoundParameters.Path = $srcPaths
                 Copy-ADTFileToUserProfiles @PSBoundParameters
@@ -1098,6 +1104,9 @@ function Copy-FileToUserProfiles
                     $PSCmdlet.ThrowTerminatingError($_)
                 }
             }
+
+            # Write the result after the catch to let downstream failures through.
+            $output
         }
     }
 }
@@ -3008,7 +3017,7 @@ function Test-RegistryValue
         # Process provided keys if we have any.
         if ($keys.Count)
         {
-            try
+            $output = try
             {
                 if ($PSBoundParameters.ContainsKey('Key'))
                 {
@@ -3020,6 +3029,9 @@ function Test-RegistryValue
             {
                 $PSCmdlet.ThrowTerminatingError($_)
             }
+
+            # Write the result after the catch to let downstream failures through.
+            $output
         }
     }
 }
@@ -3681,7 +3693,7 @@ function Get-SchedulerTask
     process
     {
         Write-ADTLogEntry -Message 'Retrieving Scheduled Tasks...'
-        try
+        $output = try
         {
             try
             {
@@ -3702,7 +3714,7 @@ function Get-SchedulerTask
                 # Convert CSV data to objects and re-process to remove non-word characters before returning data to the caller.
                 if (($schTasks = $exeSchtasksResults | ConvertFrom-Csv | & { process { if (($_.TaskName -match '^\\') -and (!$PSBoundParameters.ContainsKey('TaskName') -or ($_.TaskName -match $TaskName))) { return $_ } } }))
                 {
-                    return $schTasks | Select-Object -Property ($schTasks[0].PSObject.Properties.Name | & {
+                    $schTasks | Select-Object -Property ($schTasks[0].PSObject.Properties.Name | & {
                             process
                             {
                                 @{ Label = $_ -replace '[^\w]'; Expression = [scriptblock]::Create("`$_.'$_'") }
@@ -3719,6 +3731,9 @@ function Get-SchedulerTask
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to retrieve scheduled tasks."
         }
+
+        # Write the result after the catch to let downstream failures through.
+        $output
     }
 
     end
@@ -4536,7 +4551,7 @@ function Set-Shortcut
         }
 
         # Set the shortcut.
-        try
+        $output = try
         {
             $null = $PSBoundParameters.Remove('Path')
             $null = $PSBoundParameters.Remove('PathHash')
@@ -4549,6 +4564,9 @@ function Set-Shortcut
                 $PSCmdlet.ThrowTerminatingError($_)
             }
         }
+
+        # Write the result after the catch to let downstream failures through.
+        $output
     }
 }
 
@@ -4833,7 +4851,7 @@ function ConvertTo-NTAccountOrSID
 
     process
     {
-        try
+        $output = try
         {
             ConvertTo-ADTNTAccountOrSID @PSBoundParameters
         }
@@ -4841,6 +4859,9 @@ function ConvertTo-NTAccountOrSID
         {
             $PSCmdlet.ThrowTerminatingError($_)
         }
+
+        # Write the result after the catch to let downstream failures through.
+        $output
     }
 }
 
