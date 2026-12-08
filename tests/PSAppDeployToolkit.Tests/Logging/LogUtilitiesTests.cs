@@ -227,6 +227,24 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
+        /// Verifies that a message holding a lone surrogate is written with the replacement character in its place, rather
+        /// than failing the write.
+        /// </summary>
+        /// <remarks>A process name can end in one, and a cut-short string can split a pair.</remarks>
+        [Fact]
+        public void WriteLogEntry_WritesALoneSurrogateAsTheReplacementCharacter()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+
+            // Act
+            _ = Write(["pingx\uD800.exe"], logFileDirectory: temp.FullName, logFileName: "surrogate.log", logStyle: LogStyle.Legacy);
+
+            // Assert
+            Assert.Contains("pingx\uFFFD.exe", File.ReadAllText(temp.GetPath("surrogate.log")), StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Verifies that a second call adds to the file rather than replacing it.
         /// </summary>
         /// <remarks>
