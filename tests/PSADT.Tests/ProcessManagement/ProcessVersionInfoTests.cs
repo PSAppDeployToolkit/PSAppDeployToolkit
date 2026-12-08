@@ -40,6 +40,16 @@ namespace PSADT.Tests.ProcessManagement
     public sealed class ProcessVersionInfoTests
     {
         /// <summary>
+        /// Verifies that the caller is said to be able to read version information exactly when it holds the privilege the reading
+        /// needs, which the gates on the tests below ask about too.
+        /// </summary>
+        [Fact]
+        public void CanGet_IsWhetherTheCallerHoldsTheDebugPrivilege()
+        {
+            Assert.Equal(TestEnvironment.HasDebugPrivilege, ProcessVersionInfo.CanGet);
+        }
+
+        /// <summary>
         /// Verifies that a caller without the privilege to read process memory is refused, rather than
         /// being handed an empty description it would take for a process with no version resource.
         /// </summary>
