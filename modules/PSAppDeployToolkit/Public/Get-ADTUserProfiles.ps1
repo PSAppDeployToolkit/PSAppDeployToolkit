@@ -19,7 +19,7 @@ function Get-ADTUserProfiles
         Allows filtration of the returned result by any property in a UserProfileInfo object.
 
     .PARAMETER SID
-        Specifies the SID to get rather than returning all user profiles.
+        Specifies the SID to get rather than returning all user profiles. A profile asked for by its SID is returned whatever its kind, including a system, service, IIS application pool or EPM profile.
 
     .PARAMETER ExcludeNTAccount
         Specify NT account names in DOMAIN\username format to exclude from the list of user profiles.
@@ -168,8 +168,8 @@ function Get-ADTUserProfiles
             }
         )
 
-        # Every kind of profile included leaves nothing to exclude.
-        $excludedSecurityIdentifiers = if ($excludedAuthorities)
+        # Every kind of profile included leaves nothing to exclude, and a SID asked for by name is never excluded.
+        $excludedSecurityIdentifiers = if (!$SID -and $excludedAuthorities)
         {
             "^S-1-5-($([System.String]::Join('|', $excludedAuthorities)))"
         }

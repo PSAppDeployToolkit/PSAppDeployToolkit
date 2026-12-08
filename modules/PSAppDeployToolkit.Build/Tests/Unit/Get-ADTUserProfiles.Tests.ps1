@@ -75,6 +75,13 @@ Describe 'Get-ADTUserProfiles' {
             $single[0].SID.Value | Should -BeExactly $script:Subject.SID.Value
         }
 
+        It 'Returns a system profile asked for by -SID' {
+            # The kinds left out by default are for listing every profile, not for one asked for by name.
+            $system = @(Get-ADTUserProfiles -SID ([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')) -ErrorAction Stop)
+            $system.Count | Should -Be 1
+            $system[0].SID.Value | Should -BeExactly 'S-1-5-18'
+        }
+
         It 'Applies a -FilterScript' {
             $script:WantedAccount = $script:Subject.NTAccount
             $filtered = @(Get-ADTUserProfiles -FilterScript { $_.NTAccount -eq $script:WantedAccount } -ErrorAction Stop)
