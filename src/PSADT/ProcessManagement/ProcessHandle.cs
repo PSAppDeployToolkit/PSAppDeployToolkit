@@ -103,12 +103,24 @@ namespace PSADT.ProcessManagement
                                 {
                                     if (launchInfo.NoTerminateOnTimeout)
                                     {
-                                        // When KillChildProcessesWithParent is true, the job has JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE set.
-                                        // Disposing the job would terminate the process we're supposed to let run, so we intentionally
-                                        // leak the job handle in this specific scenario to honor the NoTerminateOnTimeout request.
+                                        // Closing a job that ends the children ends the process too, so the process is given the job.
                                         if (launchInfo.KillChildProcessesWithParent)
                                         {
-                                            jobObject.SetHandleAsInvalid();
+                                            using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+                                            try
+                                            {
+                                                // No access, as the copy only keeps the job open until the process ends.
+                                                _ = NativeMethods.DuplicateHandle(currentProcess, jobObject, Process.SafeHandle, out SafeFileHandle processJob, default, bInheritHandle: false, default);
+                                                using (processJob)
+                                                {
+                                                    // The copy is the process's to close, not this one's.
+                                                    processJob.SetHandleAsInvalid();
+                                                }
+                                            }
+                                            catch (UnauthorizedAccessException) when (Process.HasExited)
+                                            {
+                                                // The process has just ended, so closing the job ends its children as it would have.
+                                            }
                                         }
                                         break;
                                     }

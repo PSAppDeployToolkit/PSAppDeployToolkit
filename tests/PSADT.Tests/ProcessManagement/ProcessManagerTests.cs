@@ -302,6 +302,49 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process left running at its timeout keeps its children only while it runs itself, as the job that
+        /// ends them goes to it rather than staying with this process.
+        /// </summary>
+        /// <remarks>The interpreter starts a ping that would run for two minutes and waits on it. Once the launch has timed out,
+        /// ending the interpreter is all that should end the ping.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task LaunchAsync_GivesTheJobToAProcessLeftRunningAtItsTimeoutAsync()
+        {
+            // Arrange
+            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(3));
+            ProcessLaunchInfo launchInfo = new(
+                CommandInterpreter,
+                ["/c", "ping -n 120 127.0.0.1 >nul 2>&1"],
+                createNoWindow: true,
+                killChildProcessesWithParent: true,
+                cancellationToken: cancellation.Token,
+                noTerminateOnTimeout: true);
+            ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
+            Assert.NotNull(handle);
+            using Process ping = await FindChildAsync(handle.Process.Id, "PING").ConfigureAwait(true);
+            try
+            {
+                // Act: the launch times out and leaves the interpreter running, which is then ended
+                using ProcessResult result = await handle.Task.ConfigureAwait(true);
+                bool runningAfterTheTimeout = !handle.Process.HasExited;
+                handle.Process.Kill();
+
+                // Assert
+                Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
+                Assert.True(runningAfterTheTimeout, "The interpreter was ended at the timeout it was to be left running at.");
+                Assert.True(ping.WaitForExit(10000), "The ping outlived the interpreter it belonged to.");
+            }
+            finally
+            {
+                if (!ping.WaitForExit(0))
+                {
+                    ping.Kill();
+                }
+            }
+        }
+
+        /// <summary>
         /// Verifies that a launch with nothing to launch is refused.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
