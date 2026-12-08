@@ -35,7 +35,6 @@ namespace PSADT.Invoke
         /// include options such as debug mode or script path.</param>
         /// <returns>An integer exit code indicating the result of the deployment operation. Returns 0 for success, or a nonzero
         /// value if an error occurs.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if specified command-line arguments are invalid. The exception message provides details about the failure.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "This executable stands alone and does not reference PSADT, so the wrapper is not available to it.")]
         private static int Main(string[] argv)
         {
@@ -404,7 +403,7 @@ namespace PSADT.Invoke
         }
 
         /// <summary>
-        /// Displays the help message and exits the application.
+        /// Displays the help message.
         /// </summary>
         /// <exception cref="InvalidOperationException">Thrown when assembly information cannot be retrieved.</exception>
         private static void WriteHelpInformation()
