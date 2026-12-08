@@ -337,7 +337,14 @@ function New-ADTTemplate
             {
                 { $_ -is [System.Boolean] -or $_ -is [System.Management.Automation.SwitchParameter] }
                 {
-                    if ($_) { return '$true' } else { return '$false' }
+                    if ($_)
+                    {
+                        return '$true'
+                    }
+                    else
+                    {
+                        return '$false'
+                    }
                 }
                 { $_ -is [System.String] -or $_ -is [System.Char] -or $_ -is [System.Version] -or $_ -is [System.Guid] -or $_ -is [System.IO.FileSystemInfo] -or $_.GetType().IsEnum }
                 {
@@ -364,7 +371,14 @@ function New-ADTTemplate
                 {
                     $scriptBody = (ConvertTo-ADTScriptBody -ScriptBlock $_)
                     # Add extra indentation here for multi-line script blocks, since this output will be injected into a hash table value assignment that is already indented once.
-                    if ($scriptBody -match '\n') { return ('{' + [System.Environment]::NewLine + ($scriptBody -replace '(?m)^', '    ') + [System.Environment]::NewLine + '    }') } else { return ('{ ' + $scriptBody.Trim() + ' }') }
+                    if ($scriptBody -match '\n')
+                    {
+                        return ('{' + [System.Environment]::NewLine + ($scriptBody -replace '(?m)^', '    ') + [System.Environment]::NewLine + '    }')
+                    }
+                    else
+                    {
+                        return ('{ ' + $scriptBody.Trim() + ' }')
+                    }
                 }
                 { $_ -is [System.Collections.IDictionary] }
                 {
@@ -856,7 +870,14 @@ if ($adtSession.UseDefaultMsi)
                         # Remove the entire line containing the attribute (including the trailing newline).
                         $lineStart = $scriptContent.LastIndexOf("`n", $attributeAst.Extent.StartOffset) + 1
                         $lineEnd = $scriptContent.IndexOf("`n", $attributeAst.Extent.EndOffset)
-                        if ($lineEnd -lt 0) { $lineEnd = $scriptContent.Length } else { $lineEnd++ }
+                        if ($lineEnd -lt 0)
+                        {
+                            $lineEnd = $scriptContent.Length
+                        }
+                        else
+                        {
+                            $lineEnd++
+                        }
                         $scriptReplacements.Add([PSCustomObject]@{
                                 Start = $lineStart
                                 End = $lineEnd
