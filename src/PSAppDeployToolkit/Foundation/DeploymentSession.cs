@@ -1568,12 +1568,10 @@ namespace PSAppDeployToolkit.Foundation
         }
 
         /// <summary>
-        /// Removes the virtual drive mapping created with the SUBST command for the directory specified by
-        /// DirFilesSubstDrive.
+        /// Removes the virtual drive mapping held in DirFilesSubstDrive, as the SUBST command's /D switch does.
         /// </summary>
         /// <remarks>This method undoes a previous drive substitution, making the drive letter unavailable
-        /// for accessing the substituted directory. If DirFilesSubstDrive is null, empty, or consists only of
-        /// white-space characters, no action is taken.</remarks>
+        /// for accessing the substituted directory. If DirFilesSubstDrive is null, no action is taken.</remarks>
         private void RemoveSubstDrive()
         {
             if (DirFilesSubstDrive is null)

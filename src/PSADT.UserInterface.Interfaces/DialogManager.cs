@@ -139,7 +139,7 @@ namespace PSADT.UserInterface.Interfaces
         /// <param name="dialogStyle">The style of the dialog, which determines its appearance and behavior.</param>
         /// <param name="options">The options specifying the applications to be closed and other dialog configurations.</param>
         /// <param name="state">The current state of the dialog, including services for tracking running processes and logging.</param>
-        /// <returns>A string representing the user's response or selection from the dialog.</returns>
+        /// <returns>A <see cref="CloseAppsDialogResult"/> holding the user's response to the dialog.</returns>
         /// <exception cref="InvalidProgramException">Thrown if the WPF application fails to initialize or the dispatcher throws an exception.</exception>
         internal static async ValueTask<CloseAppsDialogResult> ShowCloseAppsDialogAsync(DialogStyle dialogStyle, CloseAppsDialogOptions options, CloseAppsDialogState state)
         {
@@ -222,12 +222,12 @@ namespace PSADT.UserInterface.Interfaces
         }
 
         /// <summary>
-        /// Displays a custom dialog with the specified style and options, and returns the result as a string.
+        /// Displays a custom dialog with the specified style and options, and returns the result.
         /// </summary>
         /// <remarks>This method displays a modal dialog of type <see cref="DialogType.CustomDialog"/>. The dialog's behavior and appearance are determined by the provided <paramref name="dialogStyle"/> and <paramref name="options"/>.</remarks>
         /// <param name="dialogStyle">The style of the dialog, which determines its appearance and behavior.</param>
         /// <param name="options">The options to configure the dialog, such as title, message, and buttons.</param>
-        /// <returns>A string representing the result of the dialog interaction. The value depends on the dialog's configuration and user input.</returns>
+        /// <returns>A <see cref="CustomDialogResult"/> holding the result of the dialog interaction. The value depends on the dialog's configuration and user input.</returns>
         internal static async ValueTask<CustomDialogResult> ShowCustomDialogAsync(DialogStyle dialogStyle, CustomDialogOptions options)
         {
             if (options.MinimizeWindows)
@@ -360,7 +360,7 @@ namespace PSADT.UserInterface.Interfaces
         /// </summary>
         /// <param name="dialogStyle">The style of the dialog, which determines its appearance and behavior.</param>
         /// <param name="options">Options that configure the restart dialog, such as title, message, and button labels.</param>
-        /// <returns>A string representing the user's response to the dialog. The value depends on the implementation of the dialog and the options provided.</returns>
+        /// <returns>An <see cref="IDialogResult"/> holding the user's response to the dialog. The value depends on the implementation of the dialog and the options provided.</returns>
         internal static Task<IDialogResult> ShowRestartDialogAsync(DialogStyle dialogStyle, RestartDialogOptions options)
         {
             return ShowModalDialogAsync<IDialogResult>(DialogType.RestartDialog, dialogStyle, options);
@@ -417,6 +417,7 @@ namespace PSADT.UserInterface.Interfaces
         /// <param name="progressPercentage">Optional progress percentage (0-100). If provided, the progress bar becomes determinate.</param>
         /// <param name="messageAlignment">Optional message alignment. If provided, the message alignment is updated.</param>
         /// <exception cref="InvalidOperationException">Thrown if no progress dialog is currently open. Ensure a progress dialog is displayed before attempting to update it.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="progressMessage"/> or <paramref name="progressDetailMessage"/> is given but is empty or white space.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="progressPercentage"/> has a value that is not between 0 and 100.</exception>
         internal static Task UpdateProgressDialogAsync(string? progressMessage = null, string? progressDetailMessage = null, double? progressPercentage = null, DialogMessageAlignment? messageAlignment = null)
         {
@@ -537,7 +538,6 @@ namespace PSADT.UserInterface.Interfaces
         /// </summary>
         /// <param name="options">The configuration options for the balloon tip, including title, text, and icon.</param>
         /// <exception cref="InvalidOperationException">Thrown when no notify icon is currently open.</exception>
-        /// <exception cref="InvalidProgramException">Thrown if the notify icon becomes null during balloon tip cleanup.</exception>
         internal static Task ShowBalloonTipAsync(BalloonTipOptions options)
         {
             return notifyIcon is not null

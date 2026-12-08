@@ -13,7 +13,7 @@ namespace PSAppDeployToolkit.Logging
     public sealed record class LogEntry
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="LogEntry"/> struct.
+        /// Initializes a new instance of the <see cref="LogEntry"/> record.
         /// </summary>
         /// <param name="timeStamp">The timestamp of the log entry.</param>
         /// <param name="message">The log entry message.</param>
