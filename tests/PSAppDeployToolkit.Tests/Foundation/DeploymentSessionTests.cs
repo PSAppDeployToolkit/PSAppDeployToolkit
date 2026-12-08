@@ -404,6 +404,34 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that zero-config detection takes no file as an image to mount whose extension only begins with .wim.
+        /// </summary>
+        /// <remarks>
+        /// Windows PowerShell's .NET matches a pattern's three-letter extension against a longer one through its short
+        /// name, which a volume making 8.3 names gives <c language="text">image.wimx</c> as <c language="text">IMAGE~1.WIM</c>.
+        /// Mounting that would fail the session.
+        /// </remarks>
+        [Fact]
+        public void DeploymentSession_MountsNoImageForAFileWhoseExtensionOnlyBeginsWithWim()
+        {
+            // Arrange: a files folder holding only such a file, with detection forced
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            DirectoryInfo files = Directory.CreateDirectory(temp.GetPath("Files"));
+            File.WriteAllText(Path.Join(files.FullName, "image.wimx"), "not an image");
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters.Add("DirFiles", files.FullName);
+            parameters.Add("ForceWimDetection", new SwitchParameter(isPresent: true));
+
+            // Act
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(files.FullName, session.DirFiles?.FullName, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Verifies that the choice of whether the session may exit the process is carried, not inferred.
         /// </summary>
         /// <param name="noExitOnClose">What the session was told at construction.</param>
