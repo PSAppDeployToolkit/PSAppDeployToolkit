@@ -44,8 +44,9 @@ Describe 'AppDeployToolkitMain.ps1' {
 
     Context 'Execute-Process' {
         BeforeAll {
-            # Define Execute-Process alone to stand for every wrapper.
+            # Define Execute-Process alone to stand for every wrapper, with the Exit-Script it can end on.
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-Process') }, $false).Extent.Text))
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
 
             # Its deprecation warning reads a switch the front end defines.
             [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
@@ -62,6 +63,31 @@ Describe 'AppDeployToolkitMain.ps1' {
             $failure = { Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -PassThru -ContinueOnError $ContinueOnError | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+        }
+
+        It 'Ends on a failing exit code only with -ExitOnProcessFailure <ExitOnProcessFailure>, whatever -ContinueOnError <ContinueOnError> says' -ForEach @(
+            @{ ContinueOnError = $false; ExitOnProcessFailure = $true }
+            @{ ContinueOnError = $true; ExitOnProcessFailure = $true }
+            @{ ContinueOnError = $false; ExitOnProcessFailure = $false }
+            @{ ContinueOnError = $true; ExitOnProcessFailure = $false }
+        ) {
+            # In v3.10.2 -ContinueOnError covered only a process that couldn't run.
+            Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -ContinueOnError $ContinueOnError -ExitOnProcessFailure $ExitOnProcessFailure
+            if ($ExitOnProcessFailure)
+            {
+                Should -Invoke Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ExitOnProcessFailure -and !$PesterBoundParameters.ContainsKey('ErrorAction') }
+            }
+            else
+            {
+                Should -Invoke Start-ADTProcess -Times 1 -Exactly -ParameterFilter { !$ExitOnProcessFailure -and ($PesterBoundParameters['ErrorAction'] -eq 'SilentlyContinue') }
+            }
+        }
+
+        It 'Ends the deployment with 60002 for a process it could not run, with both switches set' {
+            Mock Start-ADTProcess { throw [System.ComponentModel.Win32Exception]::new(2) }
+            Mock Exit-Script { }
+            Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -ContinueOnError $true -ExitOnProcessFailure $true
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
         }
     }
 

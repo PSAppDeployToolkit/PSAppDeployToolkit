@@ -2654,11 +2654,17 @@ function Execute-Process
     {
         $PSBoundParameters.IgnoreExitCodes = $IgnoreExitCodes.Split(',')
     }
-    if ($PSBoundParameters.ContainsKey('ContinueOnError') -or $PSBoundParameters.ContainsKey('ExitOnProcessFailure'))
+    $null = $PSBoundParameters.Remove('ContinueOnError')
+    $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
+    if ($ExitOnProcessFailure)
     {
-        $null = $PSBoundParameters.Remove('ContinueOnError')
-        $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
-        $PSBoundParameters.ErrorAction = ([System.Management.Automation.ActionPreference]::Stop, [System.Management.Automation.ActionPreference]::SilentlyContinue)[$ContinueOnError -or !$ExitOnProcessFailure]
+        # Like v3.10.2, a failing exit code ends the deployment by default.
+        $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
+    }
+    else
+    {
+        # Otherwise v3.10.2 passed over a failing exit code.
+        $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
     }
 
     # Invoke function with amended parameters.
@@ -2671,6 +2677,12 @@ function Execute-Process
         if (!$ContinueOnError)
         {
             $PSCmdlet.ThrowTerminatingError($_)
+        }
+
+        # With both switches set, v3.10.2 ended the deployment with 60002.
+        if ($ExitOnProcessFailure)
+        {
+            Exit-Script -ExitCode 60002
         }
     }
 
@@ -2794,11 +2806,17 @@ function Execute-MSI
     {
         $PSBoundParameters.IgnoreExitCodes = $IgnoreExitCodes.Split(',')
     }
-    if ($PSBoundParameters.ContainsKey('ContinueOnError') -or $PSBoundParameters.ContainsKey('ExitOnProcessFailure'))
+    $null = $PSBoundParameters.Remove('ContinueOnError')
+    $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
+    if ($ExitOnProcessFailure)
     {
-        $PSBoundParameters.ErrorAction = ([System.Management.Automation.ActionPreference]::Stop, [System.Management.Automation.ActionPreference]::SilentlyContinue)[$ContinueOnError -or !$ExitOnProcessFailure]
-        $null = $PSBoundParameters.Remove('ContinueOnError')
-        $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
+        # Like v3.10.2, a failing exit code ends the deployment by default.
+        $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
+    }
+    else
+    {
+        # Otherwise v3.10.2 passed over a failing exit code.
+        $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
     }
 
     # Invoke function with amended parameters.
@@ -2811,6 +2829,12 @@ function Execute-MSI
         if (!$ContinueOnError)
         {
             $PSCmdlet.ThrowTerminatingError($_)
+        }
+
+        # With both switches set, v3.10.2 ended the deployment with 60002.
+        if ($ExitOnProcessFailure)
+        {
+            Exit-Script -ExitCode 60002
         }
     }
 
