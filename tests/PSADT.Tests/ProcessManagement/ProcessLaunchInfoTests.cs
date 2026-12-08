@@ -49,6 +49,21 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a file path that is blank inside its quotes is rejected as blank, through the shell or not.
+        /// </summary>
+        /// <param name="filePath">The quoted blank path to reject.</param>
+        /// <param name="useShellExecute">Whether the shell would start it.</param>
+        [Theory]
+        [InlineData("\"\"", false)]
+        [InlineData("\" \"", false)]
+        [InlineData("\"\"", true)]
+        [InlineData("\" \"", true)]
+        public void Constructor_RejectsAFilePathBlankInsideItsQuotes(string filePath, bool useShellExecute)
+        {
+            Assert.Equal("filePath", Assert.Throws<ArgumentException>(() => new ProcessLaunchInfo(filePath, useShellExecute: useShellExecute)).ParamName);
+        }
+
+        /// <summary>
         /// Verifies that a path which is not fully qualified is rejected when the shell is not being
         /// used, because there is then nothing to resolve it against.
         /// </summary>

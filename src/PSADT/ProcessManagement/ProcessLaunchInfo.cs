@@ -156,6 +156,10 @@ namespace PSADT.ProcessManagement
             // Initially set ArgumentList and FilePath, and test that the caller hasn't done something weird by quoting the path.
             ArgumentListValue = new(argumentList ?? []);
             FilePath = filePath.TrimStart('"').TrimEnd('"');
+            if (string.IsNullOrWhiteSpace(FilePath))
+            {
+                throw new ArgumentException("The file path is blank inside its quotes.", nameof(filePath));
+            }
 
             // A command line taken as given rules out options that build or reroute one.
             if (commandLine is not null)
