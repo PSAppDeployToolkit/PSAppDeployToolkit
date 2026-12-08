@@ -338,7 +338,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0058:Expression value is never used", Justification = "We can't suppress a mix of object/void returns.")]
         private void RunningProcessService_ProcessesToCloseChanged(object? sender, ProcessesToCloseChangedEventArgs e)
         {
-            // Queued rather than waited on, so the service's thread never waits on this dialog or fails when it closes first.
+            // Queue the update rather than make the service's thread wait.
             try
             {
                 BeginInvoke(() => UpdateProcessesToClose(e));
