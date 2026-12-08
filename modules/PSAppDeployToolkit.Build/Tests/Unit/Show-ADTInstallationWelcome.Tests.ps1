@@ -55,6 +55,10 @@ Describe 'Show-ADTInstallationWelcome' {
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WelcomeSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+
+            # Stand in for the client, keeping any dialog from reaching the user.
+            $script:ShowsSomething = { $ShowModalDialog -or $ShowProgressDialog -or $ShowBalloonTip -or $InitCloseAppsDialog -or $PromptToCloseApps -or $MinimizeAllWindows }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter $script:ShowsSomething
             $script:Absent = @{ Name = "adtnosuchprocess$([System.Guid]::NewGuid().ToString('N'))" }
         }
 
@@ -64,6 +68,7 @@ Describe 'Show-ADTInstallationWelcome' {
 
         It 'Closes nothing and shows nothing' {
             { Show-ADTInstallationWelcome -CloseProcesses $script:Absent -Silent -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter $script:ShowsSomething -Times 0 -Exactly
         }
 
         It 'Returns nothing' {

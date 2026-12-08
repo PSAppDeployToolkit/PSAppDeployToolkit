@@ -21,6 +21,10 @@ Describe 'Show-ADTInstallationRestartPrompt' {
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RestartPromptSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+
+            # Stand in for the client, keeping any dialog from reaching the user.
+            $script:ShowsSomething = { $ShowModalDialog -or $ShowProgressDialog -or $ShowBalloonTip -or $InitCloseAppsDialog -or $PromptToCloseApps -or $MinimizeAllWindows }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter $script:ShowsSomething
         }
 
         AfterAll {
@@ -37,6 +41,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
 
         It 'Shows nothing and restarts nothing' {
             { Show-ADTInstallationRestartPrompt -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter $script:ShowsSomething -Times 0 -Exactly
         }
 
         It 'Says it skipped the restart' {

@@ -18,6 +18,10 @@ Describe 'Show-ADTBalloonTip' {
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'BalloonTipSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+
+            # Stand in for the client, keeping any dialog from reaching the user.
+            $script:ShowsSomething = { $ShowModalDialog -or $ShowProgressDialog -or $ShowBalloonTip -or $InitCloseAppsDialog -or $PromptToCloseApps -or $MinimizeAllWindows }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter $script:ShowsSomething
         }
 
         AfterAll {
@@ -28,6 +32,7 @@ Describe 'Show-ADTBalloonTip' {
             # A silent deployment is one nobody is watching, so anything on screen is a defect rather than
             # a nicety.
             { Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter $script:ShowsSomething -Times 0 -Exactly
         }
 
         It 'Says why it showed nothing' {

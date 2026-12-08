@@ -27,11 +27,15 @@ Describe 'Set-ADTServiceStartMode' {
     Context 'When the mode is already what was asked for' -Skip:(!$script:AlreadySetName) -ForEach @(@{ AlreadySetName = $script:AlreadySetName }) {
         BeforeAll {
             $script:Subject = Get-Service -Name $AlreadySetName
+
+            # Stand in for sc.exe, keeping a broken check from reconfiguring the service.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
         }
 
         It 'Returns without reconfiguring anything' {
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop
             (Get-Service -Name $script:Subject.ServiceName).StartType | Should -Be $script:Subject.StartType
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
         }
 
         It 'Says the mode was already set' {
@@ -61,6 +65,7 @@ Describe 'Set-ADTServiceStartMode' {
             # The only guard between this function and sc.exe, so it is worth knowing it holds.
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode Automatic -WhatIf -ErrorAction Stop
             (Get-Service -Name $script:Subject.ServiceName).StartType | Should -Be $script:Subject.StartType
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
         }
     }
     Context 'What it reports either side of sc.exe' -Skip:(!$script:AlreadySetName) -ForEach @(@{ AlreadySetName = $script:AlreadySetName }) {

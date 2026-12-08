@@ -18,6 +18,10 @@ Describe 'Show-ADTInstallationPrompt' {
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'PromptSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+
+            # Stand in for the client, keeping any dialog from reaching the user.
+            $script:ShowsSomething = { $ShowModalDialog -or $ShowProgressDialog -or $ShowBalloonTip -or $InitCloseAppsDialog -or $PromptToCloseApps -or $MinimizeAllWindows }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter $script:ShowsSomething
         }
 
         AfterAll {
@@ -28,6 +32,7 @@ Describe 'Show-ADTInstallationPrompt' {
             # A prompt in a silent deployment would block it until the timeout, which is the worst of both
             # outcomes: nobody sees it and the deployment stalls anyway.
             { Show-ADTInstallationPrompt -Message 'Nothing should appear' -ButtonRightText 'OK' -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter $script:ShowsSomething -Times 0 -Exactly
         }
 
         It 'Says why it showed nothing' {

@@ -385,27 +385,39 @@ Describe 'Uninstall-ADTApplication' {
     Context 'When nothing matches' {
         BeforeAll {
             $script:Absent = "ADTNoSuchApplication$([System.Guid]::NewGuid().ToString('N'))"
+
+            # Stand in for both removals, keeping a broken match from uninstalling anything.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            Mock -ModuleName PSAppDeployToolkit Start-ADTMsiProcess { }
         }
 
         It 'Removes nothing and says nothing' {
             Uninstall-ADTApplication -Name $script:Absent -ErrorAction Stop | Should -BeNullOrEmpty
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
 
         It 'Does not object' {
             # A deployment uninstalls a previous version that may never have been there.
             { Uninstall-ADTApplication -Name $script:Absent -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
 
         It 'Finds nothing to remove for a product code nothing carries' {
             { Uninstall-ADTApplication -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
 
         It 'Finds nothing to remove for a filter that matches nothing' {
             { Uninstall-ADTApplication -FilterScript { $false } -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
 
         It 'Accepts each way of matching a name' -ForEach @(
@@ -416,10 +428,18 @@ Describe 'Uninstall-ADTApplication' {
         ) {
             { Uninstall-ADTApplication -Name $script:Absent -NameMatch $Mode -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
     }
 
     Context 'Input Validation' {
+        BeforeAll {
+            # Stand in for both removals, keeping a broken refusal from uninstalling anything.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            Mock -ModuleName PSAppDeployToolkit Start-ADTMsiProcess { }
+        }
+
         It 'Refuses a way of matching it does not know' {
             { Uninstall-ADTApplication -Name 'Anything' -NameMatch 'Fuzzy' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
@@ -441,6 +461,8 @@ Describe 'Uninstall-ADTApplication' {
         It 'Insists on being told what to remove' {
             # Nothing named and nothing piped would otherwise mean every application on the machine.
             { Uninstall-ADTApplication -ErrorAction Stop } | Should -Throw -ErrorId 'NullParameterValue,Uninstall-ADTApplication'
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
     }
 }
