@@ -52,7 +52,7 @@ namespace PSADT.WindowManagement
         /// specified pattern will be included.</param>
         /// <param name="windowHandleFilter">An optional array of window handles (<see cref="nint"/>) to filter the results. Only windows with handles
         /// matching one or more of the specified handles will be included.</param>
-        /// <returns>A read-only list of <see cref="WindowInfo"/> objects containing details about the visible windows that match
+        /// <returns>A lazy sequence of <see cref="WindowInfo"/> objects containing details about the visible windows that match
         /// the specified filters. If no filters are provided, all visible windows are included.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static IEnumerable<WindowInfo> Get(IReadOnlyList<string>? parentProcessFilter = null, IReadOnlyList<uint>? parentProcessIdFilter = null, IReadOnlyList<nint>? parentProcessMainWindowHandleFilter = null, string? windowTitleRegex = null, IReadOnlyList<nint>? windowHandleFilter = null)
@@ -168,7 +168,7 @@ namespace PSADT.WindowManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="WindowInfo"/> struct.
+        /// Initializes a new instance of the <see cref="WindowInfo"/> record.
         /// </summary>
         /// <param name="windowTitle">The title of the window.</param>
         /// <param name="windowHandle">The handle to the window.</param>
