@@ -2600,13 +2600,14 @@ namespace PSADT.Interop
         /// <returns>A <see cref="BOOL"/> indicating whether the operation succeeded.</returns>
         /// <exception cref="Win32Exception">Thrown if the memory could not be read, as when only part of it could be.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the call reports that nothing was read.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked conversion of a high x86 address to a pointer overflows.")]
         internal static BOOL ReadProcessMemory(SafeProcessHandle hProcess, nint lpBaseAddress, Span<byte> lpBuffer, out nuint lpNumberOfBytesRead)
         {
             ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res;
             unsafe
             {
-                if (!(res = PInvoke.ReadProcessMemory(hProcess, (void*)lpBaseAddress, lpBuffer, out lpNumberOfBytesRead)))
+                if (!(res = PInvoke.ReadProcessMemory(hProcess, unchecked((void*)lpBaseAddress), lpBuffer, out lpNumberOfBytesRead)))
                 {
                     throw ExceptionUtilities.GetExceptionForLastWin32Error();
                 }
