@@ -1023,7 +1023,7 @@ namespace PSADT.Interop
                 {
                     fixed (char* pObjectNameLocal = pObjectName)
                     {
-                        return PInvoke.TreeResetNamedSecurityInfo(pObjectNameLocal, ObjectType, SecurityInfo, (PSID?)pOwner?.DangerousGetHandle() ?? default, (PSID?)pGroup?.DangerousGetHandle() ?? default, (ACL*)pDacl?.DangerousGetHandle().ToPointer(), (ACL*)pSacl?.DangerousGetHandle().ToPointer(), KeepExplicit, fnProgress, ProgressInvokeSetting, (void*)Args).ThrowOnFailure();
+                        return PInvoke.TreeResetNamedSecurityInfo(pObjectNameLocal, ObjectType, SecurityInfo, (PSID?)pOwner?.DangerousGetHandle() ?? default, (PSID?)pGroup?.DangerousGetHandle() ?? default, (ACL*)pDacl?.DangerousGetHandle().ToPointer(), (ACL*)pSacl?.DangerousGetHandle().ToPointer(), KeepExplicit, fnProgress, ProgressInvokeSetting, ToPointer(Args)).ThrowOnFailure();
                     }
                 }
             }
@@ -1129,7 +1129,7 @@ namespace PSADT.Interop
                 UserSid.DangerousAddRef(ref UserSidAddRef);
                 unsafe
                 {
-                    if (!(res = PInvoke.AuthzInitializeContextFromSid((uint)Flags, new(UserSid.DangerousGetHandle()), hAuthzResourceManager, pExpirationTime, Identifier, (void*)DynamicGroupArgs, out phAuthzClientContext)))
+                    if (!(res = PInvoke.AuthzInitializeContextFromSid((uint)Flags, new(UserSid.DangerousGetHandle()), hAuthzResourceManager, pExpirationTime, Identifier, ToPointer(DynamicGroupArgs), out phAuthzClientContext)))
                     {
                         throw ExceptionUtilities.GetExceptionForLastWin32Error();
                     }
@@ -1195,7 +1195,7 @@ namespace PSADT.Interop
             BOOL res;
             unsafe
             {
-                if (!(res = PInvoke.AuthzInitializeContextFromToken((uint)Flags, TokenHandle, hAuthzResourceManager, pExpirationTime, Identifier, (void*)DynamicGroupArgs, out phAuthzClientContext)))
+                if (!(res = PInvoke.AuthzInitializeContextFromToken((uint)Flags, TokenHandle, hAuthzResourceManager, pExpirationTime, Identifier, ToPointer(DynamicGroupArgs), out phAuthzClientContext)))
                 {
                     throw ExceptionUtilities.GetExceptionForLastWin32Error();
                 }
@@ -1766,7 +1766,7 @@ namespace PSADT.Interop
                 hJob.DangerousAddRef(ref hJobAddRef);
                 unsafe
                 {
-                    BOOL res = PInvoke.SetInformationJobObject((HANDLE)hJob.DangerousGetHandle(), JobObjectInformationClass, (void*)lpJobObjectInformation, cbJobObjectInformationLength);
+                    BOOL res = PInvoke.SetInformationJobObject((HANDLE)hJob.DangerousGetHandle(), JobObjectInformationClass, ToPointer(lpJobObjectInformation), cbJobObjectInformationLength);
                     return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
                 }
             }
@@ -2600,14 +2600,13 @@ namespace PSADT.Interop
         /// <returns>A <see cref="BOOL"/> indicating whether the operation succeeded.</returns>
         /// <exception cref="Win32Exception">Thrown if the memory could not be read, as when only part of it could be.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the call reports that nothing was read.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked conversion of a high x86 address to a pointer overflows.")]
         internal static BOOL ReadProcessMemory(SafeProcessHandle hProcess, nint lpBaseAddress, Span<byte> lpBuffer, out nuint lpNumberOfBytesRead)
         {
             ArgumentException.ThrowIfNullOrInvalid(hProcess);
             BOOL res;
             unsafe
             {
-                if (!(res = PInvoke.ReadProcessMemory(hProcess, unchecked((void*)lpBaseAddress), lpBuffer, out lpNumberOfBytesRead)))
+                if (!(res = PInvoke.ReadProcessMemory(hProcess, ToPointer(lpBaseAddress), lpBuffer, out lpNumberOfBytesRead)))
                 {
                     throw ExceptionUtilities.GetExceptionForLastWin32Error();
                 }
@@ -3094,7 +3093,7 @@ namespace PSADT.Interop
                 SystemInformation.DangerousAddRef(ref SystemInformationAddRef);
                 unsafe
                 {
-                    res = Windows.Wdk.PInvoke.NtQuerySystemInformation((Windows.Wdk.System.SystemInformation.SYSTEM_INFORMATION_CLASS)SystemInformationClass, (void*)SystemInformation.DangerousGetHandle(), (uint)SystemInformation.Length, ref ReturnLength);
+                    res = Windows.Wdk.PInvoke.NtQuerySystemInformation((Windows.Wdk.System.SystemInformation.SYSTEM_INFORMATION_CLASS)SystemInformationClass, ToPointer(SystemInformation.DangerousGetHandle()), (uint)SystemInformation.Length, ref ReturnLength);
                 }
                 if (res != NTSTATUS.STATUS_SUCCESS && (res != NTSTATUS.STATUS_INFO_LENGTH_MISMATCH || !retrievingLength))
                 {
@@ -3521,7 +3520,7 @@ namespace PSADT.Interop
         {
             unsafe
             {
-                PInvoke.SHChangeNotify(wEventId, uFlags, (void*)dwItem1, (void*)dwItem2);
+                PInvoke.SHChangeNotify(wEventId, uFlags, ToPointer(dwItem1), ToPointer(dwItem2));
             }
         }
 
@@ -4962,6 +4961,19 @@ namespace PSADT.Interop
                 > 0 and <= 32 and var error => (WIN32_ERROR)error,
                 _ => WIN32_ERROR.ERROR_GEN_FAILURE,
             };
+        }
+
+        /// <summary>
+        /// Converts an address to the pointer an import takes, keeping its bits rather than checking them.
+        /// </summary>
+        /// <remarks>An x86 address above 2 GB is a negative native integer, which a checked conversion refuses with an
+        /// <see cref="OverflowException"/>.</remarks>
+        /// <param name="address">The address to convert.</param>
+        /// <returns>A pointer holding the same bits.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked conversion of a high x86 address to a pointer overflows.")]
+        private static unsafe void* ToPointer(nint address)
+        {
+            return unchecked((void*)address);
         }
 
         /// <summary>
