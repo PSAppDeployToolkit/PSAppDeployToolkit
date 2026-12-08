@@ -131,10 +131,6 @@ function Stop-ADTServiceAndDependencies
     begin
     {
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        if ($SkipDependentServices)
-        {
-            Write-ADTLogEntry -Message 'The [-SkipDependentServices] parameter is not supported and will be removed in PSAppDeployToolkit 4.3.0.' -Severity Warning
-        }
     }
 
     process

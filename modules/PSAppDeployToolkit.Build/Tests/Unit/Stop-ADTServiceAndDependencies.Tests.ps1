@@ -72,6 +72,11 @@ Describe 'Stop-ADTServiceAndDependencies' {
             Should -Not -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
+        It 'Takes -SkipDependentServices without calling it unsupported' {
+            # The switch was deprecated and then restored, and the deprecation warning was left behind.
+            Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*not supported*' } -Times 0 -Exactly
+        }
         It 'Should accept ServiceController objects through the pipeline' {
             $script:Subject | Stop-ADTServiceAndDependencies -ErrorAction Stop
             Should -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
