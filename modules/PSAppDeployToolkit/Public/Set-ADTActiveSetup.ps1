@@ -143,6 +143,10 @@ function Set-ADTActiveSetup
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Version -ProvidedValue $_ -ExceptionMessage 'The specified input can only have a maximum of four octets.'))
                 }
+                if ($_ -split '[.,]' | & { process { if (![System.Int32]::TryParse($_, [ref]$null)) { return $_ } } })
+                {
+                    $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Version -ProvidedValue $_ -ExceptionMessage 'Each octet of the specified input can be at most 2147483647.'))
+                }
                 return !!$_
             })]
         [System.String]$Version,
@@ -368,8 +372,12 @@ function Set-ADTActiveSetup
                             }
                         }
 
-                        # Join the characters back into a string and return as a version to the caller.
-                        return [System.Version][System.String]::Join([System.Management.Automation.Language.NullString]::Value, $chars)
+                        # Return the version, or nothing when an octet is too large for one.
+                        $version = $null
+                        if ([System.Version]::TryParse([System.String]::Join([System.Management.Automation.Language.NullString]::Value, $chars), [ref]$version))
+                        {
+                            return $version
+                        }
                     }
                 }
             }

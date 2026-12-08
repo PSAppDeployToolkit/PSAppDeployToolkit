@@ -77,6 +77,11 @@ Describe 'Set-ADTActiveSetup' {
             (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -Match "^$([System.DateTime]::Now.ToString('yy', [System.Globalization.CultureInfo]::InvariantCulture))\d{2},\d{4},\d{4}$"
         }
 
+        It 'Refuses a version with an octet too large to compare' {
+            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -Version '20240101123045' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
+        }
+
         It 'Registers nothing with -WhatIf' {
             Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
@@ -188,6 +193,15 @@ Describe 'Set-ADTActiveSetup' {
             $result.Count | Should -Be 1
             $result[0] | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result[0].ExitCode | Should -Be 0
+        }
+
+        It 'Runs the stub when the user''s recorded version has an octet too large to compare' {
+            # Reading such a version used to throw, after the machine's registration was written.
+            $userKey = "TestRegistry:\HKEY_CURRENT_USER\Software\Microsoft\Active Setup\Installed Components\$script:Key"
+            $null = New-Item -Path $userKey -Force
+            $null = New-ItemProperty -LiteralPath $userKey -Name Version -Value '99999999999,0,0,0' -PropertyType String
+            Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -Version '1,0,0,0' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
         }
 
         It 'Hands back nothing without -PassThru' {
