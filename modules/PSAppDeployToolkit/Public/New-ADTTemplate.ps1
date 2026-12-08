@@ -841,7 +841,7 @@ if ($adtSession.UseDefaultMsi)
                 {
                     $scriptPath = "$templatePath\Invoke-AppDeployToolkit.ps1"
                     $scriptEncoding = [System.Text.UTF8Encoding]::new($true, $true)
-                    $scriptContent = ([System.IO.File]::ReadAllText($scriptPath, $scriptEncoding) -replace '\r?\n', [System.Environment]::NewLine).Replace('..\..\..\..\', [System.Management.Automation.Language.NullString]::Value).Replace('2000-12-31', [System.DateTime]::Now.ToString('yyyy-MM-dd'))
+                    $scriptContent = ([System.IO.File]::ReadAllText($scriptPath, $scriptEncoding) -replace '\r?\n', [System.Environment]::NewLine).Replace('..\..\..\..\', [System.Management.Automation.Language.NullString]::Value).Replace('2000-12-31', [System.DateTime]::Now.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture))
 
                     # Collect all script content replacements (absolute offsets) across all features,
                     # then apply them in a single pass from end to start to preserve earlier offsets.

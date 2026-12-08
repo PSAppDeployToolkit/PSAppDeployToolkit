@@ -288,6 +288,21 @@ Describe 'New-ADTTemplate' {
             $template.SessionProperties['AppScriptDate'] | Should -Match "^'\d{4}-\d{2}-\d{2}'$"
         }
 
+        It 'Writes the AppScriptDate as a Gregorian date under a culture with another calendar' {
+            # Open-ADTSession reads it back as Gregorian, which Thai's Buddhist calendar would put 543 years ahead.
+            $culture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('th-TH')
+                $thai = Get-ADTTemplateContent
+            }
+            finally
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
+            }
+            (Get-ADTSessionPropertiesFromScriptContent -Content $thai.ScriptContent)['AppScriptDate'] | Should -Match "^'$([System.DateTime]::Now.Year)-\d{2}-\d{2}'$"
+        }
+
         It 'Strips all SuppressMessageAttribute decorations' {
             $template.ScriptContent | Should -Not -Match 'SuppressMessageAttribute'
         }
