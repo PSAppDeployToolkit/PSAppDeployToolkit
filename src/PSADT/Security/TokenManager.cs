@@ -558,7 +558,7 @@ namespace PSADT.Security
                     {
                         return GetLinkedPrimaryToken(hUserToken, uiAccess);
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (IsAcquisitionFailure(ex))
                     {
                         if (elevatedTokenType is ElevatedTokenType.HighestMandatory)
                         {
