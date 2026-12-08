@@ -54,7 +54,8 @@ namespace PSADT.ClientServer
         /// and ensures that the client process is ready to receive commands before returning.</remarks>
         /// <exception cref="InvalidOperationException">Thrown if the server instance already has an associated client process.</exception>
         /// <exception cref="InvalidProgramException">Thrown if the opened client process returns an invalid response.</exception>
-        /// <exception cref="ServerException">Thrown if the client process fails to respond to the initial command.</exception>
+        /// <exception cref="ServerException">Thrown if the client process fails the key exchange or to respond to the initial command, with the
+        /// client's process on it.</exception>
         public async ValueTask OpenAsync()
         {
             // Internal method to handle log messages from the client process on a thread of its own, as an anonymous pipe has no
@@ -141,8 +142,15 @@ namespace PSADT.ClientServer
                 }
 
                 // Perform key exchange for encrypted communication, on a thread of its own as the wait lasts until the client is up.
-                await _ioEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer).ConfigureAwait(false);
-                await _logEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer).ConfigureAwait(false);
+                try
+                {
+                    await _ioEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer).ConfigureAwait(false);
+                    await _logEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    throw new ServerException("The opened client process did not complete the key exchange.", ex, _clientProcess);
+                }
 
                 // Confirm the client starts and is ready to receive commands.
                 try
