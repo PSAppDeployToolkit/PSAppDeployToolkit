@@ -157,10 +157,10 @@ namespace PSADT.ClientServer
                 {
                     return DeserializeFromString<Exception>(processResult.StdErr[i]);
                 }
-                catch
+                catch (Exception ex) when (ex is FormatException or ArgumentOutOfRangeException or SerializationException)
                 {
+                    // Pass over a line that isn't a serialized exception.
                     continue;
-                    throw;
                 }
             }
             return null;
