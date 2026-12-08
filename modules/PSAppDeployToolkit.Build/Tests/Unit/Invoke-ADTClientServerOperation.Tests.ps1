@@ -26,6 +26,24 @@ Describe 'Invoke-ADTClientServerOperation' {
             $result[0] | Should -BeOfType ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE])
         }
 
+        It 'Uses the instance already open, not a caller''s variable of the same name' {
+            # The open instance is stood in for, answering with a value of its own. The caller's variable is one a lookup up
+            # the scope chain would otherwise find.
+            Mock -ModuleName PSAppDeployToolkit Test-ADTClientServerActive { $true }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerInstance {
+                $instance = [pscustomobject]@{ RunAsActiveUser = (Get-ADTClientServerUser -ErrorAction Stop); IsRunning = $true }
+                $instance | Add-Member -MemberType ScriptMethod -Name GetUserNotificationStateAsync -Value { [System.Threading.Tasks.Task]::FromResult('from the open instance') }
+                $instance | Add-Member -MemberType ScriptMethod -Name GetLogWriterException -Value { $null }
+                $instance
+            }
+            $result = InModuleScope -ModuleName PSAppDeployToolkit {
+                [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'clientServerInstance', Justification = 'Only the function under test reads it, through the scope chain.')]
+                $clientServerInstance = 'a caller''s variable'
+                Invoke-ADTClientServerOperation -GetUserNotificationState -User (Get-ADTClientServerUser -ErrorAction Stop)
+            }
+            $result | Should -BeExactly 'from the open instance'
+        }
+
         It 'Waits for the client to report a -NoWait operation started, in the data subkey under a name of its own, and takes the report away' {
             # A ShellExecute launch has the client report back without any UI, and nothing else ends the wait early.
             # The name is for when and by which process the operation was asked for.

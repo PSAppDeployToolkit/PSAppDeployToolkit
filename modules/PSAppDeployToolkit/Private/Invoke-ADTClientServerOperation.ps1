@@ -281,6 +281,11 @@ function Private:Invoke-ADTClientServerOperation
             # Ensure we properly close the client/server process upon the closure of the last active session.
             Add-ADTModuleCallback -Hookpoint OnFinish -Callback (Get-ADTCommand -Name Close-ADTClientServerInstance)
         }
+        else
+        {
+            # Use the instance already open rather than a caller's variable of the same name.
+            $clientServerInstance = Get-ADTClientServerInstance
+        }
 
         # Invoke the right method depending on the mode.
         try
