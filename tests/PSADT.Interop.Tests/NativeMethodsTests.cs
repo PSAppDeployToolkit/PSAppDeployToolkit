@@ -2752,6 +2752,65 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a string sent without waiting reaches the window it was sent to.
+        /// </summary>
+        /// <remarks>A window of the calling thread handles it before the call returns.</remarks>
+        [Fact]
+        public void SendNotifyMessage_PassesAStringToItsWindow()
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            IntPtr window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                // Act
+                BOOL res = NativeMethods.SendNotifyMessage((HWND)window, WINDOW_MESSAGE.WM_SETTEXT, lParam: nameof(SendNotifyMessage_PassesAStringToItsWindow));
+
+                // Assert
+                Span<char> text = stackalloc char[64];
+                Assert.True(res);
+                Assert.Equal(nameof(SendNotifyMessage_PassesAStringToItsWindow), text[..NativeMethods.GetWindowText((HWND)window, text)].ToString());
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a string sent to a window reaches it and the window's answer comes back.
+        /// </summary>
+        [Fact]
+        public void SendMessage_PassesAStringToItsWindow()
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            IntPtr window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                // Act
+                LRESULT res = NativeMethods.SendMessage((HWND)window, WINDOW_MESSAGE.WM_SETTEXT, null, nameof(SendMessage_PassesAStringToItsWindow));
+
+                // Assert
+                Span<char> text = stackalloc char[64];
+                Assert.Equal((nint)1, res.Value);
+                Assert.Equal(nameof(SendMessage_PassesAStringToItsWindow), text[..NativeMethods.GetWindowText((HWND)window, text)].ToString());
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
+        }
+
+        /// <summary>
         /// Verifies that an error the calling thread's own window procedure leaves behind isn't read as the send failing.
         /// </summary>
         /// <remarks>Windows runs that procedure inside the call, so its error is still set afterwards.</remarks>
