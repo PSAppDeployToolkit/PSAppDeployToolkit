@@ -120,7 +120,7 @@ namespace PSADT.DeviceManagement
             if (shutdownReasonText is not null)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(shutdownReasonText);
-                argumentList.AddRange(["/c", $"\"{shutdownReasonText}\""]);
+                argumentList.AddRange(["/c", shutdownReasonText]);
             }
             using (ProcessResult result = await (ProcessManager.LaunchAsync(new(Path.Join(Environment.SystemDirectory, "shutdown.exe"), argumentList, Environment.SystemDirectory, denyUserTermination: true, createNoWindow: true)) ?? throw new InvalidOperationException("Failed to launch shutdown.exe to restart the computer.")).ConfigureAwait(false))
             {
