@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using PSADT.ClientServer.Server.Tests.TestHelpers;
 using PSADT.ProcessManagement;
 using Xunit;
 
@@ -53,7 +52,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// is only being carried, not used, so a real client would prove nothing that this does not - and
         /// nothing is launched, which keeps the test to reading the machine rather than changing it.
         /// </remarks>
-        [Fact(Skip = "Requires the client/server executables alongside the test assembly.", SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void ServerException_NamesTheClientItWasGiven()
         {
             // Arrange
