@@ -805,7 +805,7 @@ namespace PSADT.Tests.FileSystem
             // Arrange: LocalService, which is never one of the caller's own groups
             using TempDirectory temp = new();
             FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
-            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, null);
+            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
             DisableRestorePrivilege();
 
             // Act
@@ -828,7 +828,7 @@ namespace PSADT.Tests.FileSystem
             // Arrange: LocalService, which is never one of the caller's own groups
             using TempDirectory temp = new();
             DirectoryInfo directory = temp.CreateSubdirectory("owner");
-            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, null);
+            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
             DisableRestorePrivilege();
 
             // Act
