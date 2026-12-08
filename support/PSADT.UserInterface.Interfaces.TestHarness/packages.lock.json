@@ -53,11 +53,6 @@
           "System.Threading.Tasks.Extensions": "4.6.3"
         }
       },
-      "Microsoft.Bcl.HashCode": {
-        "type": "Transitive",
-        "resolved": "6.0.0",
-        "contentHash": "GI4jcoi6eC9ZhNOQylIBaWOQjyGaR8T6N3tC1u8p3EXfndLCVNNWa+Zp+ocjvvS3kNBN09Zma2HXL0ezO0dRfw=="
-      },
       "Microsoft.Bcl.Memory": {
         "type": "Transitive",
         "resolved": "11.0.0",
@@ -88,15 +83,6 @@
         "resolved": "4.6.1",
         "contentHash": "N8GXpmiLMtljq7gwvyS+1QvKT/W2J8sNAvx+HVg4NGmsG/H+2k/y9QI23auLJRterrzCiDH+IWAw4V/GPwsMlw=="
       },
-      "System.Formats.Asn1": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "RSIrJ7D8gEHykZWTfS/r9tz/G5YpxIQAaFFXSLLHhVaRed+/26KvqaXvUtqqMJMlNjubAcMvf3UJ+E6ABT8AWw==",
-        "dependencies": {
-          "System.Memory": "4.6.3",
-          "System.ValueTuple": "4.6.2"
-        }
-      },
       "System.Memory": {
         "type": "Transitive",
         "resolved": "4.6.3",
@@ -116,24 +102,6 @@
         "type": "Transitive",
         "resolved": "6.1.2",
         "contentHash": "2hBr6zdbIBTDE3EhK7NSVNdX58uTK6iHW/P/Axmm9sl1xoGSLqDvMtpecn226TNwHByFokYwJmt/aQQNlO5CRw=="
-      },
-      "System.Runtime.InteropServices.WindowsRuntime": {
-        "type": "Transitive",
-        "resolved": "4.3.0",
-        "contentHash": "J4GUi3xZQLUBasNwZnjrffN8i5wpHrBtZoLG+OhRyGo/+YunMRWWtwoMDlUAIdmX0uRfpHIBDSV6zyr3yf00TA=="
-      },
-      "System.Runtime.WindowsRuntime": {
-        "type": "Transitive",
-        "resolved": "4.6.0",
-        "contentHash": "IWrs1TmbxP65ZZjIglNyvDkFNoV5q2Pofg5WO7I8RKQOpLdFprQSh3xesOoClBqR4JHr4nEB1Xk1MqLPW1jPuQ=="
-      },
-      "System.Runtime.WindowsRuntime.UI.Xaml": {
-        "type": "Transitive",
-        "resolved": "4.6.0",
-        "contentHash": "r4tNw5v5kqRJ9HikWpcyNf3suGw7DjX93svj9iBjtdeLqL8jt9Z+7f+s4wrKZJr84u8IMsrIjt8K6jYvkRqMSg==",
-        "dependencies": {
-          "System.Runtime.WindowsRuntime": "4.6.0"
-        }
       },
       "System.Threading.Tasks.Extensions": {
         "type": "Transitive",
@@ -163,25 +131,6 @@
           "System.IO.Packaging": "[10.0.15, 11.0.0)"
         }
       },
-      "psadt.clientserver.client": {
-        "type": "Project",
-        "dependencies": {
-          "PSADT": "[1.0.0, )",
-          "PSADT.ClientServer.Server": "[1.0.0, )",
-          "PSADT.UserInterface.Interfaces": "[1.0.0, )",
-          "PSADT.WindowsRuntime": "[1.0.0, )"
-        }
-      },
-      "psadt.clientserver.server": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Bcl.Cryptography": "[11.0.0, )",
-          "PSADT": "[1.0.0, )",
-          "PSADT.Interop": "[1.0.0, )",
-          "PSADT.UserInterface": "[1.0.0, )",
-          "PSAppDeployToolkit": "[1.0.0, )"
-        }
-      },
       "psadt.interop": {
         "type": "Project",
         "dependencies": {
@@ -205,41 +154,11 @@
           "PSAppDeployToolkit": "[1.0.0, )"
         }
       },
-      "psadt.windowsruntime": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Windows.SDK.Contracts": "[10.0.28000.3231, )",
-          "PSADT.Interop": "[1.0.0, )"
-        }
-      },
       "psappdeploytoolkit": {
         "type": "Project",
         "dependencies": {
           "PSADT": "[1.0.0, )",
           "PSADT.Interop": "[1.0.0, )"
-        }
-      },
-      "Microsoft.Bcl.Cryptography": {
-        "type": "CentralTransitive",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "ORy81TXv7dmqfiY1jTVHrloBCglead8XNuwuTIAHm3LkoBcI51e2b2NpWB0sIcH2pJTsFuO+lTc6gW6++L/1Fw==",
-        "dependencies": {
-          "Microsoft.Bcl.HashCode": "6.0.0",
-          "System.Formats.Asn1": "11.0.0",
-          "System.Memory": "4.6.3",
-          "System.Runtime.CompilerServices.Unsafe": "6.1.2"
-        }
-      },
-      "Microsoft.Windows.SDK.Contracts": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.28000.3231, )",
-        "resolved": "10.0.28000.3231",
-        "contentHash": "LoVxuHbT0cd+fC42TREOihNXQTJvPjcUo2mfA2rVW2THHIR6mbTMyXYVKUQHw9A9mW594AFxDBn20+aMnuoeUg==",
-        "dependencies": {
-          "System.Runtime.InteropServices.WindowsRuntime": "4.3.0",
-          "System.Runtime.WindowsRuntime": "4.6.0",
-          "System.Runtime.WindowsRuntime.UI.Xaml": "4.6.0"
         }
       },
       "System.Collections.Immutable": {
