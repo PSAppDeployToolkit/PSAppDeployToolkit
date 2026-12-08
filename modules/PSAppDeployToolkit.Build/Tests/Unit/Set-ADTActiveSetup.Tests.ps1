@@ -62,6 +62,21 @@ Describe 'Set-ADTActiveSetup' {
             (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -BeExactly '1,2,3,4'
         }
 
+        It 'Stamps a Gregorian version under a culture with another calendar' {
+            # Thai's Buddhist calendar puts the year 543 ahead of the Gregorian.
+            $culture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('th-TH')
+                Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            }
+            finally
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
+            }
+            (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -Match "^$([System.DateTime]::Now.ToString('yy', [System.Globalization.CultureInfo]::InvariantCulture))\d{2},\d{4},\d{4}$"
+        }
+
         It 'Registers nothing with -WhatIf' {
             Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -WhatIf -ErrorAction Stop
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse

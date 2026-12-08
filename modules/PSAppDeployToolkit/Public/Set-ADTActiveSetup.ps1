@@ -241,7 +241,7 @@ function Set-ADTActiveSetup
         }
         if (!$PSBoundParameters.ContainsKey('Version'))
         {
-            $Version = [System.DateTime]::Now.ToString('yyMM,ddHH,mmss')
+            $Version = [System.DateTime]::Now.ToString('yyMM,ddHH,mmss', [System.Globalization.CultureInfo]::InvariantCulture)
         }
 
         # Define initial variables.
