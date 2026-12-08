@@ -487,7 +487,15 @@ namespace PSAppDeployToolkit.Foundation
                         {
                             foreach (DirectoryInfo directory in hierarchyDirectories.Take(hierarchyDirectoriesCount - logMaxHierarchy))
                             {
-                                directory.Delete(recursive: true);
+                                // A folder that can't be removed now is left for a later session.
+                                try
+                                {
+                                    directory.Delete(recursive: true);
+                                }
+                                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                                {
+                                    WriteLogEntry($"Failed to remove the previous version's log folder [{directory.FullName}]: {ex.Message}", LogSeverity.Warning);
+                                }
                             }
                         }
                     }

@@ -886,6 +886,32 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a previous version's log folder that can't be removed is left with a warning, rather than failing
+        /// the session.
+        /// </summary>
+        /// <remarks>A file held open without sharing deletion stands in for a log another process still has open.</remarks>
+        [Fact]
+        public void LogPath_WarnsAboutAPreviousVersionItCannotRemove()
+        {
+            // Arrange: a previous version whose log is held open, with a maximum that prunes it
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogToHierarchy = true;
+            configuration.LogMaxHierarchy = 0;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            string previous = Directory.CreateDirectory(Path.Join(configuration.LogPath, "TestApp", "0.9.0")).FullName;
+            using FileStream held = new(Path.Join(previous, "held.log"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+
+            // Act
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.True(Directory.Exists(previous));
+            Assert.Contains(session.GetLogBuffer(), entry => entry.Severity is LogSeverity.Warning && entry.Message.Contains(previous, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Verifies that a session set to compress its logs writes them somewhere temporary first.
         /// </summary>
         /// <remarks>
