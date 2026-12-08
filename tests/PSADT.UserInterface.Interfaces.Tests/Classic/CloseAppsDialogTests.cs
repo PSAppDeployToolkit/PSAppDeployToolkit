@@ -546,6 +546,35 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that loading catches up on a change in what is running that the dialog wasn't yet listening for.
+        /// </summary>
+        /// <remarks>
+        /// The dialog lists what is running when it is built and listens for changes once it loads, and the service raises
+        /// a change only once. The list is emptied here to stand in for one that went stale in between.
+        /// </remarks>
+        [Fact]
+        public async Task FormLoad_CatchesUpOnAChangeRaisedBeforeTheDialogListened()
+        {
+            // Arrange: a dialog built while the test host ran, whose list has since gone stale
+            await using CloseAppsDialogState state = SomethingRunning();
+            using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
+
+            // Act: loaded as the first showing would, then closed so nothing it hooked outlives the test
+            object[] listed = DialogHost.Run(() =>
+            {
+                ListBox list = FormControls.Find<ListBox>(dialog, "listBoxCloseProcesses");
+                list.Items.Clear();
+                NonPublic.Call(dialog, "Form_Load", dialog, EventArgs.Empty);
+                object[] items = [.. list.Items.Cast<object>()];
+                NonPublic.Call(dialog, "Form_FormClosed", dialog, new FormClosedEventArgs(CloseReason.None));
+                return items;
+            });
+
+            // Assert
+            Assert.Equal(RunningApplicationDescription, Assert.Single(listed));
+        }
+
+        /// <summary>
         /// The description given to the process the tests use as a running application.
         /// </summary>
         private const string RunningApplicationDescription = "The Test Host";

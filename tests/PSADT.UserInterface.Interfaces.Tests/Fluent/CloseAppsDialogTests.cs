@@ -123,6 +123,27 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that loading catches up on a change in what is running that the dialog wasn't yet listening for.
+        /// </summary>
+        /// <remarks>
+        /// The dialog lists what is running when it is built and listens for changes once it loads, and the service raises
+        /// a change only once. The list is emptied here to stand in for one that went stale in between.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task FluentDialogLoaded_CatchesUpOnAChangeRaisedBeforeTheDialogListened()
+        {
+            // Act & Assert
+            await using CloseAppsDialogState state = SomethingRunning();
+            WithDialog(SampleOptions.CloseAppsDialog(), state, static dialog =>
+            {
+                dialog.AppsToCloseCollection.ResetItems([], force: true);
+                NonPublic.Call(dialog, "FluentDialog_Loaded", dialog, new RoutedEventArgs());
+                Assert.Equal(RunningApplicationDescription, Assert.Single(dialog.AppsToCloseCollection).Description);
+            });
+        }
+
+        /// <summary>
         /// Verifies that hiding the close button leaves the primary action unavailable.
         /// </summary>
         /// <remarks>

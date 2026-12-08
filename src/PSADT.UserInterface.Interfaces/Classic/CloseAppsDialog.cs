@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -179,7 +180,8 @@ namespace PSADT.UserInterface.Interfaces.Classic
         /// </summary>
         /// <remarks>This method ensures that base class initialization is performed, subscribes to
         /// process change notifications, and starts the countdown timer if it is available and not already running. It
-        /// is intended to be called automatically when the form is loaded.</remarks>
+        /// is intended to be called automatically when the form is loaded. A change the service raised before then is
+        /// caught up on here, as the service only raises one once.</remarks>
         /// <param name="sender">The source of the event, typically the form or control that triggered the load event.</param>
         /// <param name="e">An EventArgs instance containing the event data associated with the load event.</param>
         private protected override void Form_Load(object? sender, EventArgs e)
@@ -189,6 +191,12 @@ namespace PSADT.UserInterface.Interfaces.Classic
 
             // Initialize the running process service and set up event handlers.
             runningProcessService?.ProcessesToCloseChanged += RunningProcessService_ProcessesToCloseChanged;
+
+            // Catch up on a change raised before the handler was hooked, which the service won't raise again.
+            if (runningProcessService?.ProcessesToClose is IReadOnlyList<ProcessToClose> processesToClose && !processesToClose.Select(static p => p.Description).SequenceEqual(listBoxCloseProcesses.Items.Cast<string>(), StringComparer.OrdinalIgnoreCase))
+            {
+                UpdateProcessesToClose(new(processesToClose));
+            }
 
             // Start the counterdown timer if we have one.
             if (countdownStopwatch is not null)

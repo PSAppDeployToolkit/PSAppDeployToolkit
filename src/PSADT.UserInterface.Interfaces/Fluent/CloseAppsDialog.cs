@@ -335,8 +335,9 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// after the base dialog has loaded.
         /// </summary>
         /// <remarks>This method ensures that the running process service is properly initialized and
-        /// subscribes to process change notifications when the dialog is loaded. It is intended to be called as part of
-        /// the dialog's loading sequence and should not be invoked directly.</remarks>
+        /// subscribes to process change notifications when the dialog is loaded. A change the service raised before then
+        /// is caught up on here, as the service only raises one once. It is intended to be called as part of the dialog's
+        /// loading sequence and should not be invoked directly.</remarks>
         /// <param name="sender">The source of the Loaded event, typically the FluentDialog instance being initialized.</param>
         /// <param name="e">The event data associated with the Loaded event.</param>
         private protected override void FluentDialog_Loaded(object? sender, RoutedEventArgs e)
@@ -347,11 +348,17 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             // Initialize the running process service and set up event handlers.
             _runningProcessService?.ProcessesToCloseChanged += RunningProcessService_ProcessesToCloseChanged;
 
-            // Defensive: if we entered the dialog with zero processes already and ContinueOnProcessClosure
-            // is set, fire the auto-continue now that the window is loaded. This is a backstop in case
-            // the upstream short-circuit in DialogManager is bypassed.
-            if (_continueOnProcessClosure && AppsToCloseCollection.Count is 0)
+            // Catch up on a change raised before the handler was hooked, which the service won't raise again.
+            // Resetting the collection updates the dialog, continuing on its own as a change does.
+            if (_runningProcessService?.ProcessesToClose is IReadOnlyList<ProcessToClose> processesToClose && !processesToClose.Select(static p => p.Description).SequenceEqual(AppsToCloseCollection.Select(static a => a.Description), StringComparer.OrdinalIgnoreCase))
             {
+                AppsToCloseCollection.ResetItems(processesToClose.Select(static p => new AppToClose(p)));
+            }
+            else if (_continueOnProcessClosure && AppsToCloseCollection.Count is 0)
+            {
+                // Defensive: if we entered the dialog with zero processes already and ContinueOnProcessClosure
+                // is set, fire the auto-continue now that the window is loaded. This is a backstop in case
+                // the upstream short-circuit in DialogManager is bypassed.
                 ButtonLeft.RaiseEvent(new(ButtonBase.ClickEvent));
             }
         }
