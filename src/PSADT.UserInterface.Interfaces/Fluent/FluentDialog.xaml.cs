@@ -376,14 +376,22 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// Handles a navigation request from a hyperlink by opening the specified URI in the default web browser.
         /// </summary>
         /// <remarks>This method uses the system's default handler to open the URI, ensuring the link is
-        /// launched in the user's preferred web browser. The event is marked as handled to prevent further processing
-        /// by other handlers.</remarks>
+        /// launched in the user's preferred web browser. A link the shell can't open, such as one whose scheme nothing
+        /// handles, is left unopened rather than failing the dialog. The event is marked as handled to prevent further
+        /// processing by other handlers.</remarks>
         /// <param name="sender">The source of the event, typically the hyperlink that was clicked.</param>
         /// <param name="e">The event data containing information about the navigation request, including the target URI.</param>
         private static void Hyperlink_RequestNavigate(object? sender, RequestNavigateEventArgs e)
         {
             // Use ShellExecute to open the URL in the default browser/handler
-            using Process? process = Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            try
+            {
+                using Process? process = Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (Win32Exception)
+            {
+                // A link the shell can't open is left unopened.
+            }
             e.Handled = true;
         }
 

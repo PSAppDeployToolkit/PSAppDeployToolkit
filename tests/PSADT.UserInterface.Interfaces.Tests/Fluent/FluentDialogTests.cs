@@ -251,6 +251,28 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that a link the shell can't open is left unopened, rather than failing the dialog.
+        /// </summary>
+        /// <remarks>
+        /// A link whose scheme nothing handles fails the same way, but asking the shell to open one can offer to find an app
+        /// for it, on the real desktop. A file that isn't there stands in, and fails quietly. Left uncaught, the failure
+        /// ends the client.
+        /// </remarks>
+        [Fact]
+        public void HyperlinkRequestNavigate_LeavesALinkTheShellCannotOpenUnopened()
+        {
+            // Arrange
+            RequestNavigateEventArgs navigation = DialogHost.Run(static () => new RequestNavigateEventArgs(new("file:///C:/psadt-no-such-dir-4f2b9c/nothing.txt"), target: null));
+
+            // Act
+            Exception? thrown = DialogHost.Run(() => Record.Exception(() => NonPublic.CallStatic<FluentDialog>("Hyperlink_RequestNavigate", null, navigation)));
+
+            // Assert
+            Assert.Null(thrown);
+            Assert.True(navigation.Handled);
+        }
+
+        /// <summary>
         /// Verifies that a bare link becomes a hyperlink showing its own address.
         /// </summary>
         [Fact(Skip = SuppressedForSystem, SkipWhen = nameof(TestEnvironment.CallerIsSystemInteractive), SkipType = typeof(TestEnvironment))]
