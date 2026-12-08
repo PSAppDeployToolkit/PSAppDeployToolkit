@@ -64,9 +64,9 @@ function Show-ADTInstallationRestartPrompt
         You cannot pipe objects to this function.
 
     .OUTPUTS
-        None
+        PSADT.UserInterface.DialogResults.RestartDialogResult
 
-        This function does not generate any output.
+        Returns the dialog's result when no deployment session is open, as the prompt is then waited for. Within a session the prompt is shown without waiting and nothing is returned, as is also the case whenever the prompt is not shown at all.
 
     .EXAMPLE
         Show-ADTInstallationRestartPrompt -NoInteractiveCountdown
@@ -104,6 +104,7 @@ function Show-ADTInstallationRestartPrompt
     #>
 
     [CmdletBinding(DefaultParameterSetName = 'InteractiveCountdown')]
+    [OutputType([PSADT.UserInterface.DialogResults.RestartDialogResult])]
     param
     (
         [Parameter(Mandatory = $false, ParameterSetName = 'InteractiveCountdown')]
@@ -352,7 +353,7 @@ function Show-ADTInstallationRestartPrompt
         }
 
         # Build out and present the restart dialog.
-        try
+        $output = try
         {
             try
             {
@@ -447,6 +448,9 @@ function Show-ADTInstallationRestartPrompt
         {
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
         }
+
+        # Write the result after the catches to let downstream failures through.
+        $output
     }
 
     end

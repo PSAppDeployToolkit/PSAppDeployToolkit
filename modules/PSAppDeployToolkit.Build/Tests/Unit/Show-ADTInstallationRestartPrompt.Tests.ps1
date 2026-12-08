@@ -190,6 +190,33 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         }
     }
 
+    Context 'Outside a deployment session' {
+        BeforeEach {
+            # The prompt is waited for here, so its answer comes back. The client is stood in for, so nothing reaches the
+            # user, and answers as though they had cancelled.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.RestartDialogResult]::Cancel }
+        }
+
+        It 'Hands back the answer, just the once' {
+            $result = @(Show-ADTInstallationRestartPrompt -Title 'Pester' -Subtitle 'Pester' -AllowCancel -ErrorAction Stop)
+            $result.Count | Should -Be 1
+            $result[0] | Should -Be ([PSADT.UserInterface.DialogResults.RestartDialogResult]::Cancel)
+        }
+
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
+            # or, by default, passed over as non-terminating.
+            $failure = { Show-ADTInstallationRestartPrompt -Title 'Pester' -Subtitle 'Pester' -AllowCancel -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
+            $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
+            $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Show-ADTInstallationRestartPrompt') } -Times 0 -Exactly
+        }
+    }
+
     Context 'Input Validation' {
         It 'Refuses a countdown that is not a duration' {
             { Show-ADTInstallationRestartPrompt -InteractiveCountdown 'soon' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
