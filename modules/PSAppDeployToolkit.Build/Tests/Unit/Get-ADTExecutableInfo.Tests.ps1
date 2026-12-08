@@ -83,5 +83,14 @@ Describe 'Get-ADTExecutableInfo' {
             { Get-ADTExecutableInfo -LiteralPath "$TestDrive\missing.exe" -ErrorAction SilentlyContinue } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTExecutableInfo') } -Times 1 -Exactly
         }
+
+        It 'Outputs nothing it read before a file that does not exist, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'SilentlyContinue' }
+            @{ Preference = 'Continue' }
+        ) {
+            # The files read before the missing one used to come out as raw FileInfo objects.
+            $output = Get-ADTExecutableInfo -LiteralPath $script:Notepad, "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null
+            $output | Should -BeNullOrEmpty
+        }
     }
 }

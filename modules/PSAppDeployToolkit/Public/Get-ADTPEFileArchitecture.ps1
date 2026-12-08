@@ -106,11 +106,11 @@ function Get-ADTPEFileArchitecture
     process
     {
         # Grab and cache all files, reporting a path that can't be read as this function's own error.
-        $files = try
+        try
         {
             try
             {
-                if (!$PSCmdlet.ParameterSetName.Equals('InputObject'))
+                $files = if (!$PSCmdlet.ParameterSetName.Equals('InputObject'))
                 {
                     $gciParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters[$PSCmdlet.ParameterSetName] }
                     Get-ChildItem @gciParams -File

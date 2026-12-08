@@ -84,6 +84,15 @@ Describe 'Get-ADTPEFileArchitecture' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTPEFileArchitecture') } -Times 1 -Exactly
         }
 
+        It 'Outputs nothing it read before a file that does not exist, under -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'SilentlyContinue' }
+            @{ Preference = 'Continue' }
+        ) {
+            # The files read before the missing one used to come out as raw FileInfo objects.
+            $output = Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null
+            $output | Should -BeNullOrEmpty
+        }
+
         It 'Rejects the same path twice' {
             { Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\System32\notepad.exe" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
