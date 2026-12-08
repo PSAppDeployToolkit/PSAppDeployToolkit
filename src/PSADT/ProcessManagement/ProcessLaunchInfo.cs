@@ -103,15 +103,18 @@ namespace PSADT.ProcessManagement
         /// <param name="noTerminateOnTimeout">true to prevent the process from being terminated when a timeout occurs; otherwise, false.</param>
         /// <param name="removeClrLoaderVariables">true to leave out of an environment built for another user the variables that have .NET load code
         /// into the process; otherwise, false.</param>
+        /// <param name="commandLine">The command line to start the process with, exactly as given, in place of one made from filePath and
+        /// argumentList. Windows then finds the program from it, and filePath only describes that program.</param>
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
-        /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, or if verb or workingDirectory is given but empty or white
-        /// space.</exception>
+        /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, if verb or workingDirectory is given but empty or white
+        /// space, or if commandLine is given but blank or alongside an argumentList.</exception>
         /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser or
-        /// standardInput, or if no route can get the token needed to expand environment variables for another user.</exception>
+        /// standardInput, if commandLine is combined with one that builds or reroutes a command line, such as useShellExecute or runAsActiveUser,
+        /// or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD002:Avoid problematic synchronous waits", Justification = "Synchronous wait is necessary for constructor initialization.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls, even when the calling method must become async", Justification = "This is necessary here.")]
-        internal ProcessLaunchInfo(string filePath, IEnumerable<string>? argumentList = null, string? workingDirectory = null, RunAsActiveUser? runAsActiveUser = null, bool inheritEnvironmentVariables = false, bool expandEnvironmentVariables = false, bool denyUserTermination = false, ElevatedTokenType? elevatedTokenType = null, bool runAsInvoker = false, bool uiAccess = false, bool bypassIfeo = false, IReadOnlyList<string>? standardInput = null, IReadOnlyList<nint>? handlesToInherit = null, bool useShellExecute = false, string? verb = null, bool createNoWindow = false, bool waitForChildProcesses = false, bool killChildProcessesWithParent = false, Encoding? streamEncoding = null, ProcessWindowStyle? windowStyle = null, ProcessPriorityClass? priorityClass = null, CancellationToken? cancellationToken = null, bool noTerminateOnTimeout = false, bool removeClrLoaderVariables = false)
+        internal ProcessLaunchInfo(string filePath, IEnumerable<string>? argumentList = null, string? workingDirectory = null, RunAsActiveUser? runAsActiveUser = null, bool inheritEnvironmentVariables = false, bool expandEnvironmentVariables = false, bool denyUserTermination = false, ElevatedTokenType? elevatedTokenType = null, bool runAsInvoker = false, bool uiAccess = false, bool bypassIfeo = false, IReadOnlyList<string>? standardInput = null, IReadOnlyList<nint>? handlesToInherit = null, bool useShellExecute = false, string? verb = null, bool createNoWindow = false, bool waitForChildProcesses = false, bool killChildProcessesWithParent = false, Encoding? streamEncoding = null, ProcessWindowStyle? windowStyle = null, ProcessPriorityClass? priorityClass = null, CancellationToken? cancellationToken = null, bool noTerminateOnTimeout = false, bool removeClrLoaderVariables = false, string? commandLine = null)
         {
             // Validate all string parameters are properly set up.
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -153,6 +156,37 @@ namespace PSADT.ProcessManagement
             // Initially set ArgumentList and FilePath, and test that the caller hasn't done something weird by quoting the path.
             ArgumentListValue = new(argumentList ?? []);
             FilePath = filePath.TrimStart('"').TrimEnd('"');
+
+            // A command line taken as given rules out options that build or reroute one.
+            if (commandLine is not null)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(commandLine);
+                if (ArgumentListValue.Count > 0)
+                {
+                    throw new ArgumentException("Cannot specify an ArgumentList alongside a CommandLine.", nameof(argumentList));
+                }
+                if (useShellExecute)
+                {
+                    throw new NotSupportedException("Cannot specify a CommandLine while specifying UseShellExecute.");
+                }
+                if (runAsActiveUser?.Equals(AccountUtilities.CallerRunAsActiveUser) is false)
+                {
+                    throw new NotSupportedException("Cannot specify a CommandLine while specifying a RunAsActiveUser.");
+                }
+                if (elevatedTokenType is not null)
+                {
+                    throw new NotSupportedException("Cannot specify a CommandLine while specifying an ElevatedTokenType.");
+                }
+                if (uiAccess)
+                {
+                    throw new NotSupportedException("Cannot specify a CommandLine while specifying UIAccess.");
+                }
+                if (expandEnvironmentVariables)
+                {
+                    throw new NotSupportedException("Cannot specify a CommandLine while specifying ExpandEnvironmentVariables.");
+                }
+                CommandLineValue = commandLine;
+            }
 
             // Set up all token-related variables. Allow useLinkedAdminToken to clobber useHighestAvailableToken.
             if (elevatedTokenType is not null)
@@ -215,8 +249,8 @@ namespace PSADT.ProcessManagement
                 }
             }
 
-            // Validate the file path is rooted.
-            if (!(UseShellExecute = useShellExecute) && !Path.IsPathFullyQualified(FilePath))
+            // Validate the file path is rooted, unless a command line names the program.
+            if (!(UseShellExecute = useShellExecute) && CommandLineValue is null && !Path.IsPathFullyQualified(FilePath))
             {
                 throw new DriveNotFoundException("File path must be fully qualified.");
             }
@@ -454,6 +488,11 @@ namespace PSADT.ProcessManagement
         internal bool RequiresJobObject => WaitForChildProcesses || KillChildProcessesWithParent;
 
         /// <summary>
+        /// Gets the program to name when creating the process, which is none when the command line names it.
+        /// </summary>
+        internal string? ApplicationName => CommandLineValue is null ? FilePath : null;
+
+        /// <summary>
         /// Generates the command-line string representation for the current configuration.
         /// </summary>
         /// <remarks>This method uses default options when generating the command-line. To customize the
@@ -470,11 +509,13 @@ namespace PSADT.ProcessManagement
         /// <param name="nullTerminated">Specifies whether the resulting command-line string should be null-terminated. Set to <see langword="true"/>
         /// to append a null character at the end; otherwise, <see langword="false"/>.</param>
         /// <returns>A string containing the command-line representation of the process, including the file path and any
-        /// arguments. If <paramref name="nullTerminated"/> is <see langword="true"/>, the string will end with a null
-        /// character.</returns>
+        /// arguments, or the command line the launch was given as it stands. If <paramref name="nullTerminated"/> is
+        /// <see langword="true"/>, the string will end with a null character.</returns>
         internal string MakeCommandLine(bool nullTerminated)
         {
-            return $"\"{FilePath}\"{(!string.IsNullOrWhiteSpace(Arguments) ? $" {Arguments}" : null)}{(nullTerminated ? '\0' : null)}";
+            return CommandLineValue is not null
+                ? $"{CommandLineValue}{(nullTerminated ? '\0' : null)}"
+                : $"\"{FilePath}\"{(!string.IsNullOrWhiteSpace(Arguments) ? $" {Arguments}" : null)}{(nullTerminated ? '\0' : null)}";
         }
 
         /// <summary>
@@ -523,5 +564,11 @@ namespace PSADT.ProcessManagement
         /// </summary>
         [DataMember]
         private readonly EquatableList<string> StandardInputValue;
+
+        /// <summary>
+        /// The command line the launch was given to start as it stands, if any.
+        /// </summary>
+        [DataMember]
+        private readonly string? CommandLineValue;
     }
 }

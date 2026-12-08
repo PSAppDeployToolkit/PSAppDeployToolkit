@@ -1847,10 +1847,14 @@ namespace PSADT.Interop
         /// <param name="lpProcessInformation">When this method returns, contains a PROCESS_INFORMATION structure with information about the newly created
         /// process and its primary thread.</param>
         /// <returns>true if the process is created successfully; otherwise, false.</returns>
+        /// <exception cref="ArgumentException">Thrown if lpApplicationName is given but blank.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if lpEnvironment has been closed.</exception>
-        internal static BOOL CreateProcess(string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
+        internal static BOOL CreateProcess(string? lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
+            if (lpApplicationName is not null)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
+            }
             if (lpCurrentDirectory is not null)
             {
                 lpCurrentDirectory = lpCurrentDirectory.ThrowIfDirectoryDoesNotExist();
@@ -1907,10 +1911,14 @@ namespace PSADT.Interop
         /// newly created process and its primary thread.</param>
         /// <returns>A <see cref="BOOL"/> value that is <see langword="true"/> if the process is created successfully; otherwise,
         /// <see langword="false"/>.</returns>
-        /// <exception cref="ArgumentException">Thrown if <paramref name="lpCommandLine"/> is not empty and does not contain a null terminator.</exception>
-        internal static BOOL CreateProcess(string lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOEXW lpStartupInfoEx, out PROCESS_INFORMATION lpProcessInformation)
+        /// <exception cref="ArgumentException">Thrown if <paramref name="lpApplicationName"/> is given but blank, or if <paramref name="lpCommandLine"/>
+        /// is not empty and does not contain a null terminator.</exception>
+        internal static BOOL CreateProcess(string? lpApplicationName, ref Span<char> lpCommandLine, in SECURITY_ATTRIBUTES? lpProcessAttributes, in SECURITY_ATTRIBUTES? lpThreadAttributes, BOOL bInheritHandles, PROCESS_CREATION_FLAGS dwCreationFlags, SafeEnvironmentBlockHandle? lpEnvironment, string? lpCurrentDirectory, in STARTUPINFOEXW lpStartupInfoEx, out PROCESS_INFORMATION lpProcessInformation)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
+            if (lpApplicationName is not null)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(lpApplicationName);
+            }
             if (!lpCommandLine.SequenceEqual([]) && lpCommandLine.LastIndexOf('\0') == -1)
             {
                 throw new ArgumentException("Required null terminator missing.", nameof(lpCommandLine));

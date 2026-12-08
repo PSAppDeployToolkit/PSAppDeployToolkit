@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Security.Principal;
 using PSADT.ProcessManagement;
 using PSADT.Security;
 using Xunit;
@@ -214,6 +215,59 @@ namespace PSADT.Tests.ProcessManagement
             Assert.True(launchInfo.BypassIfeo);
             _ = Assert.Single(launchInfo.StandardInput);
             _ = Assert.Single(launchInfo.HandlesToInherit);
+        }
+
+        /// <summary>
+        /// Verifies that a command line taken as given is the one the launch makes, exactly, and that the program it
+        /// describes need not be rooted, as Windows finds it from the command line.
+        /// </summary>
+        [Fact]
+        public void Constructor_KeepsACommandLineAsGiven()
+        {
+            // Act
+            ProcessLaunchInfo launchInfo = new("ping", commandLine: "ping  -n 1 \"127.0.0.1\" ");
+
+            // Assert
+            Assert.Equal("ping", launchInfo.FilePath);
+            Assert.Equal("ping  -n 1 \"127.0.0.1\" ", launchInfo.MakeCommandLine());
+            Assert.Equal("ping  -n 1 \"127.0.0.1\" \0", launchInfo.MakeCommandLine(nullTerminated: true));
+        }
+
+        /// <summary>
+        /// Verifies that a command line taken as given is refused when blank, or alongside arguments it would leave unused.
+        /// </summary>
+        [Fact]
+        public void Constructor_RefusesABlankCommandLineOrOneAlongsideArguments()
+        {
+            _ = Assert.Throws<ArgumentException>(static () => new ProcessLaunchInfo("ping", commandLine: "  "));
+            Assert.Equal("argumentList", Assert.Throws<ArgumentException>(static () => new ProcessLaunchInfo("ping", ["-n", "1"], commandLine: "ping -n 1")).ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that a command line taken as given refuses each option that builds or reroutes one, and that the message
+        /// names the option being refused.
+        /// </summary>
+        /// <param name="option">The option to combine with the command line.</param>
+        [Theory]
+        [InlineData("UseShellExecute")]
+        [InlineData("RunAsActiveUser")]
+        [InlineData("ElevatedTokenType")]
+        [InlineData("UIAccess")]
+        [InlineData("ExpandEnvironmentVariables")]
+        public void Constructor_RefusesACommandLineWithAnOptionThatBuildsOrReroutesOne(string option)
+        {
+            // Act
+            NotSupportedException ex = Assert.Throws<NotSupportedException>(() => option switch
+            {
+                "UseShellExecute" => new ProcessLaunchInfo("ping", useShellExecute: true, commandLine: "ping"),
+                "RunAsActiveUser" => new ProcessLaunchInfo("ping", runAsActiveUser: new(new NTAccount(@"CONTOSO\jbloggs"), new SecurityIdentifier("S-1-5-21-1-2-3-1001"), sessionId: 1, isLocalAdmin: null), commandLine: "ping"),
+                "ElevatedTokenType" => new ProcessLaunchInfo("ping", elevatedTokenType: ElevatedTokenType.None, commandLine: "ping"),
+                "UIAccess" => new ProcessLaunchInfo("ping", uiAccess: true, commandLine: "ping"),
+                _ => new ProcessLaunchInfo("ping", expandEnvironmentVariables: true, commandLine: "ping"),
+            });
+
+            // Assert
+            Assert.Contains(option, ex.Message, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -474,6 +528,16 @@ namespace PSADT.Tests.ProcessManagement
         public void RequiresJobObject_IsSetByEitherChildProcessOption(bool waitForChildProcesses, bool killChildProcessesWithParent, bool expected)
         {
             Assert.Equal(expected, new ProcessLaunchInfo(@"C:\app.exe", waitForChildProcesses: waitForChildProcesses, killChildProcessesWithParent: killChildProcessesWithParent).RequiresJobObject);
+        }
+
+        /// <summary>
+        /// Verifies that the program named when creating the process is the file path, and none when a command line names it.
+        /// </summary>
+        [Fact]
+        public void ApplicationName_IsTheFilePathUnlessACommandLineNamesTheProgram()
+        {
+            Assert.Equal(@"C:\app.exe", new ProcessLaunchInfo(@"C:\app.exe", ["/quiet"]).ApplicationName);
+            Assert.Null(new ProcessLaunchInfo("ping", commandLine: "ping -n 1 127.0.0.1").ApplicationName);
         }
 
         /// <summary>

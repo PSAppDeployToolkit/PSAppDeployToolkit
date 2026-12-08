@@ -319,6 +319,69 @@ namespace PSADT.ClientServer.Client.Tests
 
         #endregion ArgvToDictionaryAsync
 
+        #region GetOwnArguments
+
+        /// <summary>
+        /// Confirms a block's own arguments are the client's when they come first and a command follows, so that command's
+        /// arguments are never read as the client's.
+        /// </summary>
+        [Fact]
+        public void GetOwnArguments_TakesABlocksOwnArgumentsAheadOfItsCommand()
+        {
+            Assert.Equal(["/ShowModalDialog", "-BlockExecution", "True"], GetOwnArguments(["/ShowModalDialog", "-BlockExecution", "True", "cmd", "-BlockExecution", "False"]));
+        }
+
+        /// <summary>
+        /// Confirms every argument is the client's when a block didn't start it, or the block intercepted nothing.
+        /// </summary>
+        /// <param name="argv">The arguments the client was given.</param>
+        [Theory]
+        [InlineData("/ShowModalDialog", "-BlockExecution", "True")]
+        [InlineData("/ShowModalDialog", "-BlockExecution", "False", "cmd")]
+        [InlineData("/ShowModalDialog", "-ArgumentsFromStandardInput", "True", "cmd")]
+        [InlineData("/GetLastInputTime")]
+        public void GetOwnArguments_TakesEveryArgumentOtherwise(params string[] argv)
+        {
+            Assert.Equal(argv, GetOwnArguments(argv));
+        }
+
+        #endregion GetOwnArguments
+
+        #region GetInterceptedCommandLine
+
+        /// <summary>
+        /// Confirms the command a block intercepted is everything after its own arguments and the one space Windows puts
+        /// before it, exactly as its creator gave it.
+        /// </summary>
+        /// <param name="commandLine">The client's command line.</param>
+        /// <param name="expected">The intercepted command line.</param>
+        [Theory]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" /ShowModalDialog -BlockExecution True ping  -n 1 ""a  b"" ", @"ping  -n 1 ""a  b"" ")]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" /ShowModalDialog -BlockExecution True   notepad", "  notepad")]
+        [InlineData(@"C:\PSADT\Launcher.exe /ShowModalDialog -BlockExecution True ""C:\Program Files\App\app.exe"" -x", @"""C:\Program Files\App\app.exe"" -x")]
+        public void GetInterceptedCommandLine_TakesTheRestAsItsCreatorGaveIt(string commandLine, string expected)
+        {
+            Assert.Equal(expected, GetInterceptedCommandLine(commandLine));
+        }
+
+        /// <summary>
+        /// Confirms nothing was intercepted when a block's own arguments don't follow the program, or only blanks follow them.
+        /// </summary>
+        /// <param name="commandLine">The client's command line.</param>
+        [Theory]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" /ShowModalDialog -BlockExecution True")]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" /ShowModalDialog -BlockExecution True   ")]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" /ShowModalDialog -BlockExecution False notepad")]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" /ShowModalDialog -BlockExecution Truest notepad")]
+        [InlineData(@"""C:\PSADT\Launcher.exe"" -BlockExecution True notepad")]
+        [InlineData(@"""C:\PSADT\Launcher.exe /ShowModalDialog -BlockExecution True notepad")]
+        public void GetInterceptedCommandLine_FindsNothingOtherwise(string commandLine)
+        {
+            Assert.Null(GetInterceptedCommandLine(commandLine));
+        }
+
+        #endregion GetInterceptedCommandLine
+
         #region GetOptionsFromArguments
 
         /// <summary>
@@ -836,6 +899,22 @@ namespace PSADT.ClientServer.Client.Tests
 
             // Assert
             Assert.Equal(-2, result.ExitCode);
+        }
+
+        /// <summary>
+        /// Confirms a lapsed block starts what it intercepted exactly as its creator gave it, with Windows finding the program
+        /// its bare name gives.
+        /// </summary>
+        /// <remarks>Command Prompt reads its own command line, so the quoted comparison holds only if every character reaches
+        /// it as given, the doubled space included. Skipped while a block is in place on this machine, as its arguments are
+        /// then there.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_StartsWhatALapsedBlockInterceptedExactlyAsItsCreatorGaveIt()
+        {
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            ClientResult result = await ClientProcess.RunWithCommandLineAsync("/ShowModalDialog -BlockExecution True cmd /d /c if \"a  b\"==\"a  b\" exit 23").ConfigureAwait(true);
+            Assert.Equal(23, result.ExitCode);
         }
 
         /// <summary>
@@ -1357,6 +1436,26 @@ namespace PSADT.ClientServer.Client.Tests
             {
                 Console.SetIn(original);
             }
+        }
+
+        /// <summary>
+        /// Calls the private reader of the client's own arguments.
+        /// </summary>
+        /// <param name="argv">The arguments the client was given.</param>
+        /// <returns>The client's own arguments.</returns>
+        private static string[] GetOwnArguments(string[] argv)
+        {
+            return NonPublic.CallStatic<string[]>(Subject, "GetOwnArguments", [argv]);
+        }
+
+        /// <summary>
+        /// Calls the private reader of the command a block intercepted.
+        /// </summary>
+        /// <param name="commandLine">The client's command line.</param>
+        /// <returns>The intercepted command line, if any.</returns>
+        private static string? GetInterceptedCommandLine(string commandLine)
+        {
+            return NonPublic.CallStatic<string?>(Subject, "GetInterceptedCommandLine", commandLine);
         }
 
         /// <summary>

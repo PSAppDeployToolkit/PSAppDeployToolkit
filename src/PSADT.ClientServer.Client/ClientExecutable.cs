@@ -699,7 +699,7 @@ namespace PSADT.ClientServer
                     // Start what a block intercepted once its arguments are gone, as only a reboot since it was set takes them.
                     if (IsLapsedBlockExecution(argv))
                     {
-                        return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
+                        return await StartInterceptedCommandAsync().ConfigureAwait(false);
                     }
 
                     // Read only the client's own arguments, as a block's intercepted command follows them with arguments of its own.
@@ -709,7 +709,7 @@ namespace PSADT.ClientServer
                     // Return early if this is a BlockExecution dialog and we're running as SYSTEM.
                     if (AccountUtilities.CallerIsLocalSystem && IsBlockExecution(ownArguments))
                     {
-                        return await StartInterceptedCommandAsync(argv).ConfigureAwait(false);
+                        return await StartInterceptedCommandAsync().ConfigureAwait(false);
                     }
 
                     // Confirm we have a DialogType and that it's valid.
@@ -976,13 +976,18 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Starts the command an Image File Execution Options block intercepted, past the block, and waits for it to exit.
         /// </summary>
-        /// <param name="argv">The arguments the client was given, which end with the intercepted command from its executable on.</param>
+        /// <remarks>The command line is started exactly as its creator gave it, and Windows finds the program it names.</remarks>
         /// <returns>The intercepted command's exit code.</returns>
+        /// <exception cref="ClientException">Thrown if the block intercepted no command, or one naming no program.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the intercepted command could not be started.</exception>
-        private static async ValueTask<int> StartInterceptedCommandAsync(string[] argv)
+        private static async ValueTask<int> StartInterceptedCommandAsync()
         {
-            string[] command = [.. argv.SkipWhile(static arg => !File.Exists(arg))]; string filePath = command[0]; IEnumerable<string>? argumentList = command.Length > 1 ? command.Skip(1) : null;
-            using ProcessResult result = await (ProcessManager.LaunchAsync(new(filePath, argumentList, Environment.CurrentDirectory, bypassIfeo: true)) ?? throw new InvalidOperationException("Failed to launch the process.")).ConfigureAwait(false);
+            string commandLine = GetInterceptedCommandLine(Environment.CommandLine) ?? throw new ClientException("The block intercepted no command to start.", ClientExitCode.InvalidArguments);
+            if (CommandLineUtilities.CommandLineToArgumentList(commandLine) is not [string program, ..] || string.IsNullOrWhiteSpace(program))
+            {
+                throw new ClientException($"The intercepted command [{commandLine}] names no program to start.", ClientExitCode.InvalidArguments);
+            }
+            using ProcessResult result = await (ProcessManager.LaunchAsync(new(program, workingDirectory: Environment.CurrentDirectory, bypassIfeo: true, commandLine: commandLine)) ?? throw new InvalidOperationException("Failed to launch the process.")).ConfigureAwait(false);
             return result.ExitCode;
         }
 
@@ -1077,10 +1082,64 @@ namespace PSADT.ClientServer
         /// block intercepted begins.
         /// </summary>
         /// <param name="argv">The arguments the client was given.</param>
-        /// <returns>The arguments before the first that names an existing file, or all of them when none does.</returns>
+        /// <returns>A block's own arguments when they come first and more follow, as the rest are the command it intercepted;
+        /// otherwise, all of them.</returns>
         private static string[] GetOwnArguments(string[] argv)
         {
-            return [.. argv.TakeWhile(static arg => !File.Exists(arg))];
+            return argv.Length > BlockExecutionArguments.Length && argv.Take(BlockExecutionArguments.Length).SequenceEqual(BlockExecutionArguments, StringComparer.Ordinal)
+                ? [.. argv.Take(BlockExecutionArguments.Length)]
+                : argv;
+        }
+
+        /// <summary>
+        /// Gets the command an Image File Execution Options block intercepted, exactly as its creator gave it.
+        /// </summary>
+        /// <remarks>Windows starts a block's debugger with its creator's command line after the debugger value and one space.
+        /// The block's own arguments never vary, so everything after them and that space is the intercepted command.</remarks>
+        /// <param name="commandLine">The client's command line, as Windows gave it.</param>
+        /// <returns>The intercepted command line, or <see langword="null"/> if a block's own arguments don't follow the
+        /// program, or only blanks follow them.</returns>
+        private static string? GetInterceptedCommandLine(string commandLine)
+        {
+            // Pass over the program the way Windows reads it, quoted or up to the first blank.
+            int position = 0;
+            if (commandLine.StartsWith('"'))
+            {
+                position = commandLine.IndexOf('"', 1) + 1;
+                if (position is 0)
+                {
+                    return null;
+                }
+            }
+            else
+            {
+                while (position < commandLine.Length && commandLine[position] is not (' ' or '\t'))
+                {
+                    position++;
+                }
+            }
+
+            // Pass over each of the block's own arguments and the blanks before it.
+            foreach (string argument in BlockExecutionArguments)
+            {
+                while (position < commandLine.Length && commandLine[position] is ' ' or '\t')
+                {
+                    position++;
+                }
+                if (!commandLine.AsSpan(position).StartsWith(argument.AsSpan(), StringComparison.Ordinal))
+                {
+                    return null;
+                }
+                position += argument.Length;
+            }
+
+            // The creator's command line follows the one space Windows put before it.
+            if (position >= commandLine.Length || commandLine[position] is not (' ' or '\t'))
+            {
+                return null;
+            }
+            string interceptedCommandLine = commandLine[(position + 1)..];
+            return !string.IsNullOrWhiteSpace(interceptedCommandLine) ? interceptedCommandLine : null;
         }
 
         /// <summary>
@@ -1098,8 +1157,8 @@ namespace PSADT.ClientServer
         /// Determines whether the client was started by an Image File Execution Options block whose arguments have gone.
         /// </summary>
         /// <remarks>A block keeps its arguments in <see cref="ClientServerUtilities.MachineDataRegistryPath"/>, a volatile key, so
-        /// finding them gone means a reboot has ended the deployment that set it. Only the switches before the intercepted
-        /// command are read, as everything from its executable on is that command's own.</remarks>
+        /// finding them gone means a reboot has ended the deployment that set it. Only the block's own arguments are read, as
+        /// everything after them is the intercepted command's own.</remarks>
         /// <param name="argv">The arguments the client was given.</param>
         /// <returns><see langword="true"/> if a command was intercepted, the BlockExecution switch says this is a block, and the
         /// block's arguments are not in that key; otherwise, <see langword="false"/>.</returns>
@@ -1285,6 +1344,12 @@ namespace PSADT.ClientServer
         /// The <see cref="Assembly"/> containing the <see cref="ClientExecutable"/> type.
         /// </summary>
         private static readonly Assembly AssemblyInfo = typeof(ClientExecutable).Assembly;
+
+        /// <summary>
+        /// The arguments an application block's debugger gives the client, ahead of the command it intercepted.
+        /// </summary>
+        /// <remarks>The module writes them into every block's debugger value, so they never vary.</remarks>
+        private static readonly string[] BlockExecutionArguments = ["/ShowModalDialog", "-BlockExecution", "True"];
 
         /// <summary>
         /// Owns the current close applications dialog state for the client-server command loop.

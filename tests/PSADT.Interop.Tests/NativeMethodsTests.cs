@@ -43,7 +43,7 @@ namespace PSADT.Interop.Tests
     /// </summary>
     /// <remarks>
     /// Every call made here queries state and changes none, apart from creating hidden windows, starting the
-    /// short-lived 32-bit process one test inspects, writing a file of its own in a temporary directory, setting a
+    /// short-lived 32-bit process one test inspects and the command prompt another runs, writing a file of its own in a temporary directory, setting a
     /// debug object on a thread of its own before clearing it, and setting this host's priority class, priority
     /// boost, affinity and working set sizes to the values they already have.
     /// Where a wrapper can only be exercised with elevation the test is written but skipped, so an unelevated
@@ -2011,6 +2011,27 @@ namespace PSADT.Interop.Tests
 
             // Act & Assert
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.NtTerminateThread(invalid, NTSTATUS.STATUS_SUCCESS));
+        }
+
+        /// <summary>
+        /// Verifies that a process is created from its command line alone, with Windows finding the program a bare name gives.
+        /// </summary>
+        [Fact]
+        public void CreateProcess_FindsTheProgramFromTheCommandLineWhenGivenNoApplicationName()
+        {
+            // Arrange: a command prompt named bare, which exits at once with a code of its own
+            Span<char> commandLine = "cmd /d /c exit 23\0".ToCharArray();
+            STARTUPINFOW startupInfo = new() { cb = (uint)Unsafe.SizeOf<STARTUPINFOW>() };
+
+            // Act
+            _ = NativeMethods.CreateProcess(lpApplicationName: null, ref commandLine, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW, lpEnvironment: null, lpCurrentDirectory: null, in startupInfo, out PROCESS_INFORMATION processInformation);
+            using SafeProcessHandle process = new(processInformation.hProcess, ownsHandle: true);
+            using SafeWaitHandle thread = new(processInformation.hThread, ownsHandle: true);
+
+            // Assert
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(process, 30_000));
+            _ = NativeMethods.GetExitCodeProcess(process, out uint exitCode);
+            Assert.Equal(23u, exitCode);
         }
 
         /// <summary>

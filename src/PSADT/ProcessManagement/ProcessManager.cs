@@ -349,12 +349,12 @@ namespace PSADT.ProcessManagement
                             using (hAttributeList)
                             using (pinnedHandles)
                             {
-                                _ = NativeMethods.CreateProcess(launchInfo.FilePath, ref commandSpan, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: true, creationFlags | PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT, lpEnvironment: null, launchInfo.WorkingDirectory?.FullName, in startupInfoEx, out pi);
+                                _ = NativeMethods.CreateProcess(launchInfo.ApplicationName, ref commandSpan, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: true, creationFlags | PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT, lpEnvironment: null, launchInfo.WorkingDirectory?.FullName, in startupInfoEx, out pi);
                             }
                         }
                         else
                         {
-                            _ = NativeMethods.CreateProcess(launchInfo.FilePath, ref commandSpan, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, creationFlags, lpEnvironment: null, launchInfo.WorkingDirectory?.FullName, in startupInfo, out pi);
+                            _ = NativeMethods.CreateProcess(launchInfo.ApplicationName, ref commandSpan, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, creationFlags, lpEnvironment: null, launchInfo.WorkingDirectory?.FullName, in startupInfo, out pi);
                         }
                     }
                     return (new(pi.hProcess, ownsHandle: true), new(pi.hThread, ownsHandle: true), pi.dwProcessId, commandSpan.ToString(), ownsDebugObject);

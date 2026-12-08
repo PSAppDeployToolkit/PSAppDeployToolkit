@@ -53,26 +53,24 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <returns>What the client exited with and wrote.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the client could not be started.</exception>
         /// <exception cref="TimeoutException">Thrown if the client did not exit within the time allowed.</exception>
-        public static async Task<ClientResult> RunAsync(FileInfo executable, params string[] arguments)
+        public static Task<ClientResult> RunAsync(FileInfo executable, params string[] arguments)
         {
-            using Process process = Process.Start(new ProcessStartInfo(executable.FullName, Quote(arguments))
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            }) ?? throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"Failed to start [{executable.FullName}]."));
+            return RunCommandLineAsync(executable, Quote(arguments));
+        }
 
-            // Both streams are drained before the wait so a client writing more than a pipe buffer
-            // holds cannot block on a write nobody is reading.
-            Task<string> standardOutput = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-            Task<string> standardError = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-            if (!await Task.Run(() => process.WaitForExit((int)Timeout.TotalMilliseconds), TestContext.Current.CancellationToken).ConfigureAwait(false))
-            {
-                TryKill(process);
-                throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"The client did not exit within {Timeout.TotalSeconds} seconds. Arguments: [{Quote(arguments)}]."));
-            }
-            return new(process.ExitCode, await standardOutput.ConfigureAwait(false), await standardError.ConfigureAwait(false));
+        /// <summary>
+        /// Runs the client with its arguments exactly as written, and waits for it to exit.
+        /// </summary>
+        /// <remarks>Stands in for Windows starting a block's debugger, which appends its creator's command line as it stands.</remarks>
+        /// <param name="arguments">The arguments, as they follow the client's path on its command line.</param>
+        /// <returns>What the client exited with and wrote.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the client is absent or could not be started.</exception>
+        /// <exception cref="TimeoutException">Thrown if the client did not exit within the time allowed.</exception>
+        public static Task<ClientResult> RunWithCommandLineAsync(string arguments)
+        {
+            return TestEnvironment.ClientExecutable is not FileInfo executable
+                ? throw new InvalidOperationException("The client executable was not found beside the test assembly.")
+                : RunCommandLineAsync(executable, arguments);
         }
 
         /// <summary>
@@ -134,6 +132,36 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             client.Process.Kill();
             (await client.Task.ConfigureAwait(false)).Dispose();
             throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"The client did not exit within {Timeout.TotalSeconds} seconds, so it was ended. Command line: [{client.CommandLine}]."));
+        }
+
+        /// <summary>
+        /// Runs the given copy of the client with its arguments as written, and waits for it to exit.
+        /// </summary>
+        /// <param name="executable">The client to run.</param>
+        /// <param name="arguments">The arguments, as they follow the client's path on its command line.</param>
+        /// <returns>What the client exited with and wrote.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the client could not be started.</exception>
+        /// <exception cref="TimeoutException">Thrown if the client did not exit within the time allowed.</exception>
+        private static async Task<ClientResult> RunCommandLineAsync(FileInfo executable, string arguments)
+        {
+            using Process process = Process.Start(new ProcessStartInfo(executable.FullName, arguments)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            }) ?? throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"Failed to start [{executable.FullName}]."));
+
+            // Both streams are drained before the wait so a client writing more than a pipe buffer
+            // holds cannot block on a write nobody is reading.
+            Task<string> standardOutput = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+            Task<string> standardError = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+            if (!await Task.Run(() => process.WaitForExit((int)Timeout.TotalMilliseconds), TestContext.Current.CancellationToken).ConfigureAwait(false))
+            {
+                TryKill(process);
+                throw new TimeoutException(string.Create(CultureInfo.InvariantCulture, $"The client did not exit within {Timeout.TotalSeconds} seconds. Arguments: [{arguments}]."));
+            }
+            return new(process.ExitCode, await standardOutput.ConfigureAwait(false), await standardError.ConfigureAwait(false));
         }
 
         /// <summary>

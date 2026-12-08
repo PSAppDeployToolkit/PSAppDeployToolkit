@@ -394,6 +394,27 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a command line taken as given is started exactly so, with Windows finding the program a bare name
+        /// gives, past image file execution options as a block's relaunch is.
+        /// </summary>
+        /// <remarks>Command Prompt reads its own command line, so the quoted comparison holds only if every character
+        /// reaches it as given, the doubled space included.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task LaunchAsync_StartsACommandLineAsGivenAsync()
+        {
+            // Arrange: the bare name would fail as the program to create, so only the command line can find it
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new("cmd", bypassIfeo: true, createNoWindow: true, cancellationToken: timeout.Token, commandLine: "cmd /d /c if \"a  b\"==\"a  b\" exit 23");
+
+            // Act
+            using ProcessResult result = await LaunchAsync(launchInfo).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(23, result.ExitCode);
+        }
+
+        /// <summary>
         /// Verifies that a launch through the shell runs to completion and reports its exit code, which is
         /// what proves the process the shell was asked to hold suspended is released once it has been set up.
         /// </summary>
