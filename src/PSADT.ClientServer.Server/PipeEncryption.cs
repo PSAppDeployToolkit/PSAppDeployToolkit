@@ -401,7 +401,8 @@ namespace PSADT.ClientServer
                 Q = new ECPoint { X = x, Y = y },
             };
             using ECDiffieHellman remoteEcdh = ECDiffieHellman.Create(remoteParams);
-            byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remoteEcdh.PublicKey);
+            using ECDiffieHellmanPublicKey remoteKey = remoteEcdh.PublicKey;
+            byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remoteKey);
 #else
             using ECDiffieHellmanPublicKey remotePubKey = ECDiffieHellmanCngPublicKey.FromByteArray(remotePublicKey, CngKeyBlobFormat.EccPublicBlob);
             byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remotePubKey);
