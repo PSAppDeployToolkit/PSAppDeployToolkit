@@ -94,7 +94,8 @@ namespace PSADT.FileSystem
         /// <param name="isDotNetExecutable">true if the executable is a .NET assembly; otherwise, false.</param>
         /// <param name="entryPoint">The address of the entry point of the executable.</param>
         /// <param name="imageBase">The base address of the image in memory.</param>
-        /// <exception cref="ArgumentNullException">Thrown when the filePath parameter is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when the filePath parameter is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when the filePath parameter is empty or white space.</exception>
         private ExecutableInfo(string filePath, IMAGE_FILE_MACHINE machine, IMAGE_SUBSYSTEM subsystem, bool isDotNetExecutable, uint entryPoint, ulong imageBase)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);

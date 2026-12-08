@@ -19,7 +19,8 @@ namespace PSADT.FileSystem
         /// <param name="filePath">The full path to the file. This value cannot be null or empty.</param>
         /// <param name="ntPath">The NT path of the file. This value cannot be null or empty.</param>
         /// <param name="handleType">The type of the handle. This value cannot be null or empty.</param>
-        /// <exception cref="ArgumentNullException">Thrown if the processName, filePath, ntPath, or handleType parameter is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if the processName, filePath, ntPath, or handleType parameter is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if the processName, filePath, ntPath, or handleType parameter is empty or white space.</exception>
         internal FileHandleInfo(in SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX handleInfo, string processName, string filePath, string ntPath, string handleType)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(processName);

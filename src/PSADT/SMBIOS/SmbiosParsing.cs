@@ -50,7 +50,8 @@ namespace PSADT.SMBIOS
         /// <param name="targetType">The SMBIOS structure type to search for.</param>
         /// <param name="parser">Function to parse the structure from the buffer.</param>
         /// <param name="buffer">An optional read-only span of bytes containing the SMBIOS data buffer.</param>
-        /// <returns>The parsed structure or null if not found.</returns>
+        /// <returns>The parsed structure.</returns>
+        /// <exception cref="SmbiosTypeNotFoundException">Thrown if the SMBIOS data holds no structure of the type.</exception>
         internal static T GetStructure<T>(SmbiosType targetType, SmbiosParser<T> parser, ReadOnlySpan<byte> buffer = default) where T : ISmbiosStructure
         {
             if (buffer.IsEmpty)

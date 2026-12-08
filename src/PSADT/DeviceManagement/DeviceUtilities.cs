@@ -16,7 +16,7 @@ using Windows.Win32.System.SystemInformation;
 namespace PSADT.DeviceManagement
 {
     /// <summary>
-    /// Utility class containing methods to do with audio tests.
+    /// Utility methods for the device itself: its microphone, setup state, uptime, domain, memory and restarts.
     /// </summary>
     public static class DeviceUtilities
     {
@@ -108,8 +108,9 @@ namespace PSADT.DeviceManagement
         /// <summary>
         /// Reboots the computer and terminates this process.
         /// </summary>
-        /// <param name="shutdownReasonText">An optional string that specifies the reason for the shutdown, which will be logged in the system event log. If <see langword="null"/> or empty, no reason will be logged.</param>
+        /// <param name="shutdownReasonText">An optional string that specifies the reason for the shutdown, which will be logged in the system event log. If <see langword="null"/>, no reason will be logged.</param>
         /// <param name="noForceCloseApps">Whether to omit shutdown.exe's '/f' switch, which is otherwise passed to force running applications closed without forewarning users. When <see langword="true"/>, an application with unsaved work can block the restart.</param>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="shutdownReasonText"/> is empty or white space.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the attempt to restart the computer fails or if shutdown.exe returns a non-zero exit code.</exception>
         /// <exception cref="InvalidProgramException">Thrown if the 'Environment.Exit()' method does not terminate the process as expected.</exception>
         [SuppressMessage("Blocker Code Smell", "S1147:Exit methods should not be called", Justification = "This code deliberately short circuits to exit.")]

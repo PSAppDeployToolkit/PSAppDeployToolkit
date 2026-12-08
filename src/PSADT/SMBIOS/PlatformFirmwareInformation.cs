@@ -33,7 +33,8 @@ namespace PSADT.SMBIOS
         /// Reads the SMBIOS BIOS Information (Type 0) structure.
         /// </summary>
         /// <param name="buffer">The buffer containing the SMBIOS data.</param>
-        /// <returns>The BIOS information or null if not found.</returns>
+        /// <returns>The BIOS information.</returns>
+        /// <exception cref="SmbiosTypeNotFoundException">Thrown if the SMBIOS data holds no BIOS information.</exception>
         internal static PlatformFirmwareInformation Get(ReadOnlySpan<byte> buffer = default)
         {
             return SmbiosParsing.GetStructure(SmbiosType.PlatformFirmwareInformation, Parse, buffer);

@@ -110,7 +110,8 @@ namespace PSADT.Utilities
         /// <remarks>This method uses the Windows API to determine the process ID of the foreground
         /// window. It is intended for internal use and may require appropriate permissions to access window
         /// information.</remarks>
-        /// <returns>The process ID of the application owning the foreground window. Returns 0 if no foreground window is found.</returns>
+        /// <returns>The process ID of the application owning the foreground window.</returns>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if no window is in the foreground.</exception>
         internal static uint GetForegroundWindowProcessId()
         {
             _ = NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out uint pid);

@@ -267,7 +267,7 @@ namespace PSADT.FileSystem
                 {
                     try
                     {
-                        // Try to enumerate the directory. If it fails, skip it and move on (e.g. due to access denied, deleted/moved, etc.).\
+                        // Try to enumerate the directory. If it fails, skip it and move on (e.g. due to access denied, deleted/moved, etc.).
                         // Note that we use FindFirstFileEx with FindExInfoBasic and FindExSearchNameMatch to minimize overhead.
                         FindCloseSafeHandle hFind;
                         WIN32_FIND_DATAW data;

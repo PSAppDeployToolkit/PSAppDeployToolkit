@@ -410,7 +410,6 @@ namespace PSADT.Security
                                                             try
                                                             {
                                                                 // Wait for the token broker to connect while task is in scope for error reporting.
-                                                                // Note: CancellationToken doesn't interrupt ConnectNamedPipe - so we dispose the pipe.
                                                                 task.Run(@params: null, out IRunningTask runningTask);
                                                                 _ = Marshal.FinalReleaseComObject(runningTask);
                                                                 try
