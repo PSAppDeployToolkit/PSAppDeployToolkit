@@ -1236,7 +1236,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             File.WriteAllText(Path.Join(logDirectory, "rotate.log"), PreviousContent);
 
             // Arrange: three archives already there, aged so their order is not in doubt.
-            string[] existing = ["rotate_oldest.log", "rotate_middle.log", "rotate_newest.log"];
+            string[] existing = ["rotate_2026-01-03T000000.log", "rotate_2026-01-01T000000.log", "rotate_2026-01-02T000000.log"];
             for (int index = 0; index < existing.Length; index++)
             {
                 string path = Path.Join(logDirectory, existing[index]);
@@ -1252,9 +1252,46 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Assert: four archives competed and the two oldest lost.
             string[] archives = [.. Directory.GetFiles(logDirectory, "rotate_*.log").Select(static path => new FileInfo(path).Name)];
             Assert.Equal(2, archives.Length);
-            Assert.Contains("rotate_newest.log", archives, StringComparer.Ordinal);
-            Assert.DoesNotContain("rotate_oldest.log", archives, StringComparer.Ordinal);
-            Assert.DoesNotContain("rotate_middle.log", archives, StringComparer.Ordinal);
+            Assert.Contains(existing[2], archives, StringComparer.Ordinal);
+            Assert.DoesNotContain(existing[0], archives, StringComparer.Ordinal);
+            Assert.DoesNotContain(existing[1], archives, StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that archiving a log prunes only its own archives, leaving other logs whose names begin with its name.
+        /// </summary>
+        /// <remarks>
+        /// Another user's log of the same deployment carries the user's name after the deployment's, and an archive of
+        /// another log can begin with this one's name too. Only this log's name, a timestamp and its extension is one of its
+        /// archives.
+        /// </remarks>
+        [Fact]
+        public void LogFile_ArchivingLeavesOtherLogsSharingItsNameAlone()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogAppend = false;
+            configuration.LogMaxHistory = 0;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            string logDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
+            File.WriteAllText(Path.Join(logDirectory, "rotate.log"), PreviousContent);
+
+            // Arrange: other logs and their archives, each beginning with this log's name.
+            string[] others = ["rotateother.log", "rotate_jdoe.log", "rotate_jdoe_2026-01-01T000000.log"];
+            foreach (string other in others)
+            {
+                File.WriteAllText(Path.Join(logDirectory, other), other);
+            }
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters.Add("LogName", "rotate.log");
+
+            // Act
+            _ = new DeploymentSession(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.All(others, other => Assert.True(File.Exists(Path.Join(logDirectory, other)), other));
         }
 
         /// <summary>

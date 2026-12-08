@@ -542,8 +542,9 @@ namespace PSAppDeployToolkit.Foundation
                             WriteLogEntry($"Previous log file was renamed to [{archiveLogFileName}] because maximum log file size of [{logMaxSize.ToString(CultureInfo.InvariantCulture)} MB] was reached.", LogSeverity.Warning);
                         }
 
-                        // Get all log files sorted by last write time.
-                        FileInfo[] logFiles = [.. LogPath.GetFiles($"{logFileNameOnly}*{logFileExtension}").Where(f => f.Name.EndsWith(logFileExtension, StringComparison.OrdinalIgnoreCase)).OrderBy(static f => f.LastWriteTime)];
+                        // Get this log's archives, its name and a timestamp, sorted by last write time.
+                        Regex archiveLogFileNameRegex = new($"^{Regex.Escape(logFileNameOnly)}_[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{6}}{Regex.Escape(logFileExtension)}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                        FileInfo[] logFiles = [.. LogPath.GetFiles($"{logFileNameOnly}_*{logFileExtension}").Where(f => archiveLogFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTime)];
                         int logFilesCount = logFiles.Length;
 
                         // Keep only the max number of log files.
