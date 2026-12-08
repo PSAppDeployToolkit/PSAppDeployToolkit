@@ -313,12 +313,15 @@ namespace PSADT.ProcessManagement
                         _ = NativeMethods.CreateEnvironmentBlock(out SafeEnvironmentBlockHandle lpEnvironment, hPrimaryToken, launchInfo.InheritEnvironmentVariables);
                         using (lpEnvironment)
                         {
+                            // A copy without the loader variables is pinned for the launch, and its handle frees nothing.
+                            using SafePinnedGCHandle? pinnedEnvironment = launchInfo.RemoveClrLoaderVariables ? SafePinnedGCHandle.Alloc(RemoveClrLoaderVariables(lpEnvironment)) : null;
+                            using SafeEnvironmentBlockHandle? strippedEnvironment = pinnedEnvironment is not null ? new(pinnedEnvironment.DangerousGetHandle(), ownsHandle: false) : null;
                             unsafe
                             {
                                 fixed (char* pDesktop = @"winsta0\default")
                                 {
                                     startupInfo.lpDesktop = new(pDesktop);
-                                    _ = CreateProcessUsingToken(hPrimaryToken, callerPrivileges, launchInfo.FilePath, ref commandSpan, handlesToInherit, hasExternalHandles, creationFlags, lpEnvironment, launchInfo.WorkingDirectory?.FullName, launchInfo.RunAsInvoker, in startupInfo, out pi);
+                                    _ = CreateProcessUsingToken(hPrimaryToken, callerPrivileges, launchInfo.FilePath, ref commandSpan, handlesToInherit, hasExternalHandles, creationFlags, strippedEnvironment ?? lpEnvironment, launchInfo.WorkingDirectory?.FullName, launchInfo.RunAsInvoker, in startupInfo, out pi);
                                 }
                             }
                         }
@@ -375,6 +378,65 @@ namespace PSADT.ProcessManagement
                     stdOutErrHandles?.StdOut.DisposeLocalCopyOfClientHandle();
                     stdOutErrHandles?.StdErr.DisposeLocalCopyOfClientHandle();
                     stdInHandle?.DisposeLocalCopyOfClientHandle();
+                }
+            }
+
+            /// <summary>
+            /// Copies an environment block without the variables that have .NET load code into the process.
+            /// </summary>
+            /// <remarks>COR_*, COMPlus_*, APPDOMAIN_MANAGER_*, CORECLR_* and DOTNET_* can name a profiler, a startup hook or an
+            /// application domain manager, which an elevated client would load from values its user can set.</remarks>
+            /// <param name="environment">The environment block to copy, a run of null-terminated strings ending at an empty one.</param>
+            /// <returns>The copy, ending at an empty string as the original does.</returns>
+            private static char[] RemoveClrLoaderVariables(SafeEnvironmentBlockHandle environment)
+            {
+                // Internal helper to tell a variable that has .NET load code into the process.
+                static bool IsClrLoaderVariable(ReadOnlySpan<char> entry)
+                {
+                    return entry.StartsWith("COR_", StringComparison.OrdinalIgnoreCase)
+                        || entry.StartsWith("COMPlus_", StringComparison.OrdinalIgnoreCase)
+                        || entry.StartsWith("APPDOMAIN_MANAGER_", StringComparison.OrdinalIgnoreCase)
+                        || entry.StartsWith("CORECLR_", StringComparison.OrdinalIgnoreCase)
+                        || entry.StartsWith("DOTNET_", StringComparison.OrdinalIgnoreCase);
+                }
+
+                bool environmentAddRef = false;
+                try
+                {
+                    environment.DangerousAddRef(ref environmentAddRef);
+                    unsafe
+                    {
+                        // Measure the block up to the empty string that ends it.
+                        char* start = (char*)environment.DangerousGetHandle();
+                        int length = 0;
+                        while (start[length] is not '\0' || start[length + 1] is not '\0')
+                        {
+                            length++;
+                        }
+
+                        // Copy every string but the loader variables, leaving the rest of the copy as the terminators.
+                        ReadOnlySpan<char> block = new(start, length + 1);
+                        char[] copy = new char[length + 2];
+                        int written = 0;
+                        while (!block.IsEmpty)
+                        {
+                            int end = block.IndexOf('\0');
+                            if (!IsClrLoaderVariable(block[..end]))
+                            {
+                                block[..end].CopyTo(copy.AsSpan(written));
+                                written += end + 1;
+                            }
+                            block = block[(end + 1)..];
+                        }
+                        return copy;
+                    }
+                }
+                finally
+                {
+                    if (environmentAddRef)
+                    {
+                        environment.DangerousRelease();
+                    }
                 }
             }
 

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
+using PSADT.Interop.SafeHandles;
 using PSADT.ProcessManagement;
 using PSADT.ShortcutManagement;
 using PSADT.Tests.TestHelpers;
@@ -767,6 +768,25 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the copy of an environment made for a client keeps every variable but those that have .NET load code
+        /// into it, matched by prefix without regard to case.
+        /// </summary>
+        [Fact]
+        public void RemoveClrLoaderVariables_KeepsEverythingButTheLoaderVariables()
+        {
+            // Arrange: a block as CreateEnvironmentBlock builds one, with a drive's directory and a lookalike that stays
+            char[] block = "PATH=C:\\Windows\0COR_ENABLE_PROFILING=1\0cor_profiler={00000000-0000-0000-0000-000000000000}\0COMPlus_ReadyToRun=0\0APPDOMAIN_MANAGER_TYPE=Manager\0CORECLR_PROFILER_PATH=C:\\p.dll\0DOTNET_STARTUP_HOOKS=C:\\h.dll\0=C:=C:\\\0CORPORATE=kept\0\0".ToCharArray();
+            using SafePinnedGCHandle pinned = SafePinnedGCHandle.Alloc(block);
+            using SafeEnvironmentBlockHandle environment = new(pinned.DangerousGetHandle(), ownsHandle: false);
+
+            // Act
+            string copy = new(RemoveClrLoaderVariables(environment));
+
+            // Assert: the strings up to the empty one that ends the copy
+            Assert.Equal(["PATH=C:\\Windows", "=C:=C:\\", "CORPORATE=kept"], copy[..copy.IndexOf("\0\0", StringComparison.Ordinal)].Split('\0'));
+        }
+
+        /// <summary>
         /// Verifies that a launch with no verb is judged under the type's default verb, as the shell picks it, and
         /// not under open: a type whose default verb is the one with DDE is a DDE launch, and the same type under
         /// its open verb is not.
@@ -829,6 +849,21 @@ namespace PSADT.Tests.ProcessManagement
             using ShellLinkFile shortcut = ShellLinkFile.Create(target);
             shortcut.Save(path);
             return path;
+        }
+
+        /// <summary>
+        /// Copies an environment block through the launcher's own filter, which stays private rather than being widened for the
+        /// tests.
+        /// </summary>
+        /// <param name="environment">The block to copy.</param>
+        /// <returns>The copy.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the filter cannot be found or does not return a copy.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The filter is deliberately private, so the tests reach it by reflection rather than widening it.")]
+        private static char[] RemoveClrLoaderVariables(SafeEnvironmentBlockHandle environment)
+        {
+            Type api = typeof(ProcessManager).GetNestedType("CreateProcessApi", BindingFlags.NonPublic) ?? throw new InvalidOperationException("The CreateProcessApi type was not found.");
+            MethodInfo filter = api.GetMethod("RemoveClrLoaderVariables", BindingFlags.Static | BindingFlags.NonPublic) ?? throw new InvalidOperationException("The RemoveClrLoaderVariables method was not found.");
+            return filter.Invoke(null, [environment]) as char[] ?? throw new InvalidOperationException("The RemoveClrLoaderVariables method did not return a copy.");
         }
 
         /// <summary>

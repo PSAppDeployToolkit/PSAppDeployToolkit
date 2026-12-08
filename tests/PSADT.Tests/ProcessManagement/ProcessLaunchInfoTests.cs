@@ -433,6 +433,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", waitForChildProcesses: true).WaitForChildProcesses);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", killChildProcessesWithParent: true).KillChildProcessesWithParent);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", noTerminateOnTimeout: true).NoTerminateOnTimeout);
+            Assert.True(new ProcessLaunchInfo(@"C:\app.exe", removeClrLoaderVariables: true).RemoveClrLoaderVariables);
         }
 
         /// <summary>
@@ -455,6 +456,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.False(launchInfo.WaitForChildProcesses);
             Assert.False(launchInfo.KillChildProcessesWithParent);
             Assert.False(launchInfo.NoTerminateOnTimeout);
+            Assert.False(launchInfo.RemoveClrLoaderVariables);
         }
 
         /// <summary>

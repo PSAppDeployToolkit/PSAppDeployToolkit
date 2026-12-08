@@ -206,7 +206,8 @@ namespace PSADT.Foundation
                 standardInput: standardInput,
                 handlesToInherit: handlesToInherit,
                 createNoWindow: !filePath.Name.Contains("Launcher", StringComparison.Ordinal),
-                cancellationToken: cancellationToken
+                cancellationToken: cancellationToken,
+                removeClrLoaderVariables: true
             )) ?? throw new InvalidOperationException("Failed to launch client operation.");
         }
 
