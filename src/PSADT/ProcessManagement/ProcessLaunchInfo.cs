@@ -30,8 +30,8 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Initializes a new instance of the ProcessLaunchInfo class with the specified process launch parameters.
         /// </summary>
-        /// <param name="filePath">The fully qualified path to the executable file to launch. Cannot be null. If not using shell execute and
-        /// not starting with '%', the path must be rooted.</param>
+        /// <param name="filePath">The fully qualified path to the executable file to launch. Cannot be null. Unless the shell or a command
+        /// line starts it, the path must be fully qualified once any environment variables are expanded.</param>
         /// <param name="argumentList">An optional collection of command-line arguments to pass to the process. If null or empty, no arguments are
         /// provided.</param>
         /// <param name="workingDirectory">The working directory for the process. If null or whitespace, the process uses the current directory.</param>
@@ -41,8 +41,8 @@ namespace PSADT.ProcessManagement
         /// false.</param>
         /// <param name="denyUserTermination">true to prevent the user from terminating the process; otherwise, false.</param>
         /// <param name="elevatedTokenType">The type of elevated token to use when starting a process for another user. If null, no elevation is performed.</param>
-        /// <param name="standardInput">Optional string to write to the process's standard input stream. If null or empty, no data is written.
-        /// The string is encoded using the specified <paramref name="streamEncoding"/> (or the default encoding if not specified).</param>
+        /// <param name="standardInput">Optional lines to write to the process's standard input stream. If null or empty, no data is written.
+        /// The lines are encoded using the specified <paramref name="streamEncoding"/> (or the default encoding if not specified).</param>
         /// <param name="useShellExecute">true to use the operating system shell to start the process; otherwise, false.</param>
         /// <param name="verb">The action to take when starting the process, such as 'runas' or 'open'. If null or whitespace, the default
         /// verb is used.</param>
@@ -70,8 +70,8 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Initializes a new instance of the ProcessLaunchInfo class with the specified process launch parameters.
         /// </summary>
-        /// <param name="filePath">The fully qualified path to the executable file to launch. Cannot be null. If not using shell execute and
-        /// not starting with '%', the path must be rooted.</param>
+        /// <param name="filePath">The fully qualified path to the executable file to launch. Cannot be null. Unless the shell or a command
+        /// line starts it, the path must be fully qualified once any environment variables are expanded.</param>
         /// <param name="argumentList">An optional collection of command-line arguments to pass to the process. If null or empty, no arguments are
         /// provided.</param>
         /// <param name="workingDirectory">The working directory for the process. If null or whitespace, the process uses the current directory.</param>
@@ -84,8 +84,8 @@ namespace PSADT.ProcessManagement
         /// <param name="runAsInvoker">true to launch the process with the same token as the parent process; otherwise, false.</param>
         /// <param name="uiAccess">true to launch the process with UI access privileges; otherwise, false.</param>
         /// <param name="bypassIfeo">true to append DEBUG_ONLY_THIS_PROCESS to the process creation flags so that any IFEO debuggers are bypassed and do not interfere with the launched process; otherwise, false.</param>
-        /// <param name="standardInput">Optional string to write to the process's standard input stream. If null or empty, no data is written.
-        /// The string is encoded using the specified <paramref name="streamEncoding"/> (or the default encoding if not specified).</param>
+        /// <param name="standardInput">Optional lines to write to the process's standard input stream. If null or empty, no data is written.
+        /// The lines are encoded using the specified <paramref name="streamEncoding"/> (or the default encoding if not specified).</param>
         /// <param name="handlesToInherit">An optional collection of handles to inherit by the new process. If null, no additional handles are
         /// inherited.</param>
         /// <param name="useShellExecute">true to use the operating system shell to start the process; otherwise, false.</param>
@@ -188,7 +188,7 @@ namespace PSADT.ProcessManagement
                 CommandLineValue = commandLine;
             }
 
-            // Set up all token-related variables. Allow useLinkedAdminToken to clobber useHighestAvailableToken.
+            // Set up all token-related variables.
             if (elevatedTokenType is not null)
             {
                 ElevatedTokenType = elevatedTokenType.Value;
