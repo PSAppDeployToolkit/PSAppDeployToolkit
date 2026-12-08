@@ -397,7 +397,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
                     await logAction("Previously detected running processes are no longer running.", LogSeverity.Info);
                 }
 
-                // Continue only if nothing has started since, as a later update may have run meanwhile.
+                // Continue only if no later update has listed anything since.
                 if (continueOnProcessClosure && listBoxCloseProcesses.Items.Count is 0)
                 {
                     buttonContinue.PerformClick();
