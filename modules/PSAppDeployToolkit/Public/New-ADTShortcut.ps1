@@ -234,6 +234,9 @@ function New-ADTShortcut
                     {
                         $PSBoundParameters.Force = $true
                     }
+
+                    # Pass on the path resolved above rather than the name given.
+                    $PSBoundParameters.LiteralPath = $LiteralPath
                     Set-ADTShortcut @PSBoundParameters
                 }
                 catch

@@ -95,6 +95,29 @@ Describe 'New-ADTShortcut' {
     }
 
     Context 'Where the shortcut is written' {
+        It 'Replaces the shortcut a relative name found, not another the name finds once that is gone' {
+            # The name is found in the current folder first and on the PATH after, and replacing deletes the first.
+            $here = "$TestDrive\Here"
+            $elsewhere = "$TestDrive\Elsewhere"
+            $null = New-Item -Path $here, $elsewhere -ItemType Directory -Force
+            New-ADTShortcut -LiteralPath "$here\Relative.url" -TargetPath 'https://here.invalid/' -ErrorAction Stop
+            New-ADTShortcut -LiteralPath "$elsewhere\Relative.url" -TargetPath 'https://elsewhere.invalid/' -ErrorAction Stop
+            $path = $env:PATH
+            Push-Location -LiteralPath $here
+            try
+            {
+                $env:PATH = "$path;$elsewhere"
+                New-ADTShortcut -LiteralPath 'Relative.url' -TargetPath 'https://replaced.invalid/' -Force -ErrorAction Stop
+            }
+            finally
+            {
+                $env:PATH = $path
+                Pop-Location
+            }
+            (Get-ADTShortcut -LiteralPath "$here\Relative.url" -ErrorAction Stop).Url | Should -BeExactly 'https://replaced.invalid/'
+            (Get-ADTShortcut -LiteralPath "$elsewhere\Relative.url" -ErrorAction Stop).Url | Should -BeExactly 'https://elsewhere.invalid/'
+        }
+
         It 'Refuses a path that is a directory' {
             # A caller who pointed at a folder rather than a file would otherwise have the folder replaced.
             $directory = "$TestDrive\LooksLikeAShortcut.lnk"
