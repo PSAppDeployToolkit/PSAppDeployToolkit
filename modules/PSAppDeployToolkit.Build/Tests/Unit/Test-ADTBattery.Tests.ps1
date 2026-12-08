@@ -52,18 +52,17 @@ Describe 'Test-ADTBattery' {
         It 'Reports a charge percentage as a whole number out of a hundred' {
             # Scaled to 0-100 rather than left as the 0-1 fraction the underlying API returns, and Windows
             # uses 255 for unknown, so anything outside that range would mean the scaling had gone wrong.
-            if ($script:Battery.BatteryChargeStatus -ne [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery)
+            if ($script:Battery.BatteryChargeStatus -eq [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery)
             {
-                $script:Battery.BatteryLifePercent | Should -BeGreaterOrEqual 0
-                $script:Battery.BatteryLifePercent | Should -BeLessOrEqual 100
+                Set-ItResult -Skipped -Because 'this machine has no battery to report a charge for'
             }
+            $script:Battery.BatteryLifePercent | Should -BeGreaterOrEqual 0
+            $script:Battery.BatteryLifePercent | Should -BeLessOrEqual 100
         }
 
         It 'Only calls the machine a laptop when it has a battery' {
-            if ($script:Battery.IsLaptop)
-            {
-                $script:Battery.BatteryChargeStatus | Should -Not -Be ([System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery)
-            }
+            # Asserted for every machine, laptop or not.
+            (!$script:Battery.IsLaptop -or ($script:Battery.BatteryChargeStatus -ne [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery)) | Should -BeTrue
         }
     }
 }

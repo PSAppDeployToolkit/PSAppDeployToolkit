@@ -419,25 +419,18 @@ Describe 'Copy-ADTFile' -ForEach @(
         }
     }
 
-    if ((Get-ItemPropertyValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -ErrorAction SilentlyContinue) -eq 1)
-    {
-        It 'Copies files to and from paths longer than 260 characters ($FileCopyMode = $<FileCopyMode>)' {
+    It 'Copies files to and from paths longer than 260 characters ($FileCopyMode = $<FileCopyMode>)' -Skip:((Get-ItemPropertyValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -ErrorAction SilentlyContinue) -ne 1) {
 
-            $LongDestinationPath = "$DestinationPath\"
-            $LongDestinationPath = $LongDestinationPath.PadRight(265, 'a')
+        $LongDestinationPath = "$DestinationPath\"
+        $LongDestinationPath = $LongDestinationPath.PadRight(265, 'a')
 
-            Write-Debug "Destination path length: $($LongDestinationPath.Length)"
+        Write-Debug "Destination path length: $($LongDestinationPath.Length)"
 
-            Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $LongDestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
-            Copy-ADTFile -Path "$LongDestinationPath\test.txt" -Destination "$LongDestinationPath\test2.txt" -FileCopyMode $FileCopyMode -ErrorAction Stop
+        Copy-ADTFile -Path "$SourcePath\test.txt" -Destination $LongDestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
+        Copy-ADTFile -Path "$LongDestinationPath\test.txt" -Destination "$LongDestinationPath\test2.txt" -FileCopyMode $FileCopyMode -ErrorAction Stop
 
-            "$LongDestinationPath\test.txt" | Should -Exist
-            "$LongDestinationPath\test2.txt" | Should -Exist
-        }
-    }
-    else
-    {
-        Write-Warning 'Long paths are not enabled, skipping test.'
+        "$LongDestinationPath\test.txt" | Should -Exist
+        "$LongDestinationPath\test2.txt" | Should -Exist
     }
 }
 

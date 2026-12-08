@@ -60,13 +60,14 @@ Describe 'Test-ADTMSUpdates' {
         }
 
         It 'Finds an update this machine actually has' {
-            # Read from the machine rather than hard-coded, so the positive case holds anywhere. Skipped by
-            # its own guard where nothing is installed, which is legitimate on a fresh image.
+            # Read from the machine rather than hard-coded, so the positive case holds anywhere. Skipped
+            # where nothing is installed, which is legitimate on a fresh image.
             $installed = Get-HotFix -ErrorAction Ignore | Select-Object -First 1 -ExpandProperty HotFixID
-            if ($installed)
+            if (!$installed)
             {
-                Test-ADTMSUpdates -KbNumber $installed -ErrorAction Stop | Should -BeTrue
+                Set-ItResult -Skipped -Because 'this machine lists no installed updates'
             }
+            Test-ADTMSUpdates -KbNumber $installed -ErrorAction Stop | Should -BeTrue
         }
 
         It 'Takes the KB number positionally' {
