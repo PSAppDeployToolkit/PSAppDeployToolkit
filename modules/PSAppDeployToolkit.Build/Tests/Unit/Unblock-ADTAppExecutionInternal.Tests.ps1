@@ -31,6 +31,30 @@ BeforeDiscovery {
     {
         $machineKey.Dispose()
     }
+
+    # Nor does one reach the removal of those 4.0.4 to 4.1.8 left in either view.
+    foreach ($view in ([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32))
+    {
+        $viewKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
+        try
+        {
+            if (($legacyKey = $viewKey.OpenSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'))))
+            {
+                try
+                {
+                    $blockArgumentsFound = $blockArgumentsFound -or ($null -ne $legacyKey.GetValue('BlockExecutionCommand'))
+                }
+                finally
+                {
+                    $legacyKey.Dispose()
+                }
+            }
+        }
+        finally
+        {
+            $viewKey.Dispose()
+        }
+    }
     $script:NothingBlocked = !$blockArgumentsFound -and !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\*', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
             process
             {
@@ -99,13 +123,43 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             }
         }
 
-        It 'Removes those 4.0.4 to 4.1.8 left beside the toolkit''s other settings' {
-            # Every stable release from 4.0.4 wrote them to a stable value there, and none removed it.
-            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath)" -and $Name -eq 'BlockExecutionCommand' } -MockWith {
-                [pscustomobject]@{ BlockExecutionCommand = 'serialized arguments' }
+        It 'Removes those 4.0.4 to 4.1.8 left beside the toolkit''s other settings, in the <View> view' -ForEach @(
+            @{ View = 'Registry64' }
+            @{ View = 'Registry32' }
+        ) -Skip:(!(Test-ADTCallerElevated)) {
+            # Every stable release from 4.0.4 wrote them to a stable value there, from whichever view its host saw, and none removed it.
+            $subKey = [PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'
+            $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $View)
+            try
+            {
+                # Only what the test creates is taken away again.
+                $existingKey = $machineKey.OpenSubKey($subKey)
+                $keyExisted = $null -ne $existingKey
+                if ($keyExisted)
+                {
+                    $existingKey.Dispose()
+                }
+                $toolkitKey = $machineKey.CreateSubKey($subKey)
+                try
+                {
+                    $toolkitKey.SetValue('BlockExecutionCommand', 'serialized arguments')
+                    InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+                    $toolkitKey.GetValue('BlockExecutionCommand') | Should -BeNullOrEmpty
+                }
+                finally
+                {
+                    $toolkitKey.DeleteValue('BlockExecutionCommand', $false)
+                    $toolkitKey.Dispose()
+                    if (!$keyExisted)
+                    {
+                        $machineKey.DeleteSubKey($subKey, $false)
+                    }
+                }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
-            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath)" -and $Name -eq 'BlockExecutionCommand' }
+            finally
+            {
+                $machineKey.Dispose()
+            }
         }
 
         It 'Removes nothing when there are none' {

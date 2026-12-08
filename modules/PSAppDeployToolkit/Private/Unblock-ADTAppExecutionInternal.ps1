@@ -96,12 +96,43 @@ function Private:Unblock-ADTAppExecutionInternal
         $machineKey.Dispose()
     }
 
-    # Remove those 4.0.4 to 4.1.8 kept in a stable value beside the toolkit's other settings and never removed.
-    $blockExecRegPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\PSAppDeployToolkit'
-    if (Get-ItemProperty -LiteralPath $blockExecRegPath -Name BlockExecutionCommand -ErrorAction Ignore)
+    # Remove those 4.0.4 to 4.1.8 kept in a stable value beside the toolkit's other settings and never removed, from either view.
+    $legacyRegSubKey = 'SOFTWARE\PSAppDeployToolkit'
+    foreach ($view in ([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32))
     {
-        Write-Verbose -Message "Removing the block execution arguments from [$blockExecRegPath]."
-        Remove-ItemProperty -LiteralPath $blockExecRegPath -Name BlockExecutionCommand -Verbose:$false
+        $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
+        try
+        {
+            # Open the key to write only once they're found there.
+            if (($legacyRegKey = $machineKey.OpenSubKey($legacyRegSubKey)))
+            {
+                try
+                {
+                    $legacyArgsFound = $null -ne $legacyRegKey.GetValue('BlockExecutionCommand')
+                }
+                finally
+                {
+                    $legacyRegKey.Dispose()
+                }
+                if ($legacyArgsFound)
+                {
+                    Write-Verbose -Message "Removing the block execution arguments from [HKEY_LOCAL_MACHINE\$legacyRegSubKey] in the $view view."
+                    $legacyRegKey = $machineKey.OpenSubKey($legacyRegSubKey, $true)
+                    try
+                    {
+                        $legacyRegKey.DeleteValue('BlockExecutionCommand')
+                    }
+                    finally
+                    {
+                        $legacyRegKey.Dispose()
+                    }
+                }
+            }
+        }
+        finally
+        {
+            $machineKey.Dispose()
+        }
     }
 
     # Remove the scheduled task if it exists.
