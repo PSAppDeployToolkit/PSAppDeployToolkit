@@ -7,17 +7,8 @@ namespace PSADT.Interop
     /// One process in the answer to a SystemProcessInformation query.
     /// </summary>
     /// <remarks>
-    /// Hand-written because the one the metadata describes is the sanitised shape the public header declares, which
-    /// gives up on everything between NumberOfThreads and ImageName and calls it a reserved run of 48 bytes. CreateTime
-    /// is in there, and it is the whole reason this is queried: it is what tells a process apart from a later one given
-    /// its identifier, and it arrives here in the same answer as the identifier, which is what makes the pair worth
-    /// anything.
-    /// <para>
-    /// The fields are declared rather than reached by arithmetic so that the two architectures lay themselves out. They
-    /// agree as far as ImageName and part company after it, since a UNICODE_STRING is 8 bytes in a 32-bit process and
-    /// 16 in a 64-bit one, putting UniqueProcessId at 0x44 in the one and 0x50 in the other. Laid out correctly this
-    /// occupies 0xB8 bytes in a 32-bit process and 0x100 in a 64-bit one, which is asserted rather than assumed.
-    /// </para>
+    /// Written by hand to reach CreateTime, hidden in the metadata's version.
+    /// It takes 0xB8 bytes in a 32-bit process and 0x100 in a 64-bit one.
     /// </remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "These values are precisely as they're defined in the Win32 API.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0182: Avoid unused internal types.", Justification = "This is used across InternalsVisibleTo boundaries.")]
