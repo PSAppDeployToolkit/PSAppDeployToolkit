@@ -1,4 +1,8 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    # Off a domain the lookup fails, and its warning is the only sign it was made.
+    $script:PartOfDomain = (Get-CimInstance -ClassName Win32_ComputerSystem -Verbose:$false).PartOfDomain
+}
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -40,6 +44,12 @@ Describe 'ConvertTo-ADTNTAccountOrSID' {
 
         It 'Returns the account rather than the SID with -WellKnownToNTAccount' {
             ConvertTo-ADTNTAccountOrSID -WellKnownSIDName 'LocalSystemSid' -WellKnownToNTAccount -ErrorAction Stop | Should -BeOfType ([System.Security.Principal.NTAccount])
+        }
+
+        It 'Looks up the domain SID once for well-known names from the pipeline' -Skip:$script:PartOfDomain {
+            # The lookup sat in the begin block, which piped input reaches before it has a parameter set.
+            $null = [pscustomobject]@{ WellKnownSIDName = 'WorldSid' }, [pscustomobject]@{ WellKnownSIDName = 'LocalSystemSid' } | ConvertTo-ADTNTAccountOrSID -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { $Message -like 'Unable to get Domain SID*' }
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(

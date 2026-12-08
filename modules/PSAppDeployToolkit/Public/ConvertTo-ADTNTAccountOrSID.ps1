@@ -196,26 +196,8 @@ function ConvertTo-ADTNTAccountOrSID
             }
         }
 
-        # Pre-calculate the domain SID.
-        $DomainSid = if ($PSCmdlet.ParameterSetName.StartsWith('WellKnownName') -and !$LocalHost)
-        {
-            try
-            {
-                $directoryEntry = [System.DirectoryServices.DirectoryEntry]::new("$LdapUri$([PSADT.DeviceManagement.DeviceUtilities]::GetDomainStatus().DomainOrWorkgroupName.ToLowerInvariant())")
-                try
-                {
-                    [System.Security.Principal.SecurityIdentifier]::new([System.Byte[]]$($directoryEntry.objectSid), 0)
-                }
-                finally
-                {
-                    $directoryEntry.Dispose()
-                }
-            }
-            catch
-            {
-                Write-ADTLogEntry -Message 'Unable to get Domain SID from Active Directory. Setting Domain SID to $null.' -Severity Warning
-            }
-        }
+        # The domain SID is looked up on the first well-known name the process block gets.
+        $DomainSid = $null; $domainSidLookedUp = $false
     }
 
     process
@@ -238,6 +220,27 @@ function ConvertTo-ADTNTAccountOrSID
                     }
                     '^WellKnownName'
                     {
+                        # Piped input has no parameter set until it gets here.
+                        if (!$domainSidLookedUp -and !$LocalHost)
+                        {
+                            $domainSidLookedUp = $true
+                            $DomainSid = try
+                            {
+                                $directoryEntry = [System.DirectoryServices.DirectoryEntry]::new("$LdapUri$([PSADT.DeviceManagement.DeviceUtilities]::GetDomainStatus().DomainOrWorkgroupName.ToLowerInvariant())")
+                                try
+                                {
+                                    [System.Security.Principal.SecurityIdentifier]::new([System.Byte[]]$($directoryEntry.objectSid), 0)
+                                }
+                                finally
+                                {
+                                    $directoryEntry.Dispose()
+                                }
+                            }
+                            catch
+                            {
+                                Write-ADTLogEntry -Message 'Unable to get Domain SID from Active Directory. Setting Domain SID to $null.' -Severity Warning
+                            }
+                        }
                         Write-ADTLogEntry -Message "Converting $(($msg = "the Well Known SID Name [$WellKnownSIDName] to a $(('SID', 'NTAccount')[!!$WellKnownToNTAccount])"))."
                         $NTAccountSID = [System.Security.Principal.SecurityIdentifier]::new($WellKnownSIDName, $DomainSid)
                         if ($WellKnownToNTAccount)
