@@ -163,9 +163,9 @@ namespace PSADT.FileSystem
         /// Determines whether the specified string starts like a full file path.
         /// </summary>
         /// <param name="path">The string to check. Cannot be <see langword="null"/>, empty or white space.</param>
-        /// <returns><see langword="true"/> if the string starts with a UNC path, a drive path such as <c>C:\</c>, or a
-        /// POSIX-style drive path such as <c>/c/</c>; otherwise, <see langword="false"/>. Nothing after the start is
-        /// checked.</returns>
+        /// <returns><see langword="true"/> if the string starts with a UNC path, a drive path such as
+        /// <c language="text">C:\</c>, or a POSIX-style drive path such as <c language="text">/c/</c>; otherwise,
+        /// <see langword="false"/>. Nothing after the start is checked.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
         public static bool IsValidFilePath(string path)
@@ -178,9 +178,9 @@ namespace PSADT.FileSystem
         /// Determines whether the specified characters start like a full file path.
         /// </summary>
         /// <param name="path">The characters to check. Cannot be empty or white space.</param>
-        /// <returns><see langword="true"/> if the characters start with a UNC path, a drive path such as <c>C:\</c>, or a
-        /// POSIX-style drive path such as <c>/c/</c>; otherwise, <see langword="false"/>. Nothing after the start is
-        /// checked.</returns>
+        /// <returns><see langword="true"/> if the characters start with a UNC path, a drive path such as
+        /// <c language="text">C:\</c>, or a POSIX-style drive path such as <c language="text">/c/</c>; otherwise,
+        /// <see langword="false"/>. Nothing after the start is checked.</returns>
         /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
         public static bool IsValidFilePath(ReadOnlySpan<char> path)
         {
