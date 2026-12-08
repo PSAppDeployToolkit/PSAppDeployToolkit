@@ -283,7 +283,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                Signal(signal);
+                SendSignal(signal);
             }
         }
 
@@ -314,7 +314,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                Signal(signal);
+                SendSignal(signal);
             }
         }
 
@@ -403,7 +403,7 @@ namespace PSADT.Tests.ProcessManagement
         /// </summary>
         /// <param name="signal">The signal it waits on.</param>
         /// <exception cref="InvalidOperationException">Thrown if waitfor could not be started.</exception>
-        private static void Signal(string signal)
+        private static void SendSignal(string signal)
         {
             using Process signaller = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "waitfor.exe"), $"/si {signal}")
             {
