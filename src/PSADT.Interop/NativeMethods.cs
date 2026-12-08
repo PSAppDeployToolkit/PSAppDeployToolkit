@@ -664,8 +664,8 @@ namespace PSADT.Interop
                     {
                         res = PInvoke.SetEntriesInAcl((uint)pListOfExplicitEntries.Length, pListOfExplicitEntriesLocal, (ACL*)OldAcl?.DangerousGetHandle().ToPointer(), &NewAclLocal).ThrowOnFailure();
                     }
-                    InvalidOperationException.ThrowIfZeroOrInvalid((nint)NewAclLocal, "Failed to create a new ACL with the specified entries.");
-                    NewAcl = new((nint)NewAclLocal);
+                    InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(NewAclLocal), "Failed to create a new ACL with the specified entries.");
+                    NewAcl = new(ToAddress(NewAclLocal));
                 }
             }
             finally
@@ -817,8 +817,8 @@ namespace PSADT.Interop
                 ppSecurityDescriptor = new(pSecurityDescriptor);
                 if (psidOwner != default)
                 {
-                    InvalidOperationException.ThrowIfZeroOrInvalid((nint)psidOwner.Value, "Failed to retrieve a valid owner SID for the specified object.");
-                    ppsidOwner = new((nint)psidOwner.Value, ownsHandle: false);
+                    InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(psidOwner.Value), "Failed to retrieve a valid owner SID for the specified object.");
+                    ppsidOwner = new(ToAddress(psidOwner.Value), ownsHandle: false);
                 }
                 else
                 {
@@ -826,8 +826,8 @@ namespace PSADT.Interop
                 }
                 if (pSidGroup != default)
                 {
-                    InvalidOperationException.ThrowIfZeroOrInvalid((nint)pSidGroup.Value, "Failed to retrieve a valid group SID for the specified object.");
-                    ppsidGroup = new((nint)pSidGroup.Value, ownsHandle: false);
+                    InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(pSidGroup.Value), "Failed to retrieve a valid group SID for the specified object.");
+                    ppsidGroup = new(ToAddress(pSidGroup.Value), ownsHandle: false);
                 }
                 else
                 {
@@ -835,8 +835,8 @@ namespace PSADT.Interop
                 }
                 if (pDacl != default)
                 {
-                    InvalidOperationException.ThrowIfZeroOrInvalid((nint)pDacl, "Failed to retrieve a valid DACL for the specified object.");
-                    ppDacl = new((nint)pDacl, ownsHandle: false);
+                    InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(pDacl), "Failed to retrieve a valid DACL for the specified object.");
+                    ppDacl = new(ToAddress(pDacl), ownsHandle: false);
                 }
                 else
                 {
@@ -844,8 +844,8 @@ namespace PSADT.Interop
                 }
                 if (pSacl != default)
                 {
-                    InvalidOperationException.ThrowIfZeroOrInvalid((nint)pSacl, "Failed to retrieve a valid SACL for the specified object.");
-                    ppSacl = new((nint)pSacl, ownsHandle: false);
+                    InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(pSacl), "Failed to retrieve a valid SACL for the specified object.");
+                    ppSacl = new(ToAddress(pSacl), ownsHandle: false);
                 }
                 else
                 {
@@ -1352,8 +1352,8 @@ namespace PSADT.Interop
             unsafe
             {
                 res = PInvoke.LsaQueryInformationPolicy(PolicyHandle, InformationClass, out void* BufferLocal).ThrowOnFailure();
-                InvalidOperationException.ThrowIfZeroOrInvalid((nint)BufferLocal, "Failed to query information from the policy object or retrieve a valid buffer.");
-                Buffer = new((nint)BufferLocal, bufferLength, ownsHandle: true);
+                InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(BufferLocal), "Failed to query information from the policy object or retrieve a valid buffer.");
+                Buffer = new(ToAddress(BufferLocal), bufferLength, ownsHandle: true);
             }
             return res;
         }
@@ -1381,8 +1381,8 @@ namespace PSADT.Interop
                 }
                 try
                 {
-                    InvalidOperationException.ThrowIfZeroOrInvalid((nint)identifiers, "LSA returned logon identifiers without a buffer.");
-                    LogonSessionList = new((nint)identifiers, checked((int)LogonSessionCount * sizeof(LUID)), ownsHandle: true);
+                    InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(identifiers), "LSA returned logon identifiers without a buffer.");
+                    LogonSessionList = new(ToAddress(identifiers), checked((int)LogonSessionCount * sizeof(LUID)), ownsHandle: true);
                 }
                 catch (Exception ex)
                 {
@@ -1410,8 +1410,8 @@ namespace PSADT.Interop
             unsafe
             {
                 res = PInvoke.LsaGetLogonSessionData(in LogonId, out SECURITY_LOGON_SESSION_DATA* data).ThrowOnFailure();
-                InvalidOperationException.ThrowIfZeroOrInvalid((nint)data, "LSA returned no logon record.");
-                SafeLsaFreeReturnBufferHandle buffer = new((nint)data, sizeof(SECURITY_LOGON_SESSION_DATA), ownsHandle: true);
+                InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(data), "LSA returned no logon record.");
+                SafeLsaFreeReturnBufferHandle buffer = new(ToAddress(data), sizeof(SECURITY_LOGON_SESSION_DATA), ownsHandle: true);
                 try
                 {
                     ppLogonSessionData = data->Size < sizeof(SECURITY_LOGON_SESSION_DATA)
@@ -1796,7 +1796,7 @@ namespace PSADT.Interop
             {
                 fixed (JOBOBJECT_ASSOCIATE_COMPLETION_PORT* pInfo = &lpJobObjectInformation)
                 {
-                    return SetInformationJobObject(hJob, JOBOBJECTINFOCLASS.JobObjectAssociateCompletionPortInformation, (nint)pInfo, (uint)sizeof(JOBOBJECT_ASSOCIATE_COMPLETION_PORT));
+                    return SetInformationJobObject(hJob, JOBOBJECTINFOCLASS.JobObjectAssociateCompletionPortInformation, ToAddress(pInfo), (uint)sizeof(JOBOBJECT_ASSOCIATE_COMPLETION_PORT));
                 }
             }
         }
@@ -1816,7 +1816,7 @@ namespace PSADT.Interop
             {
                 fixed (JOBOBJECT_EXTENDED_LIMIT_INFORMATION* pInfo = &lpJobObjectInformation)
                 {
-                    return SetInformationJobObject(hJob, JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, (nint)pInfo, (uint)sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
+                    return SetInformationJobObject(hJob, JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, ToAddress(pInfo), (uint)sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
                 }
             }
         }
@@ -3714,7 +3714,7 @@ namespace PSADT.Interop
             {
                 fixed (char* lParamPtr = lParam)
                 {
-                    return EnumWindows(lpEnumFunc, (nint)lParamPtr);
+                    return EnumWindows(lpEnumFunc, ToAddress(lParamPtr));
                 }
             }
         }
@@ -3963,7 +3963,7 @@ namespace PSADT.Interop
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
                 fixed (char* wParamPtr = wParam, lParamPtr = lParam)
                 {
-                    return SendNotifyMessage(hWnd, Msg, (nuint)wParamPtr, (nint)lParamPtr);
+                    return SendNotifyMessage(hWnd, Msg, (nuint)wParamPtr, ToAddress(lParamPtr));
                 }
             }
         }
@@ -4045,7 +4045,7 @@ namespace PSADT.Interop
             {
                 fixed (char* wParamPtr = wParam, lParamPtr = lParam)
                 {
-                    return SendMessage(hWnd, Msg, (nuint)wParamPtr, (nint)lParamPtr);
+                    return SendMessage(hWnd, Msg, (nuint)wParamPtr, ToAddress(lParamPtr));
                 }
             }
         }
@@ -4230,8 +4230,8 @@ namespace PSADT.Interop
                 {
                     throw ExceptionUtilities.GetExceptionForLastWin32Error();
                 }
-                InvalidOperationException.ThrowIfZeroOrInvalid((nint)lpEnvironmentPtr, "Failed to create environment block handle.");
-                lpEnvironment = new((nint)lpEnvironmentPtr, ownsHandle: true);
+                InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(lpEnvironmentPtr), "Failed to create environment block handle.");
+                lpEnvironment = new(ToAddress(lpEnvironmentPtr), ownsHandle: true);
             }
             return res;
         }
@@ -4866,9 +4866,9 @@ namespace PSADT.Interop
                 {
                     throw ExceptionUtilities.GetExceptionForLastWin32Error();
                 }
-                InvalidOperationException.ThrowIfZeroOrInvalid((nint)ppSessionInfo, "The session information buffer returned from 'WTSEnumerateSessionsEx()' is null or invalid.");
+                InvalidOperationException.ThrowIfZeroOrInvalid(ToAddress(ppSessionInfo), "The session information buffer returned from 'WTSEnumerateSessionsEx()' is null or invalid.");
                 InvalidOperationException.ThrowIfZero(pCount, "The session count returned from 'WTSEnumerateSessionsEx()' is zero.");
-                pSessionInfo = new((nint)ppSessionInfo, WTS_TYPE_CLASS.WTSTypeSessionInfoLevel1, (int)pCount * sizeof(WTS_SESSION_INFO_1W), ownsHandle: true);
+                pSessionInfo = new(ToAddress(ppSessionInfo), WTS_TYPE_CLASS.WTSTypeSessionInfoLevel1, (int)pCount * sizeof(WTS_SESSION_INFO_1W), ownsHandle: true);
             }
             return res;
         }
@@ -4951,6 +4951,19 @@ namespace PSADT.Interop
         internal static unsafe void* ToPointer(nint address)
         {
             return unchecked((void*)address);
+        }
+
+        /// <summary>
+        /// Converts a pointer to the address a wrapper hands on, keeping its bits rather than checking them.
+        /// </summary>
+        /// <remarks>An x86 pointer above 2 GB is too big for a native integer, which a checked conversion refuses with an
+        /// <see cref="OverflowException"/>.</remarks>
+        /// <param name="pointer">The pointer to convert.</param>
+        /// <returns>An address holding the same bits.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked conversion of a high x86 pointer to an address overflows.")]
+        internal static unsafe nint ToAddress(void* pointer)
+        {
+            return unchecked((nint)pointer);
         }
 
         /// <summary>

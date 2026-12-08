@@ -2064,6 +2064,20 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a pointer becomes an address bit for bit, the highest one included, rather than overflowing.
+        /// </summary>
+        /// <remarks>An x86 pointer above 2 GB is too big for a native integer.</remarks>
+        [Fact]
+        public unsafe void ToAddress_KeepsTheBitsOfAHighPointer()
+        {
+            // Act
+            nint address = NativeMethods.ToAddress((void*)~(nuint)0);
+
+            // Assert
+            Assert.Equal((nint)(-1), address);
+        }
+
+        /// <summary>
         /// Verifies that a negative arguments address reaches the API rather than overflowing.
         /// </summary>
         /// <remarks>An x86 address above 2 GB is a negative native integer.</remarks>
