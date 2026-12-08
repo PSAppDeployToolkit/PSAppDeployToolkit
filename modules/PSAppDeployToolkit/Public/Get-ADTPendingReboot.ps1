@@ -37,9 +37,12 @@ function Get-ADTPendingReboot
         - IsWindowsUpdateRebootPending
         - IsSCCMClientRebootPending
         - IsIntuneClientRebootPending
+        - IsAppVRebootPending
         - IsFileRenameRebootPending
         - PendingFileRenameOperations
         - ErrorMsg
+
+        IsSystemRebootPending covers Component-Based Servicing, Windows Update, pending file renames and the SCCM client, but not App-V or the Intune Management Extension. Its HasPendingReboot() method answers for every source.
 
     .EXAMPLE
         Get-ADTPendingReboot
@@ -47,9 +50,9 @@ function Get-ADTPendingReboot
         This example retrieves the pending reboot status on the local computer and returns a custom object with detailed information.
 
     .EXAMPLE
-        (Get-ADTPendingReboot).IsSystemRebootPending
+        (Get-ADTPendingReboot).HasPendingReboot()
 
-        This example returns a boolean value determining whether or not there is a pending reboot operation.
+        This example returns a boolean value determining whether or not there is a pending reboot operation from any source.
 
     .NOTES
         An active ADT session is NOT required to use this function.

@@ -8,10 +8,10 @@ function Convert-ADTValuesFromRemainingArguments
 {
     <#
     .SYNOPSIS
-        Converts the collected values from a ValueFromRemainingArguments parameter value into a dictionary or PowerShell.exe command line arguments.
+        Converts the collected values from a ValueFromRemainingArguments parameter value into a dictionary.
 
     .DESCRIPTION
-        The `Convert-ADTValuesFromRemainingArguments` function converts the collected values from a ValueFromRemainingArguments parameter value into a dictionary or PowerShell.exe command line arguments.
+        The `Convert-ADTValuesFromRemainingArguments` function converts the collected values from a ValueFromRemainingArguments parameter value into a dictionary.
 
     .PARAMETER RemainingArguments
         The collected values to enumerate and process into a dictionary.

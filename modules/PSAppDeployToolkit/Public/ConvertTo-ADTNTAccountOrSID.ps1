@@ -37,9 +37,9 @@ function ConvertTo-ADTNTAccountOrSID
         Allows specification of the LDAP URI to use, either `LDAP://` or `LDAPS://`.
 
     .INPUTS
-        System.String
+        System.Management.Automation.PSObject
 
-        Accepts a string containing the NT Account name or SID.
+        Accepts an object whose AccountName, SID or WellKnownSIDName property says what to convert. A bare string binds to none of them.
 
     .OUTPUTS
         System.Security.Principal.NTAccount

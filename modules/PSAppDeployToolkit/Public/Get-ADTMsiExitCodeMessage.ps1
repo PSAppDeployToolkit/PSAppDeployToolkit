@@ -11,7 +11,7 @@ function Get-ADTMsiExitCodeMessage
         Get message for MSI exit code.
 
     .DESCRIPTION
-        Get message for MSI exit code by reading it from msimsg.dll.
+        Get message for MSI exit code, from the description Windows gives that error code.
 
     .PARAMETER MsiExitCode
         MSI exit code.
