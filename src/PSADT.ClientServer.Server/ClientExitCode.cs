@@ -87,16 +87,6 @@
         PromptToSaveFailure = 16,
 
         /// <summary>
-        /// The window to which keys were to be sent is not enabled.
-        /// </summary>
-        SendKeysWindowNotEnabled = 17,
-
-        /// <summary>
-        /// The client failed to retrieve the linked admin token for the requested session Id.
-        /// </summary>
-        LinkedAdminTokenFailure = 18,
-
-        /// <summary>
         /// The client operation failed because no output pipe was specified.
         /// </summary>
         NoOutputPipe = 20,
