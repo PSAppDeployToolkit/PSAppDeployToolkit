@@ -2317,11 +2317,14 @@ namespace PSADT.Interop.Tests
                 set = NativeMethods.DbgUiGetThreadDebugObject();
                 NativeMethods.DbgUiSetThreadDebugObject(HANDLE.Null);
                 cleared = NativeMethods.DbgUiGetThreadDebugObject();
-            });
+            })
+            {
+                IsBackground = true,
+            };
 
             // Act
             thread.Start();
-            thread.Join();
+            Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "The thread was still running after thirty seconds.");
 
             // Assert
             Assert.True(before.IsNull);
@@ -2632,9 +2635,12 @@ namespace PSADT.Interop.Tests
                         calls++;
                         return true;
                     }));
-                });
+                })
+                {
+                    IsBackground = true,
+                };
                 thread.Start();
-                thread.Join();
+                Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "The thread was still running after thirty seconds.");
 
                 // Assert
                 Assert.True(attached);
