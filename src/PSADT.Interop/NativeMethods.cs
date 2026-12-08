@@ -2851,7 +2851,7 @@ namespace PSADT.Interop
                 try
                 {
                     lpSource?.DangerousAddRef(ref lpSourceAddRef);
-                    uint res = PInvoke.FormatMessage(dwFlags, lpSource?.DangerousGetHandle().ToPointer(), dwMessageId, dwLanguageId, lpBuffer, (uint)lpBuffer.Length, (sbyte*)Arguments);
+                    uint res = PInvoke.FormatMessage(dwFlags, lpSource?.DangerousGetHandle().ToPointer(), dwMessageId, dwLanguageId, lpBuffer, (uint)lpBuffer.Length, (sbyte*)ToPointer(Arguments));
                     return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
 
                 }

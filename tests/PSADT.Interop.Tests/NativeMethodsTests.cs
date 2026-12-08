@@ -2070,6 +2070,24 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a negative arguments address reaches the API rather than overflowing.
+        /// </summary>
+        /// <remarks>An x86 address above 2 GB is a negative native integer.</remarks>
+        [Fact]
+        public void FormatMessage_PassesANegativeArgumentsAddressThrough()
+        {
+            // Arrange: a system message with no inserts to read
+            Span<char> buffer = stackalloc char[512];
+            const Windows.Win32.System.Diagnostics.Debug.FORMAT_MESSAGE_OPTIONS flags = Windows.Win32.System.Diagnostics.Debug.FORMAT_MESSAGE_OPTIONS.FORMAT_MESSAGE_FROM_SYSTEM | Windows.Win32.System.Diagnostics.Debug.FORMAT_MESSAGE_OPTIONS.FORMAT_MESSAGE_IGNORE_INSERTS;
+
+            // Act
+            uint length = NativeMethods.FormatMessage(flags, null, (uint)WIN32_ERROR.ERROR_ACCESS_DENIED, buffer, Arguments: -1);
+
+            // Assert
+            Assert.NotEqual(0u, length);
+        }
+
+        /// <summary>
         /// Verifies that asking whether a process is in an invalid job is refused as a bad argument, rather than taken as asking
         /// about any job.
         /// </summary>
