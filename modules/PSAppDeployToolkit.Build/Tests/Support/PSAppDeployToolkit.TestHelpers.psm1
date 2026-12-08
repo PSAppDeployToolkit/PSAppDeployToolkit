@@ -15,6 +15,9 @@ New-Variable -Name ADTTestApplicationRoot -Option Constant -Value 'HKCU:\SOFTWAR
 New-Variable -Name ADTTestApplicationRootNative -Option Constant -Value 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
 New-Variable -Name ADTTestApplicationPrefix -Option Constant -Value 'ADTTestApplication'
 
+# Each name carries its run's process and start time.
+New-Variable -Name ADTTestApplicationRunPrefix -Option Constant -Value ('{0}_{1}_{2:x}_' -f $Script:ADTTestApplicationPrefix, $PID, [System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToFileTimeUtc())
+
 
 #-----------------------------------------------------------------------------
 #
@@ -635,7 +638,7 @@ function New-ADTTestApplicationName
     .EXAMPLE
         New-ADTTestApplicationName
 
-        Returns a name such as `ADTTestApplication5f2b1c9e4a7d4f0e8b3c6a1d2e5f8091`.
+        Returns a name such as `ADTTestApplication_4242_1dc5f0e9a3b2c10_5f2b1c9e4a7d4f0e8b3c6a1d2e5f8091`.
     #>
 
     [CmdletBinding()]
@@ -648,7 +651,7 @@ function New-ADTTestApplicationName
 
     # The prefix is what the cleanup matches on, so it has to be the leading text and never vary. A GUID in
     # 'N' form is hex, so appending one cannot introduce anything the update and hotfix filter looks for.
-    return "$script:ADTTestApplicationPrefix$([System.Guid]::NewGuid().ToString('N'))$(if ($PSBoundParameters.ContainsKey('Suffix')) { " $Suffix" })"
+    return "$script:ADTTestApplicationRunPrefix$([System.Guid]::NewGuid().ToString('N'))$(if ($PSBoundParameters.ContainsKey('Suffix')) { " $Suffix" })"
 }
 
 
@@ -874,10 +877,12 @@ function Remove-ADTTestApplicationEntries
 {
     <#
     .SYNOPSIS
-        Removes every application entry the tests have written.
+        Removes every application entry this run's tests have written, and any an ended run left behind.
 
     .DESCRIPTION
         The `Remove-ADTTestApplicationEntries` function removes the entries by the prefix they all carry, rather than by names a test recorded, so that a test which fell over before it could clean up still leaves nothing on the machine.
+
+        Each name also carries the process that wrote it and when that process started. Another run's entries are left alone while that process is still running, so runs going at once do not delete each other's entries part way through a test.
 
         Call it from an `AfterEach` in every test file writing entries, and from `AfterAll` as well.
 
@@ -902,7 +907,46 @@ function Remove-ADTTestApplicationEntries
     (
     )
 
-    Get-ChildItem -LiteralPath $script:ADTTestApplicationRoot -ErrorAction Ignore | Where-Object { $_.PSChildName.StartsWith($script:ADTTestApplicationPrefix) } | Remove-Item -Recurse -Force
+    $runPattern = [System.Text.RegularExpressions.Regex]::new("^$([System.Text.RegularExpressions.Regex]::Escape($script:ADTTestApplicationPrefix))_(\d+)_([0-9a-f]+)_")
+    foreach ($entry in @(Get-ChildItem -LiteralPath $script:ADTTestApplicationRoot -ErrorAction Ignore))
+    {
+        $name = $entry.PSChildName
+        if (!$name.StartsWith($script:ADTTestApplicationPrefix))
+        {
+            continue
+        }
+
+        # Another run's entry stays while the process that wrote it is still running.
+        if (!$name.StartsWith($script:ADTTestApplicationRunPrefix) -and ($run = $runPattern.Match($name)).Success)
+        {
+            $writer = Get-Process -Id $run.Groups[1].Value -ErrorAction Ignore
+            if ($writer)
+            {
+                try
+                {
+                    if ($writer.StartTime.ToFileTimeUtc() -eq [System.Convert]::ToInt64($run.Groups[2].Value, 16))
+                    {
+                        continue
+                    }
+                }
+                catch [System.ComponentModel.Win32Exception]
+                {
+                    # Leave an entry whose writer this run cannot read.
+                    continue
+                }
+                catch [System.InvalidOperationException]
+                {
+                    # The writer exited since it was found.
+                    $null = $_
+                }
+                finally
+                {
+                    $writer.Dispose()
+                }
+            }
+        }
+        Remove-Item -LiteralPath $entry.PSPath -Recurse -Force
+    }
 }
 
 
