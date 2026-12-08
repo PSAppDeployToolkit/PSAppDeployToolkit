@@ -201,7 +201,7 @@ function Exit-Script
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Close-ADTSession]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Close-ADTSession @PSBoundParameters
     }
@@ -209,6 +209,9 @@ function Exit-Script
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -238,7 +241,7 @@ function Invoke-HKCURegistrySettingsForAllUsers
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Invoke-ADTAllUsersRegistryAction]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
     $PSBoundParameters.ScriptBlock = { New-Variable -Name UserProfile -Value $_ -Force }, $PSBoundParameters.ScriptBlock
-    try
+    $output = try
     {
         Invoke-ADTAllUsersRegistryAction @PSBoundParameters
     }
@@ -246,6 +249,9 @@ function Invoke-HKCURegistrySettingsForAllUsers
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -269,9 +275,9 @@ function Get-HardwarePlatform
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [`$envHardwareType]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
-        return $envHardwareType
+        $envHardwareType
     }
     catch
     {
@@ -280,6 +286,9 @@ function Get-HardwarePlatform
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -312,7 +321,7 @@ function Get-FreeDiskSpace
         $null = $PSBoundParameters.Remove('ContinueOnError')
     }
 
-    try
+    $output = try
     {
         Get-ADTFreeDiskSpace @PSBoundParameters
     }
@@ -324,6 +333,9 @@ function Get-FreeDiskSpace
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -437,7 +449,7 @@ function Get-InstalledApplication
     }
 
     # Invoke execution.
-    try
+    $output = try
     {
         Get-ADTApplication @gaiaParams
     }
@@ -445,6 +457,9 @@ function Get-InstalledApplication
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -611,7 +626,7 @@ function Remove-MSIApplications
     }
 
     # Invoke execution.
-    try
+    $output = try
     {
         Uninstall-ADTApplication @uaaParams
     }
@@ -622,6 +637,9 @@ function Remove-MSIApplications
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 #---------------------------------------------------------------------------
@@ -656,7 +674,7 @@ function Get-FileVersion
         $null = $PSBoundParameters.Remove('ContinueOnError')
     }
 
-    try
+    $output = try
     {
         Get-ADTFileVersion @PSBoundParameters
     }
@@ -668,6 +686,9 @@ function Get-FileVersion
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -711,7 +732,7 @@ function Get-UserProfiles
         })
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Get-ADTUserProfiles]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Get-ADTUserProfiles @PSBoundParameters
     }
@@ -719,6 +740,9 @@ function Get-UserProfiles
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -743,7 +767,7 @@ function Update-Desktop
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Update-ADTDesktop]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Update-ADTDesktop
     }
@@ -754,6 +778,9 @@ function Update-Desktop
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -783,7 +810,7 @@ function Update-SessionEnvironmentVariables
     {
         $null = $PSBoundParameters.Remove('LoadLoggedOnUserEnvironmentVariables')
     }
-    try
+    $output = try
     {
         Update-ADTEnvironmentPsProvider
     }
@@ -794,6 +821,9 @@ function Update-SessionEnvironmentVariables
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -872,7 +902,7 @@ function Copy-File
         $null = $PSBoundParameters.Add('FileCopyMode', ('Native', 'Robocopy')[$PSBoundParameters.UseRobocopy])
         $null = $PSBoundParameters.Remove('UseRobocopy')
     }
-    try
+    $output = try
     {
         Copy-ADTFile @PSBoundParameters
     }
@@ -883,6 +913,9 @@ function Copy-File
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -927,7 +960,7 @@ function Remove-File
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Remove-ADTFile @PSBoundParameters
     }
@@ -938,6 +971,9 @@ function Remove-File
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1149,7 +1185,7 @@ function Show-InstallationPrompt
     }
 
     # Invoke function with amended parameters.
-    try
+    $output = try
     {
         Show-ADTInstallationPrompt @PSBoundParameters
     }
@@ -1157,6 +1193,9 @@ function Show-InstallationPrompt
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1202,7 +1241,7 @@ function Show-InstallationProgress
         $PSBoundParameters.Add('InformationAction', [System.Management.Automation.ActionPreference]::SilentlyContinue)
         $null = $PSBoundParameters.Remove('Quiet')
     }
-    try
+    $output = try
     {
         Show-ADTInstallationProgress @PSBoundParameters
     }
@@ -1210,6 +1249,9 @@ function Show-InstallationProgress
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1271,7 +1313,7 @@ function Show-DialogBox
     {
         $PSBoundParameters.Buttons = 'CancelTryContinue'
     }
-    try
+    $output = try
     {
         Show-ADTDialogBox @PSBoundParameters
     }
@@ -1279,6 +1321,9 @@ function Show-DialogBox
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1421,7 +1466,7 @@ function Show-InstallationWelcome
     }
 
     # Invoke function with amended parameters.
-    try
+    $output = try
     {
         Show-ADTInstallationWelcome @PSBoundParameters
     }
@@ -1429,6 +1474,9 @@ function Show-InstallationWelcome
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1471,7 +1519,7 @@ function Get-WindowTitle
     {
         $null = $PSBoundParameters.Remove('WindowTitle')
     }
-    try
+    $output = try
     {
         Get-ADTWindowTitle @PSBoundParameters
     }
@@ -1479,6 +1527,9 @@ function Get-WindowTitle
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1552,7 +1603,7 @@ function Show-InstallationRestartPrompt
         $PSBoundParameters.Add('SilentCountdown', $PSBoundParameters.SilentCountdownSeconds)
         $null = $PSBoundParameters.Remove('SilentCountdownSeconds')
     }
-    try
+    $output = try
     {
         Show-ADTInstallationRestartPrompt @PSBoundParameters
     }
@@ -1560,6 +1611,9 @@ function Show-InstallationRestartPrompt
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1620,7 +1674,7 @@ function Show-BalloonTip
         $PSBoundParameters.Add('Icon', $PSBoundParameters.BalloonTipIcon)
         $null = $PSBoundParameters.Remove('BalloonTipIcon')
     }
-    try
+    $output = try
     {
         Show-ADTBalloonTip @PSBoundParameters
     }
@@ -1628,6 +1682,9 @@ function Show-BalloonTip
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1656,7 +1713,7 @@ function Copy-ContentToCache
         $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
         $null = $PSBoundParameters.Remove('Path')
     }
-    try
+    $output = try
     {
         Copy-ADTContentToCache @PSBoundParameters
     }
@@ -1664,6 +1721,9 @@ function Copy-ContentToCache
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1693,7 +1753,7 @@ function Remove-ContentFromCache
         $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
         $null = $PSBoundParameters.Remove('Path')
     }
-    try
+    $output = try
     {
         Remove-ADTContentFromCache @PSBoundParameters
     }
@@ -1701,6 +1761,9 @@ function Remove-ContentFromCache
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1721,7 +1784,7 @@ function Test-NetworkConnection
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Test-ADTNetworkConnection]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Test-ADTNetworkConnection
     }
@@ -1729,6 +1792,9 @@ function Test-NetworkConnection
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1749,7 +1815,7 @@ function Get-LoggedOnUser
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Get-ADTLoggedOnUser]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Get-ADTLoggedOnUser
     }
@@ -1757,6 +1823,9 @@ function Get-LoggedOnUser
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1803,7 +1872,7 @@ function Get-IniValue
         $null = $PSBoundParameters.Remove('ContinueOnError')
     }
 
-    try
+    $output = try
     {
         Get-ADTIniValue @PSBoundParameters
     }
@@ -1814,6 +1883,9 @@ function Get-IniValue
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1865,7 +1937,7 @@ function Set-IniValue
         $null = $PSBoundParameters.Remove('ContinueOnError')
     }
 
-    try
+    $output = try
     {
         Set-ADTIniValue @PSBoundParameters
     }
@@ -1876,6 +1948,9 @@ function Set-IniValue
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1915,7 +1990,7 @@ function New-Folder
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
     $null = $PSBoundParameters.Remove('Path')
-    try
+    $output = try
     {
         New-ADTFolder @PSBoundParameters
     }
@@ -1926,6 +2001,9 @@ function New-Folder
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1946,7 +2024,7 @@ function Test-PowerPoint
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Test-ADTPowerPoint]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Test-ADTPowerPoint
     }
@@ -1954,6 +2032,9 @@ function Test-PowerPoint
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -1987,7 +2068,7 @@ function Update-GroupPolicy
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Update-ADTGroupPolicy @PSBoundParameters
     }
@@ -1998,6 +2079,9 @@ function Update-GroupPolicy
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2034,7 +2118,7 @@ function Get-UniversalDate
         $DateTime = [System.DateTime]::Now.ToString([System.Globalization.DateTimeFormatInfo]::CurrentInfo.UniversalSortableDateTimePattern).TrimEnd('Z')
     }
 
-    try
+    $output = try
     {
         [System.DateTime]::Parse($DateTime, $Host.CurrentCulture).ToUniversalTime().ToString([System.Globalization.DateTimeFormatInfo]::CurrentInfo.UniversalSortableDateTimePattern)
     }
@@ -2045,6 +2129,9 @@ function Get-UniversalDate
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2089,7 +2176,7 @@ function Test-ServiceExists
         $null = $PSBoundParameters.Remove('ContinueOnError')
     }
 
-    try
+    $output = try
     {
         Test-ADTServiceExists @PSBoundParameters -UseCIM
     }
@@ -2100,6 +2187,9 @@ function Test-ServiceExists
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2132,7 +2222,7 @@ function Disable-TerminalServerInstallMode
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Disable-ADTTerminalServerInstallMode @PSBoundParameters
     }
@@ -2143,6 +2233,9 @@ function Disable-TerminalServerInstallMode
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2175,7 +2268,7 @@ function Enable-TerminalServerInstallMode
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Enable-ADTTerminalServerInstallMode @PSBoundParameters
     }
@@ -2186,6 +2279,9 @@ function Enable-TerminalServerInstallMode
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2230,7 +2326,7 @@ function Configure-EdgeExtension
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [$($PSCmdlet.ParameterSetName)-ADTEdgeExtension]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
     $null = $PSBoundParameters.Remove($PSCmdlet.ParameterSetName)
-    try
+    $output = try
     {
         & "$($PSCmdlet.ParameterSetName)-ADTEdgeExtension" @PSBoundParameters
     }
@@ -2238,6 +2334,9 @@ function Configure-EdgeExtension
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2386,7 +2485,7 @@ function Get-ServiceStartMode
 
     $PSBoundParameters.Add('Name', $PSBoundParameters.Service)
     $null = $PSBoundParameters.Remove('Service')
-    try
+    $output = try
     {
         Get-ADTServiceStartMode @PSBoundParameters
     }
@@ -2397,6 +2496,9 @@ function Get-ServiceStartMode
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2442,7 +2544,7 @@ function Set-ServiceStartMode
 
     $PSBoundParameters.Add('Name', $PSBoundParameters.Service)
     $null = $PSBoundParameters.Remove('Service')
-    try
+    $output = try
     {
         Set-ADTServiceStartMode @PSBoundParameters
     }
@@ -2453,6 +2555,9 @@ function Set-ServiceStartMode
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2546,7 +2651,7 @@ function Execute-Process
     }
 
     # Invoke function with amended parameters.
-    try
+    $output = try
     {
         Start-ADTProcess @PSBoundParameters
     }
@@ -2557,6 +2662,9 @@ function Execute-Process
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2683,7 +2791,7 @@ function Execute-MSI
     }
 
     # Invoke function with amended parameters.
-    try
+    $output = try
     {
         Start-ADTMsiProcess @PSBoundParameters
     }
@@ -2694,6 +2802,9 @@ function Execute-MSI
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2728,7 +2839,7 @@ function Execute-MSP
         $PSBoundParameters.Add('AdditionalArgumentList', $PSBoundParameters.AddParameters)
         $null = $PSBoundParameters.Remove('AddParameters')
     }
-    try
+    $output = try
     {
         Start-ADTMspProcess @PSBoundParameters
     }
@@ -2736,6 +2847,9 @@ function Execute-MSP
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2756,7 +2870,7 @@ function Unblock-AppExecution
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Unblock-ADTAppExecution]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Unblock-ADTAppExecution
     }
@@ -2764,6 +2878,9 @@ function Unblock-AppExecution
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2789,7 +2906,7 @@ function Block-AppExecution
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Block-ADTAppExecution]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
     $PSBoundParameters.Add('Processes', $PSBoundParameters.ProcessName)
     $null = $PSBoundParameters.Remove('ProcessName')
-    try
+    $output = try
     {
         Block-ADTAppExecution @PSBoundParameters
     }
@@ -2797,6 +2914,9 @@ function Block-AppExecution
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 #---------------------------------------------------------------------------
@@ -2904,7 +3024,7 @@ function Convert-RegistryPath
     {
         $PSBoundParameters.Add('InformationAction', [System.Management.Automation.ActionPreference]::Continue)
     }
-    try
+    $output = try
     {
         Convert-ADTRegistryPath @PSBoundParameters
     }
@@ -2912,6 +3032,9 @@ function Convert-RegistryPath
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2948,7 +3071,7 @@ function Test-MSUpdates
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Test-ADTMSUpdates @PSBoundParameters
     }
@@ -2959,6 +3082,9 @@ function Test-MSUpdates
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -2981,7 +3107,7 @@ function Test-Battery
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Test-ADTBattery]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Test-ADTBattery @PSBoundParameters
     }
@@ -2989,6 +3115,9 @@ function Test-Battery
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3056,7 +3185,7 @@ function Start-ServiceAndDependencies
 
     $PSBoundParameters.Add('Name', $PSBoundParameters.Service)
     $null = $PSBoundParameters.Remove('Service')
-    try
+    $output = try
     {
         Start-ADTServiceAndDependencies @PSBoundParameters
     }
@@ -3067,6 +3196,9 @@ function Start-ServiceAndDependencies
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3134,7 +3266,7 @@ function Stop-ServiceAndDependencies
 
     $PSBoundParameters.Add('Name', $PSBoundParameters.Service)
     $null = $PSBoundParameters.Remove('Service')
-    try
+    $output = try
     {
         Stop-ADTServiceAndDependencies @PSBoundParameters
     }
@@ -3145,6 +3277,9 @@ function Stop-ServiceAndDependencies
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3203,7 +3338,7 @@ function Set-RegistryKey
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Key)
     $null = $PSBoundParameters.Remove('Key')
-    try
+    $output = try
     {
         Set-ADTRegistryKey @PSBoundParameters
     }
@@ -3214,6 +3349,9 @@ function Set-RegistryKey
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3264,7 +3402,7 @@ function Remove-RegistryKey
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Key)
     $null = $PSBoundParameters.Remove('Key')
-    try
+    $output = try
     {
         Remove-ADTRegistryKey @PSBoundParameters
     }
@@ -3275,6 +3413,9 @@ function Remove-RegistryKey
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3338,7 +3479,7 @@ function Remove-FileFromUserProfiles
         $null = $PSBoundParameters.Remove('ContinueOnError')
     }
 
-    try
+    $output = try
     {
         Remove-ADTFileFromUserProfiles @PSBoundParameters
     }
@@ -3349,6 +3490,9 @@ function Remove-FileFromUserProfiles
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3405,7 +3549,7 @@ function Get-RegistryKey
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Key)
     $null = $PSBoundParameters.Remove('Key')
-    try
+    $output = try
     {
         Get-ADTRegistryKey @PSBoundParameters
     }
@@ -3416,6 +3560,9 @@ function Get-RegistryKey
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3441,7 +3588,7 @@ function Install-MSUpdates
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Install-ADTMSUpdates]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Directory)
     $null = $PSBoundParameters.Remove('Directory')
-    try
+    $output = try
     {
         Install-ADTMSUpdates @PSBoundParameters
     }
@@ -3449,6 +3596,9 @@ function Install-MSUpdates
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3552,7 +3702,7 @@ function Get-PendingReboot
     Set-StrictMode -Version 3
 
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Get-ADTPendingReboot]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
-    try
+    $output = try
     {
         Get-ADTPendingReboot
     }
@@ -3560,6 +3710,9 @@ function Get-PendingReboot
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3601,7 +3754,7 @@ function Invoke-RegisterOrUnregisterDLL
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Invoke-ADTRegSvr32 @PSBoundParameters
     }
@@ -3612,6 +3765,9 @@ function Invoke-RegisterOrUnregisterDLL
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3648,7 +3804,7 @@ function Register-DLL
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Register-ADTDll @PSBoundParameters
     }
@@ -3659,6 +3815,9 @@ function Register-DLL
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3695,7 +3854,7 @@ function Unregister-DLL
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Unregister-ADTDll @PSBoundParameters
     }
@@ -3706,6 +3865,9 @@ function Unregister-DLL
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3748,7 +3910,7 @@ function Remove-Folder
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
     $null = $PSBoundParameters.Remove('Path')
-    try
+    $output = try
     {
         Remove-ADTFolder @PSBoundParameters
     }
@@ -3759,6 +3921,9 @@ function Remove-Folder
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3843,7 +4008,7 @@ function Set-ActiveSetup
         $PSBoundParameters.Add('ArgumentList', $PSBoundParameters.Arguments)
         $null = $PSBoundParameters.Remove('Arguments')
     }
-    try
+    $output = try
     {
         Set-ADTActiveSetup @PSBoundParameters
     }
@@ -3854,6 +4019,9 @@ function Set-ActiveSetup
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3920,7 +4088,7 @@ function Set-ItemPermission
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
     $null = $PSBoundParameters.Remove('Path')
-    try
+    $output = try
     {
         Set-ADTItemPermission @PSBoundParameters
     }
@@ -3928,6 +4096,9 @@ function Set-ItemPermission
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -3977,7 +4148,7 @@ function New-MsiTransform
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         New-ADTMsiTransform @PSBoundParameters
     }
@@ -3988,6 +4159,9 @@ function New-MsiTransform
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4024,7 +4198,7 @@ function Invoke-SCCMTask
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Invoke-ADTSCCMTask @PSBoundParameters
     }
@@ -4035,6 +4209,9 @@ function Invoke-SCCMTask
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4080,7 +4257,7 @@ function Install-SCCMSoftwareUpdates
         $PSBoundParameters.Add('SoftwareUpdatesScanWait', $SoftwareUpdatesScanWaitInSeconds)
         $null = $PSBoundParameters.Remove('SoftwareUpdatesScanWaitInSeconds')
     }
-    try
+    $output = try
     {
         Install-ADTSCCMSoftwareUpdates @PSBoundParameters
     }
@@ -4091,6 +4268,9 @@ function Install-SCCMSoftwareUpdates
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4140,7 +4320,7 @@ function Send-Keys
         Write-ADTLogEntry -Message "The parameter '-GetAllWindowTitles' is discontinued and no longer has any effect." -Severity Warning -Source $MyInvocation.MyCommand.Name
         $null = $PSBoundParameters.Remove('GetAllWindowTitles')
     }
-    try
+    $output = try
     {
         Send-ADTKeys @PSBoundParameters
     }
@@ -4148,6 +4328,9 @@ function Send-Keys
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4186,7 +4369,7 @@ function Get-Shortcut
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
     $null = $PSBoundParameters.Remove('Path')
-    try
+    $output = try
     {
         Get-ADTShortcut @PSBoundParameters
     }
@@ -4197,6 +4380,9 @@ function Get-Shortcut
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4395,7 +4581,7 @@ function New-Shortcut
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
     $null = $PSBoundParameters.Remove('Path')
-    try
+    $output = try
     {
         New-ADTShortcut @PSBoundParameters
     }
@@ -4406,6 +4592,9 @@ function New-Shortcut
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4500,11 +4689,11 @@ function Execute-ProcessAsUser
     }
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         if (($res = Start-ADTProcessAsUser @PSBoundParameters) -and $PassThru)
         {
-            return $res
+            $res
         }
     }
     catch
@@ -4514,6 +4703,9 @@ function Execute-ProcessAsUser
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4544,7 +4736,7 @@ function Close-InstallationProgress
     }
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Close-ADTInstallationProgress
     }
@@ -4552,6 +4744,9 @@ function Close-InstallationProgress
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4625,7 +4820,7 @@ function Get-DeferHistory
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Get-ADTDeferHistory]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Get-ADTDeferHistory
     }
@@ -4633,6 +4828,9 @@ function Get-DeferHistory
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4664,7 +4862,7 @@ function Set-DeferHistory
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Set-ADTDeferHistory]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Set-ADTDeferHistory @PSBoundParameters
     }
@@ -4672,6 +4870,9 @@ function Set-DeferHistory
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4729,7 +4930,7 @@ function Get-MsiTableProperty
     }
     $PSBoundParameters.Add('LiteralPath', $PSBoundParameters.Path)
     $null = $PSBoundParameters.Remove('Path')
-    try
+    $output = try
     {
         Get-ADTMsiTableProperty @PSBoundParameters
     }
@@ -4740,6 +4941,9 @@ function Get-MsiTableProperty
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4785,7 +4989,7 @@ function Set-MsiProperty
     {
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
-    try
+    $output = try
     {
         Set-ADTMsiProperty @PSBoundParameters
     }
@@ -4796,6 +5000,9 @@ function Set-MsiProperty
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4822,7 +5029,7 @@ function Get-MsiExitCodeMessage
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Get-ADTMsiExitCodeMessage]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Get-ADTMsiExitCodeMessage @PSBoundParameters
     }
@@ -4830,6 +5037,9 @@ function Get-MsiExitCodeMessage
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4864,7 +5074,7 @@ function Get-ObjectProperty
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Get-ADTObjectProperty]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Get-ADTObjectProperty @PSBoundParameters
     }
@@ -4872,6 +5082,9 @@ function Get-ObjectProperty
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -4910,7 +5123,7 @@ function Invoke-ObjectMethod
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Invoke-ADTObjectMethod]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Invoke-ADTObjectMethod @PSBoundParameters
     }
@@ -4918,6 +5131,9 @@ function Invoke-ObjectMethod
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -5068,7 +5284,7 @@ function Test-IsMutexAvailable
     }
 
     # Invoke underlying function.
-    try
+    $output = try
     {
         Test-ADTMutexAvailability @PSBoundParameters
     }
@@ -5076,6 +5292,9 @@ function Test-IsMutexAvailable
     {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
@@ -5149,7 +5368,7 @@ function New-ZipFile
     }
 
     # Invoke replacement function.
-    try
+    $output = try
     {
         New-ADTZipFile @PSBoundParameters
     }
@@ -5160,6 +5379,9 @@ function New-ZipFile
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+
+    # Write the result after the catch to let downstream failures through.
+    $output
 }
 
 
