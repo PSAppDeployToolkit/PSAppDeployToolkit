@@ -294,6 +294,15 @@ Describe 'Start-ADTMsiProcess' {
         It 'Prepares a removal by product code' {
             { Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop } | Should -Not -Throw
         }
+
+        It 'Names the log from the registration of a product missing from the installed applications' {
+            # Windows Installer still knows the product, and its registration holds the version as a number.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTApplication { }
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $logName = "$($script:ProductName -replace '\s+')_$(([System.Version]$script:Properties['ProductVersion']).ToString(3))_Uninstall"
+            Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "*\$logName*.log" }
+        }
     }
 
     Context 'Within a deployment session' {

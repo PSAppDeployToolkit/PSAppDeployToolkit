@@ -570,7 +570,7 @@ function Start-ADTMsiProcess
                             if (!$msiPropertyTable -and ($regPropertyTable = Get-ADTRegistryKey -LiteralPath "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Installer\Products\$([PSADT.WindowsInstaller.MsiUtilities]::CompressGuid($msiProductCode[0]))"))
                             {
                                 $msiPropertyTable = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new()
-                                $msiPropertyTable.Add('ProductVersion', [PSADT.WindowsInstaller.MsiUtilities]::QueryProductState($regPropertyTable.Version))
+                                $msiPropertyTable.Add('ProductVersion', [PSADT.WindowsInstaller.MsiUtilities]::ParseVersionDWord($regPropertyTable.Version).ToString())
                                 $msiPropertyTable.Add('ProductName', $regPropertyTable.ProductName)
                                 [System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.Object]]$msiPropertyTable = $msiPropertyTable
                             }
