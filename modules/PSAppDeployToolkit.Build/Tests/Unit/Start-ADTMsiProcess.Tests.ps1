@@ -80,13 +80,14 @@ BeforeAll {
             return $Destination
         }
 
-        # Stamped with a product code nothing has ever installed, which is what makes the branches for a
+        # Stamped with a product code and name nothing has ever installed, which is what makes the branches for a
         # package that is not present reachable without removing the one that is.
         $installer = New-Object -ComObject WindowsInstaller.Installer
         $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($Destination, 1))
         try
         {
             Set-ADTMsiProperty -Database $database -PropertyName 'ProductCode' -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}" -ErrorAction Stop
+            Set-ADTMsiProperty -Database $database -PropertyName 'ProductName' -PropertyValue "$script:ProductName Stranger" -ErrorAction Stop
             $null = $database.GetType().InvokeMember('Commit', 'InvokeMethod', $null, $database, $null)
         }
         finally
