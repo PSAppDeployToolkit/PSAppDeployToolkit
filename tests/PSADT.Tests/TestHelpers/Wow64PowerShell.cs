@@ -8,7 +8,7 @@ using Xunit;
 namespace PSADT.Tests.TestHelpers
 {
     /// <summary>
-    /// Runs PowerShell in a 32-bit process with this test host's build of PSADT loaded.
+    /// Runs PowerShell in a 32-bit process with a build of PSADT loaded, this test host's unless another is named.
     /// </summary>
     /// <remarks>
     /// The test hosts are 64-bit, so a branch only a caller running under WOW64 takes can only be reached from
@@ -27,18 +27,19 @@ namespace PSADT.Tests.TestHelpers
         /// </summary>
         /// <param name="body">PowerShell whose output is the result. An exception it throws is reported in its place,
         /// unwrapped from what PowerShell and reflection add around it.</param>
+        /// <param name="assemblyDirectory">The folder whose build of PSADT is loaded, or this test host's when none is given.</param>
         /// <returns>How the script ended.</returns>
         /// <exception cref="InvalidOperationException">Thrown if 32-bit Windows PowerShell could not be started.</exception>
         /// <exception cref="TimeoutException">Thrown if the script did not finish within the time allowed.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending, so the source file's choice cannot change what this does.")]
-        public static async Task<Wow64PowerShellResult> InvokeAsync(string body)
+        public static async Task<Wow64PowerShellResult> InvokeAsync(string body, string? assemblyDirectory = null)
         {
             string script = $$"""
                 $ErrorActionPreference = 'Stop'
                 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
                 foreach ($name in 'System.Collections.Immutable.dll', 'PSADT.Interop.dll', 'PSADT.dll')
                 {
-                    $null = [System.Reflection.Assembly]::UnsafeLoadFrom([System.IO.Path]::Combine({{ToLiteral(AppContext.BaseDirectory)}}, $name))
+                    $null = [System.Reflection.Assembly]::UnsafeLoadFrom([System.IO.Path]::Combine({{ToLiteral(assemblyDirectory ?? AppContext.BaseDirectory)}}, $name))
                 }
                 try
                 {

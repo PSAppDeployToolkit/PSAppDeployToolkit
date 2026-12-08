@@ -4814,7 +4814,7 @@ namespace PSADT.Tests.ProcessManagement
         private const string Wow64SkipReason = "Requires the net472 test host on 64-bit Windows, which runs the code under test in 32-bit Windows PowerShell.";
 
         /// <summary>
-        /// A body for <see cref="Wow64PowerShell.InvokeAsync(string)"/> that gives its own process working set limits of 1 MB
+        /// A body for <see cref="Wow64PowerShell.InvokeAsync(string, string)"/> that gives its own process working set limits of 1 MB
         /// and 3 GB, then reads them as "min|max|framework min|framework max".
         /// </summary>
         /// <remarks>Read through reflection, as PowerShell turns a getter's exception into nothing.</remarks>

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -366,6 +367,39 @@ namespace PSADT.Tests.Security
             {
                 using SafeAccessTokenHandle token = await TokenManager.GetUserPrimaryTokenAsync(user).ConfigureAwait(false);
             });
+        }
+
+        /// <summary>
+        /// Verifies that the broker is refused at once where its launcher is not on disk, rather than its task registered and
+        /// waited on until the connection times out.
+        /// </summary>
+        /// <remarks>
+        /// This test host carries the client/server executables, so the call is made from 32-bit Windows PowerShell with a copy
+        /// of this build's assemblies alone, in a folder named as the module names it. Only an elevated caller reaches the broker.
+        /// </remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending, so the source file's choice cannot change what this does.")]
+        [Fact(Skip = "Requires 32-bit Windows PowerShell beside a 64-bit .NET Framework test host.", SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
+        public async Task GetUserPrimaryTokenViaBrokerAsync_RefusesAtOnceWithoutItsLauncherAsync()
+        {
+            // Arrange: this build's assemblies without the executables
+            Assert.SkipUnless(TestEnvironment.IsElevated, "Requires elevation, as only an administrator reaches the broker.");
+            using TempDirectory directory = new();
+            string build = Directory.CreateDirectory(directory.GetPath("net472")).FullName;
+            foreach (string assembly in Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll"))
+            {
+                File.Copy(assembly, Path.Join(build, Path.GetFileName(assembly)));
+            }
+
+            // Act
+            Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync("""
+                    $psadt = [System.AppDomain]::CurrentDomain.GetAssemblies().Where({ $_.GetName().Name -eq 'PSADT' }, 'First')[0]
+                    $broker = $psadt.GetType('PSADT.Security.TokenManager', $true).GetMethod('GetUserPrimaryTokenViaBrokerAsync', [System.Reflection.BindingFlags]'NonPublic, Static')
+                    $broker.Invoke($null, @([System.UInt32](Get-Process -Id $PID).SessionId, [PSADT.Security.ElevatedTokenType]::None, $false))
+                    """, build).ConfigureAwait(true);
+
+            // Assert: refused before any task, which would have been waited on for thirty seconds
+            Assert.Equal(typeof(UnauthorizedAccessException).FullName, result.ExceptionType);
         }
 
         /// <summary>
