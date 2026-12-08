@@ -22,6 +22,9 @@ Describe 'Show-ADTBalloonTip' {
             # Stand in for the client, keeping any dialog from reaching the user.
             $script:ShowsSomething = { $ShowModalDialog -or $ShowProgressDialog -or $ShowBalloonTip -or $InitCloseAppsDialog -or $PromptToCloseApps -or $MinimizeAllWindows }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter $script:ShowsSomething
+
+            # The stand-in answers the client's reads too, reporting nothing open.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
         }
 
         AfterAll {

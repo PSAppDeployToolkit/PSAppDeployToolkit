@@ -22,6 +22,9 @@ Describe 'Show-ADTInstallationProgress' {
             # Stand in for the client, keeping any dialog from reaching the user.
             $script:ShowsSomething = { $ShowModalDialog -or $ShowProgressDialog -or $ShowBalloonTip -or $InitCloseAppsDialog -or $PromptToCloseApps -or $MinimizeAllWindows }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter $script:ShowsSomething
+
+            # The stand-in answers the client's reads too, reporting nothing open.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
         }
 
         AfterAll {
@@ -42,9 +45,8 @@ Describe 'Show-ADTInstallationProgress' {
             # Deployments call this repeatedly to update the message, and every one of those calls must
             # stay a no-op rather than the first one opening something.
             Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop
-            InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeFalse
-            }
+            Show-ADTInstallationProgress -StatusMessage 'Nor should this' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter $script:ShowsSomething -Times 0 -Exactly
         }
 
         It 'Does not object to being called without a message' {
