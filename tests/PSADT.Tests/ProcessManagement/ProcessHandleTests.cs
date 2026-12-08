@@ -278,7 +278,7 @@ namespace PSADT.Tests.ProcessManagement
 
                 // Assert
                 Assert.Equal(0, result.ExitCode);
-                Assert.Contains("done", result.StdOut);
+                Assert.Contains("done", result.StdOut, StringComparer.Ordinal);
                 Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The launch waited on the output's holder rather than its own timeout.");
             }
             finally
@@ -309,7 +309,7 @@ namespace PSADT.Tests.ProcessManagement
 
                 // Assert
                 Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
-                Assert.Contains("started", result.StdOut);
+                Assert.Contains("started", result.StdOut, StringComparer.Ordinal);
                 Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The launch waited on the output's holder after its timeout.");
             }
             finally
