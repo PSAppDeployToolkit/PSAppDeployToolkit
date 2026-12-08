@@ -643,7 +643,7 @@ function Start-ADTMsiProcess
             return
         }
 
-        # Written outside the catches above, so that a downstream command's failure reaches the caller as itself.
+        # Write the result after the catches to let downstream failures through.
         if ($null -ne $skipExitCode)
         {
             return $(if ($PassThru) { [PSADT.ProcessManagement.ProcessResult]::new($skipExitCode) })
