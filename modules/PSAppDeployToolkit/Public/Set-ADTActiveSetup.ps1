@@ -627,19 +627,11 @@ function Set-ADTActiveSetup
                     }
                     { $_ -in '.cmd', '.bat' }
                     {
+                        # cmd.exe strips the outer quotes and runs the quoted path as it is.
                         $CUStubExePath = "$([System.Environment]::SystemDirectory)\cmd.exe"
-                        # Prefix any CMD.exe metacharacters ^ or & with ^ to escape them - parentheses only require escaping when there's no space in the path!
-                        $StubExePath = if ($StubExePath.Trim() -match '\s')
-                        {
-                            $StubExePath -replace '([&^])', '^$1'
-                        }
-                        else
-                        {
-                            $StubExePath -replace '([()&^])', '^$1'
-                        }
                         $CUArguments = if ([System.String]::IsNullOrWhiteSpace($Arguments))
                         {
-                            "/C `"$StubExePath`""
+                            "/C `"`"$StubExePath`"`""
                         }
                         else
                         {

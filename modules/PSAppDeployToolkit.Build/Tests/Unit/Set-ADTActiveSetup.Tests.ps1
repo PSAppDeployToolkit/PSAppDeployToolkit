@@ -77,6 +77,23 @@ Describe 'Set-ADTActiveSetup' {
             (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -Match "^$([System.DateTime]::Now.ToString('yy', [System.Globalization.CultureInfo]::InvariantCulture))\d{2},\d{4},\d{4}$"
         }
 
+        It 'Registers a .cmd stub that cmd.exe runs when its path holds <Case>' -ForEach @(
+            @{ Case = 'parentheses'; Folder = 'Paren(x86)' }
+            @{ Case = 'an ampersand and spaces'; Folder = 'A & B' }
+        ) {
+            # Carets used to be put inside the quotes, where cmd.exe keeps them as part of the path.
+            $folder = (New-Item -Path "$TestDrive\$Folder" -ItemType Directory -Force).FullName
+            $marker = "$TestDrive\Ran$([System.Guid]::NewGuid().ToString('N')).txt"
+            $stub = "$folder\Stub.cmd"
+            Set-Content -LiteralPath $stub -Value "@echo ran %*> `"$marker`"" -Encoding Ascii
+            Set-ADTActiveSetup -StubExePath $stub -ArgumentList '/x' -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+
+            # Run the registered command line the way Active Setup would.
+            $commandLine = (Get-Item -LiteralPath $script:MachineKey).GetValue('StubPath') -replace '^"[^"]+"\s+'
+            Start-Process -FilePath "$([System.Environment]::SystemDirectory)\cmd.exe" -ArgumentList $commandLine -WindowStyle Hidden -Wait
+            Test-Path -LiteralPath $marker | Should -BeTrue
+        }
+
         It 'Refuses a version with an octet too large to compare' {
             { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -Version '20240101123045' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
