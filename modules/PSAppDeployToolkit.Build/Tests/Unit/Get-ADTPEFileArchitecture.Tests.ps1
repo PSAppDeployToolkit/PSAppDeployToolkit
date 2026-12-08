@@ -78,6 +78,12 @@ Describe 'Get-ADTPEFileArchitecture' {
             { Get-ADTPEFileArchitecture -LiteralPath "$TestDrive\missing.exe" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ItemNotFoundException])
         }
 
+        It 'Reports a file that does not exist as its own error, as -ErrorAction asks' {
+            # The lookup used to throw past the function's error handling, whatever -ErrorAction said.
+            { Get-ADTPEFileArchitecture -LiteralPath "$TestDrive\missing.exe" -ErrorAction SilentlyContinue } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTPEFileArchitecture') } -Times 1 -Exactly
+        }
+
         It 'Rejects the same path twice' {
             { Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\System32\notepad.exe" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }

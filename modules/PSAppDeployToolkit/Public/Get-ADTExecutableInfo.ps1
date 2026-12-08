@@ -89,15 +89,30 @@ function Get-ADTExecutableInfo
 
     process
     {
-        # Grab and cache all files.
-        $files = if (!$PSCmdlet.ParameterSetName.Equals('InputObject'))
+        # Grab and cache all files, reporting a path that can't be read as this function's own error.
+        $files = try
         {
-            $gciParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters[$PSCmdlet.ParameterSetName] }
-            Get-ChildItem @gciParams -File
+            try
+            {
+                if (!$PSCmdlet.ParameterSetName.Equals('InputObject'))
+                {
+                    $gciParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters[$PSCmdlet.ParameterSetName] }
+                    Get-ChildItem @gciParams -File
+                }
+                else
+                {
+                    $InputObject
+                }
+            }
+            catch
+            {
+                Write-Error -ErrorRecord $_
+            }
         }
-        else
+        catch
         {
-            $InputObject
+            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+            return
         }
 
         # Return the executable info for each file, continuing to the next file on error by default.

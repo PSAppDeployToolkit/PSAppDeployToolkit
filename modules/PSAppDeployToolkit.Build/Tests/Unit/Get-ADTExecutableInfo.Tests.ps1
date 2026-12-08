@@ -77,5 +77,11 @@ Describe 'Get-ADTExecutableInfo' {
             Set-Content -LiteralPath $plain -Value ('not an executable' * 8)
             { Get-ADTExecutableInfo -LiteralPath $plain -ErrorAction Stop } | Should -Throw -ErrorId 'BadImageFormatException,Get-ADTExecutableInfo'
         }
+
+        It 'Reports a file that does not exist as its own error, as -ErrorAction asks' {
+            # The lookup used to throw past the function's error handling, whatever -ErrorAction said.
+            { Get-ADTExecutableInfo -LiteralPath "$TestDrive\missing.exe" -ErrorAction SilentlyContinue } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTExecutableInfo') } -Times 1 -Exactly
+        }
     }
 }
