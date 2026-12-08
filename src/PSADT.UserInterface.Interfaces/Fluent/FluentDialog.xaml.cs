@@ -656,8 +656,7 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// <returns>A <see cref="Color"/> object corresponding to the specified integer value.</returns>
         private static Color IntToColor(int color)
         {
-            byte[] colorBytes = BitConverter.GetBytes(color);
-            return Color.FromArgb(colorBytes[3], colorBytes[2], colorBytes[1], colorBytes[0]);
+            return Color.FromArgb(unchecked((byte)(color >> 24)), unchecked((byte)(color >> 16)), unchecked((byte)(color >> 8)), unchecked((byte)color));
         }
 
         /// <summary>
