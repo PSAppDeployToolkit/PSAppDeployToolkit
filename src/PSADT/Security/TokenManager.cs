@@ -336,8 +336,9 @@ namespace PSADT.Security
         /// <exception cref="ArgumentOutOfRangeException">Thrown if the session Id is invalid or cannot be vended.</exception>
         /// <exception cref="UnauthorizedAccessException">Thrown if the caller is the local system account, which uses WTS directly, or if the token
         /// broker can't reach the client/server assemblies.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the token broker can't be run or doesn't hand over a valid token, such as when an
-        /// elevated token of type HighestMandatory can't be obtained; the failure is its inner exception.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the token broker's launcher isn't there, or the broker can't be run or doesn't
+        /// hand over a valid token, such as when an elevated token of type HighestMandatory can't be obtained; the failure is its inner
+        /// exception.</exception>
         private static Task<SafeAccessTokenHandle> GetUserPrimaryTokenViaBrokerAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             // Internal worker to abstract parameter validation away from the task.
@@ -535,6 +536,7 @@ namespace PSADT.Security
             // Validate state before proceeding.
             return !SessionIdIsValidForVending(sessionId) ? throw new ArgumentOutOfRangeException(nameof(sessionId), sessionId, "The session cannot be vended.")
                 : AccountUtilities.CallerIsLocalSystem ? throw new UnauthorizedAccessException("Local System must retrieve user tokens through WTS directly.")
+                : !ClientServerUtilities.ClientLauncherCompatiblePath.Exists ? throw new InvalidOperationException($"The token broker's launcher [{ClientServerUtilities.ClientLauncherCompatiblePath.FullName}] isn't there.")
                 : !CanGetTokenViaBroker ? throw new UnauthorizedAccessException("The token broker cannot access the client/server assemblies.")
                 : GetUserPrimaryTokenViaBrokerImplAsync(sessionId, elevatedTokenType, uiAccess);
         }

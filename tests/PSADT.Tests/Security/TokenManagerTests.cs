@@ -399,7 +399,7 @@ namespace PSADT.Tests.Security
                     """, build).ConfigureAwait(true);
 
             // Assert: refused before any task, which would have been waited on for thirty seconds
-            Assert.Equal(typeof(UnauthorizedAccessException).FullName, result.ExceptionType);
+            Assert.Equal(typeof(InvalidOperationException).FullName, result.ExceptionType);
         }
 
         /// <summary>
