@@ -187,6 +187,19 @@ function Set-ADTServiceStartMode
                     $scResult = Start-ADTProcess -FilePath "$([System.Environment]::SystemDirectory)\sc.exe" -ArgumentList config, $service.ServiceName, 'start=', $StartMode -CreateNoWindow -PassThru -SuccessExitCodes 0 -InformationAction SilentlyContinue -ErrorAction Ignore -Confirm:$false
                     try
                     {
+                        if (!$scResult)
+                        {
+                            # Start-ADTProcess hands back nothing for a process it could not start.
+                            Write-ADTLogEntry -Message ($msg = "$msg failed as sc.exe could not be started.") -Severity Error
+                            $naerParams = @{
+                                Exception = [System.InvalidOperationException]::new($msg)
+                                Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+                                ErrorId = 'ScConfigNotStarted'
+                                TargetObject = $service
+                                RecommendedAction = "Please review the log for why sc.exe could not be started, then try again."
+                            }
+                            throw (New-ADTErrorRecord @naerParams)
+                        }
                         if ($scResult.ExitCode)
                         {
                             # If we're here, we had a bad exit code.

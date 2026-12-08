@@ -128,6 +128,15 @@ Describe 'Set-ADTServiceStartMode' {
             $reported[0].Exception.Message | Should -BeLike '*OpenService FAILED 5*'
         }
 
+        It 'Surfaces a failure when sc.exe could not be started' {
+            # Start-ADTProcess hands back nothing for a process it could not start, which once read as success.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction SilentlyContinue -ErrorVariable scError
+            $reported = @($scError | & { process { if (($_ -is [System.Management.Automation.ErrorRecord]) -and $_.FullyQualifiedErrorId.Equals('ScConfigNotStarted,Set-ADTServiceStartMode')) { return $_ } } })
+            $reported | Should -Not -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like 'Successfully set service*' } -Times 0 -Exactly
+        }
+
         It 'Returns nothing for a service it could not set' {
             # -PassThru saying a service was set when sc.exe refused would have a caller reading a mode the
             # service never took.
