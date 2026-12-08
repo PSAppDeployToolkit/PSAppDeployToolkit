@@ -734,11 +734,20 @@ namespace PSADT.Tests.ProcessManagement
                     public static void Enter(uint limitFlags)
                     {
                         IntPtr job = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);
-                        if (job == IntPtr.Zero) { throw new Win32Exception(); }
+                        if (job == IntPtr.Zero)
+                        {
+                            throw new Win32Exception();
+                        }
                         JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
                         info.BasicLimitInformation.LimitFlags = limitFlags;
-                        if (!SetInformationJobObject(job, 9, ref info, Marshal.SizeOf(info))) { throw new Win32Exception(); }
-                        if (!AssignProcessToJobObject(job, GetCurrentProcess())) { throw new Win32Exception(); }
+                        if (!SetInformationJobObject(job, 9, ref info, Marshal.SizeOf(info)))
+                        {
+                            throw new Win32Exception();
+                        }
+                        if (!AssignProcessToJobObject(job, GetCurrentProcess()))
+                        {
+                            throw new Win32Exception();
+                        }
                     }
                 }
                 '@
