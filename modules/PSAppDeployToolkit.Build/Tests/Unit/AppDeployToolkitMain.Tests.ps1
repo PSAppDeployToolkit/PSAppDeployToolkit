@@ -65,6 +65,33 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Discontinued parameters' {
+        BeforeAll {
+            # Define the four wrappers that announce parameters they no longer use, standing in for the v4 commands they call.
+            foreach ($name in 'Write-Log', 'Start-ServiceAndDependencies', 'Stop-ServiceAndDependencies', 'Execute-ProcessAsUser')
+            {
+                . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq $name) }, $false).Extent.Text))
+            }
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+            Mock Start-ADTServiceAndDependencies { }
+            Mock Stop-ADTServiceAndDependencies { }
+            Mock Start-ADTProcessAsUser { }
+        }
+
+        It 'Announces the discontinued -<Parameter> of <Name> rather than failing' -ForEach @(
+            @{ Name = 'Write-Log'; Parameter = 'WriteHost'; Arguments = @{ Message = 'A message.'; WriteHost = $false } }
+            @{ Name = 'Start-ServiceAndDependencies'; Parameter = 'SkipServiceExistsTest'; Arguments = @{ Name = 'ADTNoSuchService'; SkipServiceExistsTest = $true } }
+            @{ Name = 'Stop-ServiceAndDependencies'; Parameter = 'ComputerName'; Arguments = @{ Name = 'ADTNoSuchService'; ComputerName = 'localhost' } }
+            @{ Name = 'Execute-ProcessAsUser'; Parameter = 'RunLevel'; Arguments = @{ Path = [System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe'); RunLevel = 'LeastPrivilege' } }
+        ) {
+            # The announcement read $MyInvocation inside .ForEach, where it belongs to the script block and has no name.
+            { & $Name @Arguments -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Message -like "The parameter '-$Parameter' is discontinued*") -and ($Source -eq $Name) }
+        }
+    }
+
     Context 'Show-InstallationWelcome' {
         BeforeAll {
             # Define Show-InstallationWelcome alone, standing in for the v4 command it calls.

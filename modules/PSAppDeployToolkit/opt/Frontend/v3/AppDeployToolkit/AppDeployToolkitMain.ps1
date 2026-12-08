@@ -122,10 +122,12 @@ function Write-Log
         Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Write-ADTLogEntry]. Please migrate your scripts to use the new function." -Severity Warning -Source $MyInvocation.MyCommand.Name -DebugMessage:$noDepWarnings
 
         # Announce dead parameters.
+        # .ForEach gives its script block its own $MyInvocation.
+        $functionName = $MyInvocation.MyCommand.Name
         $null = ('AppendToLogFile', 'MaxLogHistory', 'MaxLogFileSizeMB', 'WriteHost', 'LogDebugMessage').ForEach({
                 if ($PSBoundParameters.ContainsKey($_))
                 {
-                    Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $MyInvocation.MyCommand.Name
+                    Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $functionName
                     $PSBoundParameters.Remove($_)
                 }
             })
@@ -3174,10 +3176,12 @@ function Start-ServiceAndDependencies
 
     # Announce overall deprecation and dead parameters.
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Start-ADTServiceAndDependencies]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
+    # .ForEach gives its script block its own $MyInvocation.
+    $functionName = $MyInvocation.MyCommand.Name
     $null = ('ComputerName', 'SkipServiceExistsTest').ForEach({
             if ($PSBoundParameters.ContainsKey($_))
             {
-                Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $MyInvocation.MyCommand.Name
+                Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $functionName
                 $PSBoundParameters.Remove($_)
             }
         })
@@ -3255,10 +3259,12 @@ function Stop-ServiceAndDependencies
 
     # Announce overall deprecation and dead parameters.
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Stop-ADTServiceAndDependencies]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
+    # .ForEach gives its script block its own $MyInvocation.
+    $functionName = $MyInvocation.MyCommand.Name
     $null = ('ComputerName', 'SkipServiceExistsTest').ForEach({
             if ($PSBoundParameters.ContainsKey($_))
             {
-                Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $MyInvocation.MyCommand.Name
+                Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $functionName
                 $PSBoundParameters.Remove($_)
             }
         })
@@ -4668,10 +4674,12 @@ function Execute-ProcessAsUser
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Start-ADTProcessAsUser]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
     # Announce dead parameters.
+    # .ForEach gives its script block its own $MyInvocation.
+    $functionName = $MyInvocation.MyCommand.Name
     $null = ('TempPath', 'RunLevel').ForEach({
             if ($PSBoundParameters.ContainsKey($_))
             {
-                Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $MyInvocation.MyCommand.Name
+                Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $functionName
                 $PSBoundParameters.Remove($_)
             }
         })
