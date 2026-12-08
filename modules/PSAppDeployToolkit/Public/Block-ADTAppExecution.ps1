@@ -194,9 +194,30 @@ function Block-ADTAppExecution
                     Write-ADTLogEntry -Message "The generated block execution command of [$blockExecDbgPath] exceeds the maximum allowable length of 255 characters; unable to block execution." -Severity Warning
                     return
                 }
-                # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
-                Set-ADTRegistryKey -LiteralPath ([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath) -InformationAction SilentlyContinue
-                Set-ADTRegistryKey -LiteralPath $blockExecRegPath -Name $blockExecRegName -Value ([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$blockExecArgs)) -RegistryOptions Volatile -InformationAction SilentlyContinue
+                # The client reads the command from the 64-bit view, whatever this host's bitness.
+                Write-ADTLogEntry -Message "Storing the block execution command in [$blockExecRegPath]."
+                if ($PSCmdlet.ShouldProcess("$blockExecRegPath\$blockExecRegName", 'Set registry value'))
+                {
+                    $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+                    try
+                    {
+                        # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
+                        $machineKey.CreateSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\')).Dispose()
+                        $blockExecRegKey = $machineKey.CreateSubKey(($blockExecRegPath -replace '^HKEY_LOCAL_MACHINE\\'), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
+                        try
+                        {
+                            $blockExecRegKey.SetValue($blockExecRegName, [PSADT.ClientServer.DataSerialization]::SerializeToString([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.String]]$blockExecArgs), [Microsoft.Win32.RegistryValueKind]::String)
+                        }
+                        finally
+                        {
+                            $blockExecRegKey.Dispose()
+                        }
+                    }
+                    finally
+                    {
+                        $machineKey.Dispose()
+                    }
+                }
 
                 # Create a scheduled task to run on startup to call this script and clean up blocked applications in case the installation is interrupted, e.g. user shuts down during installation"
                 Write-ADTLogEntry -Message 'Creating scheduled task to cleanup blocked applications in case the installation is interrupted.'

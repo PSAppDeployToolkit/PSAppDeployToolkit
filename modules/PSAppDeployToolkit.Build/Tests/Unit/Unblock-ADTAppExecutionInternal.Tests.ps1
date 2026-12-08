@@ -5,6 +5,42 @@
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 }
+BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # No mock reaches the body's .NET removal of a block's arguments.
+    # Tests that run the body skip while anything is blocked here.
+    $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    try
+    {
+        $blockArgumentsFound = $false
+        if (($dataKey = $machineKey.OpenSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'))))
+        {
+            try
+            {
+                $blockArgumentsFound = $null -ne $dataKey.GetValue([PSADT.UserInterface.BlockExecution]::RegistryKeyName)
+            }
+            finally
+            {
+                $dataKey.Dispose()
+            }
+        }
+    }
+    finally
+    {
+        $machineKey.Dispose()
+    }
+    $script:NothingBlocked = !$blockArgumentsFound -and !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\MyFilter', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
+            process
+            {
+                if ($_.Debugger -like '*PSAppDeployToolkit*')
+                {
+                    return $_
+                }
+            }
+        })
+}
 Describe 'Unblock-ADTAppExecutionInternal' {
     # Contract only. This is the worker Unblock-ADTAppExecution calls and the scheduled task it registers
     # runs at startup, so everything it does is to the machine's execution options and task library.
@@ -23,9 +59,9 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
     }
 
-    Context "Arguments the block's dialog reads" {
-        # Driven through mocked registry cmdlets, as the real ones would be the machine's own keys. The path is built from
-        # the module's constant, so the one the function writes out cannot drift from where the module stores them.
+    Context "Arguments the block's dialog reads" -Skip:(!$script:NothingBlocked) {
+        # The old stable value is driven through mocked registry cmdlets, as the real ones would be the machine's own keys. The
+        # paths are built from the module's constants, so the ones the function writes out cannot drift from where they're kept.
         BeforeEach {
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $Path }
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $LiteralPath }
@@ -33,12 +69,34 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             Mock -ModuleName PSAppDeployToolkit Get-ScheduledTask { }
         }
 
-        It 'Removes them from the volatile key the module stores them in' {
-            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath)" -and $Name -eq 'BlockExecutionCommand' } -MockWith {
-                [pscustomobject]@{ BlockExecutionCommand = 'serialized arguments' }
+        It 'Removes them from the machine''s 64-bit view when a 32-bit PowerShell runs it' -Skip:(!(Test-ADTCallerElevated) -or !(Test-Path -LiteralPath "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe")) {
+            # A 32-bit PowerShell sees the toolkit's key redirected.
+            # The body runs there for real, the way the startup task runs it.
+            $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+            try
+            {
+                $machineKey.CreateSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\')).Dispose()
+                $dataKey = $machineKey.CreateSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
+                try
+                {
+                    $dataKey.SetValue([PSADT.UserInterface.BlockExecution]::RegistryKeyName, 'serialized arguments')
+                    $body = InModuleScope -ModuleName PSAppDeployToolkit { (Get-Command -Name Unblock-ADTAppExecutionInternal).ScriptBlock }
+                    $command = "& {$body} -TaskName 'ADTTestOnlyNeverRegistered'"
+                    $output = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -EncodedCommand ([System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))) 2>&1
+                    $output | Should -BeNullOrEmpty
+                    $LASTEXITCODE | Should -Be 0
+                    $dataKey.GetValue([PSADT.UserInterface.BlockExecution]::RegistryKeyName) | Should -BeNullOrEmpty
+                }
+                finally
+                {
+                    $dataKey.DeleteValue([PSADT.UserInterface.BlockExecution]::RegistryKeyName, $false)
+                    $dataKey.Dispose()
+                }
             }
-            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
-            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq "Microsoft.PowerShell.Core\Registry::$([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath)" -and $Name -eq 'BlockExecutionCommand' }
+            finally
+            {
+                $machineKey.Dispose()
+            }
         }
 
         It 'Removes those 4.0.4 to 4.1.8 left beside the toolkit''s other settings' {
@@ -68,7 +126,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
     }
 
-    Context 'Ownership of Image File Execution Options keys' {
+    Context 'Ownership of Image File Execution Options keys' -Skip:(!$script:NothingBlocked) {
         # The enumeration is a wildcard over the whole hive, so it returns keys other products wrote and
         # the Debugger test is the only thing keeping their configuration intact. Driven through mocked
         # registry cmdlets because the real ones would be the machine's own execution options.

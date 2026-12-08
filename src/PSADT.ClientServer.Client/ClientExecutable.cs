@@ -1024,7 +1024,7 @@ namespace PSADT.ClientServer
                 }
                 if (blockExecution)
                 {
-                    using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
+                    using RegistryKey? dataKey = OpenMachineDataKey();
                     return dataKey?.GetValue(BlockExecution.RegistryKeyName) is not string blockExecutionContent
                         ? throw new ClientException($"The block's arguments are not in [{ClientServerUtilities.MachineDataRegistryPath}\\{BlockExecution.RegistryKeyName}].", ClientExitCode.InvalidArguments)
                         : DeserializeString<ReadOnlyDictionary<string, string>>(blockExecutionContent);
@@ -1111,8 +1111,20 @@ namespace PSADT.ClientServer
             {
                 return false;
             }
-            using RegistryKey? dataKey = Registry.LocalMachine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
+            using RegistryKey? dataKey = OpenMachineDataKey();
             return dataKey?.GetValue(BlockExecution.RegistryKeyName) is null;
+        }
+
+        /// <summary>
+        /// Opens the machine's volatile client/server key, where an application block keeps its arguments, in the 64-bit view.
+        /// </summary>
+        /// <remarks>The module stores the arguments in that view whatever its host's bitness, so a block a 32-bit deployment
+        /// set is found too.</remarks>
+        /// <returns>The key, or <see langword="null"/> if it isn't there.</returns>
+        private static RegistryKey? OpenMachineDataKey()
+        {
+            using RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            return machine.OpenSubKey(ClientServerUtilities.MachineDataRegistrySubKey);
         }
 
         /// <summary>
