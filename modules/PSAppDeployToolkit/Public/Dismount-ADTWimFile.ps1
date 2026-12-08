@@ -74,6 +74,10 @@ function Dismount-ADTWimFile
     {
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
         $PSBoundParameters.($PSCmdlet.ParameterSetName) = $PSBoundParameters.($PSCmdlet.ParameterSetName).FullName
+
+        # Get-ADTMountedWimFile takes neither, and this function's own prompt still follows them.
+        $null = $PSBoundParameters.Remove('WhatIf')
+        $null = $PSBoundParameters.Remove('Confirm')
     }
 
     process

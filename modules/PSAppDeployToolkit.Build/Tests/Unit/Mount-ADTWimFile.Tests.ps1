@@ -149,6 +149,17 @@ Describe 'Mount-ADTWimFile' {
             Set-Content -LiteralPath $script:HandBackImage -Value 'not an image'
         }
 
+        It 'Mounts nothing under -WhatIf, rather than failing' {
+            # The DISM cmdlets take no -WhatIf, so it can't be passed on to them.
+            { Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBackWhatIf" -Index 1 -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 0 -Exactly
+        }
+
+        It 'Mounts under -Confirm:$false, rather than failing' {
+            { Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBackConfirm" -Index 1 -Confirm:$false -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly
+        }
+
         It 'Returns nothing unless asked' {
             # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
             @(Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBackQuietly" -Index 1 -ErrorAction Stop).Count | Should -Be 0

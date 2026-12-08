@@ -29,6 +29,26 @@ Describe 'Dismount-ADTWimFile' {
         }
     }
 
+    Context 'Prompting' {
+        # Driven through a mocked lookup and dismount, as nothing is mounted for real.
+        BeforeEach {
+            Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { [pscustomobject]@{ Path = "$TestDrive\Mounted" } }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTCommandWithRetries { }
+            Mock -ModuleName PSAppDeployToolkit Remove-Item { }
+        }
+
+        It 'Dismounts nothing under -WhatIf, rather than failing' {
+            # Get-ADTMountedWimFile takes no -WhatIf, so it can't be passed on to it.
+            { Dismount-ADTWimFile -Path "$TestDrive\Mounted" -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTCommandWithRetries -Times 0 -Exactly
+        }
+
+        It 'Dismounts under -Confirm:$false, rather than failing' {
+            { Dismount-ADTWimFile -Path "$TestDrive\Mounted" -Confirm:$false -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTCommandWithRetries -Times 1 -Exactly
+        }
+    }
+
     Context 'Input Validation' {
         It 'Requires something to dismount' {
             Test-ADTParameterSetSatisfied -Command (Get-Command Dismount-ADTWimFile) | Should -BeFalse

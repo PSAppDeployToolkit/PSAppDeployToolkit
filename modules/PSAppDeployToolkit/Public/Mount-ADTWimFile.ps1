@@ -156,6 +156,10 @@ function Mount-ADTWimFile
             $PSBoundParameters.Remove('PassThru')
             $PSBoundParameters.Remove('Force')
             $PSBoundParameters.Remove('Path')
+
+            # The DISM cmdlets take neither, and this function's own prompt still follows them.
+            $PSBoundParameters.Remove('WhatIf')
+            $PSBoundParameters.Remove('Confirm')
             Get-WindowsImage @PSBoundParameters
         }
         catch
