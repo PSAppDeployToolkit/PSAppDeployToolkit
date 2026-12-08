@@ -38,8 +38,11 @@ namespace PSAppDeployToolkit.Logging
         /// <param name="logFileDirectory">The log file directory.</param>
         /// <param name="logFileName">The log file name.</param>
         /// <param name="logStyle">The type of log.</param>
+        /// <returns>The entries written, one for each message that isn't blank.</returns>
+        /// <exception cref="ArgumentException">Thrown if source, scriptSection, logFileDirectory or logFileName is given but blank.</exception>
         /// <exception cref="InvalidProgramException">Thrown when the logging operation encounters an unexpected state.</exception>
-        /// <exception cref="InvalidOperationException">Thrown when the provided dictionary contains a null key or a null value.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if every message is blank, or if no log style is given and the configuration
+        /// names none.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         public static IReadOnlyList<LogEntry> WriteLogEntry(IReadOnlyList<string> message, HostLogStreamType hostLogStreamType, bool debugMessage, LogSeverity? severity = null, string? source = null, string? scriptSection = null, string? logFileDirectory = null, string? logFileName = null, LogStyle? logStyle = null)
         {

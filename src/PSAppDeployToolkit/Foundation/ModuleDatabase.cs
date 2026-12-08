@@ -25,7 +25,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="assemblies">The module assemblies.</param>
         /// <param name="signature">The module signature.</param>
         /// <param name="compiled">A value indicating whether the module has been compiled.</param>
-        /// <exception cref="ArgumentNullException">Thrown when any of the required parameters are null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if manifest or assemblies is null or empty.</exception>
+        /// <exception cref="ArgumentException">Thrown if defaults is null or not in the form <see cref="ModuleDefaults"/> takes.</exception>
+        /// <exception cref="InvalidCastException">Thrown if the default configuration isn't a single hashtable expression.</exception>
         public ModuleDatabase(IReadOnlyDictionary<string, IReadOnlyDictionary<string, ScriptBlock>> defaults, IDictionary manifest, PSModuleInfo moduleInfo, ReadOnlyCollection<FileInfo> assemblies, Signature signature, bool compiled)
         {
             if (!(manifest?.Count > 0))
@@ -94,6 +96,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <remarks>This method checks the "State" property of the database to determine its state.
         /// Ensure the database object is properly configured before calling this method.</remarks>
         /// <returns><see langword="true"/> if the database is initialized; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module hasn't been loaded.</exception>
         public static bool IsInitialized()
         {
             return GetModuleData().State is not null;
@@ -212,9 +215,10 @@ namespace PSAppDeployToolkit.Foundation
         /// Determines whether there is at least one active deployment session.
         /// </summary>
         /// <remarks>This method checks the current state of deployment sessions stored in the database.
-        /// If the database or session data is unavailable, the method will return <see langword="false"/>.</remarks>
+        /// If the database hasn't been initialized, the method will return <see langword="false"/>.</remarks>
         /// <returns><see langword="true"/> if there is at least one active deployment session; otherwise, <see
         /// langword="false"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module hasn't been loaded.</exception>
         public static bool IsDeploymentSessionActive()
         {
             return GetModuleData().State?.Sessions.Count > 0;

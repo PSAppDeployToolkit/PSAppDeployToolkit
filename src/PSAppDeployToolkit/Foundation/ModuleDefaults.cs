@@ -16,6 +16,9 @@ namespace PSAppDeployToolkit.Foundation
         /// Initializes a new instance of the <see cref="ModuleDefaults"/> class with the specified configuration and string values.
         /// </summary>
         /// <param name="defaults">A dictionary containing the default configuration and string values for the module.</param>
+        /// <exception cref="ArgumentException">Thrown if defaults is null, or doesn't hold just a Config element of one script block and a
+        /// Strings element of at least one, each under an empty key.</exception>
+        /// <exception cref="InvalidCastException">Thrown if the Config script block isn't a single hashtable expression.</exception>
         public ModuleDefaults(IReadOnlyDictionary<string, IReadOnlyDictionary<string, ScriptBlock>> defaults)
         {
             if (defaults?.Count is not 2)

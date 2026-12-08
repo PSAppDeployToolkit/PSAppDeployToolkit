@@ -41,6 +41,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="parameters">All parameters from Open-ADTSession.</param>
         /// <param name="noExitOnClose">Indicates that the shell shouldn't exit on the last session closure.</param>
         /// <param name="compatibilityMode">Indicates whether compatibility mode is enabled.</param>
+        /// <exception cref="ApplicationException">Thrown if the session can't be set up, with what stopped it as the inner exception. The
+        /// session is closed first, with the deferral exit code for a <see cref="NotSupportedException"/>, as when it needs an
+        /// interactive user it can't have, and 60008 for anything else.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1505:Avoid unmaintainable code", Justification = "This is unfortunately unavoidable.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types", Justification = "This exception type is fine here.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3366:\"this\" should not be exposed from constructors", Justification = "This is deliberate, unfortunately.")]
@@ -1149,6 +1152,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="logFileName">The log file name.</param>
         /// <param name="logStyle">The type of log.</param>
         /// <param name="hostLogStreamType">What stream to write the message to.</param>
+        /// <returns>The entries written, one for each message that isn't blank.</returns>
+        /// <exception cref="ArgumentException">Thrown if source, scriptSection, logFileDirectory or logFileName is given but blank.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if every message is blank.</exception>
         public IReadOnlyList<LogEntry> WriteLogEntry(IReadOnlyList<string> message, bool debugMessage, LogSeverity? severity = null, string? source = null, string? scriptSection = null, string? logFileDirectory = null, string? logFileName = null, LogStyle? logStyle = null, HostLogStreamType? hostLogStreamType = null)
         {
             if (source is not null)
