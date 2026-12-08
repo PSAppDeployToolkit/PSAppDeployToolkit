@@ -171,6 +171,9 @@ Describe 'Set-ADTActiveSetup' {
                 $handedBack.Add($result)
                 $result
             }.GetNewClosure()
+
+            # Only the per-user write fails, the machine's goes through.
+            Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Set-ADTRegistryKey') @PesterBoundParameters }
             Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { throw 'A registry failure.' } -ParameterFilter { $LiteralPath -like '*HKEY_CURRENT_USER*' }
             @(Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -PassThru -ErrorAction SilentlyContinue).Count | Should -Be 0
             $handedBack.Count | Should -Be 1
