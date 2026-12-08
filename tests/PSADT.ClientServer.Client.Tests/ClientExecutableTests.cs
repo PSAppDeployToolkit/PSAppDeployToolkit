@@ -739,6 +739,54 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a request for an older version of a dependency is bound to the newer one beside the client, as its
+        /// configuration file's redirects would bind it.
+        /// </summary>
+        [Fact]
+        public void ResolveFromApplicationDirectory_OffersTheNewerVersionBesideTheClient()
+        {
+            // Arrange: the version below the one shipped, from the same signer
+            string directory = Path.GetDirectoryName(Subject.Assembly.Location);
+            AssemblyName shipped = AssemblyName.GetAssemblyName(Path.Join(directory, "Microsoft.Bcl.Memory.dll"));
+            AssemblyName older = new(shipped.FullName) { Version = new(shipped.Version.Major - 1, 0, 0, 0) };
+
+            // Act
+            Assembly? offered = NonPublic.CallStatic<Assembly?>(Subject, "ResolveFromApplicationDirectory", directory, new ResolveEventArgs(older.FullName));
+
+            // Assert
+            Assert.NotNull(offered);
+            Assert.Equal(shipped.FullName, offered.FullName);
+        }
+
+        /// <summary>
+        /// Confirms nothing is offered that the redirects wouldn't offer: the shipped version itself, a later one, another
+        /// signer's, or an assembly the client doesn't carry.
+        /// </summary>
+        /// <param name="versionOffset">How far the requested major version is from the shipped one.</param>
+        /// <param name="otherSigner">Whether the request names another signer.</param>
+        /// <param name="name">The assembly asked for.</param>
+        [Theory]
+        [InlineData(0, false, "Microsoft.Bcl.Memory")]
+        [InlineData(1, false, "Microsoft.Bcl.Memory")]
+        [InlineData(-1, true, "Microsoft.Bcl.Memory")]
+        [InlineData(-1, false, "PSADT.NoSuchAssembly")]
+        public void ResolveFromApplicationDirectory_OffersNothingTheRedirectsWouldNot(int versionOffset, bool otherSigner, string name)
+        {
+            // Arrange
+            string directory = Path.GetDirectoryName(Subject.Assembly.Location);
+            AssemblyName asked = AssemblyName.GetAssemblyName(Path.Join(directory, "Microsoft.Bcl.Memory.dll"));
+            asked.Name = name;
+            asked.Version = new(asked.Version.Major + versionOffset, asked.Version.Minor, asked.Version.Build, asked.Version.Revision);
+            if (otherSigner)
+            {
+                asked.SetPublicKeyToken([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
+            }
+
+            // Act & Assert
+            Assert.Null(NonPublic.CallStatic<Assembly?>(Subject, "ResolveFromApplicationDirectory", directory, new ResolveEventArgs(asked.FullName)));
+        }
+
+        /// <summary>
         /// Confirms the launcher, told to read its arguments from a standard input it was started without, finds nothing there
         /// and fails fast rather than waiting.
         /// </summary>

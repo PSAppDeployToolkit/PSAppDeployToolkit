@@ -91,6 +91,9 @@ namespace PSADT.ClientServer
             {
                 throw new InvalidOperationException("Failed to determine the application directory from the assembly location.");
             }
+
+            // Redirect dependency versions like the config does, even without it.
+            AppDomain.CurrentDomain.AssemblyResolve += (_, args) => ResolveFromApplicationDirectory(applicationDirectory, args);
             HashSet<string> attemptedReferences = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> queuedAssemblies = new(StringComparer.OrdinalIgnoreCase);
             Queue<Assembly> queue = new();
@@ -141,6 +144,40 @@ namespace PSADT.ClientServer
                     queue.Enqueue(assembly);
                 }
             }
+        }
+
+        /// <summary>
+        /// Binds a request for an older version of a dependency to the newer one beside this binary, as the configuration
+        /// file's binding redirects do.
+        /// </summary>
+        /// <remarks>
+        /// A process started by an 8.3 name is given that name as its image path, and .NET Framework looks for the
+        /// configuration file under it, so such a start reads no binding redirects. Only a later version from the same signer
+        /// is offered, so the binding that failed is never asked for again.
+        /// </remarks>
+        /// <param name="applicationDirectory">The directory this binary was loaded from.</param>
+        /// <param name="args">The binding that failed.</param>
+        /// <returns>The newer assembly beside this binary, or <see langword="null"/> where there is none to offer.</returns>
+        private static Assembly? ResolveFromApplicationDirectory(string applicationDirectory, ResolveEventArgs args)
+        {
+            AssemblyName requested = new(args.Name);
+            string candidate = Path.Join(applicationDirectory, requested.Name + ".dll");
+            if (requested.Version is null || !File.Exists(candidate))
+            {
+                return null;
+            }
+            AssemblyName available;
+            try
+            {
+                available = AssemblyName.GetAssemblyName(candidate);
+            }
+            catch (BadImageFormatException)
+            {
+                return null;
+            }
+            return available.Version is not null && available.Version > requested.Version && available.GetPublicKeyToken().AsSpan().SequenceEqual(requested.GetPublicKeyToken())
+                ? Assembly.Load(available)
+                : null;
         }
 
         /// <summary>
