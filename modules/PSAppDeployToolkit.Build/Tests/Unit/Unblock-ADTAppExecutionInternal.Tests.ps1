@@ -31,7 +31,7 @@ BeforeDiscovery {
     {
         $machineKey.Dispose()
     }
-    $script:NothingBlocked = !$blockArgumentsFound -and !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\MyFilter', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
+    $script:NothingBlocked = !$blockArgumentsFound -and !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\*', 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
             process
             {
                 if (($_.Debugger -like '*PSAppDeployToolkit*') -or ($_.Debugger -like '*PSADT.ClientServer.Client.Launcher*'))
@@ -223,6 +223,39 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'UseFilter' }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq 'TestRegistry:\Ours\MyFilter' }
+        }
+
+        It 'Removes a filter subkey of its own name the toolkit wrote' {
+            # Each blocked path has a filter subkey of its own, so the name can't be relied on.
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
+                [pscustomobject]@{
+                    Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
+                    FilterFullPath = 'C:\Program Files\Vendor\app.exe'
+                    PSParentPath = 'TestRegistry:\Ours'
+                    PSPath = 'TestRegistry:\Ours\PSAppDeployToolkit_0123'
+                    PSChildName = 'PSAppDeployToolkit_0123'
+                }
+            }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq 'TestRegistry:\Ours\PSAppDeployToolkit_0123' }
+        }
+
+        It 'Leaves filtering on while another filter subkey is left' {
+            # Another blocked path of the same name, or another product's filter, still needs it.
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
+                [pscustomobject]@{
+                    Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
+                    FilterFullPath = 'C:\Program Files\Vendor\app.exe'
+                    PSParentPath = 'TestRegistry:\Ours'
+                    PSPath = 'TestRegistry:\Ours\PSAppDeployToolkit_0123'
+                    PSChildName = 'PSAppDeployToolkit_0123'
+                }
+            }
+            Mock -ModuleName PSAppDeployToolkit Get-ChildItem { [pscustomobject]@{ PSChildName = 'OtherFilter' } }
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq 'TestRegistry:\Ours\PSAppDeployToolkit_0123' }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 0 -Exactly -ParameterFilter { $Name -eq 'UseFilter' }
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 0 -Exactly -ParameterFilter { $LiteralPath -eq 'TestRegistry:\Ours' }
         }
     }
 }

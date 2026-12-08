@@ -275,9 +275,19 @@ function Block-ADTAppExecution
                     }
                     if ([PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($process))
                     {
+                        # Each path gets a filter subkey of its own, named for the path.
+                        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+                        try
+                        {
+                            $filterName = "PSAppDeployToolkit_$([System.BitConverter]::ToString($sha256.ComputeHash([System.Text.Encoding]::Unicode.GetBytes($process.ToUpperInvariant()))).Replace('-', [System.String]::Empty))"
+                        }
+                        finally
+                        {
+                            $sha256.Dispose()
+                        }
                         $basePath = "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$($process -replace '^.+\\')"
-                        [Microsoft.Win32.Registry]::SetValue("$basePath\MyFilter", 'Debugger', $blockExecDbgPath, [Microsoft.Win32.RegistryValueKind]::String)
-                        [Microsoft.Win32.Registry]::SetValue("$basePath\MyFilter", 'FilterFullPath', $process, [Microsoft.Win32.RegistryValueKind]::String)
+                        [Microsoft.Win32.Registry]::SetValue("$basePath\$filterName", 'Debugger', $blockExecDbgPath, [Microsoft.Win32.RegistryValueKind]::String)
+                        [Microsoft.Win32.Registry]::SetValue("$basePath\$filterName", 'FilterFullPath', $process, [Microsoft.Win32.RegistryValueKind]::String)
                         [Microsoft.Win32.Registry]::SetValue($basePath, 'UseFilter', $true, [Microsoft.Win32.RegistryValueKind]::DWord)
                     }
                     else

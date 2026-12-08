@@ -20,7 +20,7 @@ function Private:Unblock-ADTAppExecutionInternal
     )
 
     # Remove Debugger values to unblock processes.
-    Get-ItemProperty -Path "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\MyFilter", "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*" -Name Debugger, FilterFullPath -Verbose:$false -ErrorAction Ignore | & {
+    Get-ItemProperty -Path "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*\*", "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*" -Name Debugger, FilterFullPath -Verbose:$false -ErrorAction Ignore | & {
         process
         {
             # Debugger is absent on keys carrying only FilterFullPath, and under StrictMode reading it then
@@ -34,13 +34,16 @@ function Private:Unblock-ADTAppExecutionInternal
 
             if ($_.PSObject.Properties['FilterFullPath'])
             {
+                # Filtering stays on while another filter subkey is left.
                 Write-Verbose -Message "Removing the Image File Execution Options registry key to unblock execution of [$($_.FilterFullPath)]."
-                Remove-ItemProperty -LiteralPath $_.PSParentPath -Name UseFilter -Verbose:$false
-                Remove-ItemProperty -LiteralPath $_.PSPath -Name Debugger -Verbose:$false
-                Remove-Item -LiteralPath "$($_.PSParentPath)\MyFilter" -Verbose:$false
-                if (!(Get-ChildItem -LiteralPath $_.PSParentPath -Verbose:$false) -and !(Get-ItemProperty -LiteralPath $_.PSParentPath -Verbose:$false))
+                Remove-Item -LiteralPath $_.PSPath -Verbose:$false
+                if (!(Get-ChildItem -LiteralPath $_.PSParentPath -Verbose:$false))
                 {
-                    Remove-Item -LiteralPath $_.PSParentPath -Verbose:$false
+                    Remove-ItemProperty -LiteralPath $_.PSParentPath -Name UseFilter -Verbose:$false
+                    if (!(Get-ItemProperty -LiteralPath $_.PSParentPath -Verbose:$false))
+                    {
+                        Remove-Item -LiteralPath $_.PSParentPath -Verbose:$false
+                    }
                 }
             }
             else
