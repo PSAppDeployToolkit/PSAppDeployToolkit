@@ -123,7 +123,7 @@ function Set-ADTServiceStartMode
     {
         # Re-write StartMode to suit sc.exe.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        New-Variable -Name StartMode -Force -Confirm:$false -Value $(switch ($StartMode)
+        New-Variable -Name StartMode -Force -Confirm:$false -WhatIf:$false -Value $(switch ($StartMode)
             {
                 'Automatic' { 'Auto'; break }
                 'Automatic (Delayed Start)' { 'Delayed-Auto'; break }
