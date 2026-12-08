@@ -20,9 +20,9 @@ function New-ADTFolder
         Returns the newly created folder object.
 
     .INPUTS
-        System.String
+        System.Management.Automation.PSObject
 
-        Accepts a string value for the folder path.
+        Accepts an object whose LiteralPath, Path or PSPath property gives the folder path, such as the output of Get-Item. A bare string binds to none of them.
 
     .OUTPUTS
         System.IO.DirectoryInfo
