@@ -342,6 +342,7 @@ namespace PSADT.Security
         {
             // Internal worker to abstract parameter validation away from the task.
             [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0004:Cast is redundant.", Justification = "This cast is needed for our net472 target.")]
+            [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1140:Add exception to documentation comment", Justification = "Its catch wraps every failure in an InvalidOperationException.")]
             static async Task<SafeAccessTokenHandle> GetUserPrimaryTokenViaBrokerImplAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
             {
                 // Set up the pipe server and start the client/server token broker process.
