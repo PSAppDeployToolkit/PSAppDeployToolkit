@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Globalization;
 using PSADT.SMBIOS;
 using Xunit;
 
@@ -348,6 +349,27 @@ namespace PSADT.Tests.SMBIOS
             Assert.False(info.IsReleasedAfter(new DateTime(2000, 1, 1)));
             Assert.False(info.IsReleasedAfter(DateTime.MaxValue));
             Assert.Equal("Acme Corp. FW 1.2", info.ToString());
+        }
+
+        /// <summary>
+        /// Verifies that the BIOS age is measured from the release date in UTC rather than from local time.
+        /// </summary>
+        /// <remarks>The release date is midnight UTC on its day. Measuring from local time is off by the UTC offset, so
+        /// this only tells the two apart on a machine not set to UTC.</remarks>
+        [Fact]
+        public void GetBiosAgeInDays_MeasuresFromTheReleaseDateInUtc()
+        {
+            // Arrange: a release date ten days before today in UTC
+            DateTime releaseDate = DateTime.UtcNow.Date.AddDays(-10);
+            PlatformFirmwareInformation info = BuildWithReleaseDate(releaseDate.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture), releaseDateIndex: 3);
+
+            // Act
+            double before = (DateTime.UtcNow - releaseDate).TotalDays;
+            double age = info.GetBiosAgeInDays();
+            double after = (DateTime.UtcNow - releaseDate).TotalDays;
+
+            // Assert
+            Assert.InRange(age, before, after);
         }
 
         /// <summary>

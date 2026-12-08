@@ -267,14 +267,13 @@ namespace PSADT.SMBIOS
         }
 
         /// <summary>
-        /// Gets the BIOS age in days from the release date to now.
+        /// Gets the BIOS age in days, from midnight UTC on the release date to now.
         /// </summary>
         /// <returns>The age in days; returns <see cref="double.NaN"/> if the release date is not available.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = "A property would insinuate that it's part of the SMBIOS specification.")]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S6561:Avoid using \"DateTime.Now\" for benchmarking or timing operations", Justification = "This is not benchmarking code.")]
         public double GetBiosAgeInDays()
         {
-            return ReleaseDate is DateTime releaseDate ? (DateTime.Now - releaseDate).TotalDays : double.NaN;
+            return ReleaseDate is DateTime releaseDate ? (DateTime.UtcNow - releaseDate).TotalDays : double.NaN;
         }
 
         /// <summary>
