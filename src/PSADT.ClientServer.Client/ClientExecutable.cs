@@ -724,7 +724,8 @@ namespace PSADT.ClientServer
         /// error conditions.</returns>
         /// <exception cref="ClientException">Thrown if required arguments are missing, invalid, or if the specified arguments do not correspond to a
         /// supported operation.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the method is configured to block execution but fails to launch the specified process.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if a block's intercepted command can't be started, or a more specific exception for
+        /// its error.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
         private static async ValueTask<int> EnterStandaloneModeAsync(string[] argv)
         {
@@ -977,8 +978,10 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <param name="options">The options that define how the process should be launched, including executable path, arguments, and user
         /// context.</param>
-        /// <returns>A ProcessResult object containing the outcome of the executed process. If the process could not be started,
-        /// returns a result indicating success with a default code.</returns>
+        /// <returns>A ProcessResult object containing the outcome of the executed process, or one holding the success code when the
+        /// shell carried out the request without starting a process.</returns>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the process can't be started, or a more specific exception for its
+        /// error.</exception>
         private static Task<ProcessResult> ShellExecuteProcessAsync(UserShellExecuteOptions options)
         {
             return ProcessManager.LaunchAsync(options.ToLaunchInfo())?.Task is not Task<ProcessResult> task
@@ -1016,7 +1019,8 @@ namespace PSADT.ClientServer
         /// <remarks>The command line is started exactly as its creator gave it, and Windows finds the program it names.</remarks>
         /// <returns>The intercepted command's exit code.</returns>
         /// <exception cref="ClientException">Thrown if the block intercepted no command, or one naming no program.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the intercepted command could not be started.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the intercepted command can't be started, or a more specific exception for
+        /// its error.</exception>
         private static async ValueTask<int> StartInterceptedCommandAsync()
         {
             string commandLine = GetInterceptedCommandLine(Environment.CommandLine) ?? throw new ClientException("The block intercepted no command to start.", ClientExitCode.InvalidArguments);

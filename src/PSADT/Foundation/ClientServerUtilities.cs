@@ -92,7 +92,8 @@ namespace PSADT.Foundation
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
         /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
-        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         public static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
         {
             return InvokeClientOperationImplAsync(ClientAutoPath, argumentList, runAsActiveUser, elevatedTokenType);
@@ -111,7 +112,8 @@ namespace PSADT.Foundation
         /// <returns>A handle to the launched client process.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="argumentList"/> or <paramref name="argumentsDictionary"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="argumentsDictionary"/> is empty or consists only of white-space characters.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         public static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, string argumentsDictionary, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
         {
             ArgumentNullException.ThrowIfNull(argumentList);
@@ -126,7 +128,8 @@ namespace PSADT.Foundation
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
         /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
-        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         public static ProcessHandle StartClientLauncherOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
         {
             return InvokeClientOperationImplAsync(ClientLauncherAutoPath, argumentList, runAsActiveUser, elevatedTokenType);
@@ -142,7 +145,8 @@ namespace PSADT.Foundation
         /// inherited.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         internal static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
             return InvokeClientOperationImplAsync(ClientAutoPath, argumentList, runAsActiveUser, handlesToInherit: handlesToInherit, cancellationToken: cancellationToken);
@@ -158,7 +162,8 @@ namespace PSADT.Foundation
         /// inherited.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         internal static ProcessHandle StartClientLauncherOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
             return InvokeClientOperationImplAsync(ClientLauncherAutoPath, argumentList, runAsActiveUser, handlesToInherit: handlesToInherit, cancellationToken: cancellationToken);
@@ -177,7 +182,8 @@ namespace PSADT.Foundation
         /// inherited.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the client process fails to launch.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         private static ProcessHandle InvokeClientOperationImplAsync(FileInfo filePath, IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, ElevatedTokenType? elevatedTokenType = null, IReadOnlyList<string>? standardInput = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
             bool denyUserTermination = true; bool runAsInvoker = false;

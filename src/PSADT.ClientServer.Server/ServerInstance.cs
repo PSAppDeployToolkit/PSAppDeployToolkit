@@ -581,8 +581,8 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <param name="shellExecuteOptions">The options that define how the process should be executed, including file name, arguments, working
         /// directory, and window display settings.</param>
-        /// <returns>A ProcessResult object containing information about the executed process, or null if the process could not
-        /// be started.</returns>
+        /// <returns>A ProcessResult object containing information about the executed process, or one holding the success code
+        /// when the shell carried out the request without starting a process.</returns>
         public ValueTask<ProcessResult?> ShellExecuteProcessAsync(UserShellExecuteOptions shellExecuteOptions)
         {
             return InvokeAsync<ShellExecuteProcessPayload, ProcessResult?>(PipeCommand.ShellExecuteProcess, new(shellExecuteOptions));
