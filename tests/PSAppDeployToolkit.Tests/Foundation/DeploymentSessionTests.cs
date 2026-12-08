@@ -232,6 +232,30 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the configured log style is read without regard to case, as the log writer reads it.
+        /// </summary>
+        /// <param name="logStyle">The configured style, in some case.</param>
+        /// <param name="expected">The style it names.</param>
+        [Theory]
+        [InlineData("cmtrace", LogStyle.CMTrace)]
+        [InlineData("LEGACY", LogStyle.Legacy)]
+        public void DeploymentSession_ReadsTheLogStyleWithoutRegardToCase(string logStyle, LogStyle expected)
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogStyle = logStyle;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+
+            // Act
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(expected, FieldOf<LogStyle>(session, "LogStyle"));
+        }
+
+        /// <summary>
         /// Verifies that each flag the constructor reads from the configuration lands on the field that belongs to it.
         /// </summary>
         /// <remarks>

@@ -69,7 +69,7 @@ namespace PSAppDeployToolkit.Foundation
 
                 // Set up constant values for the lifetime of the deployment session.
                 ConfigLogPath = new(ModuleDatabase.GetConfigValue<string>("Toolkit", "LogPath"));
-                LogStyle = Enum.Parse<LogStyle>(ModuleDatabase.GetConfigValue<string>("Toolkit", "LogStyle"));
+                LogStyle = Enum.Parse<LogStyle>(ModuleDatabase.GetConfigValue<string>("Toolkit", "LogStyle"), ignoreCase: true);
                 LogMaxHistory = ModuleDatabase.GetConfigValue<int>("Toolkit", "LogMaxHistory");
                 CompressLogs = ModuleDatabase.GetConfigValue<bool>("Toolkit", "CompressLogs");
                 LogWriteToHost = ModuleDatabase.GetConfigValue<bool>("Toolkit", "LogWriteToHost");
