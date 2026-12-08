@@ -720,6 +720,25 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the session's time zone bias is the local offset when it began, daylight saving included.
+        /// </summary>
+        /// <remarks>Only a zone keeping daylight saving, while it does, can tell this from the zone's base offset.</remarks>
+        [Fact]
+        public void CurrentTimeZoneBias_IsTheLocalOffsetWhenTheSessionBegan()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+
+            // Act
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(session.CurrentDateTime), session.CurrentTimeZoneBias);
+        }
+
+        /// <summary>
         /// Verifies that a session logs into the configured directory, creating it if it is not there.
         /// </summary>
         /// <remarks>

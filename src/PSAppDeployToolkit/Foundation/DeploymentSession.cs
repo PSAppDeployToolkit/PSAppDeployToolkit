@@ -1752,7 +1752,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <summary>
         /// Gets the deployment session's UTC offset from GMT 0.
         /// </summary>
-        public TimeSpan CurrentTimeZoneBias { get => GetPropertyValue(in field); } = TimeZoneInfo.Local.BaseUtcOffset;
+        public TimeSpan CurrentTimeZoneBias { get => GetPropertyValue(in field); } = TimeZoneInfo.Local.GetUtcOffset(DateTime.Now);
 
         /// <summary>
         /// Gets the script directory of the caller.
