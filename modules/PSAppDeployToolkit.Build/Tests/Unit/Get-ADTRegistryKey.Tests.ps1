@@ -88,6 +88,29 @@ Describe 'Get-ADTRegistryKey' {
             Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'DoesNotExist' -ErrorAction Stop | Should -BeNull
         }
 
+        It 'Hands back each key once when its first read fails part way' {
+            # The read is retried once for a race with a writer, and a first read that fails after some keys gives none.
+            $wild = (New-Item -Path "$TestRegistry\Wild" -ItemType Directory -Force).PSPath
+            foreach ($name in 'A', 'B')
+            {
+                $null = New-Item -Path "$wild\$name" -ItemType Directory -Force
+                $null = New-ItemProperty -LiteralPath "$wild\$name" -Name 'Value' -Value $name
+            }
+            $calls = @{ Count = 0 }
+            Mock -ModuleName PSAppDeployToolkit Get-Item {
+                $calls.Count++
+                if ($calls.Count -eq 1)
+                {
+                    Microsoft.PowerShell.Management\Get-Item -LiteralPath "$wild\A"
+                    throw 'No more data is available.'
+                }
+                Microsoft.PowerShell.Management\Get-Item -Path "$wild\*"
+            }.GetNewClosure()
+            $keys = @(Get-ADTRegistryKey -Path "$wild\*" -ErrorAction Stop)
+            $keys.Count | Should -Be 2
+            ($keys.Value | Sort-Object) -join ',' | Should -BeExactly 'A,B'
+        }
+
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }

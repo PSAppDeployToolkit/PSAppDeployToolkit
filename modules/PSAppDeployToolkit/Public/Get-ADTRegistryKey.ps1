@@ -177,7 +177,16 @@ function Get-ADTRegistryKey
 
                 # Get all property values for registry key and enumerate. Try
                 # this twice to handle potential race conditions during the read.
-                $(try { Get-Item @pathParam } catch { Get-Item @pathParam }) | & {
+                # Each attempt is taken whole, so a failed one hands back no keys.
+                try
+                {
+                    $registryKeys = Get-Item @pathParam
+                }
+                catch
+                {
+                    $registryKeys = Get-Item @pathParam
+                }
+                $registryKeys | & {
                     process
                     {
                         # Select requested property.
