@@ -2647,13 +2647,13 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
-        /// Verifies that the log buffer is handed out as a view rather than as the list behind it.
+        /// Verifies that the log buffer is handed out as a read-only copy rather than as the list behind it.
         /// </summary>
         /// <remarks>
         /// A caller who could reach the list could rewrite what the session is about to flush to disk.
         /// </remarks>
         [Fact]
-        public void GetLogBuffer_IsAViewRatherThanTheListBehindIt()
+        public void GetLogBuffer_IsACopyRatherThanTheListBehindIt()
         {
             // Arrange
             using IDisposable scope = powerShell.Enter();
@@ -2665,6 +2665,32 @@ namespace PSAppDeployToolkit.Tests.Foundation
             IReadOnlyList<LogEntry> buffer = session.GetLogBuffer();
             Assert.NotEmpty(buffer);
             Assert.IsNotType<List<LogEntry>>(buffer);
+        }
+
+        /// <summary>
+        /// Verifies that entries written after the log buffer was handed out leave it alone.
+        /// </summary>
+        /// <remarks>
+        /// The log thread adds what a client sends while the script may be reading the buffer. A live view would fail
+        /// the script's enumeration when an entry arrived part-way through it.
+        /// </remarks>
+        [Fact]
+        public void GetLogBuffer_IsLeftAloneByLaterEntries()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+            IReadOnlyList<LogEntry> buffer = session.GetLogBuffer();
+            int before = buffer.Count;
+
+            // Act
+            session.WriteLogEntry("A later entry.", writeHost: false);
+
+            // Assert
+            Assert.Equal(before, buffer.Count);
+            Assert.Equal(before + 1, session.GetLogBuffer().Count);
         }
 
         /// <summary>

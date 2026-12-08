@@ -1256,13 +1256,16 @@ namespace PSAppDeployToolkit.Foundation
         }
 
         /// <summary>
-        /// Gets a read-only collection of the current log entries in the log buffer.
+        /// Gets a read-only copy of the current log entries in the log buffer.
         /// </summary>
-        /// <returns>A read-only list of <see cref="LogEntry"/> objects representing the current log entries. The list is empty
+        /// <returns>A read-only list of <see cref="LogEntry"/> objects holding the log entries at the time of the call. The list is empty
         /// if no log entries are present.</returns>
         public IReadOnlyList<LogEntry> GetLogBuffer()
         {
-            return LogBuffer.AsReadOnly();
+            lock (LogBufferLock)
+            {
+                return new ReadOnlyCollection<LogEntry>([.. LogBuffer]);
+            }
         }
 
         /// <summary>
@@ -1910,7 +1913,7 @@ namespace PSAppDeployToolkit.Foundation
         private readonly List<LogEntry> LogBuffer = [];
 
         /// <summary>
-        /// Lets one thread at a time add to <see cref="LogBuffer"/>.
+        /// Lets one thread at a time add to or copy <see cref="LogBuffer"/>.
         /// </summary>
         /// <remarks>A deployment's log thread adds what its client sends while the script adds its own entries.</remarks>
         private readonly Lock LogBufferLock = new();
