@@ -192,7 +192,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             // Initialize the running process service and set up event handlers.
             runningProcessService?.ProcessesToCloseChanged += RunningProcessService_ProcessesToCloseChanged;
 
-            // Catch up on a change raised before the handler was hooked, which the service won't raise again.
+            // Catch up on any change raised before the handler was hooked.
             if (runningProcessService?.ProcessesToClose is IReadOnlyList<ProcessToClose> processesToClose && !processesToClose.Select(static p => p.Description).SequenceEqual(listBoxCloseProcesses.Items.Cast<string>(), StringComparer.OrdinalIgnoreCase))
             {
                 UpdateProcessesToClose(new(processesToClose));

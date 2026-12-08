@@ -348,8 +348,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             // Initialize the running process service and set up event handlers.
             _runningProcessService?.ProcessesToCloseChanged += RunningProcessService_ProcessesToCloseChanged;
 
-            // Catch up on a change raised before the handler was hooked, which the service won't raise again.
-            // Resetting the collection updates the dialog, continuing on its own as a change does.
+            // Catch up on any change raised before the handler was hooked.
+            // The reset updates the dialog the same way a change does.
             if (_runningProcessService?.ProcessesToClose is IReadOnlyList<ProcessToClose> processesToClose && !processesToClose.Select(static p => p.Description).SequenceEqual(AppsToCloseCollection.Select(static a => a.Description), StringComparer.OrdinalIgnoreCase))
             {
                 AppsToCloseCollection.ResetItems(processesToClose.Select(static p => new AppToClose(p)));
