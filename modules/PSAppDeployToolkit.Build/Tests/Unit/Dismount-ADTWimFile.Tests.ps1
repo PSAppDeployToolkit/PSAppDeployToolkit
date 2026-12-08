@@ -47,6 +47,25 @@ Describe 'Dismount-ADTWimFile' {
             { Dismount-ADTWimFile -Path "$TestDrive\Mounted" -Confirm:$false -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTCommandWithRetries -Times 1 -Exactly
         }
+
+        It 'Takes a relative -<Parameter> from PowerShell''s location, as Mount-ADTWimFile does' -ForEach @(
+            @{ Parameter = 'Path'; Name = 'Mounted' }
+            @{ Parameter = 'ImagePath'; Name = 'Image.wim' }
+        ) {
+            # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                $dismountParams = @{ $Parameter = ".\$Name" }
+                Dismount-ADTWimFile @dismountParams -Confirm:$false -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            $expected = [System.IO.Path]::GetFullPath("$TestDrive\$Name")
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile -Times 1 -Exactly -ParameterFilter { $PesterBoundParameters[$Parameter].FullName -eq $expected }
+        }
     }
 
     Context 'Input Validation' {
