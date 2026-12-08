@@ -101,10 +101,22 @@ function Remove-ADTIniValue
                     Write-ADTLogEntry -Message "The INI file [$FilePath] starts with a UTF-8 byte order mark, which hides its first section from Windows' INI functions." -Severity Warning
                 }
 
-                Write-ADTLogEntry -Message "Removing INI value: [Section = $Section] [Key = $Key]."
-                if ($PSCmdlet.ShouldProcess("$FilePath\$Section\$Key", 'Remove INI value'))
+                # An unbound key arrives as an empty string, which names no key.
+                if ($PSBoundParameters.ContainsKey('Key'))
                 {
-                    [PSADT.Utilities.IniUtilities]::WriteSectionKeyValue($FilePath, $Section, $Key, [System.Management.Automation.Language.NullString]::Value)
+                    Write-ADTLogEntry -Message "Removing INI value: [Section = $Section] [Key = $Key]."
+                    if ($PSCmdlet.ShouldProcess("$FilePath\$Section\$Key", 'Remove INI value'))
+                    {
+                        [PSADT.Utilities.IniUtilities]::WriteSectionKeyValue($FilePath, $Section, $Key, [System.Management.Automation.Language.NullString]::Value)
+                    }
+                }
+                else
+                {
+                    Write-ADTLogEntry -Message "Removing INI section: [Section = $Section]."
+                    if ($PSCmdlet.ShouldProcess("$FilePath\$Section", 'Remove INI section'))
+                    {
+                        [PSADT.Utilities.IniUtilities]::WriteSectionKeyValue($FilePath, $Section, [System.Management.Automation.Language.NullString]::Value, [System.Management.Automation.Language.NullString]::Value)
+                    }
                 }
             }
             catch
