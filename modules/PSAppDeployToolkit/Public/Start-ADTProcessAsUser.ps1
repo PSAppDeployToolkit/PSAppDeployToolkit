@@ -13,6 +13,8 @@ function Start-ADTProcessAsUser
     .DESCRIPTION
         The `Start-ADTProcessAsUser` function invokes a process from SYSTEM in another user's session.
 
+        It is meant for tasks ancillary to a deployment, such as migrating a user's data, rather than the deployment itself. Unlike `Start-ADTProcess`, it does not record the process's exit code against an active deployment session.
+
     .PARAMETER FilePath
         Path to the file to be executed. If the file is located directly in the "Files" directory of the App Deploy Toolkit, only the file name needs to be specified.
 
