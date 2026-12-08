@@ -770,9 +770,15 @@ namespace PSADT.ClientServer
             {
                 await _ioEncryption.WriteEncryptedAsync(_outputServer, [(byte)command]).ConfigureAwait(false);
             }
+            catch (IOException ex)
+            {
+                // A broken pipe means the client has closed its end.
+                throw new ServerException("An error occurred while writing to the output stream.", ex, _clientProcess!);
+            }
             catch (Exception ex)
             {
-                throw new ServerException("An error occurred while writing to the output stream.", ex, _clientProcess!);
+                // The client may still be running, and a caller would wait on it to exit.
+                throw new ServerException("An error occurred while writing to the output stream.", ex);
             }
             return await ReadResponseAsync<TResult>().ConfigureAwait(false);
         }
@@ -805,9 +811,15 @@ namespace PSADT.ClientServer
                 {
                     await _ioEncryption.WriteEncryptedAsync(_outputServer, request.GetBuffer().AsSpan(0, (int)request.Length)).ConfigureAwait(false);
                 }
+                catch (IOException ex)
+                {
+                    // A broken pipe means the client has closed its end.
+                    throw new ServerException("An error occurred while writing to the output stream.", ex, _clientProcess!);
+                }
                 catch (Exception ex)
                 {
-                    throw new ServerException("An error occurred while writing to the output stream.", ex, _clientProcess!);
+                    // The client may still be running, and a caller would wait on it to exit.
+                    throw new ServerException("An error occurred while writing to the output stream.", ex);
                 }
             }
             finally

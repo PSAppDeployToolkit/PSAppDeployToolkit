@@ -321,6 +321,27 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
+        /// Verifies that a request too big to send is refused without the client attached, as the client is still running
+        /// and a caller would wait on it forever.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = "Requires the client executables and a caller that is the logged-on user.", SkipUnless = nameof(TestEnvironment.CanLaunchClient), SkipType = typeof(TestEnvironment))]
+        public async Task GetEnvironmentVariableAsync_RefusesARequestTooBigWithoutTheClient()
+        {
+            // Arrange
+            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            await instance.OpenAsync().ConfigureAwait(true);
+
+            // Act
+            ServerException exception = await Assert.ThrowsAsync<ServerException>(async () => await instance.GetEnvironmentVariableAsync(new string('x', 17 * 1024 * 1024)).ConfigureAwait(true)).ConfigureAwait(true);
+
+            // Assert: refused before writing, and the client still answers
+            Assert.IsType<ArgumentException>(exception.InnerException);
+            Assert.Null(exception.ClientProcess);
+            Assert.False(await instance.ProgressDialogOpenAsync().ConfigureAwait(true));
+        }
+
+        /// <summary>
         /// Verifies that opening a session that already has a client is refused, rather than starting a
         /// second one and losing the first.
         /// </summary>
