@@ -13,7 +13,7 @@ function Get-ADTIniValue
     .DESCRIPTION
         The `Get-ADTIniValue` function parses an INI file and returns the value of the specified section and key.
 
-        Please note that the INI file provided cannot have a byte order mark (BOM) present as the underlying Win32 API cannot process it correctly.
+        Windows' INI functions read a file as ANSI unless it starts with a UTF-16 byte order mark (BOM). A UTF-8 BOM hides the file's first section from them, so this function warns about a file that starts with one.
 
     .PARAMETER FilePath
         Path to the INI file.
@@ -91,6 +91,11 @@ function Get-ADTIniValue
         {
             try
             {
+                if ([PSADT.Utilities.IniUtilities]::HasUtf8ByteOrderMark($FilePath))
+                {
+                    Write-ADTLogEntry -Message "The INI file [$FilePath] starts with a UTF-8 byte order mark, which hides its first section from Windows' INI functions." -Severity Warning
+                }
+
                 if ($null -eq ($iniValue = [PSADT.Utilities.IniUtilities]::GetSectionKeyValue($FilePath, $Section, $Key)))
                 {
                     Write-ADTLogEntry -Message "No INI value was found for [Key = $Key] in [Section = $Section]. Return `$null."

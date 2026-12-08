@@ -19,6 +19,13 @@ MyWhitespaceKey=
     }
 
     Context 'Functionality' {
+        It 'Warns about a file that starts with a UTF-8 byte order mark, and only such a file' {
+            $bomPath = "$TestDrive\Utf8Bom.ini"
+            [System.IO.File]::WriteAllText($bomPath, "[MySection]`r`nMyKey=MyValue`r`n", [System.Text.UTF8Encoding]::new($true))
+            $null = Get-ADTIniValue -FilePath $bomPath -Section 'MySection' -Key 'MyKey' -ErrorAction Stop
+            $null = Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MyKey' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*UTF-8 byte order mark*' } -Times 1 -Exactly
+        }
         It 'Should return the correct value for a valid Key' {
             Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MyKey' -ErrorAction Stop | Should -Be 'MyValue'
         }

@@ -18,6 +18,12 @@ MyOtherKey=MyOtherValue
     }
 
     Context 'Functionality' {
+        It 'Warns about a file that starts with a UTF-8 byte order mark' {
+            $bomPath = "$TestDrive\Utf8Bom.ini"
+            [System.IO.File]::WriteAllText($bomPath, "[MySection]`r`nMyKey=MyValue`r`n[OtherSection]`r`nKey=Value`r`n", [System.Text.UTF8Encoding]::new($true))
+            Remove-ADTIniSection -FilePath $bomPath -Section 'OtherSection' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*UTF-8 byte order mark*' } -Times 1 -Exactly
+        }
         It 'Should handle removing a non-existent section without changing the file' {
             { Remove-ADTIniSection -FilePath $IniPath -Section 'SectionThatDoesNotExist' -ErrorAction Stop } | Should -Not -Throw
             $IniPath | Should -FileContentMatch '\[MySection\]'

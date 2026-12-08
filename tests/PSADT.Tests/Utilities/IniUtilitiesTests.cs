@@ -560,5 +560,64 @@ namespace PSADT.Tests.Utilities
             // Assert
             Assert.Equal("value", IniUtilities.GetSectionKeyValue(path, "Section", "Key"));
         }
+
+        /// <summary>
+        /// Verifies that a file it creates is written as Unicode, so text outside the ANSI code page reads back whole.
+        /// </summary>
+        [Fact]
+        public void CreateFile_MakesAFileWindowsWritesAsUnicode()
+        {
+            // Arrange: a check mark, which no ANSI code page holds
+            using TempDirectory temp = new();
+            string path = temp.GetPath("unicode.ini");
+            const string value = "Checked ✓";
+            byte[] byteOrderMark = [0xFF, 0xFE];
+
+            // Act
+            IniUtilities.CreateFile(path);
+            IniUtilities.WriteSectionKeyValue(path, "Section", "Key", value);
+
+            // Assert
+            Assert.Equal(byteOrderMark, File.ReadAllBytes(path)[..2]);
+            Assert.Equal(value, IniUtilities.GetSectionKeyValue(path, "Section", "Key"));
+        }
+
+        /// <summary>
+        /// Verifies that a file already there is refused rather than emptied.
+        /// </summary>
+        [Fact]
+        public void CreateFile_RefusesAFileThatExists()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("exists.ini", "[Section]\r\nKey=value\r\n");
+
+            // Act & Assert
+            _ = Assert.Throws<IOException>(() => IniUtilities.CreateFile(path));
+            Assert.Equal("value", IniUtilities.GetSectionKeyValue(path, "Section", "Key"));
+        }
+
+        /// <summary>
+        /// Verifies that only a UTF-8 byte order mark is reported, not a UTF-16 one, no mark at all, or a file too short to
+        /// hold one.
+        /// </summary>
+        [Fact]
+        public void HasUtf8ByteOrderMark_ReportsOnlyAUtf8Mark()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string Write(string name, byte[] contents)
+            {
+                string path = temp.GetPath(name);
+                File.WriteAllBytes(path, contents);
+                return path;
+            }
+
+            // Act & Assert
+            Assert.True(IniUtilities.HasUtf8ByteOrderMark(Write("utf8.ini", [0xEF, 0xBB, 0xBF, 0x5B])));
+            Assert.False(IniUtilities.HasUtf8ByteOrderMark(Write("utf16.ini", [0xFF, 0xFE, 0x5B, 0x00])));
+            Assert.False(IniUtilities.HasUtf8ByteOrderMark(Write("none.ini", [0x5B, 0x53, 0x5D])));
+            Assert.False(IniUtilities.HasUtf8ByteOrderMark(Write("short.ini", [0xEF, 0xBB])));
+        }
     }
 }

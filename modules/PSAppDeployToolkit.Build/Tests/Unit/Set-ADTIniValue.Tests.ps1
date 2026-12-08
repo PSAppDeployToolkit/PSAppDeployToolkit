@@ -21,6 +21,19 @@ MyKey=MyValue
     }
 
     Context 'Functionality' {
+        It 'Creates a missing file as Unicode, so text outside the ANSI code page is kept' {
+            $newIniPath = "$TestDrive\Unicode\NewIniFile.ini"
+            $value = "Checked $([System.Char]0x2713)"
+            Set-ADTIniValue -FilePath $newIniPath -Section 'NewSection' -Key 'NewKey' -Value $value -Force -ErrorAction Stop
+            ([System.IO.File]::ReadAllBytes($newIniPath)[0..1] -join ',') | Should -Be '255,254'
+            Get-ADTIniValue -FilePath $newIniPath -Section 'NewSection' -Key 'NewKey' -ErrorAction Stop | Should -Be $value
+        }
+        It 'Warns about a file that starts with a UTF-8 byte order mark' {
+            $bomPath = "$TestDrive\Utf8Bom.ini"
+            [System.IO.File]::WriteAllText($bomPath, "[MySection]`r`nMyKey=MyValue`r`n", [System.Text.UTF8Encoding]::new($true))
+            Set-ADTIniValue -FilePath $bomPath -Section 'MySection' -Key 'MyKey' -Value 'NewValue' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*UTF-8 byte order mark*' } -Times 1 -Exactly
+        }
         It 'Should update a value in an existing file' {
             Set-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MyKey' -Value 'NewValue' -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=NewValue'

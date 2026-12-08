@@ -17,6 +17,12 @@ MyOtherKey=MyOtherValue
     }
 
     Context 'Functionality' {
+        It 'Warns about a file that starts with a UTF-8 byte order mark' {
+            $bomPath = "$TestDrive\Utf8Bom.ini"
+            [System.IO.File]::WriteAllText($bomPath, "[MySection]`r`nMyKey=MyValue`r`n", [System.Text.UTF8Encoding]::new($true))
+            Remove-ADTIniValue -FilePath $bomPath -Section 'MySection' -Key 'MyKey' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' -and $Message -like '*UTF-8 byte order mark*' } -Times 1 -Exactly
+        }
         It 'Should not throw when removing a non-existent Key' {
             { Remove-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MissingKey' -ErrorAction Stop } | Should -Not -Throw
             $IniPath | Should -FileContentMatchMultiline 'MyKey=MyValue'
