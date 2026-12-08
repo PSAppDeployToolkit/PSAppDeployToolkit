@@ -961,6 +961,73 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a hierarchy whose application name leaves no level prunes nothing, as the version folder then sits
+        /// among the vendor's other applications.
+        /// </summary>
+        [Fact]
+        public void LogPath_PrunesNothingWhenTheNameLeavesNoLevel()
+        {
+            // Arrange: the vendor's other applications, more than the maximum allows
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogToHierarchy = true;
+            configuration.LogMaxHierarchy = 0;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            string vendorDirectory = Path.Join(configuration.LogPath, "Contoso");
+            string[] others = ["OtherApp", "AnotherApp"];
+            foreach (string other in others)
+            {
+                _ = Directory.CreateDirectory(Path.Join(vendorDirectory, other));
+            }
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = "???";
+            parameters.Add("AppVendor", "Contoso");
+
+            // Act
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(Path.Join(vendorDirectory, "1.0.0"), session.LogPath.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.All(others, other => Assert.True(Directory.Exists(Path.Join(vendorDirectory, other)), other));
+        }
+
+        /// <summary>
+        /// Verifies that a hierarchy level of only dots is left out, rather than moving the log path within or above the
+        /// vendor's folder.
+        /// </summary>
+        /// <remarks>Pruning beside a folder moved like that deletes other applications' or other vendors' folders.</remarks>
+        /// <param name="appVersion">A version of only dots.</param>
+        [Theory]
+        [InlineData(".")]
+        [InlineData("..")]
+        public void LogPath_LeavesOutALevelOfOnlyDots(string appVersion)
+        {
+            // Arrange: another vendor's folder and the vendor's other application, more than the maximum allows
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.LogToHierarchy = true;
+            configuration.LogMaxHierarchy = 0;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            string[] others = [Path.Join(configuration.LogPath, "Fabrikam"), Path.Join(configuration.LogPath, "Contoso", "OtherApp")];
+            foreach (string other in others)
+            {
+                _ = Directory.CreateDirectory(other);
+            }
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppVersion"] = appVersion;
+            parameters.Add("AppVendor", "Contoso");
+
+            // Act
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+
+            // Assert
+            Assert.Equal(Path.Join(configuration.LogPath, "Contoso", "TestApp"), session.LogPath.FullName, StringComparer.OrdinalIgnoreCase);
+            Assert.All(others, other => Assert.True(Directory.Exists(other), other));
+        }
+
+        /// <summary>
         /// Verifies that a previous version's log folder that can't be removed is left with a warning, rather than failing
         /// the session.
         /// </summary>
