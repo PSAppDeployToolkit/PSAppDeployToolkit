@@ -3177,13 +3177,15 @@ namespace PSADT.Interop
         {
             ArgumentException.ThrowIfNullOrInvalid(hProcess);
             ArgumentException.ThrowIfNullOrInvalid(lpBaseAddress);
+            bool hProcessAddRef = false;
             bool lpBaseAddressAddRef = false;
             try
             {
+                hProcess.DangerousAddRef(ref hProcessAddRef);
                 lpBaseAddress.DangerousAddRef(ref lpBaseAddressAddRef);
                 unsafe
                 {
-                    BOOL res = PInvoke.FlushInstructionCache(hProcess, lpBaseAddress.DangerousGetHandle().ToPointer(), dwSize);
+                    BOOL res = PInvoke.FlushInstructionCache((HANDLE)hProcess.DangerousGetHandle(), lpBaseAddress.DangerousGetHandle().ToPointer(), dwSize);
                     return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
                 }
             }
@@ -3192,6 +3194,10 @@ namespace PSADT.Interop
                 if (lpBaseAddressAddRef)
                 {
                     lpBaseAddress.DangerousRelease();
+                }
+                if (hProcessAddRef)
+                {
+                    hProcess.DangerousRelease();
                 }
             }
         }
