@@ -1423,8 +1423,8 @@ namespace PSADT.Interop.Tests
                 // Act
                 Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.GetPrivateProfileString("Section", "Key", lpDefault: null, buffer, path));
 
-                // Assert
-                Assert.Equal((int)WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER, thrown.NativeErrorCode);
+                // Assert: the error Windows sets for a result it cuts short
+                Assert.Equal((int)WIN32_ERROR.ERROR_MORE_DATA, thrown.NativeErrorCode);
             }
             finally
             {
@@ -1449,8 +1449,8 @@ namespace PSADT.Interop.Tests
                 // Act
                 Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.GetPrivateProfileString("Section", lpKeyName: null, lpDefault: null, buffer, path));
 
-                // Assert
-                Assert.Equal((int)WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER, thrown.NativeErrorCode);
+                // Assert: the error Windows sets for a result it cuts short
+                Assert.Equal((int)WIN32_ERROR.ERROR_MORE_DATA, thrown.NativeErrorCode);
             }
             finally
             {
