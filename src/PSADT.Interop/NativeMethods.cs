@@ -58,8 +58,7 @@ namespace PSADT.Interop
         /// that the necessary permissions are granted.</remarks>
         /// <param name="hKey">A handle to an open registry key that serves as the root for the subkey to be opened. This handle must be
         /// valid and have appropriate access rights.</param>
-        /// <param name="lpSubKey">The name of the registry subkey to be opened. This value can be null or an empty string to open the key
-        /// identified by hKey itself.</param>
+        /// <param name="lpSubKey">The name of the registry subkey to be opened. Cannot be null, empty or white space.</param>
         /// <param name="ulOptions">Options that control how the key is opened. This parameter is typically set to zero unless specific open or
         /// create options are required.</param>
         /// <param name="samDesired">A mask that specifies the desired access rights to the key. This determines the operations that can be
@@ -369,8 +368,7 @@ namespace PSADT.Interop
         /// necessary privileges.</param>
         /// <param name="dwLogonFlags">Flags that control the logon behavior of the process. These flags determine how the process is created and
         /// logged on.</param>
-        /// <param name="lpApplicationName">The name of the application to execute. Can be null if the application name is included in <paramref
-        /// name="lpCommandLine"/>.</param>
+        /// <param name="lpApplicationName">The name of the application to execute. Cannot be null, empty or white space.</param>
         /// <param name="lpCommandLine">The command line to be executed, including the application name if <paramref name="lpApplicationName"/> is
         /// null.</param>
         /// <param name="dwCreationFlags">Flags that control the creation of the process, such as whether it is created in a suspended state.</param>
@@ -418,8 +416,7 @@ namespace PSADT.Interop
         /// </summary>
         /// <param name="hToken">A handle to the primary token that represents the user for whom the new process is created. The token must
         /// have appropriate access rights for process creation.</param>
-        /// <param name="lpApplicationName">The name of the module to be executed. This can be null, in which case the module name must be the first
-        /// white space–delimited token in lpCommandLine.</param>
+        /// <param name="lpApplicationName">The name of the module to be executed. Cannot be null, empty or white space.</param>
         /// <param name="lpCommandLine">A reference to a span containing the command line to be executed. The string can include the application
         /// name and any arguments.</param>
         /// <param name="lpProcessAttributes">A pointer to a SECURITY_ATTRIBUTES structure that determines whether the returned process handle can be
@@ -481,8 +478,7 @@ namespace PSADT.Interop
         /// exception is thrown with details from the last error code.</remarks>
         /// <param name="hToken">A handle to the primary token that represents the user for whom the new process is to be created. The handle
         /// must have appropriate access rights for process creation.</param>
-        /// <param name="lpApplicationName">The name of the module to be executed. This can be null, in which case the module name is the first white
-        /// space–delimited token in the command line.</param>
+        /// <param name="lpApplicationName">The name of the module to be executed. Cannot be null, empty or white space.</param>
         /// <param name="lpCommandLine">A reference to a span of characters containing the command line to be executed. The span must be
         /// null-terminated; otherwise, an exception is thrown.</param>
         /// <param name="lpProcessAttributes">Optional security attributes for the new process. If null, default security attributes are used.</param>
@@ -575,7 +571,7 @@ namespace PSADT.Interop
         /// </summary>
         /// <param name="hSCManager">A handle to the service control manager database. This handle is obtained from a previous call to the
         /// OpenSCManager function.</param>
-        /// <param name="lpServiceName">The name of the service to be opened. This name is case-sensitive and must match the service name exactly.</param>
+        /// <param name="lpServiceName">The name of the service to be opened. Windows compares service names without regard to case.</param>
         /// <param name="dwDesiredAccess">The access rights to the service. This parameter specifies the access level required for the service.</param>
         /// <returns>A <see cref="CloseServiceHandleSafeHandle"/> that represents the handle to the opened service. The handle
         /// must be closed using the appropriate method when it is no longer needed.</returns>
@@ -1462,9 +1458,9 @@ namespace PSADT.Interop
         /// Displays a task dialog, a modal dialog box that provides a flexible and customizable user interface for presenting information and receiving user input.
         /// </summary>
         /// <remarks>This method wraps the native TaskDialog API, providing a managed interface for displaying a task dialog. The dialog is modal and blocks the calling thread until the user closes it.</remarks>
-        /// <param name="pszWindowTitle">The title of the task dialog window. This can be <see langword="null"/> to use the default title.</param>
-        /// <param name="pszMainInstruction">The main instruction text displayed prominently in the task dialog. This can be <see langword="null"/> if no main instruction is needed.</param>
-        /// <param name="pszContent">The additional content text displayed in the task dialog. This can be <see langword="null"/> if no additional content is needed.</param>
+        /// <param name="pszWindowTitle">The title of the task dialog window. Cannot be null, empty or white space.</param>
+        /// <param name="pszMainInstruction">The main instruction text displayed prominently in the task dialog. Cannot be null, empty or white space.</param>
+        /// <param name="pszContent">The additional content text displayed in the task dialog. Cannot be null, empty or white space.</param>
         /// <param name="dwCommonButtons">A combination of <see cref="TASKDIALOG_COMMON_BUTTON_FLAGS"/> values that specify the common buttons to display in the task dialog.</param>
         /// <param name="pszIcon">The resource identifier or name of the icon to display in the task dialog. This can be <see langword="null"/> if no icon is needed.</param>
         /// <returns>A <see cref="MESSAGEBOX_RESULT"/> value indicating the result of the task dialog operation.</returns>
@@ -1524,7 +1520,7 @@ namespace PSADT.Interop
         /// responsible for ensuring that the signature of the function or variable matches the expected type.</remarks>
         /// <param name="hModule">A handle to the DLL module that contains the function or variable. This handle must have been obtained by
         /// loading the module with a method such as LoadLibrary. Cannot be null.</param>
-        /// <param name="lpProcName">The name of the function or variable to retrieve, or the ordinal value as a string. Cannot be null or empty.</param>
+        /// <param name="lpProcName">The name of the function or variable to retrieve. Cannot be null or empty.</param>
         /// <returns>A FARPROC representing the address of the specified function or variable.</returns>
         internal static FARPROC GetProcAddress(FreeLibrarySafeHandle hModule, string lpProcName)
         {
@@ -1638,12 +1634,12 @@ namespace PSADT.Interop
         /// Writes a section to the specified initialization file (INI file), replacing the existing section with the
         /// provided key-value pairs.
         /// </summary>
-        /// <remarks>If <paramref name="lpString"/> is null, the specified section is removed from the
-        /// file. The file must be accessible for writing. This method throws an exception if the underlying Windows API
-        /// call fails.</remarks>
+        /// <remarks>If <paramref name="lpString"/> is null, the section's keys are removed and its empty header is left, which
+        /// Windows does but doesn't document. The file must be accessible for writing. This method throws an exception if
+        /// the underlying Windows API call fails.</remarks>
         /// <param name="lpAppName">The name of the section to be written to the initialization file. Cannot be null or empty.</param>
         /// <param name="lpString">A string containing the key-value pairs to write to the section, formatted as a sequence of null-terminated
-        /// strings ending with two null characters. If null, the section is deleted.</param>
+        /// strings ending with two null characters. If null, the section's keys are removed.</param>
         /// <param name="lpFileName">The full path to the initialization file. Cannot be null or empty.</param>
         /// <returns>A value indicating whether the operation succeeded. Returns <see langword="true"/> if the section was
         /// written successfully; otherwise, <see langword="false"/>.</returns>
@@ -1977,8 +1973,7 @@ namespace PSADT.Interop
         /// Associates a process with a job object, enabling the job object to manage and limit the process according to
         /// its configuration.
         /// </summary>
-        /// <remarks>Once a process is assigned to a job object, it cannot be assigned to another job
-        /// object. Attempting to assign a process that is already associated with a job object will fail.</remarks>
+        /// <remarks>From Windows 8 on, a process can belong to more than one job, which then nest.</remarks>
         /// <param name="hJob">A handle to the job object to which the process will be assigned. This handle must have
         /// JOB_OBJECT_ASSIGN_PROCESS access rights and must not be null.</param>
         /// <param name="hProcess">A handle to the process to assign to the job object. This handle must have PROCESS_SET_QUOTA and
@@ -2907,8 +2902,7 @@ namespace PSADT.Interop
         /// Retrieves summary information from an open Windows Installer database and returns a handle to the summary
         /// information stream.
         /// </summary>
-        /// <param name="hDatabase">A handle to the open Windows Installer database. Can be null to indicate that the summary information is to
-        /// be retrieved from a file specified elsewhere.</param>
+        /// <param name="hDatabase">A handle to the open Windows Installer database. Cannot be null, closed or invalid.</param>
         /// <param name="phSummaryInfo">When this method returns, contains a handle to the summary information stream. This handle must be closed
         /// with the appropriate method when no longer needed.</param>
         /// <returns>A value of the WIN32_ERROR enumeration that indicates the result of the operation. Returns
@@ -2927,8 +2921,8 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>The caller should examine the data type returned in puiDataType to determine which of
         /// the output parameters contains the valid property value. Only one of piValue, pftValue, or szValueBuf will
-        /// be populated based on the property type. If szValueBuf is too small to hold the string value, the required
-        /// buffer size is returned in pcchValueBuf.</remarks>
+        /// be populated based on the property type. A buffer too small for the string throws for ERROR_MORE_DATA, and an
+        /// empty one passes no buffer, which reports the size in pcchValueBuf, as Windows does but doesn't document.</remarks>
         /// <param name="hSummaryInfo">A handle to the summary information stream from which to retrieve the property. The handle must be valid and
         /// open for reading.</param>
         /// <param name="uiProperty">The identifier of the summary property to retrieve.</param>
@@ -2937,8 +2931,8 @@ namespace PSADT.Interop
         /// <param name="pftValue">When this method returns, contains the FILETIME value of the property, if applicable.</param>
         /// <param name="szValueBuf">A buffer that receives the string value of the property, if applicable. If the property is not a string,
         /// this buffer is not modified.</param>
-        /// <param name="pcchValueBuf">When this method returns, contains the number of characters written to szValueBuf, or the required buffer
-        /// size if szValueBuf is too small.</param>
+        /// <param name="pcchValueBuf">When this method returns, contains the number of characters written to szValueBuf, or the size the string
+        /// needs when szValueBuf is empty.</param>
         /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the property was
         /// retrieved successfully; otherwise, returns an error code.</returns>
         internal static WIN32_ERROR MsiSummaryInfoGetProperty(MsiCloseHandleSafeHandle hSummaryInfo, MSI_PROPERTY_ID uiProperty, out VARENUM puiDataType, out int piValue, out System.Runtime.InteropServices.ComTypes.FILETIME pftValue, Span<char> szValueBuf, out uint pcchValueBuf)
@@ -3738,12 +3732,11 @@ namespace PSADT.Interop
         /// <summary>
         /// Retrieves the length, in characters, of the text associated with the specified window's title bar.
         /// </summary>
-        /// <remarks>If the method returns 0, call Marshal.GetLastWin32Error to determine whether an error
-        /// occurred. If an error is detected, an exception is thrown. This method corresponds to the Win32
-        /// GetWindowTextLength API.</remarks>
+        /// <remarks>Windows answers 0 both for a window with no title and for a failure, so the wrapper clears the error
+        /// first and throws only when one is set. This method corresponds to the Win32 GetWindowTextLength API.</remarks>
         /// <param name="hWnd">A handle to the window whose title text length is to be retrieved.</param>
         /// <returns>The length, in characters, of the window's title text, not including the terminating null character. Returns
-        /// 0 if the window has no title or if an error occurs.</returns>
+        /// 0 if the window has no title.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static int GetWindowTextLength(HWND hWnd)
         {
@@ -3768,7 +3761,7 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>A window with no text is not a failure; an exception is thrown only when the call itself fails, as it does
         /// for a handle that names no window.</remarks>
-        /// <param name="hWnd">A handle to the window whose text is to be retrieved. The window must belong to the calling process.</param>
+        /// <param name="hWnd">A handle to the window whose text is to be retrieved. Windows reads another process's window caption too.</param>
         /// <param name="lpString">A span of characters that receives the window text. The buffer must be large enough to hold the text,
         /// including the terminating null character.</param>
         /// <returns>The number of characters copied to the buffer, not including the terminating null character.</returns>
@@ -4407,12 +4400,10 @@ namespace PSADT.Interop
         /// <summary>
         /// Retrieves the integer value from the specified field of a Windows Installer record.
         /// </summary>
-        /// <remarks>If the specified field does not contain an integer value, an exception is thrown
-        /// indicating that there are no more items.</remarks>
+        /// <remarks>A field holding no integer gives <see langword="null"/>.</remarks>
         /// <param name="hRecord">A handle to the record from which to retrieve the integer value. This handle must be valid and not null.</param>
         /// <param name="iField">The zero-based index of the field in the record. Must be within the bounds of the record's fields.</param>
-        /// <returns>The integer value contained in the specified field. If the field does not contain an integer value, an
-        /// exception is thrown.</returns>
+        /// <returns>The integer value contained in the specified field, or <see langword="null"/> if it holds none.</returns>
         internal static int? MsiRecordGetInteger(MsiCloseHandleSafeHandle hRecord, uint iField)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord);
@@ -4425,9 +4416,8 @@ namespace PSADT.Interop
         /// <summary>
         /// Retrieves the string value from the specified field of a Windows Installer record.
         /// </summary>
-        /// <remarks>If the buffer is not large enough to hold the string, the method returns an error
-        /// code indicating the required size. To determine the required buffer size, call the method with an empty
-        /// buffer and use the value returned in pcchValueBuf.</remarks>
+        /// <remarks>A buffer too small for the string throws for ERROR_MORE_DATA. An empty buffer passes none, which reports
+        /// the size in pcchValueBuf, as Windows does but doesn't document.</remarks>
         /// <param name="hRecord">A handle to the record from which the string value is retrieved. Must be a valid Windows Installer record
         /// handle.</param>
         /// <param name="iField">The zero-based index of the field within the record containing the string to retrieve.</param>
@@ -4507,8 +4497,8 @@ namespace PSADT.Interop
         /// <summary>
         /// Fetches the next record from the specified view and returns a handle to the record.
         /// </summary>
-        /// <remarks>If there are no more records to fetch, the method returns an error code indicating
-        /// the end of the view. To avoid resource leaks, ensure that the record handle is released after use.</remarks>
+        /// <remarks>Fetching past the last record throws for ERROR_NO_MORE_ITEMS. To avoid resource leaks, ensure that the
+        /// record handle is released after use.</remarks>
         /// <param name="hView">A handle to the view from which to fetch the record. The handle must be valid and opened with appropriate
         /// permissions.</param>
         /// <param name="phRecord">When this method returns, contains a handle to the fetched record. The caller is responsible for releasing
