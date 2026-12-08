@@ -284,18 +284,16 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Displays a restart dialog to the user and returns the user's input as a string.
+        /// Displays a restart dialog to the user and returns the user's answer.
         /// </summary>
         /// <remarks>This method displays a modal dialog of type <see cref="DialogType.RestartDialog"/> and
-        /// blocks execution until the user provides input or dismisses the dialog. The returned value depends on the
-        /// specific implementation of the dialog and the user's interaction.</remarks>
+        /// blocks execution until the user provides input or dismisses the dialog.</remarks>
         /// <param name="dialogStyle">The style of the dialog, which determines its appearance and behavior.</param>
         /// <param name="options">The options to configure the restart dialog, such as title, message, and default values.</param>
-        /// <returns>A string representing the user's input from the dialog. The value may vary depending on the dialog
-        /// configuration and user interaction.</returns>
-        public ValueTask<string> ShowRestartDialogAsync(DialogStyle dialogStyle, RestartDialogOptions options)
+        /// <returns>The user's answer: to restart now, or to cancel.</returns>
+        public ValueTask<RestartDialogResult> ShowRestartDialogAsync(DialogStyle dialogStyle, RestartDialogOptions options)
         {
-            return ShowModalDialogAsync<string>(DialogType.RestartDialog, dialogStyle, options);
+            return ShowModalDialogAsync<RestartDialogResult>(DialogType.RestartDialog, dialogStyle, options);
         }
 
         /// <summary>

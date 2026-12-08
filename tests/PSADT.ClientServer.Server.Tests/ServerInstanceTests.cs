@@ -18,6 +18,8 @@ using PSADT.Foundation;
 using PSADT.Interop;
 using PSADT.PowerShellTestFixture;
 using PSADT.ProcessManagement;
+using PSADT.UserInterface;
+using PSADT.UserInterface.DialogResults;
 using PSADT.Utilities;
 using PSADT.WindowManagement;
 using PSAppDeployToolkit.Foundation;
@@ -206,6 +208,25 @@ namespace PSADT.ClientServer.Server.Tests
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.UpdateProgressDialogAsync("a message").ConfigureAwait(true)).ConfigureAwait(true);
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.ProgressDialogOpenAsync().ConfigureAwait(true)).ConfigureAwait(true);
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.ShowBalloonTipAsync(SampleOptions.BalloonTip()).ConfigureAwait(true)).ConfigureAwait(true);
+        }
+
+        /// <summary>
+        /// Verifies that the restart dialog asks for the result the client writes, which reads back where a string can't.
+        /// </summary>
+        /// <remarks>The client writes every dialog's answer through the interface they share, so a string is refused.</remarks>
+        [Fact]
+        public void ShowRestartDialogAsync_AsksForTheResultTheClientWrites()
+        {
+            // Arrange: an answer written as the client writes it
+            byte[] response = [(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes<IDialogResult>(RestartDialogResult.Restart)];
+
+            // Act
+            Type asked = typeof(ServerInstance).GetMethod(nameof(ServerInstance.ShowRestartDialogAsync))?.ReturnType ?? throw new InvalidOperationException("ServerInstance no longer declares ShowRestartDialogAsync.");
+
+            // Assert
+            Assert.Equal(typeof(ValueTask<RestartDialogResult>), asked);
+            Assert.Equal(RestartDialogResult.Restart, DeserializeResponse<RestartDialogResult>(response));
+            _ = Assert.Throws<ServerException>(() => DeserializeResponse<string>([(byte)ResponseMarker.Success, .. DataSerialization.SerializeToBytes<IDialogResult>(RestartDialogResult.Restart)]));
         }
 
         /// <summary>
