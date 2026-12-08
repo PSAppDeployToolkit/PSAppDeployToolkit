@@ -67,8 +67,8 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This method supports advanced process launch scenarios, such as running under a
         /// different user token, customizing standard input/output/error streams, and controlling window and console
-        /// behavior. The process is initially created in a suspended state and then resumed after setup. Callers are
-        /// responsible for disposing of the returned ProcessHandle to release system resources.</remarks>
+        /// behavior. The process is initially created in a suspended state and then resumed after setup. The process is
+        /// released by disposing of the ProcessResult the returned handle's task gives.</remarks>
         /// <param name="launchInfo">An object containing the configuration and parameters for the process to be launched, including file path,
         /// arguments, user context, environment variables, and standard stream handling.</param>
         /// <returns>A handle to the launched process, encapsulated in a ProcessHandle object, which provides access to process
@@ -139,8 +139,8 @@ namespace PSADT.ProcessManagement
         /// created process, or null if the operation is a pure shell action.
         /// </summary>
         /// <remarks>Where a job object or access control is wanted and the shell creates the process itself, it is held
-        /// suspended until they are in place, so nothing it starts can escape them. The caller is responsible for disposing
-        /// of the returned ProcessHandle when it is no longer needed.</remarks>
+        /// suspended until they are in place, so nothing it starts can escape them. The process is released by disposing of
+        /// the ProcessResult the returned handle's task gives.</remarks>
         /// <param name="launchInfo">An object containing the parameters required to launch the process, including file path, arguments, working
         /// directory, window style, and other process options.</param>
         /// <returns>A handle to the started process if the process was successfully created; otherwise, null if the operation
