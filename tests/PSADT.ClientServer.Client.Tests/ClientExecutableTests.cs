@@ -713,6 +713,37 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.Null(NonPublic.CallStatic<Assembly?>(Subject, "ResolveFromApplicationDirectory", directory, new ResolveEventArgs(asked.FullName)));
         }
 
+        /// <summary>
+        /// Confirms nothing is offered for a request that names no version.
+        /// </summary>
+        [Fact]
+        public void ResolveFromApplicationDirectory_OffersNothingForARequestWithoutAVersion()
+        {
+            // Arrange: the shipped name and signer, without a version
+            string directory = Path.GetDirectoryName(Subject.Assembly.Location);
+            AssemblyName asked = AssemblyName.GetAssemblyName(Path.Join(directory, "Microsoft.Bcl.Memory.dll"));
+            asked.Version = null;
+
+            // Act & Assert
+            Assert.Null(NonPublic.CallStatic<Assembly?>(Subject, "ResolveFromApplicationDirectory", directory, new ResolveEventArgs(asked.FullName)));
+        }
+
+        /// <summary>
+        /// Confirms nothing is offered where the file beside the client is not an assembly.
+        /// </summary>
+        [Fact]
+        public void ResolveFromApplicationDirectory_OffersNothingForAFileThatIsNotAnAssembly()
+        {
+            // Arrange: an older version asked of a directory holding junk
+            using TempDirectory temp = new();
+            AssemblyName asked = AssemblyName.GetAssemblyName(Path.Join(Path.GetDirectoryName(Subject.Assembly.Location), "Microsoft.Bcl.Memory.dll"));
+            asked.Version = new(asked.Version.Major - 1, 0, 0, 0);
+            _ = temp.WriteFile("Microsoft.Bcl.Memory.dll", "not an assembly");
+
+            // Act & Assert
+            Assert.Null(NonPublic.CallStatic<Assembly?>(Subject, "ResolveFromApplicationDirectory", temp.Directory.FullName, new ResolveEventArgs(asked.FullName)));
+        }
+
         #endregion Type initialisation
 
         #region Main and the standalone dispatch, reached by running the executable
