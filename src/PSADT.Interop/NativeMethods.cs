@@ -4077,6 +4077,7 @@ namespace PSADT.Interop
         /// <param name="uTimeout">How long to wait for the window's answer, in milliseconds.</param>
         /// <param name="lpdwResult">The window's answer.</param>
         /// <returns>A nonzero value. A failure throws instead.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="hWnd"/> is null.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static LRESULT SendMessageTimeout(HWND hWnd, WINDOW_MESSAGE Msg, WPARAM wParam, LPARAM lParam, SEND_MESSAGE_TIMEOUT_FLAGS fuFlags, uint uTimeout, out nuint lpdwResult)
         {

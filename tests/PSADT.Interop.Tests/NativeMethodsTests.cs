@@ -3023,6 +3023,19 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a null window is refused before anything is sent.
+        /// </summary>
+        [Fact]
+        public void SendMessageTimeout_RefusesANullWindow()
+        {
+            // Act
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(static () => NativeMethods.SendMessageTimeout(HWND.Null, WINDOW_MESSAGE.WM_NULL, default, default, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 100, out _));
+
+            // Assert
+            Assert.Equal("hWnd", exception.ParamName);
+        }
+
+        /// <summary>
         /// Verifies that a window whose thread takes no messages raises a timeout once the wait passes.
         /// </summary>
         [Fact]
