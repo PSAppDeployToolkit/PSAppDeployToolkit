@@ -6,8 +6,7 @@
 Describe 'Exit-ADTInvocation' {
     Context 'Callbacks' {
         It 'Takes nothing an OnExit callback writes for a failure' {
-            # A callback's failure has a console host end the process outright, past -NoShellExit, which only shows from
-            # outside. So the last session is closed in a child, inside a loop for -NoShellExit to break out of.
+            # Close the last session in a child, where an outright exit shows.
             $childScript = @'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
