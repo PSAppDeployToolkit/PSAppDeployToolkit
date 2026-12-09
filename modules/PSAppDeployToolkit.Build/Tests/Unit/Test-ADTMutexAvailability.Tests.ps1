@@ -171,9 +171,10 @@ Describe 'Test-ADTMutexAvailability' {
                 Set-ItResult -Skipped -Because 'another installation is already in progress'
             }
 
-            # A unique copy of the test package that waits on a signal mid-install.
-            # Ending the wait fails the install and rolls it back.
-            $signal = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
+            # A unique copy of the test package that signals once mid-install, then waits for another.
+            # Its custom action then fails, which rolls the install back.
+            $ready = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
+            $release = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
             $package = "$TestDrive\HoldsTheInstallerMutex.msi"
             Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi" -Destination $package -Force
             $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -184,7 +185,7 @@ Describe 'Test-ADTMutexAvailability' {
                 {
                     Set-ADTMsiProperty -Database $database -PropertyName $propertyName -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}" -ErrorAction Stop
                 }
-                $target = '"{0}\System32\waitfor.exe" /t 120 {1}' -f $env:SystemRoot, $signal
+                $target = '"{0}\System32\cmd.exe" /d /c "waitfor /si {1} & waitfor /t 120 {2} & exit 1"' -f $env:SystemRoot, $ready, $release
                 foreach ($query in ('INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (''PSADTHoldInstallerMutex'', 1058, ''TARGETDIR'', ''{0}'')' -f $target), 'INSERT INTO `InstallExecuteSequence` (`Action`, `Sequence`) VALUES (''PSADTHoldInstallerMutex'', 1510)')
                 {
                     $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($query))
@@ -206,20 +207,18 @@ Describe 'Test-ADTMutexAvailability' {
                 $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
             }
 
+            # Listen for the custom action before the installation can reach it.
+            $listening = Start-Process -FilePath "$env:SystemRoot\System32\waitfor.exe" -ArgumentList '/t', '60', $ready -WindowStyle Hidden -PassThru
+            Add-ADTTestHelperProcess -Process $listening
+
             # Installed quietly in the helper job, waited on until the custom action runs.
             $installing = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i', "`"$package`"", '/qn' -PassThru
             Add-ADTTestHelperProcess -Process $installing
-            $holding = $null
             try
             {
-                $waited = [System.Diagnostics.Stopwatch]::StartNew()
-                while (!($holding = Get-CimInstance -ClassName Win32_Process -Filter "Name = 'waitfor.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -like "*$signal*" }))
+                if (!$listening.WaitForExit(90000) -or $listening.ExitCode)
                 {
-                    if ($installing.HasExited -or ($waited.Elapsed -gt [System.TimeSpan]::FromSeconds(60)))
-                    {
-                        throw 'The installation never reached the custom action that holds the installer mutex.'
-                    }
-                    Start-Sleep -Milliseconds 250
+                    throw 'The installation never reached the custom action that holds the installer mutex.'
                 }
 
                 Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -MutexWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop | Should -BeFalse
@@ -227,15 +226,14 @@ Describe 'Test-ADTMutexAvailability' {
             }
             finally
             {
-                if ($holding)
-                {
-                    Stop-Process -Id $holding.ProcessId -Force -ErrorAction SilentlyContinue
-                }
+                # Releasing the custom action fails it, which rolls the installation back.
+                Start-Process -FilePath "$env:SystemRoot\System32\waitfor.exe" -ArgumentList '/si', $release -WindowStyle Hidden -Wait
                 if (!$installing.WaitForExit(120000))
                 {
                     $installing.Kill()
                 }
                 $installing.Dispose()
+                $listening.Dispose()
             }
         }
     }
