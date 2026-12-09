@@ -563,10 +563,12 @@ Describe 'New-ADTTemplate' {
             It 'Preserves unspecified scriptblocks when only one scriptblock is modified' {
                 foreach ($phase in 'Pre-Install', 'Post-Install', 'Pre-Uninstall', 'Uninstall', 'Post-Uninstall', 'Pre-Repair', 'Repair', 'Post-Repair')
                 {
-                    $pattern = '(?s)\$' + "\{$phase\}" + ' = \{.*?\r?\n\}'
-                    $originalMatch = [regex]::Match($originalContent, $pattern).Value
-                    $customMatch = [regex]::Match($content, $pattern).Value
-                    $customMatch | Should -Be $originalMatch -Because "$phase should be unchanged"
+                    $pattern = '(?s)New-Variable -Name ' + $phase + ' -Force -Value \{.*?\r?\n\}'
+                    $originalMatch = [regex]::Match($originalContent, $pattern)
+                    $customMatch = [regex]::Match($content, $pattern)
+                    $originalMatch.Success | Should -BeTrue -Because "the template should define $phase"
+                    $customMatch.Success | Should -BeTrue -Because "the generated script should define $phase"
+                    $customMatch.Value | Should -Be $originalMatch.Value -Because "$phase should be unchanged"
                 }
             }
         }
