@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading;
+using Xunit;
 
 namespace PSADT.ClientServer.Client.Tests.TestHelpers
 {
@@ -34,7 +35,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             try
             {
                 taken.holder.Start();
-                taken.ready.Wait();
+                taken.ready.Wait(TestContext.Current.CancellationToken);
                 if (!taken.held)
                 {
                     throw new TimeoutException($"Another test run held the lock [{name}] for more than five minutes.");
@@ -78,7 +79,8 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             ready.Set();
             if (held)
             {
-                release.Wait();
+                // A cancelled wait would leave the lock held.
+                release.Wait(CancellationToken.None);
                 mutex.ReleaseMutex();
             }
         }
