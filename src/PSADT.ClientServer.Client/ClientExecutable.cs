@@ -58,7 +58,7 @@ namespace PSADT.ClientServer
             // Repeated handler to serialise the exception and write it to the event logs.
             static void UnhandledExceptionHandler(Exception ex)
             {
-                Console.Error.WriteLine(DataSerialization.SerializeToString(ex));
+                Console.Error.WriteLine(SerializeExceptionToString(ex));
                 Environment.FailFast($"An unhandled exception occurred that resulted in client termination.{Environment.NewLine}Exception Info: {ex}", ex);
             }
 
@@ -322,7 +322,7 @@ namespace PSADT.ClientServer
                         try
                         {
                             response.WriteByte((byte)ResponseMarker.Error);
-                            SerializeTo(response, ex);
+                            SerializeExceptionTo(response, ex);
                             await ioEncryption.WriteEncryptedAsync(outputPipeClient, response.GetBuffer().AsSpan(0, (int)response.Length)).ConfigureAwait(false);
                         }
                         finally
@@ -1367,6 +1367,56 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
+        /// Serializes an exception onto the end of a stream, sending a stand-in for one the serializer refuses.
+        /// </summary>
+        /// <param name="stream">The stream to write the serialized exception to.</param>
+        /// <param name="exception">The exception to serialize.</param>
+        /// <exception cref="ClientException">Thrown if even the stand-in can't be serialized.</exception>
+        private static void SerializeExceptionTo(MemoryStream stream, Exception exception)
+        {
+            long start = stream.Length;
+            try
+            {
+                DataSerialization.SerializeTo(stream, exception);
+            }
+            catch (System.Runtime.Serialization.SerializationException)
+            {
+                // Drop whatever the refused exception left before writing its stand-in.
+                stream.SetLength(start);
+                SerializeTo(stream, GetStandInException(exception));
+            }
+        }
+
+        /// <summary>
+        /// Serializes an exception into a string, sending a stand-in for one the serializer refuses.
+        /// </summary>
+        /// <param name="exception">The exception to serialize.</param>
+        /// <returns>A string representation of the serialized exception.</returns>
+        /// <exception cref="ClientException">Thrown if even the stand-in can't be serialized.</exception>
+        private static string SerializeExceptionToString(Exception exception)
+        {
+            try
+            {
+                return DataSerialization.SerializeToString(exception);
+            }
+            catch (System.Runtime.Serialization.SerializationException)
+            {
+                return SerializeToString(GetStandInException(exception));
+            }
+        }
+
+        /// <summary>
+        /// Gets an exception of a type the serializer knows, carrying all another can say.
+        /// </summary>
+        /// <remarks>Its message is the original's full text, which names its type and holds its stack.</remarks>
+        /// <param name="exception">The exception the serializer refused.</param>
+        /// <returns>The stand-in.</returns>
+        private static InvalidOperationException GetStandInException(Exception exception)
+        {
+            return new(exception.ToString());
+        }
+
+        /// <summary>
         /// Handles an unhandled exception by reporting the error and determining the process exit code.
         /// </summary>
         /// <remarks>If the current process is a launcher, the method terminates the process immediately
@@ -1385,7 +1435,7 @@ namespace PSADT.ClientServer
             }
             try
             {
-                Console.Error.WriteLine(DataSerialization.SerializeToString(exception));
+                Console.Error.WriteLine(SerializeExceptionToString(exception));
             }
             catch (Exception inner)
             {

@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Win32;
@@ -605,6 +606,48 @@ namespace PSADT.ClientServer.Client.Tests
                 Console.SetError(original);
             }
             Assert.Equal("boom", DataSerialization.DeserializeFromString<Exception>(captured.ToString().Trim()).Message);
+        }
+
+        /// <summary>
+        /// Confirms an exception the serializer refuses still reaches standard error, as a stand-in naming it.
+        /// </summary>
+        /// <remarks>The real failure used to be lost to the serializer's own.</remarks>
+        [Fact]
+        public void InvokeMainErrorHandler_WritesAStandInForAnExceptionTheSerializerRefuses()
+        {
+            TextWriter original = Console.Error;
+            using StringWriter captured = new(CultureInfo.InvariantCulture);
+            try
+            {
+                Console.SetError(captured);
+                _ = InvokeMainErrorHandler(new IdentityNotMappedException("boom"), ClientExitCode.Unknown);
+            }
+            finally
+            {
+                Console.SetError(original);
+            }
+            InvalidOperationException standIn = Assert.IsType<InvalidOperationException>(DataSerialization.DeserializeFromString<Exception>(captured.ToString().Trim()));
+            Assert.StartsWith($"{typeof(IdentityNotMappedException).FullName}: boom", standIn.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Confirms a stand-in written to a stream takes the place of anything the refused exception left there.
+        /// </summary>
+        [Fact]
+        public void SerializeExceptionTo_WritesTheStandInStraightAfterWhatTheStreamHeld()
+        {
+            // Arrange: a stream already holding a marker, as a response does
+            using MemoryStream stream = new();
+            stream.WriteByte(42);
+
+            // Act
+            NonPublic.CallStatic(Subject, "SerializeExceptionTo", stream, new IdentityNotMappedException("boom"));
+
+            // Assert
+            byte[] written = stream.ToArray();
+            Assert.Equal(42, written[0]);
+            InvalidOperationException standIn = Assert.IsType<InvalidOperationException>(DataSerialization.DeserializeFromBytes<Exception>([.. written.Skip(1)]));
+            Assert.StartsWith($"{typeof(IdentityNotMappedException).FullName}: boom", standIn.Message, StringComparison.Ordinal);
         }
 
         /// <summary>
