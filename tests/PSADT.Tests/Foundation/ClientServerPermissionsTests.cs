@@ -256,8 +256,8 @@ namespace PSADT.Tests.Foundation
             FileInfo extra = new(temp.WriteFile("administrators-only.txt", "contents"));
             FileSecurity administratorsOnly = new();
             administratorsOnly.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-            administratorsOnly.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), FileSystemRights.ReadAndExecute, AccessControlType.Allow));
-            administratorsOnly.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl, AccessControlType.Allow));
+            administratorsOnly.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, domainSid: null), FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            administratorsOnly.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, domainSid: null), FileSystemRights.FullControl, AccessControlType.Allow));
             FileSystemUtilities.SetAccessControl(extra, administratorsOnly);
             Assert.False(FileSystemUtilities.TestEffectiveAccess(extra, limited, FileSystemRights.ReadAndExecute));
 
