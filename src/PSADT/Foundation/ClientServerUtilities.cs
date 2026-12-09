@@ -324,7 +324,7 @@ namespace PSADT.Foundation
 
         /// <summary>
         /// Specifies the volatile registry key, beneath <see cref="MachineRegistryPath"/>, that holds the arguments an
-        /// application block's dialog reads, so that a reboot discards them along with the deployment that set the block.
+        /// application block's dialog reads. A reboot discards them along with the deployment that set the block.
         /// </summary>
         public const string MachineDataRegistryPath = $"{MachineRegistryPath}\\{DataRegistryName}";
 
