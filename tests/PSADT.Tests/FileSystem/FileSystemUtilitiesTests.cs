@@ -870,7 +870,7 @@ namespace PSADT.Tests.FileSystem
             using TempDirectory temp = new();
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentException>(() => FileSystemUtilities.CreateNewDirectory(" ", new DirectorySecurity()));
+            _ = Assert.Throws<ArgumentException>(static () => FileSystemUtilities.CreateNewDirectory(" ", new DirectorySecurity()));
             _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.CreateNewDirectory(temp.GetPath("unused"), null!));
         }
 
@@ -893,7 +893,9 @@ namespace PSADT.Tests.FileSystem
 
             // Assert
             using ZipArchive archive = ZipFile.OpenRead(archivePath);
-            Assert.Equal(["nested/inner.log", "top.log"], archive.Entries.Select(static entry => entry.FullName).OrderBy(static name => name, StringComparer.Ordinal));
+            string[] names = [.. archive.Entries.Select(static entry => entry.FullName)];
+            Array.Sort(names, StringComparer.Ordinal);
+            Assert.Equal(["nested/inner.log", "top.log"], names, StringComparer.Ordinal);
         }
 
         /// <summary>
