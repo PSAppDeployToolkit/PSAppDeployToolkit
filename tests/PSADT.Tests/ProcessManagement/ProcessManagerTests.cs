@@ -272,7 +272,7 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange
             using CancellationTokenSource cancellation = new(LaunchTimeout);
 
-            // Unique, as waitfor fails at once on a signal another instance waits on, such as the other framework's run of this test.
+            // A unique signal no other waitfor instance is waiting on.
             string signal = $"PSADTNeverSignalled{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             ProcessLaunchInfo launchInfo = new(
                 CommandInterpreter,
