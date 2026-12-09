@@ -740,7 +740,7 @@ namespace PSADT.ClientServer
                         return await StartInterceptedCommandAsync().ConfigureAwait(false);
                     }
 
-                    // Read only the client's own arguments, as a block's intercepted command follows them with arguments of its own.
+                    // Read only the client's own arguments, not an intercepted command's.
                     string[] ownArguments = GetOwnArguments(argv);
                     ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(ownArguments).ConfigureAwait(false);
 
