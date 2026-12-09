@@ -469,6 +469,9 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
             $script:TestFont.FilePath | Should -Not -Exist
 
+            # Without its file any removal fails, loaded or not.
+            Copy-Item -LiteralPath $script:TestFont.SourcePath -Destination $script:TestFont.FilePath
+
             # Nothing is left loaded for a further removal to take.
             $failure = $null
             try
