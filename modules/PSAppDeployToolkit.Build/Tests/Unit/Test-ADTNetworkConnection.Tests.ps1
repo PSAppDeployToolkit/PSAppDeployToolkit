@@ -50,8 +50,7 @@ Describe 'Test-ADTNetworkConnection' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             $failure = { Test-ADTNetworkConnection -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
@@ -59,7 +58,7 @@ Describe 'Test-ADTNetworkConnection' {
         }
 
         It 'Stops at the first connected adapter it finds' {
-            # Two connected adapters of the type asked for: one answer, found once, and nothing said about finding none.
+            # Two connected adapters of the type asked for give one answer.
             Mock -ModuleName PSAppDeployToolkit Get-NetAdapter { [pscustomobject]@{ Status = 'Up'; InterfaceType = [System.UInt32]6 }; [pscustomobject]@{ Status = 'Up'; InterfaceType = [System.UInt32]6 } }
             $result = @(Test-ADTNetworkConnection -InterfaceType Ethernet -ErrorAction Stop)
             $result.Count | Should -Be 1
