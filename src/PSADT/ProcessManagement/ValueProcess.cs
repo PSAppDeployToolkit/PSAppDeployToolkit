@@ -686,7 +686,7 @@ namespace PSADT.ProcessManagement
         /// being finalized.</param>
         protected override void Dispose(bool disposing)
         {
-            // Cleared the first time only, so that the base disposes of itself once, as it would unmarked.
+            // Cleared only the first time, letting the base dispose of itself once.
             if (Interlocked.Exchange(ref DisposeCalled, 1) is 0)
             {
                 ReflectionCache.DisposedField.SetValue(this, value: false);
@@ -987,7 +987,7 @@ namespace PSADT.ProcessManagement
         [SuppressMessage("Major Code Smell", "S3366:\"this\" should not be exposed from constructors", Justification = "Reflection is used only to initialize private Process state; the instance is not retained or exposed.")]
         private ValueProcess(int processId, SafeProcessHandle hProcess)
         {
-            // Update backing fields, marking disposed of from the outset so that Start() refuses rather than pointing the base at another process.
+            // Update backing fields, marked disposed of to make Start() refuse.
             ReflectionCache.ProcessIdField.SetValue(this, processId); ReflectionCache.HaveProcessIdField.SetValue(this, value: true);
             _ = ReflectionCache.SetProcessHandleMethod.Invoke(this, [hProcess]);
             ReflectionCache.DisposedField.SetValue(this, value: true);
