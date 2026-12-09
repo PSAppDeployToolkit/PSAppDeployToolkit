@@ -100,11 +100,17 @@ Describe 'Invoke-ADTCommandWithRetries' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' } -Times 0 -Exactly
         }
 
-        It 'Passes on the last failure of one of the toolkit''s own commands as it stands, without handling it again' {
+        It 'Passes on the last failure of one of the toolkit''s own commands as it stands, under -ErrorAction <Label>' -ForEach @(
+            @{ Label = 'SilentlyContinue'; Splat = @{ ErrorAction = 'SilentlyContinue' } }
+            @{ Label = 'Stop'; Splat = @{ ErrorAction = 'Stop' } }
+            @{ Label = 'left out'; Splat = @{} }
+        ) {
             # The toolkit's commands report their own failures.
             # Their last one passes over this function's catches whatever -ErrorAction says.
             # It keeps the error id the command gave it.
-            { Invoke-ADTCommandWithRetries -Command (Get-Command Get-ADTShortcut) -LiteralPath "$TestDrive\Missing.lnk" -Retries 1 -SleepDuration ([System.TimeSpan]::FromMilliseconds(10)) -ErrorAction SilentlyContinue } | Should -Throw -ErrorId 'LiteralPathNotFound,Get-ADTShortcut'
+            $Error.Clear()
+            { Invoke-ADTCommandWithRetries -Command (Get-Command Get-ADTShortcut) -LiteralPath "$TestDrive\Missing.lnk" -Retries 1 -SleepDuration ([System.TimeSpan]::FromMilliseconds(10)) @Splat } | Should -Throw -ErrorId 'LiteralPathNotFound,Get-ADTShortcut'
+            @($Error | Where-Object { ($_ -is [System.Management.Automation.ErrorRecord]) -and ($_.FullyQualifiedErrorId -like 'VariableIsUndefined*') }).Count | Should -Be 0
         }
 
         It 'Passes remaining arguments through to the command' {

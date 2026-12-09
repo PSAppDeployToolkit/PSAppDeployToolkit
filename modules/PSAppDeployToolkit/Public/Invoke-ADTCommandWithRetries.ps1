@@ -196,7 +196,11 @@ function Invoke-ADTCommandWithRetries
                 }
 
                 # Hand back the result, written out after the catches below.
-                $result
+                # A command's last failure leaves no result to hand back.
+                if (!$lastFailure)
+                {
+                    $result
+                }
             }
             catch
             {
