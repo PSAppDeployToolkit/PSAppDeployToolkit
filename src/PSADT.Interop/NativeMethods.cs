@@ -2076,7 +2076,7 @@ namespace PSADT.Interop
         /// Attaches the calling process to the console of another process.
         /// </summary>
         /// <param name="dwProcessId">The process whose console to attach to, or ATTACH_PARENT_PROCESS for the parent's.</param>
-        /// <returns>true if the calling process is now attached; otherwise, false.</returns>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         internal static BOOL AttachConsole(uint dwProcessId)
         {
             ArgumentOutOfRangeException.ThrowIfZero(dwProcessId);
