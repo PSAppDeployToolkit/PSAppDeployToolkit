@@ -1660,8 +1660,8 @@ namespace PSADT.Interop
         /// Writes a string value to the specified section and key in an initialization (INI) file.
         /// </summary>
         /// <remarks>This method throws an exception if the underlying Windows API call fails. The method
-        /// is intended for use with legacy INI files and may not be suitable for new applications. The file specified
-        /// by lpFileName must exist and be accessible for writing.</remarks>
+        /// is intended for use with legacy INI files and may not be suitable for new applications. Windows creates the
+        /// file if it's missing. Its directory must exist.</remarks>
         /// <param name="lpAppName">The name of the section to which the string will be written. This value cannot be null.</param>
         /// <param name="lpKeyName">The name of the key to be associated with the string. If this parameter is null, the entire section
         /// specified by lpAppName is deleted.</param>
