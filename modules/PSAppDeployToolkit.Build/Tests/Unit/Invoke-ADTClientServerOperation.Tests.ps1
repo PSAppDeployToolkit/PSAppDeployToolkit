@@ -46,8 +46,8 @@ Describe 'Invoke-ADTClientServerOperation' {
         }
 
         It 'Waits for the client to report a -NoWait operation started, in the data subkey under a name of its own, and takes the report away' {
-            # A ShellExecute launch has the client report back without any UI, and nothing else ends the wait early.
-            # The name is for when and by which process the operation was asked for.
+            # A ShellExecute launch reports back without any UI.
+            # Its flag is named for when and by which process it was asked.
             Mock -ModuleName PSAppDeployToolkit Get-ADTRegistryKey { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTRegistryKey') @PesterBoundParameters }
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $options = [PSADT.ProcessManagement.UserShellExecuteOptions]::new('cmd.exe', [System.String[]]('/c', 'exit 0'), [NullString]::Value, $false, [NullString]::Value, $true)
