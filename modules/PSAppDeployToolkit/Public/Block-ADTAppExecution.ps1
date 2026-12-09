@@ -183,8 +183,8 @@ function Block-ADTAppExecution
                 $blockExecArgs.Add('DialogType', [PSADT.UserInterface.DialogType]::CustomDialog.ToString())
                 $blockExecArgs.Add('DialogStyle', $adtConfig.UI.DialogStyle)
 
-                # Store the BlockExection command in the registry due to IFEO length issues when > 255 chars. The key is volatile, so a reboot
-                # takes the command along with the deployment, and the client then starts whatever the block still intercepts.
+                # Store the block's command in the registry, past IFEO's 255-character limit.
+                # The key is volatile, ending the block at the next reboot.
                 $blockExecRegPath = [PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath; $blockExecRegName = [PSADT.UserInterface.BlockExecution]::RegistryKeyName
                 $blockExecDbgPath = "`"$([PSADT.Foundation.ClientServerUtilities]::ClientLauncherCompatiblePath)`" /ShowModalDialog -BlockExecution True"
 
