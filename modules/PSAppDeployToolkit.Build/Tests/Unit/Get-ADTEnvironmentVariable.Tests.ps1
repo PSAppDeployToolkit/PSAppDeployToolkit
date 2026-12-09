@@ -1,11 +1,12 @@
 ﻿BeforeDiscovery {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
 
-    # The User target is read for whoever is signed in rather than for the process, so the two agree only
-    # when the caller has a session of its own. LocalSystem does not, which makes .NET the wrong oracle
-    # rather than the answer wrong. Checking it properly means reading another user's hive.
+    # The User target is read for the user the module acts for.
+    # .NET reads the caller's own hive, and the test skips unless the two match.
+    $target = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -AllowSystemFallback }
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserTargetIsTheCallers', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
-    $script:UserTargetIsTheCallers = !(Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+    $script:UserTargetIsTheCallers = ($null -ne $target) -and $target.SID.Equals((Get-ADTCallerSid))
 }
 
 BeforeAll {

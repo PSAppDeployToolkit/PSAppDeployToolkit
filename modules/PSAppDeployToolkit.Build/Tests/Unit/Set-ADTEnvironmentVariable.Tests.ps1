@@ -1,11 +1,12 @@
 ﻿BeforeDiscovery {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
 
-    # The User target is written for whoever is signed in, not for the process, so the two are the same
-    # only when the caller has a session of its own. LocalSystem does not, and the write lands in the
-    # signed-in user's hive where .NET would set up and read back the service profile's.
+    # The User target is written for the user the module acts for.
+    # The tests read the caller's own hive, and skip unless the two match.
+    $target = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -AllowSystemFallback }
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserTargetIsTheCallers', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
-    $script:UserTargetIsTheCallers = !(Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+    $script:UserTargetIsTheCallers = ($null -ne $target) -and $target.SID.Equals((Get-ADTCallerSid))
 }
 
 BeforeAll {
