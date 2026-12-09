@@ -478,7 +478,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Removes a registration whose file was never there' {
-            # Never loaded either, so there is no resource to remove.
+            # Never loaded either, leaving no resource to remove.
             $fileName = "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
             $registryName = 'PSADT Test Font Missing (TrueType)'
             $null = New-ItemProperty -LiteralPath $script:FontRegKey -Name $registryName -Value $fileName -PropertyType String -Force
