@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using PSADT.Interop;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -56,10 +57,10 @@ internal static class FileInfoExtensions
                 {
                     return NativeMethods.WinVerifyTrust(in PInvoke.WINTRUST_ACTION_GENERIC_VERIFY_V2, in wtData) == HRESULT.S_OK;
                 }
-                catch
+                catch (COMException)
                 {
+                    // Each verdict other than trusted arrives as a COMException.
                     return false;
-                    throw;
                 }
             }
         }

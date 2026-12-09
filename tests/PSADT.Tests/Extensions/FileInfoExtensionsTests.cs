@@ -60,6 +60,40 @@ namespace PSADT.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a signed binary with one byte changed is reported as untrusted.
+        /// </summary>
+        [Fact(Skip = "No embedded-signed binary was found to check against.", SkipUnless = nameof(TestEnvironment.HasEmbeddedSignedExecutable), SkipType = typeof(TestEnvironment))]
+        public void IsAuthenticodeTrusted_ReportsATamperedBinaryAsUntrusted()
+        {
+            // Arrange: change a byte halfway through, inside the signed image
+            FileInfo? signed = TestEnvironment.EmbeddedSignedExecutable;
+            Assert.NotNull(signed);
+            using TempDirectory temp = new();
+            byte[] bytes = File.ReadAllBytes(signed.FullName);
+            bytes[bytes.Length / 2] ^= 0xFF;
+            FileInfo tampered = new(temp.GetPath("tampered.exe"));
+            File.WriteAllBytes(tampered.FullName, bytes);
+
+            // Act & Assert
+            Assert.False(tampered.IsAuthenticodeTrusted());
+        }
+
+        /// <summary>
+        /// Verifies that a file another handle holds without sharing is reported as untrusted.
+        /// </summary>
+        [Fact]
+        public void IsAuthenticodeTrusted_ReportsAFileItCannotReadAsUntrusted()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            FileInfo file = new(temp.WriteFile("held.exe", "this file is held without sharing"));
+            using FileStream held = new(file.FullName, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+            // Act & Assert
+            Assert.False(file.IsAuthenticodeTrusted());
+        }
+
+        /// <summary>
         /// Verifies that nothing at all is refused.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
