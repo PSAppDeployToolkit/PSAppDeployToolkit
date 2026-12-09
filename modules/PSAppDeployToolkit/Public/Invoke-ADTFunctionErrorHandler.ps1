@@ -168,7 +168,7 @@ function Invoke-ADTFunctionErrorHandler
 
     # If we're stopping, throw a terminating error. While WriteError will terminate if stopping,
     # this can also write out an [System.Management.Automation.ActionPreferenceStopException] object.
-    # Matched by name, as Initialize-ADTFunction archives an ErrorAction that was asked for as a string.
+    # Matched by name to catch an ErrorAction Initialize-ADTFunction archived as a string.
     if ($ErrorActionPreference -match '^Stop$')
     {
         $Cmdlet.ThrowTerminatingError($ErrorRecord)
