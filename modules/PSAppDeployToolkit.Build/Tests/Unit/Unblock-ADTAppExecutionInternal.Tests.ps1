@@ -97,11 +97,25 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         It 'Removes them from the machine''s 64-bit view when a 32-bit PowerShell runs it' -Skip:(!(Test-ADTCallerElevated) -or !(Test-Path -LiteralPath "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe")) {
             # A 32-bit PowerShell sees the toolkit's key redirected.
             # The body runs there for real, the way the startup task runs it.
+            $toolkitPath = [PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'
+            $dataPath = [PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'
             $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+            $madeKeys = [System.Collections.Generic.List[System.String]]::new()
             try
             {
-                $machineKey.CreateSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\')).Dispose()
-                $dataKey = $machineKey.CreateSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineDataRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
+                # Only the keys made here are removed afterwards, the data key first.
+                foreach ($path in $dataPath, $toolkitPath)
+                {
+                    $existingKey = $machineKey.OpenSubKey($path)
+                    if ($null -eq $existingKey)
+                    {
+                        $madeKeys.Add($path)
+                        continue
+                    }
+                    $existingKey.Dispose()
+                }
+                $machineKey.CreateSubKey($toolkitPath).Dispose()
+                $dataKey = $machineKey.CreateSubKey($dataPath, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
                 try
                 {
                     $dataKey.SetValue([PSADT.UserInterface.BlockExecution]::RegistryKeyName, 'serialized arguments')
@@ -120,6 +134,10 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             }
             finally
             {
+                foreach ($path in $madeKeys)
+                {
+                    $machineKey.DeleteSubKey($path, $false)
+                }
                 $machineKey.Dispose()
             }
         }
