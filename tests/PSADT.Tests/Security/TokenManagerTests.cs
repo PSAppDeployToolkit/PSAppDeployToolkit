@@ -401,7 +401,7 @@ namespace PSADT.Tests.Security
                     $null = $task.GetAwaiter().GetResult()
                     """, build).ConfigureAwait(true);
 
-            // Assert: refused before any task, which would have been waited on for thirty seconds
+            // Assert: refused before any task is registered
             Assert.Equal(typeof(InvalidOperationException).FullName, result.ExceptionType);
         }
 
