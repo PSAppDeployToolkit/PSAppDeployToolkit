@@ -261,7 +261,7 @@ namespace PSADT.UserInterface.Interfaces.Tests
         /// Wraps a call that returns a task so that only a synchronous throw escapes it.
         /// </summary>
         /// <remarks>
-        /// The point of the two tests above is that the exception arrives before a task does. Handing
+        /// The point of the tests using this is that the exception arrives before a task does. Handing
         /// the call to xunit as something task-returning would assert the opposite - that awaiting it
         /// faults - so the task is dropped here and the call presented as an ordinary action.
         /// </remarks>
