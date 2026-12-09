@@ -119,7 +119,7 @@ namespace PSADT.Tests.TestHelpers
             }
             try
             {
-                // Not checked, as one the code under test has ended, or is still ending, refuses to be ended again.
+                // The result is ignored for a process the code under test already ended.
                 _ = PInvoke.TerminateProcess(Handle, 1);
                 _ = NativeMethods.WaitForSingleObject(Handle, 30_000);
             }
