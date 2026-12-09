@@ -138,8 +138,7 @@ Describe 'Show-ADTInstallationWelcome' {
             @{ Asked = 'without -PassThru'; PassThru = $false }
             @{ Asked = 'with -PassThru'; PassThru = $true }
         ) {
-            # The prompt only tells the user why the deployment is stopping, so its answer is not this function's. It
-            # is answered with its timeout, the one result it can be handed without a dialog.
+            # The stopping prompt is answered with its timeout result.
             Mock -ModuleName PSAppDeployToolkit Get-ADTFreeDiskSpace { 0 }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CustomDialogResult]::DefaultResult } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
 
