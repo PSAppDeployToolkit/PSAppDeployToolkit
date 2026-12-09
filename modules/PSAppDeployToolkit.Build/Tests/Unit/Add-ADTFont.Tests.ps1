@@ -16,7 +16,7 @@ BeforeAll {
     $script:FontsDir = "$env:SystemRoot\Fonts"
     $script:FontRegKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
 
-    # The tests' own fonts, named so that no registration of theirs can replace an installed font's.
+    # The tests' own fonts, under names no installed font has.
     # make_fonts.py beside them builds them, the .otf with CFF outlines.
     $script:TestFontSources = @{
         '.ttf' = "$PSScriptRoot\..\Assets\PSADT Test Font One.ttf"
