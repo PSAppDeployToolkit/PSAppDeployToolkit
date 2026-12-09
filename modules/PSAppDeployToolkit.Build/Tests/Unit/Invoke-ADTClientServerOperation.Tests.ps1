@@ -76,43 +76,71 @@ Describe 'Invoke-ADTClientServerOperation' {
         It 'Is not ended by a report made for another -NoWait operation while it waits' {
             # The reports appear once the wait has begun: one under the name every operation once shared, and one under
             # another operation's own. The client then fails without reporting, which is what the caller must hear.
-            Mock -ModuleName PSAppDeployToolkit Get-ADTRegistryKey -ParameterFilter { $LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath } {
-                $data = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($SID.Value)\$($LiteralPath -replace '^HKEY_CURRENT_USER\\')", $true)
-                try
-                {
-                    foreach ($other in [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0")
-                    {
-                        $data.SetValue($other, 1, [Microsoft.Win32.RegistryValueKind]::DWord)
-                    }
-                }
-                finally
-                {
-                    $data.Dispose()
-                }
-                & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTRegistryKey') @PesterBoundParameters
-            }
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
+            $dataPath = "$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath -replace '^HKEY_CURRENT_USER\\')"
+            $others = [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0"
+
+            # Runs at once take turns over these names.
+            $lock = [System.Threading.Mutex]::new($false, 'Global\PSADT.Tests.OperationReports')
+            $null = $lock.WaitOne()
             try
             {
-                # Options of another type are refused by the client before it launches anything.
-                { InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user } { Invoke-ADTClientServerOperation -ShellExecuteProcess -User $User -Options 'Not the options of a launch.' -NoWait -ErrorAction Stop } } | Should -Throw -ErrorId 'ClientServerResultError,*'
-            }
-            finally
-            {
-                if ($data = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath -replace '^HKEY_CURRENT_USER\\')", $true))
+                # Only the reports made here are written and removed again.
+                $existing = @()
+                if ($data = [Microsoft.Win32.Registry]::Users.OpenSubKey($dataPath))
                 {
                     try
                     {
-                        foreach ($other in [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0")
-                        {
-                            $data.DeleteValue($other, $false)
-                        }
+                        $existing = $data.GetValueNames()
                     }
                     finally
                     {
                         $data.Dispose()
                     }
                 }
+                $script:MadeReports = @($others | Where-Object { $existing -notcontains $_ })
+                Mock -ModuleName PSAppDeployToolkit Get-ADTRegistryKey -ParameterFilter { $LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath } {
+                    $data = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($SID.Value)\$($LiteralPath -replace '^HKEY_CURRENT_USER\\')", $true)
+                    try
+                    {
+                        foreach ($other in $script:MadeReports)
+                        {
+                            $data.SetValue($other, 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+                        }
+                    }
+                    finally
+                    {
+                        $data.Dispose()
+                    }
+                    & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTRegistryKey') @PesterBoundParameters
+                }
+                try
+                {
+                    # Options of another type are refused by the client before it launches anything.
+                    { InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user } { Invoke-ADTClientServerOperation -ShellExecuteProcess -User $User -Options 'Not the options of a launch.' -NoWait -ErrorAction Stop } } | Should -Throw -ErrorId 'ClientServerResultError,*'
+                }
+                finally
+                {
+                    if ($data = [Microsoft.Win32.Registry]::Users.OpenSubKey($dataPath, $true))
+                    {
+                        try
+                        {
+                            foreach ($other in $script:MadeReports)
+                            {
+                                $data.DeleteValue($other, $false)
+                            }
+                        }
+                        finally
+                        {
+                            $data.Dispose()
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                $lock.ReleaseMutex()
+                $lock.Dispose()
             }
         }
 
@@ -122,28 +150,44 @@ Describe 'Invoke-ADTClientServerOperation' {
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $options = [PSADT.ProcessManagement.UserShellExecuteOptions]::new('cmd.exe', [System.String[]]('/c', 'exit 0'), [NullString]::Value, $false, [NullString]::Value, $true)
             $others = [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0"
-            $parent = [Microsoft.Win32.Registry]::Users.CreateSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath -replace '^HKEY_CURRENT_USER\\')")
-            $data = $parent.CreateSubKey([System.IO.Path]::GetFileName([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
+
+            # Runs at once take turns over these names.
+            $lock = [System.Threading.Mutex]::new($false, 'Global\PSADT.Tests.OperationReports')
+            $null = $lock.WaitOne()
             try
             {
-                foreach ($other in $others)
+                $parent = [Microsoft.Win32.Registry]::Users.CreateSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath -replace '^HKEY_CURRENT_USER\\')")
+                $data = $parent.CreateSubKey([System.IO.Path]::GetFileName([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
+                $made = @()
+                try
                 {
-                    $data.SetValue($other, 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+                    # Only the reports made here are written and removed again.
+                    $existing = $data.GetValueNames()
+                    $made = @($others | Where-Object { $existing -notcontains $_ })
+                    foreach ($other in $made)
+                    {
+                        $data.SetValue($other, 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+                    }
+                    InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user; Options = $options } { Invoke-ADTClientServerOperation -ShellExecuteProcess -User $User -Options $Options -NoWait -ErrorAction Stop } | Should -BeNullOrEmpty
+                    foreach ($other in $others)
+                    {
+                        $data.GetValueNames() | Should -Contain $other -Because "the report under [$other] was made for another operation"
+                    }
                 }
-                InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ User = $user; Options = $options } { Invoke-ADTClientServerOperation -ShellExecuteProcess -User $User -Options $Options -NoWait -ErrorAction Stop } | Should -BeNullOrEmpty
-                foreach ($other in $others)
+                finally
                 {
-                    $data.GetValue($other) | Should -Be 1 -Because "the report under [$other] was made for another operation"
+                    foreach ($other in $made)
+                    {
+                        $data.DeleteValue($other, $false)
+                    }
+                    $data.Dispose()
+                    $parent.Dispose()
                 }
             }
             finally
             {
-                foreach ($other in $others)
-                {
-                    $data.DeleteValue($other, $false)
-                }
-                $data.Dispose()
-                $parent.Dispose()
+                $lock.ReleaseMutex()
+                $lock.Dispose()
             }
         }
     }
