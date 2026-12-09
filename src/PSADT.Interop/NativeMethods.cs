@@ -2344,14 +2344,14 @@ namespace PSADT.Interop
         /// <exception cref="Win32Exception">Thrown if the call fails, as it does for a handle that names nothing.</exception>
         internal static BOOL CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle)
         {
-            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a failed call from two different objects.
+            // Windows sets an error here that Microsoft doesn't document.
             [DllImport("api-ms-win-core-handle-l1-1-0.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern BOOL CompareObjectHandles(SafeHandle hFirstObjectHandle, SafeHandle hSecondObjectHandle);
             ArgumentException.ThrowIfNullOrInvalid(hFirstObjectHandle); ArgumentException.ThrowIfNullOrInvalid(hSecondObjectHandle);
             PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); BOOL res = CompareObjectHandles(hFirstObjectHandle, hSecondObjectHandle);
             if (!res)
             {
-                // Windows documents FALSE alone for different objects; it sets ERROR_NOT_SAME_OBJECT too, and any other error is a failure.
+                // Different objects also set ERROR_NOT_SAME_OBJECT, and other errors are failures.
                 WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
                 if (lastWin32Error is not WIN32_ERROR.NO_ERROR and not WIN32_ERROR.ERROR_NOT_SAME_OBJECT)
                 {

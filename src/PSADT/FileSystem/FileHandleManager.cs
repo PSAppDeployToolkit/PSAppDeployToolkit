@@ -391,14 +391,14 @@ namespace PSADT.FileSystem
                 return;
             }
 
-            // Naming it can take half a second, in which the value can be given out again, so check it still names that object.
+            // Check the value still names that object after the slow naming.
             using SafeFileHandle? fileRecheckHandle = DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS);
             if (fileRecheckHandle is null || !NativeMethods.CompareObjectHandles(fileDupHandle, fileRecheckHandle))
             {
                 return;
             }
 
-            // The handle is the one that was recorded, so take the copy that closes the original.
+            // It is the recorded handle, and this copy closes the original.
             DuplicateHandle(fileProcessHandle, fileOpenHandle, currentProcessHandle, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_CLOSE_SOURCE)?.Dispose();
         }
 

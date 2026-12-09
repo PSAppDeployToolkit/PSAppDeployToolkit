@@ -1096,7 +1096,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void CompareObjectHandles_TellsTheSameObjectFromAnother()
         {
-            // Arrange: a copy of a handle to the file, and a second handle opened to it, which is another object
+            // Arrange: a copy of a file handle, and a second handle to the file
             static SafeFileHandle Duplicate(SafeFileHandle handle)
             {
                 using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
@@ -1120,7 +1120,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void CompareObjectHandles_RaisesAHandleThatNamesNothing()
         {
-            // Arrange: a value past the end of any handle table a process can have, which still passes the validity guard
+            // Arrange: a value past every handle table that still passes the guard
             using SafeFileHandle file = NativeMethods.CreateFile(typeof(NativeMethodsTests).Assembly.Location, FileSystemRights.Read, FILE_SHARE_MODE.FILE_SHARE_READ, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
             using SafeFileHandle nothing = new(new IntPtr(0x7FFFFFFC), ownsHandle: false);
 
