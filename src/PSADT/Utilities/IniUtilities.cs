@@ -109,7 +109,7 @@ namespace PSADT.Utilities
                     : $"Section [{section}] was not found in the INI file. Sections found: {string.Join(", ", sections)}");
             }
 
-            // The buffer is rented, as the most a section can return is too large to allocate for every read.
+            // Rent the buffer, too large to allocate for every read.
             const int bufferLength = 65536;
             char[] buffer = ArrayPool<char>.Shared.Rent(bufferLength);
             string entries;
@@ -153,7 +153,7 @@ namespace PSADT.Utilities
         /// <returns>The section names, which are none for a file holding no sections.</returns>
         private static ReadOnlyCollection<string> GetSectionNames(string filepath)
         {
-            // The buffer is rented, as the most the names can fill is too large to allocate for every read.
+            // Rent the buffer, too large to allocate for every read.
             const int bufferLength = 65536;
             char[] buffer = ArrayPool<char>.Shared.Rent(bufferLength);
             string names;
