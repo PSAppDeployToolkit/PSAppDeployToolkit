@@ -31,7 +31,7 @@ namespace PSADT.ProcessManagement
         {
             return AccountUtilities.CallerIsLocalSystem && ProcessUtilities.GetParentProcesses().Any(static process =>
             {
-                // Each parent can hold a handle to its process, so dispose of it once it's checked.
+                // Dispose of each parent once checked, releasing any handle it holds.
                 using (process)
                 {
                     if (process.HasExited)
