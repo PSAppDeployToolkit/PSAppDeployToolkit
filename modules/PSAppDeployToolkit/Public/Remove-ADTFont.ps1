@@ -13,6 +13,8 @@ function Remove-ADTFont
     .DESCRIPTION
         The `Remove-ADTFont` removes a font from the system by removing the font resource, deleting the registry entry, and removing the file from the Windows Fonts directory.
 
+        Every load of the font in the current session is removed, including one that outlived its file.
+
     .PARAMETER Name
         The name of the font file (e.g., 'arial.ttf') or the font name as it appears in the registry.
 
@@ -106,24 +108,24 @@ function Remove-ADTFont
                     # Remove font resource, delete registry value and remove remaining file.
                     if ($fileName)
                     {
+                        # Each load takes a removal of its own, file or no file.
                         $fontFilePath = Join-Path -Path $fontsDir -ChildPath $fileName
-                        if (Test-Path -LiteralPath $fontFilePath -PathType Leaf)
+                        $loaded = $true
+                        while ($loaded)
                         {
-                            [PSADT.Utilities.FontUtilities]::RemoveFont($fontFilePath)
-                            Remove-Item -LiteralPath $fontFilePath -Force
-                        }
-                        else
-                        {
-                            # A font stays loaded after its file goes, until removed by name.
                             try
                             {
                                 [PSADT.Utilities.FontUtilities]::RemoveFont($fontFilePath)
                             }
                             catch [System.ComponentModel.Win32Exception]
                             {
-                                # One that was never loaded has nothing to remove.
-                                $null = $_
+                                # Nothing is left loaded, if anything ever was.
+                                $loaded = $false
                             }
+                        }
+                        if (Test-Path -LiteralPath $fontFilePath -PathType Leaf)
+                        {
+                            Remove-Item -LiteralPath $fontFilePath -Force
                         }
                     }
                     if ($displayName)

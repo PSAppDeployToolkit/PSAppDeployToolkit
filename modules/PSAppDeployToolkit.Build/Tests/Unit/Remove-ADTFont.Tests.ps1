@@ -439,6 +439,44 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $failure | Should -Not -BeNullOrEmpty -Because 'the font should no longer be loaded'
         }
 
+        It 'Unloads every load of a font loaded twice' {
+            # A load of its own on top of the one Add-ADTFont made.
+            $null = [PSADT.Utilities.FontUtilities]::AddFont($script:TestFont.FilePath)
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
+            $script:TestFont.FilePath | Should -Not -Exist
+
+            # Nothing is left loaded for a further removal to take.
+            $failure = $null
+            try
+            {
+                [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath)
+            }
+            catch [System.ComponentModel.Win32Exception]
+            {
+                $failure = $_
+            }
+            $failure | Should -Not -BeNullOrEmpty -Because 'every load of the font should have been removed'
+        }
+
+        It 'Removes a font file that was never loaded or registered' {
+            # As Add-ADTFont leaves a copy when the font won't load.
+            $fileName = "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
+            $filePath = Join-Path $script:FontsDir $fileName
+            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font One.ttf" -Destination $filePath -ErrorAction Stop
+            try
+            {
+                { Remove-ADTFont -Name $fileName -ErrorAction Stop } | Should -Not -Throw
+                $filePath | Should -Not -Exist
+            }
+            finally
+            {
+                if (Test-Path -LiteralPath $filePath)
+                {
+                    Remove-Item -LiteralPath $filePath -Force
+                }
+            }
+        }
+
         It 'Removes a registration whose file was never there' {
             # Never loaded either, so there is no resource to remove.
             $fileName = "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
