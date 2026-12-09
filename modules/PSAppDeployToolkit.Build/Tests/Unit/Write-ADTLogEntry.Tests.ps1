@@ -48,6 +48,12 @@ Describe 'Write-ADTLogEntry' {
             @([System.IO.File]::ReadAllLines("$TestDrive\Many\many.log")).Count | Should -Be 3
         }
 
+        It 'Writes a message as often as it is given' {
+            # A log can repeat a line, as a file read into it may.
+            Write-ADTLogEntry -Message 'Copied 1 file.', 'Done.', 'Copied 1 file.' -LogFileDirectory "$TestDrive\Repeats" -LogFileName 'repeats.log' -ErrorAction Stop
+            ([regex]::Matches((Get-LogText -Path "$TestDrive\Repeats\repeats.log"), 'Copied 1 file\.')).Count | Should -Be 2
+        }
+
         It 'Accepts messages from the pipeline' {
             'piped one', 'piped two' | Write-ADTLogEntry -LogFileDirectory "$TestDrive\Piped" -LogFileName 'piped.log' -ErrorAction Stop
             @([System.IO.File]::ReadAllLines("$TestDrive\Piped\piped.log")).Count | Should -Be 2
@@ -204,12 +210,6 @@ Describe 'Write-ADTLogEntry' {
     Context 'Input Validation' {
         It 'Rejects being given no messages' {
             { Write-ADTLogEntry -Message @() -LogFileDirectory "$TestDrive\None" -LogFileName 'none.log' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Write-ADTLogEntry'
-        }
-
-        It 'Rejects a repeated message' {
-            # ValidateUnique on the parameter, so the same line twice in one call is refused rather than
-            # written out twice.
-            { Write-ADTLogEntry -Message 'same', 'same' -LogFileDirectory "$TestDrive\None" -LogFileName 'dupe.log' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
 
         It 'Rejects a severity it does not know' {

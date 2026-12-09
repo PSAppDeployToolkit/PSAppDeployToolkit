@@ -147,6 +147,21 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Write-Log' {
+        BeforeAll {
+            # Defined alone, with the real Write-ADTLogEntry behind it.
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Write-Log') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+        }
+
+        It 'Logs every line piped to it, repeats included, as v3.10.2 did' {
+            # The lines reach Write-ADTLogEntry in one call.
+            'Copied 1 file.', 'Done.', 'Copied 1 file.' | Write-Log -LogFileDirectory "$TestDrive\V3Repeats" -LogFileName 'repeats.log'
+            ([regex]::Matches([System.IO.File]::ReadAllText("$TestDrive\V3Repeats\repeats.log"), 'Copied 1 file\.')).Count | Should -Be 2
+        }
+    }
+
     Context 'Get-PEFileArchitecture' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-PEFileArchitecture') }, $false).Extent.Text))
