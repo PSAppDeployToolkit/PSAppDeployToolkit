@@ -1204,6 +1204,103 @@ function Exit-ADTTestLock
 
 #-----------------------------------------------------------------------------
 #
+# MARK: Enter-ADTTestTimeZone
+#
+#-----------------------------------------------------------------------------
+
+function Enter-ADTTestTimeZone
+{
+    <#
+    .SYNOPSIS
+        Moves this process's cached local time zone ten hours ahead of universal time.
+
+    .DESCRIPTION
+        The `Enter-ADTTestTimeZone` function replaces the local time zone this process has cached, as clearing the cache does once the machine's zone has changed. Only this process is affected, and the machine's settings are left alone.
+
+        A local time ten hours ahead tells a local measurement from a universal one, which a machine on universal time can't. The zone keeps no daylight saving, so its offset never moves.
+
+        `[System.DateTime]::Now` still follows the machine's own zone, which Windows answers directly. Only conversions use this one, such as parsing a time ending in `Z` or calling `ToUniversalTime()`.
+
+        Put the machine's own zone back with `Exit-ADTTestTimeZone`, in a `finally` block.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Enter-ADTTestTimeZone
+
+        Moves the local zone ten hours ahead of universal time.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+    )
+
+    # The field holding the zone is named differently on .NET Framework.
+    $cachedData = [System.TimeZoneInfo].GetField('s_cachedData', [System.Reflection.BindingFlags]'Static, NonPublic').GetValue($null)
+    $localTimeZone = $cachedData.GetType().GetField('_localTimeZone', [System.Reflection.BindingFlags]'Instance, NonPublic')
+    if (!$localTimeZone)
+    {
+        $localTimeZone = $cachedData.GetType().GetField('m_localTimeZone', [System.Reflection.BindingFlags]'Instance, NonPublic')
+    }
+    if (!$localTimeZone)
+    {
+        throw 'The cached local time zone could not be found.'
+    }
+    $localTimeZone.SetValue($cachedData, [System.TimeZoneInfo]::CreateCustomTimeZone('PSADT.Tests.AheadOfUtc', [System.TimeSpan]::FromHours(10), 'PSADT.Tests.AheadOfUtc', 'PSADT.Tests.AheadOfUtc'))
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: Exit-ADTTestTimeZone
+#
+#-----------------------------------------------------------------------------
+
+function Exit-ADTTestTimeZone
+{
+    <#
+    .SYNOPSIS
+        Puts back the machine's own time zone after `Enter-ADTTestTimeZone`.
+
+    .DESCRIPTION
+        The `Exit-ADTTestTimeZone` function clears this process's cached time zones, which makes it read the machine's own zone again.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Exit-ADTTestTimeZone
+
+        Puts the machine's own zone back.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+    )
+
+    [System.TimeZoneInfo]::ClearCachedData()
+}
+
+
+#-----------------------------------------------------------------------------
+#
 # MARK: Add-ADTTestNativeType
 #
 #-----------------------------------------------------------------------------
@@ -1457,4 +1554,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone

@@ -75,9 +75,19 @@ Describe 'Get-ADTDeferHistory' {
         It 'Round-trips the deadline through the registry without drifting' {
             # Written as a universal round-trip string, so a machine in a non-UTC timezone has to read back
             # the same local time it was given.
+            # Ahead of universal time, a deadline read back unconverted would show.
             $deadline = [System.DateTime]::new(2031, 12, 31, 23, 59, 58)
-            Set-ADTDeferHistory -DeferDeadline $deadline -InformationAction SilentlyContinue -ErrorAction Stop
-            (Get-ADTDeferHistory -ErrorAction Stop).DeferDeadline | Should -Be $deadline
+            Enter-ADTTestTimeZone
+            try
+            {
+                Set-ADTDeferHistory -DeferDeadline $deadline -InformationAction SilentlyContinue -ErrorAction Stop
+                $readBack = (Get-ADTDeferHistory -ErrorAction Stop).DeferDeadline
+            }
+            finally
+            {
+                Exit-ADTTestTimeZone
+            }
+            $readBack | Should -Be $deadline
         }
 
         It 'Reads a deadline <Writer> wrote under th-TH as the same instant' -ForEach @(

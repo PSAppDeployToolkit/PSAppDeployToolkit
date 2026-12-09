@@ -294,7 +294,9 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Culture = 'en-US'; Deadline = '2013-08-25 18:00:00Z' }
         ) {
             # Handed on as a string, the deadline was bound in the invariant culture.
+            # Ahead of universal time, a converted deadline would show.
             $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            Enter-ADTTestTimeZone
             try
             {
                 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($Culture)
@@ -303,6 +305,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             finally
             {
                 [System.Threading.Thread]::CurrentThread.CurrentCulture = $current
+                Exit-ADTTestTimeZone
             }
             Should -Invoke Set-ADTDeferHistory -Times 1 -Exactly -ParameterFilter { $DeferDeadline -eq [System.DateTime]::new(2013, 8, 25, 18, 0, 0) }
         }
@@ -367,7 +370,16 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ DateTime = '2013-08-22 11:51:52'; Expected = '2013-08-22 11:51:52Z' }
         ) {
             # A time without a Z used to be taken as local and moved by the machine's offset.
-            Get-UniversalDate -DateTime $DateTime | Should -BeExactly $Expected
+            Enter-ADTTestTimeZone
+            try
+            {
+                $formatted = Get-UniversalDate -DateTime $DateTime
+            }
+            finally
+            {
+                Exit-ADTTestTimeZone
+            }
+            $formatted | Should -BeExactly $Expected
         }
     }
 
@@ -432,7 +444,9 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Culture = 'en-US'; Deadline = '2013-08-25 18:00:00Z' }
         ) {
             # A universal time is taken as given, as v3 took it.
+            # Ahead of universal time, a converted deadline would show.
             $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            Enter-ADTTestTimeZone
             try
             {
                 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($Culture)
@@ -441,6 +455,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             finally
             {
                 [System.Threading.Thread]::CurrentThread.CurrentCulture = $current
+                Exit-ADTTestTimeZone
             }
             $deadline | Should -Be ([System.DateTime]::new(2013, 8, 25, 18, 0, 0))
         }
