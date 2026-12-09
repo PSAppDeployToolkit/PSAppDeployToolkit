@@ -6,7 +6,7 @@
 
 function Private:Unblock-ADTAppExecutionInternal
 {
-    # Built-in attributes only, as the startup task runs this in a PowerShell of its own that has none of the toolkit's types.
+    # Built-in attributes only, for the startup task's own PowerShell.
     [CmdletBinding(DefaultParameterSetName = 'None')]
     param
     (
