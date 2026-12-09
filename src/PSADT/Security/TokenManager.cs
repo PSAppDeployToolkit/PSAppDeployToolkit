@@ -600,7 +600,7 @@ namespace PSADT.Security
         /// <summary>
         /// The value behind <see cref="CanGetTokenViaBroker"/>.
         /// </summary>
-        /// <remarks>Deferred, as it is the only thing here that needs the client/server assemblies to be on disk.</remarks>
+        /// <remarks>Deferred until read. Nothing else here needs the client/server assemblies on disk.</remarks>
         private static readonly Lazy<bool> CanGetTokenViaBrokerValue = new(static () => AccountUtilities.CallerIsAdmin && ClientServerUtilities.ClientLauncherCompatiblePath.Exists && (!ClientServerUtilities.ClientServerOnNetworkPath || ClientServerPermissions.SystemAccountHasAccess()));
 
         /// <summary>

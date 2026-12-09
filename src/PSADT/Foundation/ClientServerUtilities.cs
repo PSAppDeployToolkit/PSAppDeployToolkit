@@ -269,8 +269,7 @@ namespace PSADT.Foundation
         /// <summary>
         /// The value behind <see cref="ClientAutoPath"/>.
         /// </summary>
-        /// <remarks>Deferred, as asking a file whether it is trusted requires it to be on disk, and nothing else this
-        /// type answers does. A caller wanting a client to launch is told loudly; one merely asking where it would be is not.</remarks>
+        /// <remarks>Deferred until read. Its trust check throws where the default client is not on disk.</remarks>
         private static readonly Lazy<FileInfo> ClientAutoPathValue;
 
         /// <summary>
