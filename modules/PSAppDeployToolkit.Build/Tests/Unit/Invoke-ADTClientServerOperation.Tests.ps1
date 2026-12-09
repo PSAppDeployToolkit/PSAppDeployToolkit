@@ -72,8 +72,8 @@ Describe 'Invoke-ADTClientServerOperation' {
         }
 
         It 'Is not ended by a report made for another -NoWait operation while it waits' {
-            # The reports appear once the wait has begun: one under the name every operation once shared, and one under
-            # another operation's own. The client then fails without reporting, which is what the caller must hear.
+            # Other operations' reports appear during the wait.
+            # The client then fails without reporting, and the caller must hear that.
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $dataPath = "$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath -replace '^HKEY_CURRENT_USER\\')"
             $others = [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0"
@@ -143,8 +143,8 @@ Describe 'Invoke-ADTClientServerOperation' {
         }
 
         It 'Leaves alone the reports made for other -NoWait operations' {
-            # Made before this operation starts, as other operations' clients could have, under the name every operation
-            # once shared and under another operation's own. This one must neither clear them nor take them as its own.
+            # Other operations' reports, made before this operation starts.
+            # This one must neither clear them nor take them as its own.
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $options = [PSADT.ProcessManagement.UserShellExecuteOptions]::new('cmd.exe', [System.String[]]('/c', 'exit 0'), [NullString]::Value, $false, [NullString]::Value, $true)
             $others = [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0"

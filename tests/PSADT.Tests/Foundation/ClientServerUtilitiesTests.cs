@@ -303,7 +303,7 @@ namespace PSADT.Tests.Foundation
             }
             finally
             {
-                // Not checked, as one that has finished refuses to be ended.
+                // The result is ignored for a process that has finished.
                 _ = PInvoke.TerminateProcess(process.SafeHandle, 1);
             }
         }
