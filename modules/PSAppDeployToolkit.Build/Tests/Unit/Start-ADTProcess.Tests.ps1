@@ -41,8 +41,7 @@ Describe 'Start-ADTProcess' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for a failure to start the process,
-            # which is rethrown relabelled whatever the error action.
+            # The output leaves the function outside its catches.
             $failure = { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
@@ -144,7 +143,7 @@ Describe 'Start-ADTProcess' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # The handle is handed back from a branch of its own, before the wait, so it is tried apart from the result.
+            # The handle comes back from its own branch before the wait.
             $failure = { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -NoWait -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'

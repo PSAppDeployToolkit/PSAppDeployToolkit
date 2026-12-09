@@ -912,7 +912,7 @@ function Start-ADTProcess
                 {
                     if ($PassThru)
                     {
-                        # Captured like the rest, and handed on outside the catches once the return below abandons the capture.
+                        # Handed on outside the catches like the rest, despite the return below.
                         Write-ADTLogEntry -Message 'PassThru parameter specified, returning task for external tracking.'
                         $execution
                     }
