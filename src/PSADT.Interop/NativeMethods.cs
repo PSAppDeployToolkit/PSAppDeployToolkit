@@ -707,7 +707,8 @@ namespace PSADT.Interop
         /// <param name="psidGroup">An optional <see cref="SafeHandle"/> representing the new group SID to set. Pass <see langword="null"/> to leave
         /// the group unchanged.</param>
         /// <param name="pDacl">An optional <see cref="LocalFreeSafeHandle"/> representing the new discretionary access control list (DACL)
-        /// to set. Pass <see langword="null"/> to leave the DACL unchanged.</param>
+        /// to set. Pass <see langword="null"/> to leave the DACL unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it
+        /// does, <see langword="null"/> sets a null DACL that grants everyone full access.</param>
         /// <param name="pSacl">An optional <see cref="LocalFreeSafeHandle"/> representing the new system access control list (SACL) to set.
         /// Pass <see langword="null"/> to leave the SACL unchanged.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
@@ -871,7 +872,8 @@ namespace PSADT.Interop
         /// <param name="psidGroup">An optional handle to the SID for the object's primary group. Pass <see langword="null"/> to leave the group
         /// unchanged.</param>
         /// <param name="pDacl">An optional handle to the discretionary access control list (DACL) for the object. Pass <see
-        /// langword="null"/> to leave the DACL unchanged.</param>
+        /// langword="null"/> to leave the DACL unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, <see
+        /// langword="null"/> sets a null DACL that grants everyone full access.</param>
         /// <param name="pSacl">An optional handle to the system access control list (SACL) for the object. Pass <see langword="null"/> to
         /// leave the SACL unchanged.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
@@ -946,7 +948,8 @@ namespace PSADT.Interop
         /// <param name="SecurityInfo">A combination of flags that specify the components of the security descriptor to set.</param>
         /// <param name="psidOwner">An optional pointer to the owner SID. Pass <see langword="default"/> to leave unchanged.</param>
         /// <param name="psidGroup">An optional pointer to the group SID. Pass <see langword="default"/> to leave unchanged.</param>
-        /// <param name="pDacl">A span representing the DACL buffer. Pass an empty span to leave unchanged.</param>
+        /// <param name="pDacl">A span representing the DACL buffer. Pass an empty span to leave it unchanged where <paramref
+        /// name="SecurityInfo"/> doesn't name it. Where it does, an empty span sets a null DACL that grants everyone full access.</param>
         /// <param name="pSacl">A span representing the SACL buffer. Pass an empty span to leave unchanged.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation.</returns>
         internal static WIN32_ERROR SetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, PSID psidOwner, PSID psidGroup, Span<byte> pDacl, Span<byte> pSacl)
@@ -976,7 +979,8 @@ namespace PSADT.Interop
         /// <param name="SecurityInfo">Specifies the security information to reset, such as owner, group, DACL, or SACL.</param>
         /// <param name="pOwner">An optional handle to the new owner SID. If null, the owner is not changed.</param>
         /// <param name="pGroup">An optional handle to the new group SID. If null, the group is not changed.</param>
-        /// <param name="pDacl">An optional handle to the new discretionary access control list (DACL). If null, the DACL is not changed.</param>
+        /// <param name="pDacl">An optional handle to the new discretionary access control list (DACL). If null, the DACL is not changed
+        /// where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with ERROR_INVALID_ACL.</param>
         /// <param name="pSacl">An optional handle to the new system access control list (SACL). If null, the SACL is not changed.</param>
         /// <param name="KeepExplicit">A value indicating whether explicit access control entries (ACEs) in the DACL or SACL should be preserved.
         /// Specify <see langword="true"/> to keep explicit ACEs; otherwise, <see langword="false"/>.</param>
