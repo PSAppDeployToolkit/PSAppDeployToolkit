@@ -80,8 +80,7 @@ namespace PSADT.ProcessManagement
                     return null;
                 }
 
-                // Read through a handle of its own, as a process can refuse its memory while granting the rest. The one
-                // held keeps the identifier from being reused meanwhile.
+                // A handle of its own reads the memory and pins the identifier.
                 try
                 {
                     using SafeProcessHandle hProcess = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ, bInheritHandle: false, (uint)valueProcess.Id);

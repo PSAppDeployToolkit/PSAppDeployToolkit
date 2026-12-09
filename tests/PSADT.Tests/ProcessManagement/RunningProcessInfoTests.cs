@@ -167,7 +167,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task Get_KeepsALoaderPathForTheDefinitionsAfterTheOneThatReadItAsync()
         {
-            // Arrange: a copy of PING under a name no other process has, started through a junction, described by its definitions so that only matching reads its memory
+            // Arrange: a uniquely named PING copy started through a junction
             using TempDirectory directory = new();
             string junctionImage = CopyPingBehindAJunction(directory, NewProcessName()).JunctionImage;
             using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
@@ -223,7 +223,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void Get_MatchesAProcessThatRefusesItsMemoryByItsKernelPathAlone()
         {
-            // Arrange: a copy of PING under a name no other process has, started through a junction, which this caller may end but not read
+            // Arrange: a uniquely named PING copy this caller may end but not read
             using TempDirectory directory = new();
             (string image, string junctionImage) = CopyPingBehindAJunction(directory, NewProcessName());
             using SuspendedProcess process = SuspendedProcess.Start(junctionImage);
@@ -1152,7 +1152,7 @@ namespace PSADT.Tests.ProcessManagement
                 using ValueProcess exiting = ValueProcess.GetProcessById(child.Id);
                 bool observed = false;
 
-                // Arrange: one call made first, as a host's first one alone outlasts the window
+                // Arrange: a slow first call made beforehand
                 RunningProcessInfo.Get([definition])?.Dispose();
 
                 // Act

@@ -93,7 +93,7 @@ namespace PSADT.Tests.TestHelpers
         /// </summary>
         public void Dispose()
         {
-            // Not checked, as one already ended refuses to be ended again.
+            // The result is ignored for a process that has already ended.
             _ = PInvoke.TerminateProcess(Process.SafeHandle, 1);
             _ = Process.WaitForExit(30_000);
             Process.Dispose();
