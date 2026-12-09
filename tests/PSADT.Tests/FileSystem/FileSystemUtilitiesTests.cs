@@ -187,10 +187,25 @@ namespace PSADT.Tests.FileSystem
             WriteFileOfSize(temp.GetPath("root.bin"), 1_000);
             string deep = temp.FullName + string.Concat(Enumerable.Repeat(@"\" + new string('d', 50), 5));
             _ = Directory.CreateDirectory(@"\\?\" + deep);
-            WriteFileOfSize(@"\\?\" + Path.Join(deep, "deep.bin"), 5_000);
+            try
+            {
+                WriteFileOfSize(@"\\?\" + Path.Join(deep, "deep.bin"), 5_000);
 
-            // Act & Assert
-            Assert.Equal(6_000, FileSystemUtilities.GetLogicalSizeBytes(temp.FullName));
+                // Act & Assert
+                Assert.Equal(6_000, FileSystemUtilities.GetLogicalSizeBytes(temp.FullName));
+            }
+            finally
+            {
+                // .NET Framework can't delete past MAX_PATH by the plain path.
+                try
+                {
+                    Directory.Delete(@"\\?\" + Path.Join(temp.FullName, new string('d', 50)), recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+                {
+                    // As in TempDirectory, a handle something else still holds must not fail a test that was otherwise passing.
+                }
+            }
         }
 
         /// <summary>
