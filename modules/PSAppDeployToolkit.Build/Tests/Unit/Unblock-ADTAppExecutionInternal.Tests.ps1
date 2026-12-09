@@ -185,6 +185,12 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnlyNeverRegistered' -ErrorAction Stop }
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ItemProperty -Times 0 -Exactly
         }
+
+        It 'Looks for a task name holding brackets as itself, not as a pattern' {
+            # An install name with brackets made the task's own name a pattern it didn't match.
+            InModuleScope -ModuleName PSAppDeployToolkit { Unblock-ADTAppExecutionInternal -TaskName 'ADTTestOnly[1]NeverRegistered' -ErrorAction Stop }
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -ceq 'ADTTestOnly`[1`]NeverRegistered' }
+        }
     }
 
     Context 'Running as its startup task does' {

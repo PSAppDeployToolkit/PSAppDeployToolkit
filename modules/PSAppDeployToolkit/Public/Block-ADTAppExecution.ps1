@@ -117,7 +117,9 @@ function Block-ADTAppExecution
             try
             {
                 # Clean up any previous state that might be lingering.
-                if ($task = Get-ScheduledTask -TaskName ($taskName = $adtEnv.InvalidScheduledTaskNameCharsRegExPattern.Replace("$($adtEnv.appDeployToolkitName)_$($adtSession.InstallName)_BlockedApps", [System.String]::Empty)) -ErrorAction Ignore)
+                # Get-ScheduledTask takes wildcards, so the name is escaped to match only itself.
+                $taskName = $adtEnv.InvalidScheduledTaskNameCharsRegExPattern.Replace("$($adtEnv.appDeployToolkitName)_$($adtSession.InstallName)_BlockedApps", [System.String]::Empty)
+                if ($task = Get-ScheduledTask -TaskName ([System.Management.Automation.WildcardPattern]::Escape($taskName)) -ErrorAction Ignore)
                 {
                     Write-ADTLogEntry -Message "Scheduled task [$taskName] already exists, running [Unblock-ADTAppExecution] to clean up previous state."
                     Unblock-ADTAppExecution -Tasks $task
