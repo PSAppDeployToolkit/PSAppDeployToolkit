@@ -82,7 +82,7 @@ namespace PSADT.ProcessManagement
                 FileNameValue = ProcessUtilities.GetMainModuleFileName(hProcess) ?? throw new InvalidOperationException("The process has yet to load its image, or has cleared the image base its PEB records, so it has no module to describe.");
                 try
                 {
-                    // Read where the PEB records the image, as the loader may list ntdll first.
+                    // Read the image at the base its PEB records, not the loader's first module.
                     versionResource = ReadVersionResource(hProcess, ProcessUtilities.GetImageBaseAddress(hProcess, out _));
                 }
                 catch (Exception ex) when (ex is BadImageFormatException or FileFormatException)
