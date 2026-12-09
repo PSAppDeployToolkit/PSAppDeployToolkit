@@ -112,7 +112,7 @@ function Mount-ADTWimFile
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified input is null.'))
                 }
 
-                # A relative path is taken from PowerShell's location, as the begin block takes it.
+                # A relative path is taken from PowerShell's location, like the begin block's.
                 $fullPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $_.ToString()))
                 if ([System.Uri]::new($fullPath).IsUnc)
                 {
@@ -168,7 +168,7 @@ function Mount-ADTWimFile
         }
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
 
-        # Take a relative mount path from PowerShell's location, where -Force empties it, rather than the process's directory.
+        # Take a relative mount path from PowerShell's location, not the process's.
         $Path = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $Path.ToString()))
     }
 
