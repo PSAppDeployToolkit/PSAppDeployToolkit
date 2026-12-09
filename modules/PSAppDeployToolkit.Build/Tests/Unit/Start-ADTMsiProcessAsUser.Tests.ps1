@@ -18,7 +18,7 @@ Describe 'Start-ADTMsiProcessAsUser' {
         }
 
         It 'Requires something to work on' {
-            { Start-ADTMsiProcessAsUser -Action Install -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMsiProcessAsUser'
+            Test-ADTParameterSetSatisfied -Command (Get-Command Start-ADTMsiProcessAsUser) -Parameter Action | Should -BeFalse
         }
     }
 

@@ -103,7 +103,7 @@ Describe 'Remove-ADTDesktopShortcut' {
 
         It 'Requires the caller to say which shortcuts' {
             # Defaulting to all of them would make an unqualified call quietly destructive.
-            { Remove-ADTDesktopShortcut -WhatIf -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Remove-ADTDesktopShortcut'
+            Test-ADTParameterSetSatisfied -Command (Get-Command Remove-ADTDesktopShortcut) | Should -BeFalse
         }
 
         It 'Refuses two ways of choosing at once' {

@@ -27,9 +27,7 @@ Describe 'Get-ADTMountedWimFile' {
         }
 
         It 'Requires either an image or a path' {
-            {
-                InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -ErrorAction Stop }
-            } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            Test-ADTParameterSetSatisfied -Command (InModuleScope -ModuleName PSAppDeployToolkit { Get-Command Get-ADTMountedWimFile }) | Should -BeFalse
         }
 
         It 'Rejects the image and the path together' {

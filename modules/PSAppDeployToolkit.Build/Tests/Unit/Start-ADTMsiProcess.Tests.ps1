@@ -141,7 +141,7 @@ Describe 'Start-ADTMsiProcess' {
 
         It 'Requires something to work on' {
             # A package can be named by path or by product code, and neither has a default.
-            { Start-ADTMsiProcess -Action Install -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMsiProcess'
+            Test-ADTParameterSetSatisfied -Command (Get-Command Start-ADTMsiProcess) -Parameter Action | Should -BeFalse
         }
 
         It 'Refuses a product code that is not a GUID' {

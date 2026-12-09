@@ -91,7 +91,7 @@ Describe 'Resolve-ADTFileSystemPath' {
         }
 
         It 'Requires either -File or -Directory' {
-            { Resolve-Probe -Splat @{ LiteralPath = $script:Dir } } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            Test-ADTParameterSetSatisfied -Command (InModuleScope -ModuleName PSAppDeployToolkit { Get-Command Resolve-ADTFileSystemPath }) -Parameter LiteralPath | Should -BeFalse
         }
     }
 
