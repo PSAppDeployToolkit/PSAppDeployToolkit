@@ -899,8 +899,7 @@ namespace PSADT.Tests.FileSystem
             }
             finally
             {
-                // Closing the lock's owner grants the request however late it began; a close waiting behind it then finishes
-                // before what it took is checked.
+                // Closing the lock's owner grants the request however late it began, and a close waiting behind it then finishes.
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
                 _ = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);

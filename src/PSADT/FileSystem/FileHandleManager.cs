@@ -338,13 +338,8 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Closes the specified open file handles in the processes holding them.
         /// </summary>
-        /// <remarks>Each handle is closed by duplicating it with the flag that closes the source, which releases the
-        /// original. A handle is named only by the process holding it and its value within that process, and Windows
-        /// gives both of those out again as soon as they are freed, so a handle recorded a moment ago can by then be
-        /// anything at all. Each one is confirmed to still name the file it was recorded against before it is closed,
-        /// which is why these have to be the records <see cref="GetOpenHandles(string?)"/> returned rather than the
-        /// handle values out of them. One that cannot be confirmed is left alone: it has either gone already, which is
-        /// what closing it was for, or it is not the handle that was recorded. That includes one a synchronous operation
+        /// <remarks>Each handle is closed by duplicating it with the flag that closes the source. It is first confirmed to
+        /// still name the file it was recorded against. One that can't be is left alone, including one a synchronous operation
         /// is pending on, which is not named until the operation ends, and could not be closed before then either. A
         /// handle this process holds is left alone too, as closing it would pull it from under the code using it.</remarks>
         /// <param name="handles">The open file handles to close, as returned by <see cref="GetOpenHandles(string?)"/>.</param>
@@ -405,10 +400,8 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Opens the process holding a handle, for duplicating that handle out of it.
         /// </summary>
-        /// <remarks>A process that has exited, or that will not be opened by this caller, is reported rather than
-        /// raised: its handle is not closed either way, and a sweep of the whole machine returns plenty of both. The
-        /// answer is returned rather than handed back through an out parameter because only a using declaration
-        /// satisfies CA2000 here, and that needs the handle to be the value of an expression.</remarks>
+        /// <remarks>A process that has exited or can't be opened gives null rather than an exception. The handle is the return
+        /// value, letting callers satisfy CA2000 with a using declaration.</remarks>
         /// <param name="processId">The process to open.</param>
         /// <returns>A handle to the process, which the caller owns, or null where it has exited or will not be opened.</returns>
         private static SafeProcessHandle? OpenProcessForDuplication(uint processId)
@@ -468,11 +461,8 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Duplicates a handle held by another process into this one.
         /// </summary>
-        /// <remarks>Opening the process says nothing about the handle: the process is free to have closed it since it
-        /// was recorded, and Windows gives the freed value straight back out. A value naming nothing is reported as
-        /// such, since the file it was recorded against is no longer held by it either way, and so is one naming
-        /// something that refuses to be duplicated, since that file did not refuse when it was recorded. Every other
-        /// failure is raised.</remarks>
+        /// <remarks>The handle may have been closed and its value given out again since it was recorded. A value naming
+        /// nothing or something that refuses duplication gives null. Every other failure is raised.</remarks>
         /// <param name="sourceProcessHandle">The process holding the handle.</param>
         /// <param name="sourceHandle">The handle to duplicate, as held by that process.</param>
         /// <param name="targetProcessHandle">A handle to this process, which the duplicate is made into.</param>
