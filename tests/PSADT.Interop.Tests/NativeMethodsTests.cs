@@ -976,8 +976,11 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void OpenProcess_RaisesAFailureForAnUnopenableProcess()
         {
-            // Act & Assert
-            _ = Assert.ThrowsAny<Exception>(static () => { using SafeProcessHandle idle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, 0); });
+            // Act
+            ArgumentException refused = Assert.Throws<ArgumentException>(static () => { using SafeProcessHandle idle = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, bInheritHandle: false, 0); });
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_PARAMETER, Assert.IsType<Win32Exception>(refused.InnerException).NativeErrorCode);
         }
 
         /// <summary>
@@ -1827,8 +1830,11 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void DebugActiveProcessStop_RaisesAFailureForAProcessNotBeingDebugged()
         {
-            // Act & Assert
-            _ = Assert.ThrowsAny<Exception>(static () => NativeMethods.DebugActiveProcessStop(PInvoke.GetCurrentProcessId()));
+            // Act
+            UnauthorizedAccessException refused = Assert.Throws<UnauthorizedAccessException>(static () => NativeMethods.DebugActiveProcessStop(PInvoke.GetCurrentProcessId()));
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_ACCESS_DENIED, Assert.IsType<Win32Exception>(refused.InnerException).NativeErrorCode);
         }
 
         /// <summary>
