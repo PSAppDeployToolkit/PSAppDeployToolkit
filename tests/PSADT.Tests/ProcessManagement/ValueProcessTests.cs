@@ -4021,7 +4021,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void PrivilegedProcessorTime_GivesWhatTheProcessUsed()
         {
-            // Arrange: a process that used processor time in both modes, and has gone, so its times no longer change
+            // Arrange: an exited process that used processor time in both modes
             using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c (for /l %i in (1,1,100000) do @if %i==0 ver) & (for /l %i in (1,1,15000) do @if not exist %ComSpec% ver)") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
             Assert.True(child.WaitForExit(60_000), "The process did not end.");
@@ -4367,7 +4367,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void TotalProcessorTime_GivesWhatTheProcessUsed()
         {
-            // Arrange: a process that used processor time in both modes, and has gone, so its times no longer change
+            // Arrange: an exited process that used processor time in both modes
             using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c (for /l %i in (1,1,100000) do @if %i==0 ver) & (for /l %i in (1,1,15000) do @if not exist %ComSpec% ver)") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
             Assert.True(child.WaitForExit(60_000), "The process did not end.");
@@ -4427,7 +4427,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void UserProcessorTime_GivesWhatTheProcessUsed()
         {
-            // Arrange: a process that used processor time in both modes, and has gone, so its times no longer change
+            // Arrange: an exited process that used processor time in both modes
             using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c (for /l %i in (1,1,100000) do @if %i==0 ver) & (for /l %i in (1,1,15000) do @if not exist %ComSpec% ver)") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
             Assert.True(child.WaitForExit(60_000), "The process did not end.");
