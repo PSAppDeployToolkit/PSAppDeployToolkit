@@ -80,6 +80,35 @@ Describe 'Get-ADTDeferHistory' {
             (Get-ADTDeferHistory -ErrorAction Stop).DeferDeadline | Should -Be $deadline
         }
 
+        It 'Reads a deadline <Writer> wrote under th-TH as the same instant' -ForEach @(
+            @{ Writer = 'v3 or 4.0'; RoundTrip = $false }
+            @{ Writer = '4.1 or later'; RoundTrip = $true }
+        ) {
+            # v3 and 4.0 wrote it in the culture's own calendar, which an invariant read took as a Gregorian year.
+            $utc = [System.DateTime]::new(2026, 12, 25, 10, 0, 0, [System.DateTimeKind]::Utc)
+            $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try
+            {
+                $culture = [System.Globalization.CultureInfo]::GetCultureInfo('th-TH')
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
+                Set-ADTDeferHistory -DeferDeadline $utc.ToLocalTime() -InformationAction SilentlyContinue -ErrorAction Stop
+                if (!$RoundTrip)
+                {
+                    $keys = @(Get-ChildItem -LiteralPath $script:RegistryRoot -Recurse | Where-Object { $_.GetValueNames() -contains 'DeferDeadline' })
+                    $keys.Count | Should -Be 1
+                    $stored = $utc.ToString($culture.DateTimeFormat.UniversalSortableDateTimePattern, $culture)
+                    $stored | Should -BeLike '2569-*'
+                    Set-ItemProperty -LiteralPath $keys[0].PSPath -Name 'DeferDeadline' -Value $stored
+                }
+                $deadline = (Get-ADTDeferHistory -ErrorAction Stop).DeferDeadline
+            }
+            finally
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $current
+            }
+            $deadline | Should -Be $utc.ToLocalTime()
+        }
+
         It 'Lets the failure of a downstream command through as itself' {
             # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
             Set-ADTDeferHistory -DeferTimesRemaining 3 -InformationAction SilentlyContinue -ErrorAction Stop

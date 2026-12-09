@@ -1293,7 +1293,7 @@ namespace PSAppDeployToolkit.Foundation
             {
                 return null;
             }
-            DateTime? deferDeadline = history.Properties["DeferDeadline"]?.Value is string deferDeadlineString ? DateTime.Parse(deferDeadlineString, CultureInfo.InvariantCulture) : null;
+            DateTime? deferDeadline = history.Properties["DeferDeadline"]?.Value is string deferDeadlineString ? ParseDeferDeadline(deferDeadlineString) : null;
             uint? deferTimesRemaining = history.Properties["DeferTimesRemaining"]?.Value switch
             {
                 int deferTimesRemainingInt => (uint)deferTimesRemainingInt,
@@ -1305,6 +1305,18 @@ namespace PSAppDeployToolkit.Foundation
             return deferRunIntervalLastTime is not null || deferTimesRemaining is not null || deferDeadline is not null || deferRunInterval is not null
                 ? new(deferTimesRemaining, deferDeadline, deferRunIntervalLastTime, deferRunInterval)
                 : null;
+        }
+
+        /// <summary>
+        /// Reads a stored deferral deadline, whichever version wrote it.
+        /// </summary>
+        /// <remarks>v3 and 4.0 wrote the deadline in the current culture's calendar.</remarks>
+        /// <param name="value">The stored deadline.</param>
+        /// <returns>The deadline in local time.</returns>
+        private static DateTime ParseDeferDeadline(string value)
+        {
+            // Later versions write the round-trip form, which reads the same under any culture.
+            return DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime deadline) ? deadline : DateTime.Parse(value, CultureInfo.CurrentCulture);
         }
 
         /// <summary>
