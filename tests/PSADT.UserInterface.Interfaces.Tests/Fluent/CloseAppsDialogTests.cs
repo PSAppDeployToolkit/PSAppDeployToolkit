@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -573,6 +574,44 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
 
             // Assert
             Assert.Same(failure, reported);
+        }
+
+        /// <summary>
+        /// Verifies that a change in what is running shows in the dialog before the change is logged.
+        /// </summary>
+        /// <remarks>The dialog's thread takes the next update or countdown tick while the log is awaited.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ProcessesToCloseChanged_ShowsTheChangeBeforeLoggingIt()
+        {
+            // Arrange: a dialog listing the test host, whose log holds each entry from here on
+            List<TaskCompletionSource<bool>> heldEntries = [];
+            bool holdEntries = false;
+            await using CloseAppsDialogState state = SomethingRunning((_, _, _) =>
+            {
+                if (!holdEntries)
+                {
+                    return default;
+                }
+                TaskCompletionSource<bool> entry = new();
+                heldEntries.Add(entry);
+                return new ValueTask(entry.Task);
+            });
+            WithDialog(SampleOptions.CloseAppsDialog(), state, dialog =>
+            {
+                holdEntries = true;
+
+                // Act: the list empties while the entry for it is held
+                dialog.AppsToCloseCollection.ResetItems([], force: true);
+
+                // Assert
+                _ = Assert.Single(heldEntries);
+                Assert.Equal(Visibility.Collapsed, dialog.CloseAppsStackPanel.Visibility);
+                foreach (TaskCompletionSource<bool> entry in heldEntries)
+                {
+                    _ = entry.TrySetResult(true);
+                }
+            });
         }
 
         /// <summary>

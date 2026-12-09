@@ -274,10 +274,6 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             UpdateRowDefinition();
             if (AppsToCloseCollection.Count > 0)
             {
-                if (_logAction is not null)
-                {
-                    await _logAction($"The running processes have changed. Updating the apps to close: ['{string.Join("', '", AppsToCloseCollection.Select(static a => a.Description))}']...", LogSeverity.Info);
-                }
                 FormatMessageWithHyperlinks(MessageTextBlock, _closeAppsMessageText);
                 CloseAppsStackPanel.Visibility = Visibility.Visible;
                 if (!_hideCloseButton)
@@ -292,22 +288,27 @@ namespace PSADT.UserInterface.Interfaces.Fluent
                     AutomationProperties.SetName(ButtonLeft, _buttonLeftNoProcessesText);
                     ButtonLeft.IsEnabled = false;
                 }
+                if (_logAction is not null)
+                {
+                    await _logAction($"The running processes have changed. Updating the apps to close: ['{string.Join("', '", AppsToCloseCollection.Select(static a => a.Description))}']...", LogSeverity.Info);
+                }
             }
             else
             {
-                if (_logAction is not null)
-                {
-                    await _logAction("Previously detected running processes are no longer running.", LogSeverity.Info);
-                }
                 FormatMessageWithHyperlinks(MessageTextBlock, _closeAppsNoProcessesMessageText);
                 SetButtonContentWithAccelerator(ButtonLeft, _buttonLeftNoProcessesText);
                 AutomationProperties.SetName(ButtonLeft, _buttonLeftNoProcessesText);
                 CloseAppsStackPanel.Visibility = Visibility.Collapsed;
                 ButtonLeft.IsEnabled = true;
+                if (_logAction is not null)
+                {
+                    await _logAction("Previously detected running processes are no longer running.", LogSeverity.Info);
+                }
 
                 // Only auto-close once the window has been loaded; otherwise WPF throws
                 // "Cannot set Visibility... after a Window has closed" when ShowDialog() runs.
-                if (_continueOnProcessClosure && IsLoaded)
+                // Continue only if no later update has listed anything since.
+                if (_continueOnProcessClosure && IsLoaded && AppsToCloseCollection.Count is 0)
                 {
                     ButtonLeft.RaiseEvent(new(ButtonBase.ClickEvent));
                 }
