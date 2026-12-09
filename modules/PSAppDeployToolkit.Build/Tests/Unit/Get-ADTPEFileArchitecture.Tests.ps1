@@ -27,8 +27,7 @@ Describe 'Get-ADTPEFileArchitecture' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for the file's own, whether rethrown
-            # relabelled or, by default, passed over as non-terminating with the next file read regardless.
+            # The output leaves the function outside its catches.
             $script:Ran = 0
             $failure = { Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\SysWOW64\cmd.exe" -ErrorAction $Preference | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
