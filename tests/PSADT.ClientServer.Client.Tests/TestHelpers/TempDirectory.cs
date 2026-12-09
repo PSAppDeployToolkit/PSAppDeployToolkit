@@ -16,9 +16,9 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
     /// A scratch directory that exists for the lifetime of one test and is removed with it.
     /// </summary>
     /// <remarks>
-    /// The tests' own files go here and are removed with it. They are the target program built at run time,
-    /// copies of the client with its dependencies, a file posing as an assembly and a junction to the test
-    /// host's directory. What the tests change outside it is in <see cref="ClientExecutableTests"/>' remarks.
+    /// The tests' own files go here and are removed with it. They are the target program built at run time, a
+    /// console program that starts the launcher, copies of the client with its dependencies, a file posing as an
+    /// assembly and a junction to the test host's directory. What the tests change outside it is in <see cref="ClientExecutableTests"/>' remarks.
     /// </remarks>
     internal sealed class TempDirectory : IDisposable
     {
