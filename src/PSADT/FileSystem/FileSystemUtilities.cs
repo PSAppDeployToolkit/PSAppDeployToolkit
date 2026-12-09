@@ -98,9 +98,8 @@ namespace PSADT.FileSystem
         /// </summary>
         /// <remarks>The <see cref="SE_PRIVILEGE.SeTakeOwnershipPrivilege"/> is required to reassign
         /// ownership when the caller does not already own the item (for example, when a folder was pre-created by
-        /// another account). The <see cref="SE_PRIVILEGE.SeRestorePrivilege"/> is enabled too when held, as Windows
-        /// lets a caller without it make only itself or one of its own groups the owner. Both privileges are held by
-        /// the SYSTEM account and members of the local Administrators group.</remarks>
+        /// another account). The <see cref="SE_PRIVILEGE.SeRestorePrivilege"/> is enabled too when held, letting any account
+        /// be made the owner. Both privileges are held by the SYSTEM account and members of the local Administrators group.</remarks>
         /// <param name="directoryInfo">The directory whose owner is to be set.</param>
         /// <param name="identity">The identity to set as the owner of the item.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="directoryInfo"/> or <paramref name="identity"/> is <see langword="null"/>.</exception>
@@ -132,9 +131,8 @@ namespace PSADT.FileSystem
         /// </summary>
         /// <remarks>The <see cref="SE_PRIVILEGE.SeTakeOwnershipPrivilege"/> is required to reassign
         /// ownership when the caller does not already own the item (for example, when a folder was pre-created by
-        /// another account). The <see cref="SE_PRIVILEGE.SeRestorePrivilege"/> is enabled too when held, as Windows
-        /// lets a caller without it make only itself or one of its own groups the owner. Both privileges are held by
-        /// the SYSTEM account and members of the local Administrators group.</remarks>
+        /// another account). The <see cref="SE_PRIVILEGE.SeRestorePrivilege"/> is enabled too when held, letting any account
+        /// be made the owner. Both privileges are held by the SYSTEM account and members of the local Administrators group.</remarks>
         /// <param name="fileInfo">The file whose owner is to be set.</param>
         /// <param name="identity">The identity to set as the owner of the item.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="fileInfo"/> or <paramref name="identity"/> is <see langword="null"/>.</exception>
