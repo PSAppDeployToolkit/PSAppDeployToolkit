@@ -755,6 +755,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// </summary>
         /// <remarks>A copy of the compatible client is rewritten without the revision, beside copies of the assemblies it
         /// loads. It runs on a desktop of its own, where nothing is ever shown.</remarks>
+        /// <exception cref="InvalidOperationException">Thrown if the client has no informational version.</exception>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
         public void Client_ShowsItsHelpForAVersionWithoutASourceRevision()
         {

@@ -7,9 +7,11 @@ using System.Threading;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
+using PSADT.Interop.Utilities;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
+using Xunit;
 
 namespace PSADT.ClientServer.Client.Tests.TestHelpers
 {
@@ -67,19 +69,19 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
 
             // Without a window station in its name, the program takes this process's.
             string name = $"PSADT.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
-            IntPtr desktop = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
-            if (desktop == IntPtr.Zero)
+            IntPtr desktopHandle = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+            if (desktopHandle == IntPtr.Zero)
             {
                 throw new Win32Exception();
             }
             try
             {
                 // The hook is in place before the program can show anything.
-                DialogBoxCloser closer = new(desktop);
+                DialogBoxCloser closer = new(desktopHandle);
                 using ManualResetEventSlim hooked = new();
                 Thread listener = new(() => closer.Listen(hooked)) { IsBackground = true };
                 listener.Start();
-                hooked.Wait();
+                hooked.Wait(TestContext.Current.CancellationToken);
                 if (closer.error is not 0)
                 {
                     listener.Join();
@@ -98,15 +100,11 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     _ = PostThreadMessageW(closer.listenerId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
                     released = listener.Join(TimeSpan.FromSeconds(30));
                 }
-                if (!released)
-                {
-                    throw new TimeoutException("The hook did not let go in time.");
-                }
-                return closer.error is not 0 ? throw new Win32Exception(closer.error) : (exitCode, closer.caption);
+                return !released ? throw new TimeoutException("The hook did not let go in time.") : closer.error is not 0 ? throw new Win32Exception(closer.error) : (exitCode, closer.caption);
             }
             finally
             {
-                _ = CloseDesktop(desktop);
+                _ = CloseDesktop(desktopHandle);
             }
         }
 
@@ -119,8 +117,8 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <exception cref="TimeoutException">Thrown if the program did not exit in time. It is ended first.</exception>
         private static uint RunOnDesktop(string imagePath, string desktopName)
         {
-            using SafePinnedGCHandle desktop = SafePinnedGCHandle.Alloc($"{desktopName}\0".ToCharArray());
-            STARTUPINFOW startupInfo = new() { cb = (uint)Unsafe.SizeOf<STARTUPINFOW>(), lpDesktop = new(desktop.DangerousGetHandle()) };
+            using SafePinnedGCHandle pinnedDesktopName = SafePinnedGCHandle.Alloc($"{desktopName}\0".ToCharArray());
+            STARTUPINFOW startupInfo = new() { cb = (uint)Unsafe.SizeOf<STARTUPINFOW>(), lpDesktop = new(pinnedDesktopName.DangerousGetHandle()) };
             Span<char> commandLine = $"\"{imagePath}\"\0".ToCharArray();
             _ = NativeMethods.CreateProcess(imagePath, ref commandLine, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | PROCESS_CREATION_FLAGS.CREATE_DEFAULT_ERROR_MODE, lpEnvironment: null, lpCurrentDirectory: null, in startupInfo, out PROCESS_INFORMATION processInformation);
             using SafeProcessHandle process = new(processInformation.hProcess, ownsHandle: true);
@@ -163,7 +161,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                 }
                 if (hook == IntPtr.Zero)
                 {
-                    error = Marshal.GetLastWin32Error();
+                    error = (int)ExceptionUtilities.GetLastWin32Error();
                     return;
                 }
                 listenerId = PInvoke.GetCurrentThreadId();
@@ -205,7 +203,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             caption = new(text, 0, GetWindowTextW(window, text, text.Length));
             if (PostMessageW(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero) is 0)
             {
-                error = Marshal.GetLastWin32Error();
+                error = (int)ExceptionUtilities.GetLastWin32Error();
             }
         }
 
