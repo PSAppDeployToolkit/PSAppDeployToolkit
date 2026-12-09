@@ -120,7 +120,7 @@ namespace PSADT.Interop.Tests.SafeHandles
         [Fact]
         public void Alloc_LeavesNothingPinnedWhenItRefusesAnEmptyArray()
         {
-            // Act: the array is made and refused in a method of its own, so nothing here holds it
+            // Act: the array is made and refused in a method of its own
             WeakReference refused = AllocRefused(length: 0);
             GC.Collect();
             GC.WaitForPendingFinalizers();

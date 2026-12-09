@@ -24,7 +24,7 @@ namespace PSADT.Interop.SafeHandles
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static SafePinnedGCHandle Alloc<T>(T[] value) where T : unmanaged
         {
-            // Checked before pinning, as a refusal after it would leave the array pinned for good.
+            // Checked before pinning to keep a refusal from leaking the pin.
             ArgumentNullException.ThrowIfNull(value);
             ArgumentOutOfRangeException.ThrowIfZero(value.Length, nameof(value));
             int length = Unsafe.SizeOf<T>() * value.Length;
