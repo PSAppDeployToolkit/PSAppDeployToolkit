@@ -113,7 +113,7 @@ function Mount-ADTWimFile
                 }
 
                 # A relative path is taken from PowerShell's location, like the begin block's.
-                $fullPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $_.ToString()))
+                $fullPath = Resolve-ADTFileSystemInfoPath -InputObject $_
                 if ([System.Uri]::new($fullPath).IsUnc)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified mount path cannot be a network share.'))
@@ -169,7 +169,7 @@ function Mount-ADTWimFile
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
 
         # Take a relative mount path from PowerShell's location, not the process's.
-        $Path = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $Path.ToString()))
+        $Path = Resolve-ADTFileSystemInfoPath -InputObject $Path
     }
 
     process

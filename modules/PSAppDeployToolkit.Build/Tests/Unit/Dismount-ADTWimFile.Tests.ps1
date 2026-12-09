@@ -66,6 +66,26 @@ Describe 'Dismount-ADTWimFile' {
             $expected = [System.IO.Path]::GetFullPath("$TestDrive\$Name")
             Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile -Times 1 -Exactly -ParameterFilter { $PesterBoundParameters[$Parameter].FullName -eq $expected }
         }
+        It 'Looks up a -<Parameter> from Get-ChildItem where it is, wherever PowerShell is' -ForEach @(
+            @{ Parameter = 'Path'; Name = 'Listed'; ItemType = 'Directory' }
+            @{ Parameter = 'ImagePath'; Name = 'Listed.wim'; ItemType = 'File' }
+        ) {
+            # Windows PowerShell's listed items give only their name as text.
+            $listing = (New-Item -Path "$TestDrive\Listing$Parameter" -ItemType Directory -Force).FullName
+            $null = New-Item -Path "$listing\$Name" -ItemType $ItemType -Force
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                $dismountParams = @{ $Parameter = Get-ChildItem -LiteralPath $listing }
+                Dismount-ADTWimFile @dismountParams -Confirm:$false -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            $expected = [System.IO.Path]::GetFullPath("$listing\$Name")
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile -Times 1 -Exactly -ParameterFilter { $PesterBoundParameters[$Parameter].FullName -eq $expected }
+        }
     }
 
     Context 'Input Validation' {

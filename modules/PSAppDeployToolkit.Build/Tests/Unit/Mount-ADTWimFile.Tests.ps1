@@ -138,6 +138,42 @@ Describe 'Mount-ADTWimFile' {
         }
     }
 
+    Context 'Where its paths are taken from' {
+        BeforeAll {
+            # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
+            Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { }
+            Mock -ModuleName PSAppDeployToolkit Mount-WindowsImage { [pscustomobject]@{ Path = 'Pester' } }
+            $script:WhereImage = "$TestDrive\Where.wim"
+            Set-Content -LiteralPath $script:WhereImage -Value 'not an image'
+        }
+
+        It 'Empties and mounts a -Path from Get-ChildItem where it is, wherever PowerShell is' {
+            # Windows PowerShell's listed items give only their name as text.
+            $listing = (New-Item -Path "$TestDrive\Listing" -ItemType Directory -Force).FullName
+            $null = New-Item -Path "$listing\Listed" -ItemType Directory -Force
+            Set-Content -LiteralPath "$listing\Listed\Leftover.txt" -Value 'x'
+
+            # A folder of that name where PowerShell stands must be left alone.
+            $location = (New-Item -Path "$TestDrive\ListingElsewhere" -ItemType Directory -Force).FullName
+            $null = New-Item -Path "$location\Listed" -ItemType Directory -Force
+            Set-Content -LiteralPath "$location\Listed\Sentinel.txt" -Value 'keep'
+            Push-Location -LiteralPath $location
+            try
+            {
+                Mount-ADTWimFile -ImagePath $script:WhereImage -Path (Get-ChildItem -LiteralPath $listing) -Index 1 -Force -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            @(Get-ChildItem -LiteralPath "$listing\Listed" -Force).Count | Should -Be 0
+            Test-Path -LiteralPath "$location\Listed\Sentinel.txt" | Should -BeTrue
+            $expected = [System.IO.Path]::GetFullPath("$listing\Listed")
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $Path -eq $expected }
+        }
+    }
+
     Context 'Handing back its result' {
         BeforeAll {
             # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
