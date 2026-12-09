@@ -214,7 +214,7 @@ namespace PSADT.FileSystem
                     }
                     else
                     {
-                        _ = archive.CreateEntryFromFile(item.FullName, $"{entryPrefix}{item.Name}", CompressionLevel.Optimal);
+                        _ = archive.CreateEntryFromFile(item.FullName, entryPrefix + item.Name, CompressionLevel.Optimal);
                     }
                 }
             }
