@@ -1556,7 +1556,7 @@ namespace PSADT.Interop.Tests
             using SafeRegistryHandle root = Registry.LocalMachine.Handle;
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentNullException>(() => NativeMethods.RegOpenKeyEx(root, null, REG_SAM_FLAGS.KEY_READ, out _));
+            _ = Assert.Throws<ArgumentNullException>(() => NativeMethods.RegOpenKeyEx(root, lpSubKey: null, REG_SAM_FLAGS.KEY_READ, out _));
         }
 
         /// <summary>
