@@ -186,8 +186,8 @@ namespace PSADT.Security
         /// Requires original-logon provenance and a primary token matching the requested capabilities.
         /// </summary>
         /// <remarks>A candidate claiming to be half of a split pair must prove
-        /// it by presenting the other half as its kernel-linked counterpart. A UIAccess token is accepted at high integrity as
-        /// well as medium-plus, because Windows raises these processes to high while leaving the token unelevated.</remarks>
+        /// it by presenting the other half as its kernel-linked counterpart. An unelevated UIAccess token is accepted at
+        /// medium-plus or high integrity.</remarks>
         /// <param name="session">The WTS owner reference.</param>
         /// <param name="reference">The original interactive logon, which may be a split pair.</param>
         /// <param name="token">The copied candidate metadata.</param>
