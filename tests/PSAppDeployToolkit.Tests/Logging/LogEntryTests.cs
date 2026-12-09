@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using PSAppDeployToolkit.Logging;
+using PSAppDeployToolkit.Tests.TestHelpers;
 using Xunit;
 
 namespace PSAppDeployToolkit.Tests.Logging
@@ -292,29 +293,6 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
-        /// Verifies that the CMTrace line gives the local time zone's offset at the entry's own time, daylight saving
-        /// included.
-        /// </summary>
-        /// <remarks>One entry in January and one in July, so a zone keeping daylight saving has it in one of them. Only
-        /// such a zone can tell the offset at a time from the zone's base offset.</remarks>
-        /// <param name="month">The month of the entry.</param>
-        [Theory]
-        [InlineData(1)]
-        [InlineData(7)]
-        public void CMTraceLogLine_GivesTheOffsetAtTheEntrysTime(int month)
-        {
-            // Arrange
-            DateTime timeStamp = new(2026, month, 15, 12, 0, 0, DateTimeKind.Local);
-            double bias = TimeZoneInfo.Local.GetUtcOffset(timeStamp).TotalMinutes;
-
-            // Act
-            LogEntry entry = NewLogEntry(timeStamp: timeStamp);
-
-            // Assert
-            Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"time=\"12:00:00.000{(bias >= 0 ? "+" : null)}{bias}\""), entry.CMTraceLogLine, StringComparison.Ordinal);
-        }
-
-        /// <summary>
         /// Verifies that the CMTrace line prefixes the message with the script section.
         /// </summary>
         [Fact]
@@ -453,5 +431,36 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// The punctuation space the CMTrace line pads with, which .NET calls whitespace and OneTrace does not.
         /// </summary>
         private const char PunctuationSpace = '\x2008';
+
+        /// <summary>
+        /// Tests run with this process's local zone moved to one that keeps daylight saving.
+        /// </summary>
+        /// <remarks>Only such a zone tells the offset at a time from the zone's base offset. These are nested to keep them in
+        /// this file, and in a collection of their own because every other test would see the zone move.</remarks>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class InAZoneKeepingDaylightSaving
+        {
+            /// <summary>
+            /// Verifies that the CMTrace line gives the local time zone's offset at the entry's own time, daylight saving
+            /// included.
+            /// </summary>
+            /// <param name="month">The month of the entry.</param>
+            /// <param name="bias">The zone's offset then, in minutes.</param>
+            [Theory]
+            [InlineData(1, 600)]
+            [InlineData(7, 660)]
+            public void CMTraceLogLine_GivesTheOffsetAtTheEntrysTime(int month, int bias)
+            {
+                // Arrange
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                DateTime timeStamp = new(2026, month, 15, 12, 0, 0, DateTimeKind.Local);
+
+                // Act
+                LogEntry entry = NewLogEntry(timeStamp: timeStamp);
+
+                // Assert
+                Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"time=\"12:00:00.000+{bias}\""), entry.CMTraceLogLine, StringComparison.Ordinal);
+            }
+        }
     }
 }

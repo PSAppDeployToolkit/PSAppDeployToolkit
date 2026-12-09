@@ -738,25 +738,6 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
-        /// Verifies that the session's time zone bias is the local offset when it began, daylight saving included.
-        /// </summary>
-        /// <remarks>Only a zone keeping daylight saving, while it does, can tell this from the zone's base offset.</remarks>
-        [Fact]
-        public void CurrentTimeZoneBias_IsTheLocalOffsetWhenTheSessionBegan()
-        {
-            // Arrange
-            using IDisposable scope = powerShell.Enter();
-            using TempDirectory temp = new();
-            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
-
-            // Act
-            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
-
-            // Assert
-            Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(session.CurrentDateTime), session.CurrentTimeZoneBias);
-        }
-
-        /// <summary>
         /// Verifies that a session logs into the configured directory, creating it if it is not there.
         /// </summary>
         /// <remarks>
@@ -3069,5 +3050,36 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// sets.
         /// </summary>
         private static readonly int[] callerRebootExitCodes = [4002];
+
+        /// <summary>
+        /// Tests run with this process's local zone moved to one that keeps daylight saving.
+        /// </summary>
+        /// <remarks>Only such a zone, while it keeps daylight saving, tells the offset now from the zone's base offset. These
+        /// are nested to keep them in this file, and in a collection of their own because every other test would see the
+        /// zone move.</remarks>
+        /// <param name="powerShell">The hosted engine, shared across the collection.</param>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class InAZoneKeepingDaylightSaving(PowerShellFixture powerShell)
+        {
+            /// <summary>
+            /// Verifies that the session's time zone bias is the local offset when it began, daylight saving included.
+            /// </summary>
+            [Fact]
+            public void CurrentTimeZoneBias_IsTheLocalOffsetWhenTheSessionBegan()
+            {
+                // Arrange: whichever of the two zones keeps daylight saving now
+                TimeZoneInfo daylight = CachedLocalTimeZone.NorthernDaylight.IsDaylightSavingTime(DateTime.UtcNow) ? CachedLocalTimeZone.NorthernDaylight : CachedLocalTimeZone.SouthernDaylight;
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(daylight);
+                using IDisposable scope = powerShell.Enter();
+                using TempDirectory temp = new();
+                using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+
+                // Act
+                DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+
+                // Assert
+                Assert.Equal(TimeSpan.FromHours(11), session.CurrentTimeZoneBias);
+            }
+        }
     }
 }
