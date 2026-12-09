@@ -26,6 +26,8 @@ function Get-ADTDeferHistory
         - DeferDeadline
         - DeferRunIntervalLastTime
 
+        Otherwise, this function returns nothing.
+
     .EXAMPLE
         Get-ADTDeferHistory
 
@@ -61,5 +63,8 @@ function Get-ADTDeferHistory
     }
 
     # Return the result after the catch to let downstream failures through.
-    return $output
+    if ($null -ne $output)
+    {
+        $output
+    }
 }
