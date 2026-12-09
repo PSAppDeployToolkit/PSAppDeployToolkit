@@ -21,7 +21,7 @@ Describe 'Test-ADTUserInFocusMode' {
             # Focus mode belongs to a user, so with none there is nothing to ask the client. Deliberately
             # not compared against toast notification mode: separate queries against separate facilities.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { }
-            Test-ADTUserInFocusMode -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Test-ADTUserInFocusMode -ErrorAction Stop).Count | Should -Be 0
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message.StartsWith('Bypassing') } -Times 1 -Exactly
         }
 

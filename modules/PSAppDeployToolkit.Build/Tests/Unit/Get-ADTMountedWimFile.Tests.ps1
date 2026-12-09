@@ -65,7 +65,7 @@ Describe 'Get-ADTMountedWimFile' {
         It 'Does not match a path that merely starts with a mounted one' {
             # The reason this is not a substring test: a mount at C:\Mount would otherwise answer for
             # C:\MountPoint, and Mount-ADTWimFile refuses a path this says is taken.
-            InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -Path 'C:\MountPoint' -ErrorAction Stop | Should -BeNullOrEmpty }
+            InModuleScope -ModuleName PSAppDeployToolkit { @(Get-ADTMountedWimFile -Path 'C:\MountPoint' -ErrorAction Stop).Count | Should -Be 0 }
         }
 
         It 'Finds every path it was given, in any case' {

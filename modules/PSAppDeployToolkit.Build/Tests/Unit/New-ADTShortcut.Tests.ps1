@@ -51,7 +51,7 @@ Describe 'New-ADTShortcut' {
             }
         }
         It 'Should return a ShellLinkInfo when -PassThru is provided' {
-            New-ADTShortcut @shellLinkProperties -Force -ErrorAction Stop | Should -BeNullOrEmpty
+            @(New-ADTShortcut @shellLinkProperties -Force -ErrorAction Stop).Count | Should -Be 0
 
             $output = New-ADTShortcut @shellLinkProperties -Force -PassThru -ErrorAction Stop
             $output | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])

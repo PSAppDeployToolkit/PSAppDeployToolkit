@@ -42,7 +42,7 @@ Describe 'Expand-ADTVariablesInHashtable' {
         It 'Mutates the hashtable it was given rather than returning a copy' {
             # Every caller relies on this: the return value is discarded and the original is read back.
             $table = @{ Value = '$ADTExpansionProbe' }
-            Invoke-Expansion -Hashtable $table | Should -BeNullOrEmpty
+            @(Invoke-Expansion -Hashtable $table).Count | Should -Be 0
             $table.Value | Should -BeExactly 'expanded-value'
         }
 

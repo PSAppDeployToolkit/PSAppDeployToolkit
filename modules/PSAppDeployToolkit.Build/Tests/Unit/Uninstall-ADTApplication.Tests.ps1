@@ -417,7 +417,7 @@ Describe 'Uninstall-ADTApplication' {
         }
 
         It 'Removes nothing and says nothing' {
-            Uninstall-ADTApplication -Name $script:Absent -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Uninstall-ADTApplication -Name $script:Absent -ErrorAction Stop).Count | Should -Be 0
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly

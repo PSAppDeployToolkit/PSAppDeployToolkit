@@ -56,7 +56,7 @@ Describe 'Start-ADTProcessAsUser' {
         }
 
         It 'Starts nothing with -WhatIf' {
-            Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -WhatIf -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Start-ADTProcessAsUser -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -PassThru -WhatIf -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

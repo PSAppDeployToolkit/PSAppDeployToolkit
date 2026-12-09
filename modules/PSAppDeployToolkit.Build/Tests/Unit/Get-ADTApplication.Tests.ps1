@@ -99,7 +99,7 @@ Describe 'Get-ADTApplication' {
         It 'Leaves out an entry it reads as a Microsoft update' {
             $name = New-ADTTestApplicationName -Suffix 'Security Update'
             New-ADTTestApplicationEntry -Name $name
-            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).Count | Should -Be 0
             (Get-ADTApplication -Name $name -NameMatch Exact -IncludeUpdatesAndHotfixes -ErrorAction Stop).DisplayName | Should -BeExactly $name
         }
 
@@ -113,7 +113,7 @@ Describe 'Get-ADTApplication' {
             # ceasing to match does not hide behind the others.
             $name = New-ADTTestApplicationName -Suffix $Suffix
             New-ADTTestApplicationEntry -Name $name
-            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Says how many entries it passed over as updates, for <Count>' -ForEach @(
@@ -143,7 +143,7 @@ Describe 'Get-ADTApplication' {
         It 'Hides an entry flagged SystemComponent unless forced' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ SystemComponent = 1 }
-            Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).Count | Should -Be 0
             (Get-ADTApplication -Name $name -NameMatch Exact -Force -ErrorAction Stop).DisplayName | Should -BeExactly $name
         }
 
@@ -158,7 +158,7 @@ Describe 'Get-ADTApplication' {
         It 'Passes over an entry that does not carry the product code asked for' {
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ WindowsInstaller = 1 }
-            Get-ADTApplication -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTApplication -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Falls back to the key''s own timestamp for an entry with no install date' {
