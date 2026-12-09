@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using PSADT.AccountManagement;
@@ -292,6 +293,33 @@ namespace PSADT.Tests.TerminalServices
 
             // Act & Assert
             Assert.Equal(session.SID, (SecurityIdentifier)session.NTAccount.Translate(typeof(SecurityIdentifier)));
+        }
+
+        /// <summary>
+        /// Verifies that a client directory this runtime can't hold as a path counts as not available, rather than failing
+        /// the session's description.
+        /// </summary>
+        /// <remarks>The client picks this value. .NET Framework refuses these paths, and later runtimes keep them.</remarks>
+        /// <param name="clientDirectory">The client directory the session reports.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The constructor is deliberately private, so the test reaches it by reflection rather than widening it.")]
+        [Theory]
+        [InlineData(@"C:\Client|Dir")]
+        [InlineData(@"C:\Client\dir:x")]
+        public void Constructor_TakesAClientDirectoryThisRuntimeCannotHold(string clientDirectory)
+        {
+            // Arrange
+            ConstructorInfo constructor = Assert.Single(typeof(SessionInfo).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance), static candidate => candidate.GetParameters().Any(static parameter => parameter.Name == "clientDirectory"));
+            object?[] arguments = [AccountUtilities.CallerUsername, AccountUtilities.CallerSid, "User", "Domain", 1u, null, WTS_CONNECTSTATE_CLASS.WTSActive, false, false, false, false, true, true, null, DateTime.Now, null, null, null, default(Interop.WTS_PROTOCOL_TYPE), clientDirectory, null];
+
+            // Act
+            SessionInfo session = (SessionInfo)constructor.Invoke(arguments);
+
+            // Assert
+#if NETFRAMEWORK
+            Assert.Null(session.ClientDirectory);
+#else
+            Assert.Equal(clientDirectory, session.ClientDirectory?.FullName);
+#endif
         }
 
         /// <summary>

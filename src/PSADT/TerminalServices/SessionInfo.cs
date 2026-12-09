@@ -270,7 +270,8 @@ namespace PSADT.TerminalServices
         /// <param name="clientName">The name of the client computer associated with the session, or null if not available.</param>
         /// <param name="clientProtocolType">The protocol type used by the client to connect to the session, as defined by the WTS_PROTOCOL_TYPE
         /// enumeration.</param>
-        /// <param name="clientDirectory">The directory path of the client, or null if not available.</param>
+        /// <param name="clientDirectory">The directory path of the client, or null if not available. A path this runtime can't hold
+        /// counts as not available.</param>
         /// <param name="clientBuildNumber">The build number of the client, or null if not available.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="userName"/> or <paramref name="domainName"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="userName"/> or <paramref name="domainName"/> is empty or white space, or if
@@ -313,7 +314,22 @@ namespace PSADT.TerminalServices
             if (clientDirectory is not null)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(clientDirectory);
-                ClientDirectoryValue = new FileInfo(clientDirectory).FullName;
+                try
+                {
+                    ClientDirectoryValue = new FileInfo(clientDirectory).FullName;
+                }
+                catch (ArgumentException)
+                {
+                    // The client picks this path, and .NET Framework refuses some characters.
+                }
+                catch (NotSupportedException)
+                {
+                    // .NET Framework refuses a colon past the drive.
+                }
+                catch (PathTooLongException)
+                {
+                    // .NET Framework refuses a path past its length limit.
+                }
             }
             NTAccount = ntAccount;
             SID = sid;
