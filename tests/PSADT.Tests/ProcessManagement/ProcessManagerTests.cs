@@ -1048,6 +1048,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <remarks>Built by .NET Framework's own compiler, which either test host can run.</remarks>
         /// <param name="directory">The directory to build it in.</param>
         /// <returns>The path of the built program.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the compiler doesn't start.</exception>
         private static string BuildWindowedEcho(TempDirectory directory)
         {
             string source = directory.WriteFile("Echo.cs", "class Echo { static void Main() { System.Console.Out.WriteLine(System.Console.In.ReadLine()); } }");
