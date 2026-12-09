@@ -1003,7 +1003,7 @@ namespace PSADT.Tests.FileSystem
                 Assert.True(SpinWait.SpinUntil(() => HandleCount(file) != uncopied, TimeSpan.FromSeconds(10)), "The call took no copy of the handle within ten seconds.");
                 using (SafeWaitHandle thisThread = OpenThread(THREAD_ACCESS_RIGHTS.THREAD_QUERY_INFORMATION | THREAD_ACCESS_RIGHTS.THREAD_SET_INFORMATION, bInheritHandle: 0, PInvoke.GetCurrentThreadId()))
                 {
-                    // Windows keeps the values it frees for each processor, so this stays on one until the value is given out again.
+                    // Stay on one processor until its freed value is given out again.
                     UIntPtr affinity = SetThreadAffinityMask(thisThread, (UIntPtr)(1UL << (int)GetCurrentProcessorNumber()));
                     Assert.NotEqual(UIntPtr.Zero, affinity);
                     try
