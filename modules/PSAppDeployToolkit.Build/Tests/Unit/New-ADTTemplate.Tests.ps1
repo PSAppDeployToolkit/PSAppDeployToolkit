@@ -264,8 +264,8 @@ Describe 'New-ADTTemplate' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating. The module is left out of the template to keep it quick.
+            # The output leaves the function outside its catches.
+            # The module is left out of the template to keep it quick.
             $destination = "$TestDrive\Downstream$([System.Guid]::NewGuid().ToString('N'))"
             $failure = { New-ADTTemplate -Destination $destination -ExcludeContent Module -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
