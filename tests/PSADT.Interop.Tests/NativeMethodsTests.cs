@@ -3038,12 +3038,12 @@ namespace PSADT.Interop.Tests
             {
                 window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 created.Set();
-                release.Wait();
+                release.Wait(CancellationToken.None);
             });
             thread.Start();
-            created.Wait();
             try
             {
+                created.Wait(TestContext.Current.CancellationToken);
                 Assert.NotEqual(IntPtr.Zero, window);
 
                 // Act
