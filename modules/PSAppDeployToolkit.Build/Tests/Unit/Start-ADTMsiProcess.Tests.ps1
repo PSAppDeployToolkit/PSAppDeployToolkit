@@ -414,9 +414,8 @@ Describe 'Start-ADTMsiProcess' {
     }
 
     Context 'Handing back its result' {
-        # Start-ADTProcess is stood in for, so that nothing reaches Windows Installer, and the desktop is left
-        # unrefreshed. The package is one nothing has installed, so that an install goes as far as running it
-        # and anything else stops short for want of the product.
+        # Start-ADTProcess is stood in for, keeping Windows Installer untouched.
+        # The package is one nothing has installed.
         BeforeAll {
             $script:Stranger = Copy-TestPackage -Destination "$TestDrive\HandBack.msi" -NewProductCode
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
