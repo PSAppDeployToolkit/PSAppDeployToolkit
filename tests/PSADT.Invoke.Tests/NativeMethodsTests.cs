@@ -315,7 +315,8 @@ namespace PSADT.Invoke.Tests
         {
             ArgumentNullException? ex = null;
             RunOnOwnDesktop(() => ex = Assert.Throws<ArgumentNullException>(static () => NativeMethods.MessageBox(hWnd: null, " ", "Caption", MESSAGEBOX_STYLE.MB_OK)));
-            Assert.Equal("lpText", Assert.NotNull(ex).ParamName);
+            Assert.NotNull(ex);
+            Assert.Equal("lpText", ex.ParamName);
         }
 
         /// <summary>
@@ -327,7 +328,8 @@ namespace PSADT.Invoke.Tests
         {
             ArgumentNullException? ex = null;
             RunOnOwnDesktop(() => ex = Assert.Throws<ArgumentNullException>(static () => NativeMethods.MessageBox(hWnd: null, "Text", " ", MESSAGEBOX_STYLE.MB_OK)));
-            Assert.Equal("lpCaption", Assert.NotNull(ex).ParamName);
+            Assert.NotNull(ex);
+            Assert.Equal("lpCaption", ex.ParamName);
         }
 
         /// <summary>
@@ -340,7 +342,8 @@ namespace PSADT.Invoke.Tests
         {
             Win32Exception? ex = null;
             RunOnOwnDesktop(() => ex = Assert.Throws<Win32Exception>(static () => NativeMethods.MessageBox(hWnd: null, "Text", "Caption", MESSAGEBOX_STYLE.MB_TYPEMASK)));
-            Assert.Equal(ErrorInvalidMessageBoxStyle, Assert.NotNull(ex).NativeErrorCode);
+            Assert.NotNull(ex);
+            Assert.Equal(ErrorInvalidMessageBoxStyle, ex.NativeErrorCode);
         }
 
         /// <summary>
