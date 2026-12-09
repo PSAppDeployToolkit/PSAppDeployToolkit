@@ -497,7 +497,7 @@ namespace PSADT.ClientServer
                                                             }
                                                             if (promptToCloseStopwatch.Elapsed >= promptToSaveTimeout)
                                                             {
-                                                                // Counted as failed, so that its user, who may still be saving, isn't asked again.
+                                                                // Counted as failed, sparing a user who may still be saving.
                                                                 await closeAppsDialogState.LogAction($"Timed out waiting for window [{window.WindowTitle}] for process [{process.ProcessName}] to close.", LogSeverity.Warning).ConfigureAwait(false);
                                                                 failures.Add(window.WindowHandle);
                                                                 break;

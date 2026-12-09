@@ -1489,7 +1489,7 @@ namespace PSADT.ClientServer.Client.Tests
             using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(image, directory, windowless));
             Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(lingering), new ProcessDefinition(windowless)).ConfigureAwait(true));
 
-            // Act, with a short timeout, as the window outlasts any
+            // Act: with a short timeout the window outlasts
             bool result = await client.PromptToCloseAppsAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(true);
 
             // Assert: the timeout reported once, and nothing ended

@@ -369,7 +369,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     }
                     if (msg == WM_CLOSE && staysOpen)
                     {
-                        // Left open, as a window asking whether to save first is until its user answers.
+                        // Left open, like a window asking whether to save first.
                         return IntPtr.Zero;
                     }
                     if (msg == WM_CLOSE)
