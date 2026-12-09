@@ -77,7 +77,7 @@ namespace PSADT.ClientServer.Server.Tests
         [Fact]
         public async Task ReadEncrypted_RefusesAlteredCiphertext()
         {
-            // Arrange: byte 4 is the first of the ciphertext, which follows the 4-byte length
+            // Arrange: byte 4 starts the ciphertext, after the 4-byte length
             using EncryptionPair pair = await EncryptionPair.CreateAsync().ConfigureAwait(true);
             byte[] frame = await EncryptToBytesAsync(pair, [1, 2, 3, 4]).ConfigureAwait(true);
             frame[4] ^= 0xFF;

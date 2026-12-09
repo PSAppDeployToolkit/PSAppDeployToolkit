@@ -286,7 +286,8 @@ namespace PSADT.ClientServer
         /// <param name="offset">Where in the buffer the ciphertext starts.</param>
         private void Encrypt(ReadOnlySpan<byte> plaintext, byte[] destination, int offset)
         {
-            // Number the message in this direction and encrypt it in place. The number is never sent, as each end counts for itself.
+            // Number the message for this direction and encrypt it in place.
+            // The number is never sent, each end counting for itself.
             Span<byte> nonce = stackalloc byte[NonceSize];
             WriteNonce(nonce, _sendDirection, _sendSequence);
             _aesGcm!.Encrypt(nonce, plaintext, destination.AsSpan(offset, plaintext.Length), destination.AsSpan(offset + plaintext.Length, TagSize));
@@ -311,8 +312,7 @@ namespace PSADT.ClientServer
                 throw new CryptographicException($"Encrypted data is too short: {encryptedData.Length.ToString(CultureInfo.InvariantCulture)} bytes, but a tag and one byte of ciphertext need {(TagSize + 1).ToString(CultureInfo.InvariantCulture)}.");
             }
 
-            // Decrypt as the far end's next message, reading the ciphertext and tag where they lie. Only a message that
-            // passes is counted, so one refused leaves the same number still expected.
+            // Decrypt as the far end's next message, counting only one that passes.
             int ciphertextLength = encryptedData.Length - TagSize;
             byte[] plaintext = new byte[ciphertextLength];
             Span<byte> nonce = stackalloc byte[NonceSize];

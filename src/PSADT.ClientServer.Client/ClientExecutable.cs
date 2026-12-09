@@ -335,7 +335,7 @@ namespace PSADT.ClientServer
                         using MemoryStream data = new();
                         try
                         {
-                            // Written in turn, as the dialogs log from threads of their own and each frame is numbered as it is encrypted.
+                            // Frames are written one at a time, each numbered as it is encrypted.
                             SerializeTo(data, new LogMessagePayload(message, severity, source));
                             await logWriteLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
                             try
