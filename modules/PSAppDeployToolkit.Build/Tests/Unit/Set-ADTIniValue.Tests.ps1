@@ -103,7 +103,11 @@ MyKey=MyValue
         It 'Should allow null/empty/whitespace as Value' {
             { Set-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'NullKey' -Value $null -ErrorAction Stop } | Should -Not -Throw
             { Set-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'EmptyKey' -Value '' -ErrorAction Stop } | Should -Not -Throw
-            { Set-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'WhitespaceKey' -Value " `f`n`r`t`v" -ErrorAction Stop } | Should -Not -Throw
+            { Set-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'WhitespaceKey' -Value " `f`t`v" -ErrorAction Stop } | Should -Not -Throw
+        }
+        It 'Refuses a Value holding a line break, writing nothing' {
+            { Set-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'BrokenKey' -Value "one`ntwo" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -ErrorId 'ArgumentException,Set-ADTIniValue'
+            $IniPath | Should -Not -FileContentMatch 'BrokenKey'
         }
     }
 }

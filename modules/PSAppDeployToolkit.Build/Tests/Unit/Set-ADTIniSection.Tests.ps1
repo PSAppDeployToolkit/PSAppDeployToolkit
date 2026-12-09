@@ -182,5 +182,12 @@ MyKey2=MyValue2
             }
             { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniContent -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -ErrorId 'ArgumentException,Set-ADTIniSection'
         }
+        It 'Refuses <Case> holding a line break, writing nothing' -ForEach @(
+            @{ Case = 'a value'; Content = @{ 'BrokenKey' = "one`ntwo" } }
+            @{ Case = 'a key'; Content = @{ "Broken`nKey" = 'value' } }
+        ) {
+            { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $Content -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -ErrorId 'ArgumentException,Set-ADTIniSection'
+            $IniPath | Should -Not -FileContentMatch 'Broken'
+        }
     }
 }
