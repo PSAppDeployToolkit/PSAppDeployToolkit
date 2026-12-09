@@ -71,6 +71,47 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the time spent initializing is measured from the moment the caller started.
+        /// </summary>
+        /// <remarks>
+        /// The caller passes when it began rather than how long it took, so the state times itself. Asserted as a
+        /// range rather than a value, since the only thing worth pinning is that it measures the caller's work and
+        /// not its own.
+        /// </remarks>
+        [Fact]
+        public void Constructor_MeasuresTheInitializationFromWhenItStarted()
+        {
+            // Arrange
+            DateTime started = DateTime.Now.AddSeconds(-5);
+
+            // Act
+            ModuleState state = NewState(powerShell, started);
+
+            // Assert
+            Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
+        }
+
+        /// <summary>
+        /// Verifies that the time spent initializing is measured in universal time, whichever kind of time the caller passed.
+        /// </summary>
+        /// <remarks>
+        /// Local times shift when daylight saving starts or ends, so subtracting them puts an hour into a duration that spans
+        /// the change. A start time already in universal time shows the conversion happens.
+        /// </remarks>
+        [Fact]
+        public void Constructor_MeasuresTheInitializationInUniversalTime()
+        {
+            // Arrange
+            DateTime started = DateTime.UtcNow.AddSeconds(-5);
+
+            // Act
+            ModuleState state = NewState(powerShell, started);
+
+            // Assert
+            Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
+        }
+
+        /// <summary>
         /// Verifies that a state missing something it cannot work without is refused.
         /// </summary>
         /// <remarks>
@@ -199,55 +240,31 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
-        /// Tests run with this process's local zone moved ten hours ahead of universal time.
+        /// Tests run with this process's local zone moved to an offset no machine keeps.
         /// </summary>
-        /// <remarks>A machine on universal time can't show a duration measured in local time. They're in a collection of
-        /// their own because every other test would see the zone move.</remarks>
+        /// <remarks>A local time made in that zone disagrees with this machine's clock. They're in a collection of their own
+        /// because every other test would see the zone move.</remarks>
         /// <param name="powerShell">The hosted engine, shared across the collection.</param>
         [Collection(LocalTimeZoneCollection.Name)]
-        public sealed class InAZoneAheadOfUniversalTime(PowerShellFixture powerShell)
+        public sealed class InAZoneNoMachineKeeps(PowerShellFixture powerShell)
         {
             /// <summary>
-            /// Verifies that the time spent initializing is measured from the moment the caller started.
+            /// Verifies that a local start is converted to universal time rather than measured against the clock.
             /// </summary>
-            /// <remarks>
-            /// The caller passes when it began rather than how long it took, so the state times itself. Asserted as a
-            /// range rather than a value, since the only thing worth pinning is that it measures the caller's work and
-            /// not its own. A local start time still measures five seconds here.
-            /// </remarks>
+            /// <remarks><see cref="DateTime.Now"/> keeps to the machine's own zone, so a measurement taken with it would be
+            /// minutes or hours out.</remarks>
             [Fact]
-            public void Constructor_MeasuresTheInitializationFromWhenItStarted()
+            public void Constructor_ConvertsALocalStartToUniversalTime()
             {
-                // Arrange
-                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
-                DateTime started = DateTime.Now.AddSeconds(-5);
+                // Arrange: five seconds ago, as a local time in the moved zone
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Offbeat);
+                DateTime started = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow.AddSeconds(-5), TimeZoneInfo.Local);
 
                 // Act
                 ModuleState state = NewState(powerShell, started);
 
                 // Assert
-                Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
-            }
-
-            /// <summary>
-            /// Verifies that the time spent initializing is measured in universal time, whichever kind of time the caller passed.
-            /// </summary>
-            /// <remarks>
-            /// Local times shift when daylight saving starts or ends, so subtracting them puts an hour into a duration that spans
-            /// the change. A start time already in universal time shows the conversion happens. In this zone a duration taken
-            /// from local time is ten hours too long.
-            /// </remarks>
-            [Fact]
-            public void Constructor_MeasuresTheInitializationInUniversalTime()
-            {
-                // Arrange
-                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
-                DateTime started = DateTime.UtcNow.AddSeconds(-5);
-
-                // Act
-                ModuleState state = NewState(powerShell, started);
-
-                // Assert
+                Assert.Equal(DateTimeKind.Local, started.Kind);
                 Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
             }
         }

@@ -10,6 +10,8 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
     /// <remarks>
     /// Only this process is affected, and the machine's settings are left alone. Every test using this belongs to
     /// <see cref="LocalTimeZoneCollection"/>, as the zone moves for the whole process. PSADT.Tests has the same harness.
+    /// <see cref="DateTime.Now"/> still follows the machine's own zone, which Windows answers directly. Only conversions
+    /// use the moved one.
     /// </remarks>
     public sealed class CachedLocalTimeZone : IDisposable
     {
@@ -73,5 +75,10 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
         /// Gets a zone ten hours ahead of UTC that keeps daylight saving from October to April.
         /// </summary>
         public static TimeZoneInfo SouthernDaylight { get; } = Daylight("PSAppDeployToolkit.Tests.SouthernDaylight", 10, 4);
+
+        /// <summary>
+        /// Gets a zone two hours and seventeen minutes ahead of UTC, an offset no machine keeps.
+        /// </summary>
+        public static TimeZoneInfo Offbeat { get; } = TimeZoneInfo.CreateCustomTimeZone("PSAppDeployToolkit.Tests.Offbeat", new TimeSpan(2, 17, 0), "PSAppDeployToolkit.Tests.Offbeat", "PSAppDeployToolkit.Tests.Offbeat");
     }
 }
