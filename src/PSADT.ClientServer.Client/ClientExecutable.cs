@@ -1404,8 +1404,8 @@ namespace PSADT.ClientServer
         /// Gets a value indicating whether the current caller is the GUI executable component of the client-server architecture.
         /// </summary>
         /// <remarks>Worked out when read, adding nothing to what runs before
-        /// <c language="csharp">Main</c>. Asked of the path this process was started by, which the launcher's paths are built
-        /// from too, rather than of the kernel's, which follows a junction they keep.</remarks>
+        /// <c language="csharp">Main</c>. Like the launcher's paths, it uses the path this process was started by. The kernel's
+        /// path follows a junction they keep.</remarks>
         private static bool CallerIsClientServerClientLauncher
         {
             get
