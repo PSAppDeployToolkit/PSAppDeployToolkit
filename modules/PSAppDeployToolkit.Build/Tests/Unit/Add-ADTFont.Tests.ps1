@@ -404,7 +404,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Copy-Item $font2 (Join-Path $script:TestFontDir $font2Name)
             $script:InstalledFontFiles += $font2Name
 
-            # Create a non-matching file (would need .otf source)
+            # Create a non-matching file
             Set-Content -Path (Join-Path $script:TestFontDir 'notafont.txt') -Value 'test'
 
             Add-ADTFont -Path (Join-Path $script:TestFontDir '*.ttf') -ErrorAction Stop
