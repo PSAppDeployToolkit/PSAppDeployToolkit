@@ -46,8 +46,7 @@ namespace PSADT.Tests.DeviceManagement
             DateTime bootTime = DeviceUtilities.GetSystemBootTime();
             TimeSpan uptime = DeviceUtilities.GetSystemUptime();
 
-            // Assert: the two are read a moment apart, so they agree to within a small tolerance, compared in UTC as a daylight
-            // saving change since boot separates the local times
+            // Assert: within a small tolerance, compared in UTC
             Assert.True(bootTime.ToUniversalTime() < DateTime.UtcNow, "The machine reports having booted in the future.");
             Assert.True((DateTime.UtcNow - uptime - bootTime.ToUniversalTime()).Duration() < TimeSpan.FromSeconds(5), "Boot time and uptime disagree by more than a few seconds.");
         }
