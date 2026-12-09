@@ -21,7 +21,7 @@ Describe 'Invoke-ADTSCCMTask' {
             foreach ($scheduleId in $scheduleIds)
             {
                 Invoke-ADTSCCMTask -ScheduleId $scheduleId -ErrorAction Stop
-                $expected = '{{00000000-0000-0000-0000-{0:x12}}}' -f [System.Int32]$scheduleId
+                $expected = '{00000000-0000-0000-0000-' + ([System.Int32]$scheduleId).ToString('x12') + '}'
                 Should -Invoke -ModuleName PSAppDeployToolkit -CommandName Invoke-CimMethod -Times 1 -Exactly -ParameterFilter { $PesterBoundParameters['Arguments']['sScheduleID'] -eq $expected } -Because "$scheduleId should be asked for as $expected"
             }
             Should -Invoke -ModuleName PSAppDeployToolkit -CommandName Invoke-CimMethod -Times $scheduleIds.Count -Exactly
