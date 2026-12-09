@@ -1972,9 +1972,9 @@ namespace PSAppDeployToolkit.Foundation
         private readonly Lock LogBufferLock = new();
 
         /// <summary>
-        /// Whether the log file has taken the buffered entries, so later entries are written straight to it.
+        /// Whether the log file has taken the buffered entries, with later ones written straight to it.
         /// </summary>
-        /// <remarks>Until then entries are only buffered, so none reaches the file twice.</remarks>
+        /// <remarks>Until then entries are only buffered.</remarks>
         private readonly bool LogFileOpened;
 
         /// <summary>
