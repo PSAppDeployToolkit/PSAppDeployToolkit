@@ -163,6 +163,15 @@ Describe 'Uninstall-ADTApplication' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -ParameterFilter { $FilePath.EndsWith('sc.exe', [System.StringComparison]::OrdinalIgnoreCase) } -Times 1 -Exactly
         }
 
+        It 'Runs an uninstall string whose program path holds an environment variable' {
+            # The console check read the path before expanding it, which stopped the removal.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $name = New-ADTTestApplicationName
+            New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = '"%SystemRoot%\System32\cmd.exe" /c exit 0' }
+            Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -ParameterFilter { $CreateNoWindow -and ($FilePath -eq '%SystemRoot%\System32\cmd.exe') } -Times 1 -Exactly
+        }
+
         It 'Finds the uninstall program on the path when the string does not qualify it' {
             # A registry command line need not say where its program lives, and most name only msiexec. The
             # record hands the name over as it was written, so this is resolved against the search path -

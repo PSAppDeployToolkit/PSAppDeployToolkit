@@ -399,9 +399,10 @@ function Uninstall-ADTApplication
                     try
                     {
                         # Hide a console window, judging a batch file by its extension.
+                        # The path is read as Start-ADTProcess will expand it.
                         $createNoWindow = try
                         {
-                            ![PSADT.FileSystem.ExecutableInfo]::Get($sapParams.FilePath).Subsystem.Equals([PSADT.Interop.IMAGE_SUBSYSTEM]::IMAGE_SUBSYSTEM_WINDOWS_GUI)
+                            ![PSADT.FileSystem.ExecutableInfo]::Get([PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables($sapParams.FilePath)).Subsystem.Equals([PSADT.Interop.IMAGE_SUBSYSTEM]::IMAGE_SUBSYSTEM_WINDOWS_GUI)
                         }
                         catch [System.BadImageFormatException]
                         {
