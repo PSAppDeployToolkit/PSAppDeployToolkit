@@ -2934,13 +2934,14 @@ namespace PSADT.Interop.Tests
         /// <summary>
         /// Verifies that a message box nobody answers closes itself once its timeout passes.
         /// </summary>
-        /// <remarks>It is shown on a desktop of the test's own, which nobody sees.</remarks>
+        /// <remarks>It is shown on a desktop nobody sees. A box with only an OK button answers OK when its time runs
+        /// out.</remarks>
         [Fact]
         public void MessageBoxTimeout_ClosesItselfOnceItsTimeoutPasses()
         {
             // Act
             MESSAGEBOX_RESULT res = default;
-            RunOnOwnDesktop(() => res = NativeMethods.MessageBoxTimeout(nameof(MessageBoxTimeout_ClosesItselfOnceItsTimeoutPasses), nameof(NativeMethodsTests), MESSAGEBOX_STYLE.MB_OK, 1));
+            RunOnOwnDesktop(() => res = NativeMethods.MessageBoxTimeout(nameof(MessageBoxTimeout_ClosesItselfOnceItsTimeoutPasses), nameof(NativeMethodsTests), MESSAGEBOX_STYLE.MB_OKCANCEL, 1));
 
             // Assert
             Assert.Equal(MESSAGEBOX_RESULT.IDTIMEOUT, res);
