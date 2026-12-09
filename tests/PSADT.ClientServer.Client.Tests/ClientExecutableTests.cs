@@ -1386,6 +1386,8 @@ namespace PSADT.ClientServer.Client.Tests
         /// Confirms a ShellExecute launch is reported nowhere when the caller gave no name to report it under, as such a
         /// caller waits for the client to finish rather than watching for it to start.
         /// </summary>
+        /// <remarks>Other runs may report under names of their own meanwhile. Only the name every operation once shared is
+        /// checked.</remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_ReportsAShellExecuteLaunchNowhereWhenGivenNoName()
@@ -1394,7 +1396,6 @@ namespace PSADT.ClientServer.Client.Tests
             string options = DataSerialization.SerializeToString(new UserShellExecuteOptions("cmd.exe", ["/c", "exit 0"], createNoWindow: true));
             using CrossRunLock reports = CrossRunLock.Take(OperationReportsLock);
             ClearOperationSuccess(ClientServerUtilities.OperationSuccessRegistryProperty);
-            string[] before = GetOperationSuccessFlagNames();
             try
             {
                 // Act
@@ -1402,7 +1403,7 @@ namespace PSADT.ClientServer.Client.Tests
 
                 // Assert
                 Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
-                Assert.Equal(before, GetOperationSuccessFlagNames());
+                Assert.Null(Registry.GetValue(ClientServerUtilities.UserDataRegistryPath, ClientServerUtilities.OperationSuccessRegistryProperty, defaultValue: null));
             }
             finally
             {
@@ -1824,16 +1825,6 @@ namespace PSADT.ClientServer.Client.Tests
         {
             using RegistryKey? data = Registry.CurrentUser.OpenSubKey(ClientServerUtilities.UserDataRegistryPath[(Registry.CurrentUser.Name.Length + 1)..], writable: true);
             data?.DeleteValue(name, throwOnMissingValue: false);
-        }
-
-        /// <summary>
-        /// Lists the reports of started operations in the data key, if the key is there.
-        /// </summary>
-        /// <returns>The names of the reports, in order.</returns>
-        private static string[] GetOperationSuccessFlagNames()
-        {
-            using RegistryKey? data = Registry.CurrentUser.OpenSubKey(ClientServerUtilities.UserDataRegistryPath[(Registry.CurrentUser.Name.Length + 1)..]);
-            return data is null ? [] : [.. data.GetValueNames().Where(static name => name.StartsWith(ClientServerUtilities.OperationSuccessRegistryProperty, StringComparison.Ordinal)).OrderBy(static name => name, StringComparer.Ordinal)];
         }
 
         /// <summary>
