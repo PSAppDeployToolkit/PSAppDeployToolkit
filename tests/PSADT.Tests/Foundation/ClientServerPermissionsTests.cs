@@ -54,12 +54,11 @@ namespace PSADT.Tests.Foundation
         private const string UnelevatedRequired = "Requires an unelevated caller, for which no token is brokered.";
 
         /// <summary>
-        /// Whether the caller already reaches the client executable, which every test here assumes.
+        /// Whether remediation's token for the caller already reaches every client/server file, which every test here assumes.
         /// </summary>
         /// <remarks>
-        /// Asked of the caller's own token rather than their identifier, for the same reason the identifier
-        /// path is not covered at all. Short-circuits on the presence check because the access check throws
-        /// rather than returning false for a file that does not exist.
+        /// Asked of the caller's token rather than their identifier, for the same reason the identifier path is not covered at
+        /// all. Short-circuits on the presence check because listing the files throws when they are missing.
         /// </remarks>
         private static readonly bool CallerReachesTheClient = TestEnvironment.ClientServerExecutablesPresent && CallerReachesTheClientImpl();
 
@@ -219,8 +218,8 @@ namespace PSADT.Tests.Foundation
         public async Task RemediateAsync_AnswersTheCallerFromTheirTokenRatherThanTheirIdentifierAsync()
         {
             // Arrange
-            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
-            Assert.SkipUnless(TestEnvironment.ClientServerExecutablesPresent && ReachesEveryClientServerFile(token), ClientAccessRequired);
+            Assert.SkipUnless(CallerReachesTheClient, ClientAccessRequired);
+            using SafeAccessTokenHandle token = GetRemediationToken();
             SecurityIdentifier? logonSid = GetLogonSid(token);
             Assert.SkipUnless(logonSid is not null, "Requires a caller whose token carries a logon identifier.");
             using TempDirectory temp = new();
@@ -250,8 +249,8 @@ namespace PSADT.Tests.Foundation
             // Arrange
             using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             Assert.SkipUnless(TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType) is TOKEN_ELEVATION_TYPE.TokenElevationTypeFull, "Requires an elevated caller whose token is split.");
+            Assert.SkipUnless(CallerReachesTheClient, ClientAccessRequired);
             using SafeAccessTokenHandle limited = TokenManager.GetLinkedToken(token);
-            Assert.SkipUnless(ReachesEveryClientServerFile(limited), ClientAccessRequired);
             using TempDirectory temp = new();
             FileInfo extra = new(temp.WriteFile("administrators-only.txt", "contents"));
             FileSecurity administratorsOnly = new();
@@ -269,13 +268,37 @@ namespace PSADT.Tests.Foundation
         }
 
         /// <summary>
-        /// Determines whether the caller's own token reaches the client executable.
+        /// Determines whether remediation's token for the caller reaches every client/server file.
         /// </summary>
         /// <returns><see langword="true"/> if it does; otherwise, <see langword="false"/>.</returns>
         private static bool CallerReachesTheClientImpl()
         {
-            using WindowsIdentity currentUser = WindowsIdentity.GetCurrent();
-            return FileSystemUtilities.TestEffectiveAccess(ClientServerUtilities.ClientCompatiblePath, currentUser.AccessToken, FileSystemRights.ReadAndExecute);
+            using SafeAccessTokenHandle token = GetRemediationToken();
+            return ReachesEveryClientServerFile(token);
+        }
+
+        /// <summary>
+        /// Opens the token remediation tests the caller with, as <see cref="ClientServerPermissions"/> chooses it.
+        /// </summary>
+        /// <remarks>An elevated caller is tested with its limited token.</remarks>
+        /// <returns>The token, which the caller must dispose of.</returns>
+        private static SafeAccessTokenHandle GetRemediationToken()
+        {
+            SafeAccessTokenHandle? token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            try
+            {
+                if (TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType) is not TOKEN_ELEVATION_TYPE.TokenElevationTypeFull)
+                {
+                    SafeAccessTokenHandle res = token;
+                    token = null;
+                    return res;
+                }
+                return TokenManager.GetLinkedToken(token);
+            }
+            finally
+            {
+                token?.Dispose();
+            }
         }
 
         /// <summary>
