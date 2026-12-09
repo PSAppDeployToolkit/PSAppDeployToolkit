@@ -38,6 +38,20 @@ MyKey2=MyValue2
             Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content $IniSection -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[MySection\]\r\nMyKey=MyNewValue\r\nMyKey2=MyValue2\r\n'
         }
+        It 'Merges a number key the section lacks, keeping the keys it holds, from <Case>' -ForEach @(
+            @{ Case = 'a hashtable'; Content = @{ 3 = 'c.dll' } }
+            @{ Case = 'an ordered dictionary'; Content = [ordered]@{ 3 = 'c.dll' } }
+        ) {
+            # A number was taken as a position in the section rather than a key.
+            [System.IO.File]::WriteAllText($IniPath, "[Files]`r`n1=a.dll`r`n2=b.dll`r`n")
+            Set-ADTIniSection -FilePath $IniPath -Section 'Files' -Content $Content -ErrorAction Stop
+            $IniPath | Should -FileContentMatchMultiline '\[Files\]\r\n1=a.dll\r\n2=b.dll\r\n3=c.dll\r\n'
+        }
+        It 'Sets a number key by name, not by its position' {
+            [System.IO.File]::WriteAllText($IniPath, "[Opts]`r`nalpha=1`r`nbeta=2`r`ngamma=3`r`n")
+            Set-ADTIniSection -FilePath $IniPath -Section 'Opts' -Content @{ 1 = 'x' } -ErrorAction Stop
+            $IniPath | Should -FileContentMatchMultiline '\[Opts\]\r\nalpha=1\r\nbeta=2\r\ngamma=3\r\n1=x\r\n'
+        }
         It 'Merges a key spelled in other case into the existing key' {
             $IniSection = [ordered]@{
                 'mykey' = 'MyNewValue'

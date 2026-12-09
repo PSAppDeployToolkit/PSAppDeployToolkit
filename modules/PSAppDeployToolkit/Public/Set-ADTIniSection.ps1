@@ -156,29 +156,33 @@ function Set-ADTIniSection
                     $writeContent = $Content
                     if ($exists)
                     {
+                        $existingContent = $null
                         try
                         {
-                            $writeContent = [PSADT.Utilities.IniUtilities]::GetSection($FilePath, $Section)
-                            foreach ($key in $Content.Keys)
+                            $existingContent = [PSADT.Utilities.IniUtilities]::GetSection($FilePath, $Section)
+                        }
+                        catch [System.ArgumentOutOfRangeException]
+                        {
+                            # The section does not exist yet.
+                            $null = $_
+                        }
+                        if ($null -ne $existingContent)
+                        {
+                            foreach ($entry in $Content.GetEnumerator())
                             {
-                                # Keep the file's own spelling of a key it already holds.
-                                $name = $key
-                                foreach ($existing in $writeContent.Keys)
+                                # Keys match as text, keeping the file's own spelling of one it holds.
+                                $name = [System.Convert]::ToString($entry.Key, [System.Globalization.CultureInfo]::InvariantCulture)
+                                foreach ($existing in $existingContent.Keys)
                                 {
-                                    if ([System.String]::Equals($existing, $key, [System.StringComparison]::OrdinalIgnoreCase))
+                                    if ([System.String]::Equals($existing, $name, [System.StringComparison]::OrdinalIgnoreCase))
                                     {
                                         $name = $existing
                                         break
                                     }
                                 }
-                                $writeContent[$name] = $Content[$key]
+                                $existingContent[$name] = $entry.Value
                             }
-                        }
-                        catch [System.ArgumentOutOfRangeException]
-                        {
-                            # The section does not exist yet.
-                            # Any other failure is raised rather than dropping the other keys.
-                            $writeContent = $Content
+                            $writeContent = $existingContent
                         }
                     }
                 }
