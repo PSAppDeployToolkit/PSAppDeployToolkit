@@ -1135,6 +1135,9 @@ namespace PSAppDeployToolkit.Foundation
                     // Compression of the log files, before any older archive is given up for it.
                     FileSystemUtilities.CreateZipFromDirectory(LogPath, Path.Join(destArchiveFilePath.FullName, destArchiveFileName));
 
+                    // Later entries go to the host alone, as the archive can't take them.
+                    Volatile.Write(ref LogArchived, true);
+
                     // Keep only the max number of archive files, counting the one just created.
                     int archiveFilesCount = archiveFiles.Length + 1;
                     if (archiveFilesCount > LogMaxHistory)
@@ -1189,8 +1192,9 @@ namespace PSAppDeployToolkit.Foundation
             }
             // Note where the session's own entries go, for the entries a client sends.
             string sessionSection = InstallPhase;
-            string? sessionDirectory = !DisableLogging && LogFileOpened ? LogPath?.FullName : null;
-            string? sessionName = !DisableLogging && LogFileOpened ? LogName : null;
+            bool sessionLogsToDisk = !DisableLogging && LogFileOpened && !Volatile.Read(ref LogArchived);
+            string? sessionDirectory = sessionLogsToDisk ? LogPath?.FullName : null;
+            string? sessionName = sessionLogsToDisk ? LogName : null;
             Volatile.Write(ref ClientScriptSection, sessionSection);
             Volatile.Write(ref ClientLogFileDirectory, sessionDirectory);
             Volatile.Write(ref ClientLogFileName, sessionName);
@@ -1972,6 +1976,11 @@ namespace PSAppDeployToolkit.Foundation
         /// </summary>
         /// <remarks>Until then entries are only buffered, so none reaches the file twice.</remarks>
         private readonly bool LogFileOpened;
+
+        /// <summary>
+        /// Whether the logs have been archived, after which entries stay off the disk.
+        /// </summary>
+        private bool LogArchived;
 
         /// <summary>
         /// Gets the mounted WIM files within this session.

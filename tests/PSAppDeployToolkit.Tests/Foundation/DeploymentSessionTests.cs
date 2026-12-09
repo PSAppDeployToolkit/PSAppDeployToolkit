@@ -1765,6 +1765,39 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that an entry written after the archive leaves the staging folder gone.
+        /// </summary>
+        /// <remarks>A closed session stays listed while its PostClose callbacks run, and they can log.</remarks>
+        [Fact]
+        public void WriteLogEntry_AfterTheArchiveLeavesTheStagingFolderGone()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.CompressLogs = true;
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = UniqueAppName();
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+            DirectoryInfo staging = session.LogPath;
+
+            // Act
+            try
+            {
+                _ = session.Close(exitMessage: null);
+                session.WriteLogEntry("An entry after the archive.");
+
+                // Assert
+                Assert.False(Directory.Exists(staging.FullName));
+            }
+            finally
+            {
+                Delete(staging);
+            }
+        }
+
+        /// <summary>
         /// Verifies that archiving the logs removes the oldest archives beyond the configured history.
         /// </summary>
         /// <remarks>
