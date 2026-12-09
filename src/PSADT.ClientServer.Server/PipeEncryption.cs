@@ -354,7 +354,8 @@ namespace PSADT.ClientServer
             Buffer.BlockCopy(ecParams.Q.Y!, 0, blob, 8 + P256CoordinateSize, P256CoordinateSize);
             return blob;
 #else
-            return _ecdh.PublicKey.ToByteArray();
+            using ECDiffieHellmanPublicKey publicKey = _ecdh.PublicKey;
+            return publicKey.ToByteArray();
 #endif
         }
 
