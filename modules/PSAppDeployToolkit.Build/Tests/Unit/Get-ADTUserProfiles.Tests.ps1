@@ -89,8 +89,8 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Fills in the shell folder paths only with -LoadProfilePaths' -Skip:$script:CallerIsLocalSystem {
-            # Reading a profile's shell folders means reading its registry hive, so it is opt-in and the paths are
-            # empty without it. Asked of the caller's own profile alone, whose hive is loaded, so none is mounted.
+            # Shell folder paths are opt-in and empty without it.
+            # Asked of the caller's own profile alone, whose hive is loaded.
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
             $script:Mine.DesktopPath | Should -BeNullOrEmpty
 
