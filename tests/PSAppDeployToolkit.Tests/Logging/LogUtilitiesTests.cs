@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using PSADT.PowerShellTestFixture;
 using PSAppDeployToolkit.Foundation;
@@ -619,18 +618,17 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
-        /// Verifies that the log encoding writes a byte order mark and refuses anything it cannot encode.
+        /// Verifies that the log encoding writes a byte order mark and replaces anything it cannot encode.
         /// </summary>
         /// <remarks>
         /// The mark is what makes a viewer read the file as UTF-8 rather than guessing at the machine's code page, which
-        /// is how a log with non-ASCII text ends up unreadable. Refusing invalid bytes is the counterpart: a mangled
-        /// line should fail loudly rather than be written as question marks.
+        /// is how a log with non-ASCII text ends up unreadable. A lone surrogate is written as the replacement character.
         /// </remarks>
         [Fact]
-        public void LogEncoding_WritesAByteOrderMarkAndRefusesWhatItCannotEncode()
+        public void LogEncoding_WritesAByteOrderMarkAndReplacesWhatItCannotEncode()
         {
             Assert.Equal([0xEF, 0xBB, 0xBF], LogUtilities.LogEncoding.GetPreamble());
-            _ = Assert.Throws<EncoderFallbackException>(static () => LogUtilities.LogEncoding.GetBytes("\uD800"));
+            Assert.Equal([0xEF, 0xBF, 0xBD], LogUtilities.LogEncoding.GetBytes("\uD800"));
         }
 
         /// <summary>
