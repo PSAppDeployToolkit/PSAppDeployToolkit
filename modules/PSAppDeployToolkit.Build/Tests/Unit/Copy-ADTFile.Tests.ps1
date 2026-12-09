@@ -1,4 +1,10 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    # The UNC tests go through the admin share of the drive the test drive is on.
+    $tempRoot = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath())
+    $script:HasAdminShare = Test-Path -LiteralPath "\\localhost\$($tempRoot[0])`$\"
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 }
@@ -12,6 +18,13 @@ Describe 'Copy-ADTFile' -ForEach @(
 
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'DestinationPath', Justification = "Variable used in nested Pester scriptblocks.")]
         $DestinationPath = "$TestDrive\Destination"
+
+        # Both folders again, through the admin share of their drive.
+        $driveRoot = [System.IO.Path]::GetPathRoot($SourcePath)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UncSourcePath', Justification = "Variable used in nested Pester scriptblocks.")]
+        $UncSourcePath = "\\localhost\$($driveRoot[0])`$\$($SourcePath.Substring($driveRoot.Length))"
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UncDestinationPath', Justification = "Variable used in nested Pester scriptblocks.")]
+        $UncDestinationPath = "\\localhost\$($driveRoot[0])`$\$($DestinationPath.Substring($driveRoot.Length))"
         New-Item -ItemType File -Force -Path @(
             "$SourcePath\test.txt"
             "$SourcePath\test3.txt"
@@ -124,14 +137,14 @@ Describe 'Copy-ADTFile' -ForEach @(
             "$DestinationPath\test.txt" | Should -Exist
         }
 
-        It 'Copies a file to and from a UNC path ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -Path "$($SourcePath.Replace('C:\', '\\localhost\c$\'))\test.txt" -Destination $DestinationPath.Replace('C:\', '\\localhost\c$\') -FileCopyMode $FileCopyMode -ErrorAction Stop
+        It 'Copies a file to and from a UNC path ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' -Skip:(!$script:HasAdminShare) {
+            Copy-ADTFile -Path "$UncSourcePath\test.txt" -Destination $UncDestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
 
-        It 'Copies a file to and from a UNC path via LiteralPath ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' {
-            Copy-ADTFile -LiteralPath "$($SourcePath.Replace('C:\', '\\localhost\c$\'))\test.txt" -Destination $DestinationPath.Replace('C:\', '\\localhost\c$\') -FileCopyMode $FileCopyMode -ErrorAction Stop
+        It 'Copies a file to and from a UNC path via LiteralPath ($PreCreateDestination = $<PreCreateDestination>; $FileCopyMode = $<FileCopyMode>)' -Skip:(!$script:HasAdminShare) {
+            Copy-ADTFile -LiteralPath "$UncSourcePath\test.txt" -Destination $UncDestinationPath -FileCopyMode $FileCopyMode -ErrorAction Stop
 
             "$DestinationPath\test.txt" | Should -Exist
         }
