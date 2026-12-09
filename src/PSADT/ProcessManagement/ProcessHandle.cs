@@ -127,9 +127,13 @@ namespace PSADT.ProcessManagement
                                                         processJob.SetHandleAsInvalid();
                                                     }
                                                 }
-                                                catch (UnauthorizedAccessException) when (Process.HasExited)
+                                                catch (UnauthorizedAccessException) when (HasExitCode(Process))
                                                 {
                                                     // The process has just ended, and closing the job ends its children.
+                                                }
+                                                catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NO_SYSTEM_RESOURCES && HasExitCode(Process))
+                                                {
+                                                    // Windows refuses a copy into a process mid-exit this way.
                                                 }
                                             }
                                             break;
@@ -287,6 +291,17 @@ namespace PSADT.ProcessManagement
         public ConfiguredTaskAwaitable<ProcessResult> ConfigureAwait(bool continueOnCapturedContext)
         {
             return Task.ConfigureAwait(continueOnCapturedContext);
+        }
+
+        /// <summary>
+        /// Gets whether a process has an exit code yet.
+        /// </summary>
+        /// <remarks>A process on its way out has one before it is signalled.</remarks>
+        /// <param name="process">The process to ask about.</param>
+        /// <returns><see langword="true"/> if the process has exited or is on its way out; otherwise, <see langword="false"/>.</returns>
+        private static bool HasExitCode(ValueProcess process)
+        {
+            return NativeMethods.GetExitCodeProcess(process.SafeHandle, out uint exitCode) && exitCode != (uint)NTSTATUS.STATUS_PENDING.Value;
         }
 
         /// <summary>

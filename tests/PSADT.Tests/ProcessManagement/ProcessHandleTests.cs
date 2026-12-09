@@ -257,6 +257,50 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a launch left running at its timeout gives up a process on its way out without faulting, whichever
+        /// way Windows refuses to hand that process the job.
+        /// </summary>
+        /// <remarks>The process is this thread's debuggee, so the launch is waited on before the process is let go, on the
+        /// thread the test starts on. Windows refuses a copy into a process mid-exit with ERROR_NO_SYSTEM_RESOURCES, and one
+        /// without the right to take it with ERROR_ACCESS_DENIED.</remarks>
+        /// <param name="canHandOver">Whether the launch holds the right to hand the process the job.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0042:Do not use blocking calls in an async method", Justification = "The launch must have given up on the process before the process is let go, which only waiting synchronously guarantees.")]
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S6966:Awaitable method should be used", Justification = "The launch must have given up on the process before the process is let go, which only waiting synchronously guarantees.")]
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Task_GivesUpAProcessOnItsWayOutAtItsTimeoutAsync(bool canHandOver)
+        {
+            // Arrange: a launch keeping the process's children with it, held as it starts
+            using CancellationTokenSource cancellation = new();
+            ProcessHandle handle;
+            using (ExitingProcess subject = ExitingProcess.StartRunning())
+            {
+                ProcessLaunchInfo launchInfo = new(ExitingProcess.ImagePath, waitForChildProcesses: true, killChildProcessesWithParent: true, noTerminateOnTimeout: true, cancellationToken: cancellation.Token);
+                ValueProcess? process = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA | (canHandOver ? PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE : 0));
+                try
+                {
+                    handle = new(launchInfo, process, launchInfo.MakeCommandLine(), static () => { });
+                    process = null;
+                }
+                finally
+                {
+                    process?.Dispose();
+                }
+
+                // Act: it ends unseen while held, and the launch times out with the process on its way out
+                subject.End(7);
+                cancellation.Cancel();
+                Assert.True(((IAsyncResult)handle.Task).AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(30)), "The launch had not given up on the process thirty seconds after its timeout.");
+            }
+            using ProcessResult result = await handle.Task.ConfigureAwait(true);
+
+            // Assert: left running at its timeout, as asked
+            Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
+        }
+
+        /// <summary>
         /// Verifies that a process that ended before its timeout is reported with its own exit code and output, though
         /// something it started still holds its output open when the timeout fires.
         /// </summary>
