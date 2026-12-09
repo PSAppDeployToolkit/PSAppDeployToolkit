@@ -1323,7 +1323,7 @@ namespace PSADT.Tests.ProcessManagement
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
-            // Act: on a task of its own, so a wait that never returns fails this test rather than holding the host open
+            // Act: on a task of its own, bounding a wait that never returns
             await Task.Run(opened.WaitForExit, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(true);
 
             // Assert
@@ -1349,7 +1349,7 @@ namespace PSADT.Tests.ProcessManagement
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
-            // Act: on a task of its own, so a wait that never returns fails this test rather than holding the host open
+            // Act: on a task of its own, bounding a wait that never returns
             await Task.Run(opened.WaitForExit, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(true);
 
             // Assert

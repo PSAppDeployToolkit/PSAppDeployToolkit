@@ -353,7 +353,7 @@ namespace PSADT.ProcessManagement
             ThrowIfCannotBeWaitedOn();
             using ProcessWaitHandle waitHandle = new(SafeHandle);
 
-            // Asked again once it has gone, which raises Exited before this returns, as the base's wait does.
+            // Asked again once it has gone, raising Exited before this returns.
             return waitHandle.WaitOne(milliseconds) && HasExited;
         }
 
