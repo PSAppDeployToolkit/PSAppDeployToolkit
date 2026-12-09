@@ -131,20 +131,23 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
     # for good, which is how orphans accumulated in the Fonts directory over earlier sessions.
     BeforeAll {
         # Runs at once take turns over the fonts, which register under shared names.
-        $script:FontLock = [System.Threading.Mutex]::new($false, 'Global\PSADT.Tests.Fonts')
-        $null = $script:FontLock.WaitOne()
+        $script:FontLock = $null
+        $script:FontLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.Fonts'
         Remove-OrphanedTestFont
     }
 
     AfterAll {
-        try
+        # A run that never got the lock leaves the fonts to the run that has it.
+        if ($script:FontLock)
         {
-            Remove-OrphanedTestFont
-        }
-        finally
-        {
-            $script:FontLock.ReleaseMutex()
-            $script:FontLock.Dispose()
+            try
+            {
+                Remove-OrphanedTestFont
+            }
+            finally
+            {
+                Exit-ADTTestLock -Lock $script:FontLock
+            }
         }
     }
 
