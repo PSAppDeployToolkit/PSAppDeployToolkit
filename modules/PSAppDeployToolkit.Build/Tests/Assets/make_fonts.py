@@ -53,7 +53,7 @@ def cmap_table():
 
 
 def box_glyph():
-    # A square of four on-curve points, without instructions.
+    # A 500 by 700 box of four on-curve points, without instructions.
     points = [(100, 0), (100, 700), (600, 700), (600, 0)]
     header = struct.pack('>h4h', 1, 100, 0, 600, 700)
     end_pts = struct.pack('>H', len(points) - 1)
@@ -84,7 +84,7 @@ def cff_number(value):
 
 
 def cff_offset(value):
-    # Always five bytes, so a dict's size doesn't depend on its offsets.
+    # Always five bytes, giving a dict the same size whatever its offsets.
     return bytes([29]) + struct.pack('>l', value)
 
 
@@ -110,7 +110,7 @@ def cff_table(postscript):
     # The glyphs after .notdef are named space and A, standard strings 1 and 34.
     charset = struct.pack('>BHH', 0, 1, 34)
 
-    # Widths are given in full, so both width defaults are zero.
+    # Both width defaults are zero, with each charstring giving its full width.
     private = cff_number(0) + bytes([20]) + cff_number(0) + bytes([21])
 
     header = struct.pack('>4B', 1, 0, 4, 4)
@@ -124,7 +124,7 @@ def cff_table(postscript):
                 + cff_offset(charstrings_offset) + bytes([17])
                 + cff_offset(len(private)) + cff_offset(private_offset) + bytes([18]))
 
-    # The top dict's size is fixed, so the offsets after it can be worked out first.
+    # Measure the top dict with zero offsets, then work out the real ones.
     top_length = len(cff_index([top_dict(0, 0, 0)]))
     charset_offset = len(header) + len(names) + top_length + len(strings) + len(global_subrs)
     charstrings_offset = charset_offset + len(charset)
@@ -156,7 +156,7 @@ def font_tables(family, full, postscript, outlines):
         b'hmtx': hmtx, b'name': name, b'post': post,
     }
     if outlines == CFF:
-        # CFF outlines take a version 0.5 maxp, which holds only the glyph count.
+        # CFF outlines take a version 0.5 maxp holding only the glyph count.
         tables[b'CFF '] = cff_table(postscript)
         tables[b'maxp'] = struct.pack('>LH', 0x00005000, num_glyphs)
         return tables
