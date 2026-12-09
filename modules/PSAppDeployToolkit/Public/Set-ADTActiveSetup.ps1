@@ -738,11 +738,11 @@ function Set-ADTActiveSetup
                         {
                             $CUArguments = $CUArguments.Replace("-WindowStyle Hidden ", [System.Management.Automation.Language.NullString]::Value)
                         }
-                        Start-ADTProcess -FilePath $CUStubExePath -UseUnelevatedToken -CreateNoWindow -PassThru:$PassThru -ArgumentList $CUArguments
+                        Start-ADTProcess -FilePath $CUStubExePath -UseUnelevatedToken -ExpandEnvironmentVariables -CreateNoWindow -PassThru:$PassThru -ArgumentList $CUArguments
                     }
                     else
                     {
-                        Start-ADTProcess -FilePath $CUStubExePath -UseUnelevatedToken -CreateNoWindow -PassThru:$PassThru
+                        Start-ADTProcess -FilePath $CUStubExePath -UseUnelevatedToken -ExpandEnvironmentVariables -CreateNoWindow -PassThru:$PassThru
                     }
 
                     Write-ADTLogEntry -Message "Adding Active Setup Key for the current user: [$HKCURegKey]."

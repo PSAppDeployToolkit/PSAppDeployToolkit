@@ -224,6 +224,17 @@ Describe 'Set-ADTActiveSetup' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
         }
 
+        It 'Expands environment variables for a <Extension> stub, as the run as SYSTEM does' -ForEach @(
+            @{ Extension = '.vbs' }
+            @{ Extension = '.exe' }
+        ) {
+            # A .vbs stub is run with arguments, and an .exe one without.
+            $stub = "$TestDrive\Stub$([System.Guid]::NewGuid().ToString('N'))$Extension"
+            Set-Content -LiteralPath $stub -Value 'a stub'
+            Set-ADTActiveSetup -StubExePath $stub -Key $script:Key -Description 'Test only' -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ExpandEnvironmentVariables }
+        }
+
         It 'Hands back nothing without -PassThru' {
             @(Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -ErrorAction Stop).Count | Should -Be 0
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly
