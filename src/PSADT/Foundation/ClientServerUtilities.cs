@@ -228,7 +228,7 @@ namespace PSADT.Foundation
         {
             if (OperationSuccessFlagName is string operationSuccessFlagName)
             {
-                // The parent is made by itself first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
+                // The stable parent is made first, apart from the volatile key.
                 using RegistryKey parent = Registry.CurrentUser.CreateSubKey(ToolkitRegistrySubKey);
                 using RegistryKey data = parent.CreateSubKey(DataRegistryName, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
                 data.SetValue(operationSuccessFlagName, 1, RegistryValueKind.DWord);
