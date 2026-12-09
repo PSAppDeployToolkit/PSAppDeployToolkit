@@ -1884,13 +1884,13 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void NtCreateThreadEx_PassesALargeStackSizeWhole()
         {
-            // Arrange: a start routine that only returns, which the thread can run on any stack
+            // Arrange: a start routine that only returns
             Assert.SkipUnless(RuntimeInformation.ProcessArchitecture is Architecture.X64, "Requires an x64 process, as the start routine is a single x64 instruction.");
             using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
             using SafeVirtualAllocHandle startRoutine = SafeVirtualAllocHandle.Alloc(1, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
             _ = startRoutine.WriteByte(0xC3);
 
-            // Act: 2 GiB, which Windows only reserves
+            // Act: 2 GiB, only reserved by Windows
             _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle thread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, process, startRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH, MaximumStackSize: 0x8000_0000);
 
             // Assert: the thread ran and returned
@@ -1919,7 +1919,7 @@ namespace PSADT.Interop.Tests
             using SafeVirtualAllocHandle startRoutine = SafeVirtualAllocHandle.Alloc(1, VIRTUAL_ALLOCATION_TYPE.MEM_COMMIT | VIRTUAL_ALLOCATION_TYPE.MEM_RESERVE, PAGE_PROTECTION_FLAGS.PAGE_EXECUTE_READWRITE);
             _ = startRoutine.WriteByte(0xC3);
 
-            // Act: suspended, so its stack is still there to measure
+            // Act: suspended, leaving its stack there to measure
             _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle thread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, process, startRoutine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_CREATE_SUSPENDED, MaximumStackSize: new UIntPtr(Size));
             ulong reserved;
             WAIT_EVENT exited;
@@ -1946,7 +1946,7 @@ namespace PSADT.Interop.Tests
                 exited = NativeMethods.WaitForSingleObject(thread, 30_000);
             }
 
-            // Assert: the reservation, from its allocation base up to the stack base, is the size asked for
+            // Assert: the reservation up to the stack base is the size asked for
             Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, exited);
             Assert.Equal(Size, reserved);
         }

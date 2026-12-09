@@ -1701,7 +1701,7 @@ namespace PSADT.Interop
         /// caller.</returns>
         private static SafeFileHandle CreateIoCompletionPort(SafeFileHandle FileHandle, SafeFileHandle? ExistingCompletionPort, nuint CompletionKey, uint NumberOfConcurrentThreads)
         {
-            // Not checked for validity, as an unassociated port is made by passing INVALID_HANDLE_VALUE here.
+            // INVALID_HANDLE_VALUE is allowed here, making an unassociated port.
             ArgumentException.ThrowIfNullOrClosed(FileHandle);
             if (ExistingCompletionPort is not null)
             {
