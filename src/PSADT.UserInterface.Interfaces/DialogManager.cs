@@ -682,8 +682,8 @@ namespace PSADT.UserInterface.Interfaces
         /// </summary>
         /// <param name="options">Options specifying the target window handle and the keys to send.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
-        /// <exception cref="InvalidOperationException">The target window is disabled, possibly due to a modal dialog being displayed, or Windows
-        /// kept it out of the foreground.</exception>
+        /// <exception cref="InvalidOperationException">The target window is disabled, possibly due to a modal dialog being displayed. Also
+        /// thrown if Windows kept it out of the foreground.</exception>
         internal static Task SendKeysAsync(SendKeysOptions options)
         {
             return InvokeDialogActionAsync(() =>
