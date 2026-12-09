@@ -1315,7 +1315,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <returns>The deadline in local time.</returns>
         private static DateTime ParseDeferDeadline(string value)
         {
-            // Later versions write the round-trip form, which reads the same under any culture.
+            // Later versions write the invariant round-trip form.
             return DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime deadline) ? deadline : DateTime.Parse(value, CultureInfo.CurrentCulture);
         }
 
