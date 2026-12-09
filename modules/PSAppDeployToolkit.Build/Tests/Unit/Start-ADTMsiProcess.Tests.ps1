@@ -98,15 +98,33 @@ BeforeAll {
         }
         return $Destination
     }
+
+    # Elevated runs at once take turns over the test product, which installs under one product code.
+    $script:ProductLock = $null
+    if (Test-ADTCallerElevated)
+    {
+        $script:ProductLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.MsiProduct'
+    }
 }
 
 AfterAll {
     # Whatever was installed is removed along with the key the package leaves, whether or not it was already
     # there: nothing but this package creates it, so sparing one kept a failed run's leftover for good.
-    Remove-TestProduct
-    if (Test-Path -LiteralPath $script:ProductKey)
+    # A run that never got the lock leaves the product to the run that has it.
+    if ($script:ProductLock)
     {
-        Remove-Item -LiteralPath $script:ProductKey -Recurse -Force
+        try
+        {
+            Remove-TestProduct
+            if (Test-Path -LiteralPath $script:ProductKey)
+            {
+                Remove-Item -LiteralPath $script:ProductKey -Recurse -Force
+            }
+        }
+        finally
+        {
+            Exit-ADTTestLock -Lock $script:ProductLock
+        }
     }
     Import-ADTModuleUnderTest -Force
 }
@@ -225,8 +243,8 @@ Describe 'Start-ADTMsiProcess' {
         It 'Takes a relative transform alongside the package' {
             # A deployment keeps its transform next to its package, and refers to it by name.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
-            $null = New-ADTMsiTransform -MsiPath $script:Package -NewTransformPath "$TestDrive\Relative.mst" -TransformProperties @{ ADTTESTONLY = 'a value' } -ErrorAction Stop
-            $package = Copy-TestPackage -Destination "$TestDrive\Relative.msi"
+            $package = Copy-TestPackage -Destination "$TestDrive\Relative.msi" -NewProductCode
+            $null = New-ADTMsiTransform -MsiPath $package -NewTransformPath "$TestDrive\Relative.mst" -TransformProperties @{ ADTTESTONLY = 'a value' } -ErrorAction Stop
             $transform = Join-Path -Path (Get-Item -LiteralPath $package).DirectoryName -ChildPath 'Relative.mst'
             Start-ADTMsiProcess -Action Install -FilePath $package -Transforms 'Relative.mst' -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -contains "TRANSFORMS=`"$transform`"") -and ($ArgumentList -contains 'TRANSFORMSSECURE=1') }
@@ -236,25 +254,28 @@ Describe 'Start-ADTMsiProcess' {
             # Both forms turn up in deployment scripts, and a single string has to be split the way a
             # command line would be rather than passed through as one argument.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -ArgumentList '/qn /norestart' -NoDesktopRefresh -ErrorAction Stop
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -ArgumentList '/qn', '/norestart' -NoDesktopRefresh -ErrorAction Stop
+            $package = Copy-TestPackage -Destination "$TestDrive\Arguments.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -ArgumentList '/qn /norestart' -NoDesktopRefresh -ErrorAction Stop
+            Start-ADTMsiProcess -Action Install -FilePath $package -ArgumentList '/qn', '/norestart' -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 2 -Exactly -ParameterFilter { ($ArgumentList -contains '/qn') -and ($ArgumentList -contains '/norestart') }
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -AdditionalArgumentList 'A=1 B=2' -NoDesktopRefresh -ErrorAction Stop
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -AdditionalArgumentList 'A=1', 'B=2' -NoDesktopRefresh -ErrorAction Stop
+            Start-ADTMsiProcess -Action Install -FilePath $package -AdditionalArgumentList 'A=1 B=2' -NoDesktopRefresh -ErrorAction Stop
+            Start-ADTMsiProcess -Action Install -FilePath $package -AdditionalArgumentList 'A=1', 'B=2' -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 2 -Exactly -ParameterFilter { ($ArgumentList -contains 'A=1') -and ($ArgumentList -contains 'B=2') }
         }
 
         It 'Takes a log file name with or without an extension' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnly' -NoDesktopRefresh -ErrorAction Stop
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName 'ADTTestOnly.log' -NoDesktopRefresh -ErrorAction Stop
+            $package = Copy-TestPackage -Destination "$TestDrive\LogName.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -LogFileName 'ADTTestOnly' -NoDesktopRefresh -ErrorAction Stop
+            Start-ADTMsiProcess -Action Install -FilePath $package -LogFileName 'ADTTestOnly.log' -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 2 -Exactly -ParameterFilter { $ArgumentList -like '*\ADTTestOnly_Install*.log' }
         }
 
         It 'Leaves a log file name that is already a full path where it is' {
             # A caller who named a path meant that path, so no log directory is chosen on their behalf.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -LogFileName "$TestDrive\Named\ADTTestOnly.log" -NoDesktopRefresh -ErrorAction Stop
+            $package = Copy-TestPackage -Destination "$TestDrive\LogPath.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -LogFileName "$TestDrive\Named\ADTTestOnly.log" -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "$TestDrive\Named\ADTTestOnly_Install*.log" }
         }
 
@@ -267,7 +288,8 @@ Describe 'Start-ADTMsiProcess' {
             {
                 Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
                 $config.MSI.LogPath = "$TestDrive\MsiLogs"
-                Start-ADTMsiProcess -Action Install -FilePath $script:Package -NoDesktopRefresh -ErrorAction Stop
+                $package = Copy-TestPackage -Destination "$TestDrive\ConfigLog.msi" -NewProductCode
+                Start-ADTMsiProcess -Action Install -FilePath $package -NoDesktopRefresh -ErrorAction Stop
                 Test-Path -LiteralPath $config.MSI.LogPath -PathType Container | Should -BeTrue
                 Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "$TestDrive\MsiLogs\*.log" }
             }
@@ -279,7 +301,8 @@ Describe 'Start-ADTMsiProcess' {
 
         It 'Accepts the logging options it is given' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -LoggingOptions '/l*v' -NoDesktopRefresh -ErrorAction Stop
+            $package = Copy-TestPackage -Destination "$TestDrive\LoggingOptions.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -LoggingOptions '/l*v' -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains '/l*v' }
         }
 
@@ -289,7 +312,8 @@ Describe 'Start-ADTMsiProcess' {
             $user = InModuleScope PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
             $user | Should -Not -BeNullOrEmpty
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
-            Start-ADTMsiProcess -Action Install -FilePath $script:Package -RunAsActiveUser $user -NoDesktopRefresh -ErrorAction Stop
+            $package = Copy-TestPackage -Destination "$TestDrive\ActiveUser.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -RunAsActiveUser $user -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($RunAsActiveUser.SID -eq $user.SID) -and ($ArgumentList -like "*_Install_$($user.UserName).log") }
         }
     }

@@ -345,6 +345,12 @@ Describe 'Uninstall-ADTApplication' {
     }
 
     Context 'Removing a Windows Installer product' -Skip:(!$script:IsElevated) {
+        BeforeAll {
+            # Elevated runs at once take turns over the test product, which installs under one product code.
+            $script:ProductLock = $null
+            $script:ProductLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.MsiProduct'
+        }
+
         BeforeEach {
             if (!(Test-ProductInstalled))
             {
@@ -356,10 +362,21 @@ Describe 'Uninstall-ADTApplication' {
             # Whatever is left installed here goes, and the key the package leaves behind goes with it.
             # Removed whether or not it was already there, as nothing but this package ever creates it:
             # keeping one that pre-existed would mean a run that once leaked the key leaks it for good.
-            Remove-TestProduct
-            if (Test-Path -LiteralPath $script:ProductKey)
+            # A run that never got the lock leaves the product to the run that has it.
+            if ($script:ProductLock)
             {
-                Remove-Item -LiteralPath $script:ProductKey -Recurse -Force
+                try
+                {
+                    Remove-TestProduct
+                    if (Test-Path -LiteralPath $script:ProductKey)
+                    {
+                        Remove-Item -LiteralPath $script:ProductKey -Recurse -Force
+                    }
+                }
+                finally
+                {
+                    Exit-ADTTestLock -Lock $script:ProductLock
+                }
             }
         }
 
