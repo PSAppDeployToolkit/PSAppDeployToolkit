@@ -11,16 +11,14 @@ Describe 'Invoke-ADTClientServerOperation' {
     # Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them. Here is only the handover and the report back.
     Context 'Functionality' {
         It 'Hands a standalone client its arguments on its standard input, writing nothing to the registry' {
-            # Without a session the operation goes to a standalone client. Its arguments once went through the user's registry,
-            # where the user could rewrite them before a client started above the user's own level read them.
+            # Without a session, a standalone client gets the operation.
             Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { }
             InModuleScope -ModuleName PSAppDeployToolkit { Invoke-ADTClientServerOperation -GetEnvironmentVariable -User (Get-ADTClientServerUser -ErrorAction Stop) -Variable 'TEMP' -ErrorAction Stop } | Should -Not -BeNullOrEmpty
             Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTRegistryKey -Times 0 -Exactly
         }
 
         It 'Starts a standalone client with nothing to hand it for an operation that takes no arguments' {
-            # The client then reads only its command line, so it has no standard input to be told about. Called as the module
-            # calls it, without common parameters, as any bound one would be handed over as an argument.
+            # Called as the module calls it, without common parameters.
             $result = @(InModuleScope -ModuleName PSAppDeployToolkit { Invoke-ADTClientServerOperation -GetUserNotificationState -User (Get-ADTClientServerUser -ErrorAction Stop) })
             $result.Count | Should -Be 1
             $result[0] | Should -BeOfType ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE])

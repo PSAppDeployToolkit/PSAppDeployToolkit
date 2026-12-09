@@ -537,7 +537,7 @@ function Private:Invoke-ADTClientServerOperation
             $PSBoundParameters.Options = [PSADT.ClientServer.DataSerialization]::SerializeToString($Options)
         }
 
-        # Tell the client its operation on its command line, and serialise any arguments for its standard input, which only this process can write to.
+        # The operation goes on the command line, its arguments on standard input.
         [System.String[]]$argumentList = "/$($PSCmdlet.ParameterSetName)"
         $argumentsDictionary = if ($PSBoundParameters.Count -gt 0)
         {
@@ -557,8 +557,7 @@ function Private:Invoke-ADTClientServerOperation
             }
         }
 
-        # A -NoWait client reports its start in a flag of its own, named on its command line for when and by which process it
-        # was asked for, so that operations running at once for the same user can neither take nor clear each other's report.
+        # A -NoWait client reports its start in a flag named for this call.
         if ($NoWait)
         {
             $arkSuccessParams = @{
@@ -571,7 +570,7 @@ function Private:Invoke-ADTClientServerOperation
             $argumentList += '-OperationSuccessFlagName', $arkSuccessParams.Name
         }
 
-        # Start the client, handing it any arguments. A -NoWait success flag is named afresh, so there is none to remove beforehand.
+        # Start the client, handing it any arguments.
         $cspHandle = if ($argumentsDictionary)
         {
             [PSADT.Foundation.ClientServerUtilities]::StartClientOperationAsync($argumentList, $argumentsDictionary, $User, $elevatedTokenType)

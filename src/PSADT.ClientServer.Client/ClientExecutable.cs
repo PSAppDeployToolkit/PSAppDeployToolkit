@@ -1047,7 +1047,7 @@ namespace PSADT.ClientServer
         /// either switch is given neither true nor false, or if a block's arguments are not in that key.</exception>
         private static async ValueTask<ReadOnlyDictionary<string, string>> ArgvToDictionaryAsync(string[] argv)
         {
-            // Read the arguments from standard input when told to, as only the process that started this one can write there.
+            // Read the arguments from standard input when told to.
             ReadOnlyDictionary<string, string> arguments = ParseArguments(argv);
             if (arguments.TryGetValue(ClientServerUtilities.ArgumentsFromStandardInputSwitch, out string? argumentsFromStandardInputStr))
             {
