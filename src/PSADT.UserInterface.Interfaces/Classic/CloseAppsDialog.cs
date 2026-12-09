@@ -312,7 +312,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
                 }
                 else if ((forcedCountdown || closeHidden) && buttonDefer.Enabled)
                 {
-                    buttonDefer.PerformClick();
+                    ButtonMiddle_Click(buttonDefer, EventArgs.Empty);
                 }
                 else if (closeHidden)
                 {
