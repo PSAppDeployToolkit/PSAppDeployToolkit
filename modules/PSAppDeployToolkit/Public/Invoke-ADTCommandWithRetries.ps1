@@ -11,7 +11,7 @@ function Invoke-ADTCommandWithRetries
         Drop-in replacement for any cmdlet/function where a retry is desirable due to transient issues.
 
     .DESCRIPTION
-        The `Invoke-ADTCommandWithRetries` function invokes the specified cmdlet/function, accepting all of its parameters but retries an operation for the configured value before throwing. The last failure of one of the toolkit's own commands, which reports its failures itself, is thrown on as a terminating error whatever `-ErrorAction` says, while any other command's goes through this function's own error handling.
+        The `Invoke-ADTCommandWithRetries` function invokes the specified cmdlet/function, accepting all of its parameters but retries an operation for the configured value before throwing. The last failure of one of the toolkit's own commands, which reports its failures itself, is thrown on unchanged, with that command's error id, as a terminating error whatever `-ErrorAction` says, while any other command's goes through this function's own error handling.
 
     .PARAMETER Command
         The name of the command to invoke.
@@ -117,6 +117,8 @@ function Invoke-ADTCommandWithRetries
 
     process
     {
+        # A toolkit command's last failure, thrown once past the catches below.
+        $lastFailure = $null
         $output = try
         {
             try
@@ -168,7 +170,8 @@ function Invoke-ADTCommandWithRetries
                             {
                                 if ($commandObj.ModuleName -eq $MyInvocation.MyCommand.ModuleName)
                                 {
-                                    $PSCmdlet.ThrowTerminatingError($_)
+                                    $lastFailure = $_
+                                    break
                                 }
                                 throw
                             }
@@ -177,7 +180,8 @@ function Invoke-ADTCommandWithRetries
                         {
                             if ($commandObj.ModuleName -eq $MyInvocation.MyCommand.ModuleName)
                             {
-                                $PSCmdlet.ThrowTerminatingError($_)
+                                $lastFailure = $_
+                                break
                             }
                             throw
                         }
@@ -203,6 +207,12 @@ function Invoke-ADTCommandWithRetries
         {
             # Process the caught error, log it and throw depending on the specified ErrorAction.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -Silent
+        }
+
+        # Thrown as it stands, the failure keeps the command's own error id.
+        if ($lastFailure)
+        {
+            throw $lastFailure
         }
 
         # Write the result after the retries to let downstream failures through.
