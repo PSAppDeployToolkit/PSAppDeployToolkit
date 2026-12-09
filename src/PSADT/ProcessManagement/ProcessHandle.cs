@@ -377,7 +377,7 @@ namespace PSADT.ProcessManagement
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or Win32Exception)
             {
-                // EDR has refused this in real deployments, and the client is better run without the lockdown than not at all.
+                // Run the client without the lockdown where EDR refuses it.
                 return;
                 throw;
             }
