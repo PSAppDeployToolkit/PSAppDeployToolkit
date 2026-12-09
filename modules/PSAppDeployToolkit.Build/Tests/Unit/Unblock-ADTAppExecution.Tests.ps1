@@ -12,31 +12,19 @@
 AfterAll {
     Import-ADTModuleUnderTest -Force
 }
-BeforeDiscovery {
-    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
-
-    # Unblocking removes any Image File Execution Options entry the toolkit put there, which on a machine
-    # that has one would be a change to it rather than something to assert against. The tests only run
-    # where there is nothing blocked to begin with, so every call is a no-op.
-    $script:NothingBlocked = !(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & {
-            process
-            {
-                if (($_.Debugger -like '*PSAppDeployToolkit*') -or ($_.Debugger -like '*PSADT.ClientServer.Client.Launcher*'))
-                {
-                    return $_
-                }
-            }
-        })
-}
-
-Describe 'Unblock-ADTAppExecution' -Skip:(!$script:NothingBlocked) {
-    Context 'With nothing blocked' {
+Describe 'Unblock-ADTAppExecution' {
+    # The worker stands in, as the real one would end a live deployment's block on this machine.
+    Context 'Handing over to its worker' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'UnblockProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterAll {
             Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+        }
+
+        BeforeEach {
+            Mock -ModuleName PSAppDeployToolkit Unblock-ADTAppExecutionInternal { }
         }
 
         It 'Does not object' {
@@ -48,9 +36,9 @@ Describe 'Unblock-ADTAppExecution' -Skip:(!$script:NothingBlocked) {
             @(Unblock-ADTAppExecution -ErrorAction Stop).Count | Should -Be 0
         }
 
-        It 'Leaves the execution options alone' {
+        It 'Hands the unblocking to its worker only for an administrator' {
             Unblock-ADTAppExecution -ErrorAction Stop
-            @(Get-ItemProperty -Path 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\*' -Name Debugger -ErrorAction Ignore | & { process { if (($_.Debugger -like '*PSAppDeployToolkit*') -or ($_.Debugger -like '*PSADT.ClientServer.Client.Launcher*')) { return $_ } } }).Count | Should -Be 0
+            Should -Invoke -ModuleName PSAppDeployToolkit Unblock-ADTAppExecutionInternal -Times ([System.Int32](Test-ADTCallerIsAdmin)) -Exactly
         }
 
         It 'Can be called repeatedly' {
