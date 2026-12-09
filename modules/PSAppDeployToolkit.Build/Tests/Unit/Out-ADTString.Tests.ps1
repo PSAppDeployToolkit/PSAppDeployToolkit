@@ -212,7 +212,7 @@ Describe 'Out-ADTString' {
             # to the Out-String buried inside it. Nothing a caller can pass reaches it, hence the mock.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Out-String { throw 'render failed' }
-                { Out-ADTString -InputObject 'anything' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.RuntimeException])
+                { Out-ADTString -InputObject 'anything' -ErrorAction Stop } | Should -Throw -ErrorId 'render failed,Out-ADTString'
             }
         }
     }
