@@ -306,13 +306,12 @@ namespace PSADT.Security
             _ = NativeMethods.OpenProcessToken(processHandle, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
             using (token)
             {
-                // A split pair is only ever proven through the counterpart, so the routes that have one go first and the
-                // one that cannot is the fallback. An unsplit token has no counterpart to read and reaches it directly.
+                // Routes with a counterpart to prove the pair go first.
+                // An unsplit token goes straight to the fallback.
                 ProcessTokenMetadata primary = ReadToken(token);
                 if (primary.ElevationType is not TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault)
                 {
-                    // Duplicating from the linked token needs the primary token that only SeTcbPrivilege gets you. For everyone
-                    // else it arrives at identification level, so it can corroborate the pair but cannot itself be copied.
+                    // Without SeTcbPrivilege the linked token only corroborates the pair.
                     using SafeAccessTokenHandle linked = TokenManager.GetLinkedToken(token);
                     ProcessTokenMetadata linkedMetadata = ReadToken(linked);
                     if (TryGetCandidateToken(token, primary, session, reference, elevatedTokenType, uiAccess, linkedMetadata, out duplicate) || TryGetCandidateToken(linked, linkedMetadata, session, reference, elevatedTokenType, uiAccess, primary, out duplicate))
