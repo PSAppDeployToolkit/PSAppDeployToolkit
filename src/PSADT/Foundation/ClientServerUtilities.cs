@@ -93,6 +93,7 @@ namespace PSADT.Foundation
         /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         public static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
         {
@@ -113,6 +114,7 @@ namespace PSADT.Foundation
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="argumentList"/> or <paramref name="argumentsDictionary"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="argumentsDictionary"/> is empty or consists only of white-space characters.</exception>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         public static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, string argumentsDictionary, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
         {
@@ -129,6 +131,7 @@ namespace PSADT.Foundation
         /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         public static ProcessHandle StartClientLauncherOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser, ElevatedTokenType? elevatedTokenType)
         {
@@ -146,6 +149,7 @@ namespace PSADT.Foundation
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         internal static ProcessHandle StartClientOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
@@ -163,6 +167,7 @@ namespace PSADT.Foundation
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         internal static ProcessHandle StartClientLauncherOperationAsync(IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
@@ -183,6 +188,7 @@ namespace PSADT.Foundation
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
         /// <returns>A handle to the launched client process.</returns>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         private static ProcessHandle InvokeClientOperationImplAsync(FileInfo filePath, IReadOnlyList<string> argumentList, RunAsActiveUser? runAsActiveUser = null, ElevatedTokenType? elevatedTokenType = null, IReadOnlyList<string>? standardInput = null, IReadOnlyList<nint>? handlesToInherit = null, CancellationToken? cancellationToken = null)
         {
