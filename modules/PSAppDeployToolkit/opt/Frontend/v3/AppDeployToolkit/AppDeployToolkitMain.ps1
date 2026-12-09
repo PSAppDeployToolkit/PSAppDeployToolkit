@@ -185,7 +185,10 @@ function Write-Log
             # Write the messages after the catch to let downstream failures through.
             if ($PassThru)
             {
-                $messages
+                foreach ($text in $messages)
+                {
+                    $text
+                }
             }
         }
     }
