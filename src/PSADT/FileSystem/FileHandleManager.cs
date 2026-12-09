@@ -500,19 +500,12 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Gets the NT path named by a handle held by this process, where it names a file on disk.
         /// </summary>
-        /// <remarks>Asking a synchronous file object its name waits until any synchronous operation pending on it has
-        /// ended, which can be never, so the name is asked for on a thread of its own that is terminated if it has not
-        /// answered within half a second. Termination only starts that thread on its way out, and the kernel can still
-        /// write the name until it has gone, so that is waited for. The thread is started without the DLL thread attach
-        /// notifications, which keeps it off the loader lock: one terminated while holding that lock orphans it and
-        /// hangs every later load. Its routine reaches everything through addresses baked into it. Asking a redirected
-        /// file its type can wait the same way, so the type is asked for first on a thread of the same kind, started at
-        /// GetFileType itself and read from its exit code. A handle whose type isn't given in time, or at all, is passed
-        /// over.</remarks>
+        /// <remarks>The name and type are each asked on a thread of their own, terminated after half a second. The threads skip the
+        /// DLL attach notifications to stay off the loader lock. A handle not typed in time is passed over.</remarks>
         /// <param name="handle">The handle to name. Must be held by this process.</param>
-        /// <param name="currentProcessHandle">A handle to this process, which the thread is created in.</param>
+        /// <param name="currentProcessHandle">A handle to this process, where the thread is created.</param>
         /// <param name="buffers">The buffers the name is written to and the executable copy of the routine the thread runs.</param>
-        /// <returns>The NT path the handle names, or null where it names none, does not name a file on disk, or was not typed or named in time.</returns>
+        /// <returns>The NT path the handle names, or null for anything but a file on disk named in time.</returns>
         private static string? GetHandleNtPath(SafeFileHandle handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle Object, SafeVirtualAllocHandle StartRoutine) buffers)
         {
             // Internal helper to wait for a query thread, terminating it if it hasn't answered in time.
