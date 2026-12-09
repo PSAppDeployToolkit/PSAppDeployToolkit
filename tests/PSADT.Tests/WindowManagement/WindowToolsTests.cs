@@ -113,7 +113,7 @@ namespace PSADT.Tests.WindowManagement
         [Fact]
         public void GetWindowText_FailsForAHandleThatNamesNoWindow()
         {
-            Assert.NotNull(Record.Exception(static () => WindowTools.GetWindowText(InvalidWindowHandle)));
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, Assert.Throws<System.ComponentModel.Win32Exception>(static () => WindowTools.GetWindowText(InvalidWindowHandle)).NativeErrorCode);
         }
 
         /// <summary>
@@ -122,7 +122,7 @@ namespace PSADT.Tests.WindowManagement
         [Fact]
         public void GetWindowThreadProcessId_FailsForAHandleThatNamesNoWindow()
         {
-            Assert.NotNull(Record.Exception(static () => WindowTools.GetWindowThreadProcessId(InvalidWindowHandle)));
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, Assert.Throws<System.ComponentModel.Win32Exception>(static () => WindowTools.GetWindowThreadProcessId(InvalidWindowHandle)).NativeErrorCode);
         }
 
         /// <summary>

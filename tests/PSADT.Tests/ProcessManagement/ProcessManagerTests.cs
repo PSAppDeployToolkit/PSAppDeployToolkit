@@ -433,7 +433,7 @@ namespace PSADT.Tests.ProcessManagement
             ProcessLaunchInfo launchInfo = new(Path.Join(Environment.SystemDirectory, "PSADTNoSuchExecutable.exe"), createNoWindow: true);
 
             // Act & Assert
-            Assert.NotNull(Record.Exception(() => ProcessManager.LaunchAsync(launchInfo)));
+            _ = Assert.Throws<FileNotFoundException>(() => ProcessManager.LaunchAsync(launchInfo));
         }
 
         /// <summary>
@@ -649,7 +649,7 @@ namespace PSADT.Tests.ProcessManagement
             ProcessLaunchInfo launchInfo = new(Path.Join(Environment.SystemDirectory, "PSADTNoSuchExecutable.exe"), useShellExecute: true, windowStyle: ProcessWindowStyle.Hidden);
 
             // Act & Assert
-            Assert.NotNull(Record.Exception(() => ProcessManager.LaunchAsync(launchInfo)));
+            _ = Assert.Throws<FileNotFoundException>(() => ProcessManager.LaunchAsync(launchInfo));
         }
 
         /// <summary>
