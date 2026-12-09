@@ -151,7 +151,7 @@ namespace PSADT.ProcessManagement
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2333:Redundant modifiers should be removed", Justification = "A checked native integer addition can overflow on x86.")]
         private static byte[] ReadVersionResource(SafeProcessHandle hProcess, nint baseAddress)
         {
-            // A process can clear the image base its PEB records, which leaves no image to read.
+            // A process can clear the image base its PEB records, leaving no image to read.
             if (baseAddress == 0)
             {
                 throw new BadImageFormatException("The specified process has cleared the image base its PEB records.");
