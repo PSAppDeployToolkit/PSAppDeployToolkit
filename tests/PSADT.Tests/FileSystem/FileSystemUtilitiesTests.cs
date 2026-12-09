@@ -185,7 +185,7 @@ namespace PSADT.Tests.FileSystem
             // Arrange: a file at the root and one in a directory over 300 characters long
             using TempDirectory temp = new();
             WriteFileOfSize(temp.GetPath("root.bin"), 1_000);
-            string deep = Path.Join(temp.FullName, string.Join("\\", Enumerable.Repeat(new string('d', 50), 5)));
+            string deep = temp.FullName + string.Concat(Enumerable.Repeat(@"\" + new string('d', 50), 5));
             _ = Directory.CreateDirectory(@"\\?\" + deep);
             WriteFileOfSize(@"\\?\" + Path.Join(deep, "deep.bin"), 5_000);
 
