@@ -111,9 +111,23 @@ BeforeAll {
             Write-Warning "Error removing font via Remove-ADTFont: $_"
         }
 
+        # Unload every load the font still has, file or no file.
+        $fontPath = Join-Path $script:FontsDir $FileName
+        $loaded = $true
+        while ($loaded)
+        {
+            try
+            {
+                [PSADT.Utilities.FontUtilities]::RemoveFont($fontPath)
+            }
+            catch [System.ComponentModel.Win32Exception]
+            {
+                $loaded = $false
+            }
+        }
+
         # Fallback: If file still exists, force remove it. Reported rather than swallowed, because a
         # silent failure here is what left orphaned fonts behind across earlier runs.
-        $fontPath = Join-Path $script:FontsDir $FileName
         if (Test-Path -LiteralPath $fontPath)
         {
             try
