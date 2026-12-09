@@ -1,4 +1,17 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # Only a path that carries an entry twice shows the repeat dropped.
+    $entries = foreach ($target in 'Machine', 'User')
+    {
+        ([System.String][PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable('PATH', $target)).Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries).Trim()
+    }
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'PathRepeatsAnEntry', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:PathRepeatsAnEntry = @($entries).Count -ne @($entries | Sort-Object -Unique).Count
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -42,17 +55,22 @@ Describe 'Update-ADTEnvironmentPsProvider' {
         It 'Rebuilds the path from both the machine and the user' {
             $env:PATH = 'C:\Nothing\Useful'
             Update-ADTEnvironmentPsProvider -ErrorAction Stop
-            foreach ($entry in ([PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable('PATH', 'Machine')).Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries))
+            $entries = $env:PATH.Split([System.IO.Path]::PathSeparator)
+            foreach ($target in 'Machine', 'User')
             {
-                $env:PATH.Split([System.IO.Path]::PathSeparator) | Should -Contain $entry.Trim()
+                foreach ($entry in ([System.String][PSADT.Utilities.EnvironmentUtilities]::GetEnvironmentVariable('PATH', $target)).Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries))
+                {
+                    $entries | Should -Contain $entry.Trim() -Because "the $target path carries it"
+                }
             }
         }
 
-        It 'Does not repeat an entry that both the machine and the user carry' {
+        It 'Does not repeat an entry the path carries twice' -Skip:(!$script:PathRepeatsAnEntry) {
+            # Compared without regard to case, as the function compares them.
             $env:PATH = 'C:\Nothing\Useful'
             Update-ADTEnvironmentPsProvider -ErrorAction Stop
             $entries = $env:PATH.Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries)
-            @($entries).Count | Should -Be @($entries | Select-Object -Unique).Count
+            @($entries).Count | Should -Be @($entries | Sort-Object -Unique).Count
         }
 
         It 'Keeps the module directories PowerShell added for itself' {
