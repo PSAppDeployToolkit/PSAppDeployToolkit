@@ -1,4 +1,9 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    # Only a 64-bit process on an x64 install sees AMD64 binaries in System32.
+    $script:System32IsAmd64 = [System.Environment]::Is64BitProcess -and ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::X64)
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -8,7 +13,7 @@
 
 Describe 'Get-ADTPEFileArchitecture' {
     Context 'Functionality' {
-        It 'Reads a 64-bit binary as AMD64' {
+        It 'Reads a 64-bit binary as AMD64' -Skip:(!$script:System32IsAmd64) {
             # System32 holds the native binaries on an x64 install, SysWOW64 the 32-bit ones. The pair makes
             # the test prove it reads the header rather than returning a constant.
             Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe" -ErrorAction Stop | Should -Be ([PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_AMD64)
@@ -40,7 +45,7 @@ Describe 'Get-ADTPEFileArchitecture' {
             @(Get-ADTPEFileArchitecture -Path "$env:SystemRoot\System32\notepad.*" -ErrorAction Stop).Count | Should -BeGreaterThan 0
         }
 
-        It 'Accepts a file from the pipeline' {
+        It 'Accepts a file from the pipeline' -Skip:(!$script:System32IsAmd64) {
             Get-Item -LiteralPath "$env:SystemRoot\System32\notepad.exe" | Get-ADTPEFileArchitecture -ErrorAction Stop | Should -Be ([PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_AMD64)
         }
 
