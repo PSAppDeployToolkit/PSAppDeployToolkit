@@ -1165,8 +1165,7 @@ namespace PSADT.ClientServer
         /// block intercepted begins.
         /// </summary>
         /// <param name="argv">The arguments the client was given.</param>
-        /// <returns>A block's own arguments when they come first and more follow, as the rest are the command it intercepted;
-        /// otherwise, all of them.</returns>
+        /// <returns>A block's own arguments when they come first and more follow; otherwise, all of them.</returns>
         private static string[] GetOwnArguments(string[] argv)
         {
             return argv.Length > BlockExecutionArguments.Length && argv.Take(BlockExecutionArguments.Length).SequenceEqual(BlockExecutionArguments, StringComparer.Ordinal)
@@ -1178,7 +1177,7 @@ namespace PSADT.ClientServer
         /// Gets the command an Image File Execution Options block intercepted, exactly as its creator gave it.
         /// </summary>
         /// <remarks>Windows starts a block's debugger with its creator's command line after the debugger value and one space.
-        /// The block's own arguments never vary, so everything after them and that space is the intercepted command.</remarks>
+        /// Everything after the block's own arguments and that space is the intercepted command.</remarks>
         /// <param name="commandLine">The client's command line, as Windows gave it.</param>
         /// <returns>The intercepted command line, or <see langword="null"/> if a block's own arguments don't follow the
         /// program, or only blanks follow them.</returns>
@@ -1239,9 +1238,8 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Determines whether the client was started by an Image File Execution Options block whose arguments have gone.
         /// </summary>
-        /// <remarks>A block keeps its arguments in <see cref="ClientServerUtilities.MachineDataRegistryPath"/>, a volatile key, so
-        /// finding them gone means a reboot has ended the deployment that set it. Only the block's own arguments are read, as
-        /// everything after them is the intercepted command's own.</remarks>
+        /// <remarks>A block keeps its arguments in the volatile <see cref="ClientServerUtilities.MachineDataRegistryPath"/> key.
+        /// Finding them gone means a reboot has ended the deployment that set it. Only the block's own arguments are read.</remarks>
         /// <param name="argv">The arguments the client was given.</param>
         /// <returns><see langword="true"/> if a command was intercepted, the BlockExecution switch says this is a block, and the
         /// block's arguments are not in that key; otherwise, <see langword="false"/>.</returns>
@@ -1431,7 +1429,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// The arguments an application block's debugger gives the client, ahead of the command it intercepted.
         /// </summary>
-        /// <remarks>The module writes them into every block's debugger value, so they never vary.</remarks>
+        /// <remarks>The module writes the same ones into every block's debugger value.</remarks>
         private static readonly string[] BlockExecutionArguments = ["/ShowModalDialog", "-BlockExecution", "True"];
 
         /// <summary>

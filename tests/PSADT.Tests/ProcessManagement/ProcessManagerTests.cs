@@ -449,7 +449,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task LaunchAsync_StartsACommandLineAsGivenAsync()
         {
-            // Arrange: the bare name would fail as the program to create, so only the command line can find it
+            // Arrange: a bare name only the command line can find
             using CancellationTokenSource timeout = new(LaunchTimeout);
             ProcessLaunchInfo launchInfo = new("cmd", bypassIfeo: true, createNoWindow: true, cancellationToken: timeout.Token, commandLine: "cmd /d /c if \"a  b\"==\"a  b\" exit 23");
 
