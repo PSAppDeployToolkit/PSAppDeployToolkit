@@ -308,7 +308,7 @@ namespace PSADT.Tests.TerminalServices
         public void Constructor_TakesAClientDirectoryThisRuntimeCannotHold(string clientDirectory)
         {
             // Arrange
-            ConstructorInfo constructor = Assert.Single(typeof(SessionInfo).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance), static candidate => candidate.GetParameters().Any(static parameter => parameter.Name == "clientDirectory"));
+            ConstructorInfo constructor = Assert.Single(typeof(SessionInfo).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance), static candidate => candidate.GetParameters().Any(static parameter => string.Equals(parameter.Name, "clientDirectory", StringComparison.Ordinal)));
             object?[] arguments = [AccountUtilities.CallerUsername, AccountUtilities.CallerSid, "User", "Domain", 1u, null, WTS_CONNECTSTATE_CLASS.WTSActive, false, false, false, false, true, true, null, DateTime.Now, null, null, null, default(Interop.WTS_PROTOCOL_TYPE), clientDirectory, null];
 
             // Act
