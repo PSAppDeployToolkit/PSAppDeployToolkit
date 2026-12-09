@@ -22,30 +22,26 @@ Describe 'Get-ADTWindowTitle' {
             # Stand up a window this test owns. Sampling whichever window happened to sort first meant asserting
             # against a title that any application is free to change while the run is still in progress.
             $script:SampleTitle = "ADTWindowTitleTest_$([System.Guid]::NewGuid().ToString('N'))"
+
+            # The child sets this event once its form is on screen.
+            $readyName = "Local\PSADT.Tests.$([System.Guid]::NewGuid().ToString('N'))"
+            $script:SampleReady = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $readyName)
             $script:SampleProcess = Start-Process -FilePath (Get-ADTPowerShellProcessPath) -PassThru -ArgumentList @(
                 '-NoProfile'
                 '-NonInteractive'
                 '-Command'
-                "Add-Type -AssemblyName System.Windows.Forms; `$form = [System.Windows.Forms.Form]::new(); `$form.Text = '$script:SampleTitle'; [System.Void]`$form.ShowDialog()"
+                "Add-Type -AssemblyName System.Windows.Forms; `$ready = [System.Threading.EventWaitHandle]::OpenExisting('$readyName'); `$form = [System.Windows.Forms.Form]::new(); `$form.Text = '$script:SampleTitle'; `$form.add_Shown({ [System.Void]`$ready.Set() }); [System.Void]`$form.ShowDialog()"
             )
 
             # The form never closes by itself, so it is ended once this PowerShell process has gone, should AfterAll never run.
             Add-ADTTestHelperProcess -Process $script:SampleProcess
 
-            # The child has to load WinForms and show the form before the window can be enumerated.
-            $deadline = [System.DateTime]::UtcNow.AddSeconds(30)
-            while ([System.DateTime]::UtcNow -lt $deadline)
-            {
-                if (($script:Sample = @(Get-ADTWindowTitle -WindowTitle $script:SampleTitle -ErrorAction Stop) | Select-Object -First 1))
-                {
-                    break
-                }
-                Start-Sleep -Milliseconds 250
-            }
-            if (!$script:Sample)
+            # Bounded, so a child that never shows its form fails the context.
+            if (!$script:SampleReady.WaitOne([System.TimeSpan]::FromSeconds(30)))
             {
                 throw "The test window [$script:SampleTitle] did not appear within 30 seconds."
             }
+            $script:Sample = @(Get-ADTWindowTitle -WindowTitle $script:SampleTitle -ErrorAction Stop) | Select-Object -First 1
             $script:Windows = @(Get-ADTWindowTitle -ErrorAction Stop)
         }
 
@@ -55,6 +51,7 @@ Describe 'Get-ADTWindowTitle' {
                 $script:SampleProcess.Kill()
                 $null = $script:SampleProcess.WaitForExit(5000)
             }
+            $script:SampleReady.Dispose()
         }
 
         It 'Returns the windows open in the user session' {
