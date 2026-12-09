@@ -191,7 +191,7 @@ function Set-ADTIniSection
                     $writeContent = $Content
                 }
 
-                # Unwrap values cmdlet output left in a PSObject, which the writer refuses.
+                # Unwrap values cmdlet output left in a PSObject the writer refuses.
                 $sectionContent = [ordered]@{}
                 foreach ($entry in $writeContent.GetEnumerator())
                 {
