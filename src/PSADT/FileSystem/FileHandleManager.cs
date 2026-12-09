@@ -248,7 +248,7 @@ namespace PSADT.FileSystem
                 trackAllValues: true
             );
 
-            // Each process holding a file handle is opened once, however many it holds, and kept open until they are all named.
+            // Each process holding file handles is opened once and kept open until they are named.
             Dictionary<uint, SafeProcessHandle?> fileProcessHandles = [];
             try
             {
@@ -273,7 +273,7 @@ namespace PSADT.FileSystem
                         continue;
                     }
 
-                    // Open the process at its first file handle, skipping all of them if it cannot be opened, or is no longer the one the snapshot describes.
+                    // Open the process at its first file handle, passing over its handles if that fails.
                     if (!fileProcessHandles.TryGetValue(processId, out SafeProcessHandle? fileProcessHandle))
                     {
                         fileProcessHandles.Add(processId, fileProcessHandle = OpenProcessForDuplication(processInfo));
