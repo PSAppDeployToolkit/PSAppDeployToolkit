@@ -390,7 +390,7 @@ namespace PSADT.Tests.WindowManagement
                 Assert.Equal<nint[]>([main], Found(title: "^PSADT main window$"));
                 Assert.Empty(Found(title: "^PSADTNoSuchWindowTitleForTesting$"));
                 Assert.Equal<nint[]>([owned], Found(handles: [owned]));
-                Assert.Empty(Found(handles: [(nint)1]));
+                Assert.Empty(Found(handles: [1]));
                 Assert.Equal<nint[]>([owned, main], Found(names: [current.ProcessName]));
                 Assert.Empty(Found(names: ["System"]));
                 Assert.Equal<nint[]>([owned, main], Found(ids: [(uint)current.Id]));
