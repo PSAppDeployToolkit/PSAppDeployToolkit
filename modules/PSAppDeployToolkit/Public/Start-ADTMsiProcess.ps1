@@ -559,8 +559,8 @@ function Start-ADTMsiProcess
                         Write-ADTLogEntry -Message "Determining whether the MSI is already installed on this system."
                         if ($installedApps = Get-ADTApplication -ProductCode $msiProductCode -IncludeUpdatesAndHotfixes:$IncludeUpdatesAndHotfixes -Force -InformationAction SilentlyContinue)
                         {
-                            # We found the app normally. Make sure we've only got one (having more should be an impossibility).
-                            if (($installedApps | Measure-Object).Count -gt 1)
+                            # We found the app normally. Make sure we've only got one, unless a patch targets several that are installed.
+                            if (!$msiPatchData -and (($installedApps | Measure-Object).Count -gt 1))
                             {
                                 $naerParams = @{
                                     Exception = [System.InvalidProgramException]::new("More than one InstalledApplication object was found for product code [$msiProductCode].")
@@ -572,7 +572,7 @@ function Start-ADTMsiProcess
                                 throw (New-ADTErrorRecord @naerParams)
                             }
                             Write-ADTLogEntry -Message "Found an installed instance of the product via [Get-ADTApplication -ProductCode]."
-                            !!($msiApplication = $installedApps)
+                            !!($msiApplication = @($installedApps)[0])
                         }
                         elseif ($msiProductCode.Length -eq 1 -and ($msiProductState = [PSADT.WindowsInstaller.MsiUtilities]::QueryProductState($msiProductCode[0])).Equals([PSADT.Interop.INSTALLSTATE]::INSTALLSTATE_DEFAULT))
                         {
