@@ -66,6 +66,24 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
+        /// Verifies that the other half of a split token is judged by its own groups, administrative only when elevated.
+        /// </summary>
+        /// <remarks>A full token's linked half is limited, with the administrators group denied for it. A limited token's
+        /// linked half is the elevated one.</remarks>
+        [Fact]
+        public void IsTokenAdministrative_JudgesALinkedTokenByItsOwnGroups()
+        {
+            // Arrange
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            TOKEN_ELEVATION_TYPE elevationType = TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType);
+            Assert.SkipWhen(elevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeDefault, "Requires a caller whose token has a linked half.");
+            using SafeAccessTokenHandle linkedToken = TokenManager.GetLinkedToken(token);
+
+            // Act & Assert
+            Assert.Equal(elevationType is TOKEN_ELEVATION_TYPE.TokenElevationTypeLimited, TokenUtilities.IsTokenAdministrative(linkedToken));
+        }
+
+        /// <summary>
         /// Verifies that a token duplicated from the current one reports the same facts as the original,
         /// since duplication is how every token this library hands out is produced.
         /// </summary>
