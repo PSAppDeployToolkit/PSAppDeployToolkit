@@ -2947,6 +2947,74 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a message sent with a timeout reaches its window and the window's answer comes back.
+        /// </summary>
+        [Fact]
+        public void SendMessageTimeout_PassesAMessageToItsWindow()
+        {
+            // Arrange: a hidden window on this thread, named so its text has a known length
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            IntPtr window = CreateWindowExW(0, "STATIC", nameof(SendMessageTimeout_PassesAMessageToItsWindow), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, window);
+            try
+            {
+                // Act
+                LRESULT res = NativeMethods.SendMessageTimeout((HWND)window, WINDOW_MESSAGE.WM_GETTEXTLENGTH, default, default, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 1000, out nuint length);
+
+                // Assert
+                Assert.NotEqual(0, res.Value);
+                Assert.Equal((nuint)nameof(SendMessageTimeout_PassesAMessageToItsWindow).Length, length);
+            }
+            finally
+            {
+                _ = DestroyWindow(window);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a window whose thread takes no messages raises a timeout once the wait passes.
+        /// </summary>
+        [Fact]
+        public void SendMessageTimeout_RaisesATimeoutForAWindowThatDoesNotAnswer()
+        {
+            // Arrange: a hidden window on a thread that never takes its messages
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            const uint WS_POPUP = 0x80000000;
+            using ManualResetEventSlim created = new();
+            using ManualResetEventSlim release = new();
+            IntPtr window = IntPtr.Zero;
+            Thread thread = new(() =>
+            {
+                window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                created.Set();
+                release.Wait();
+            });
+            thread.Start();
+            created.Wait();
+            try
+            {
+                Assert.NotEqual(IntPtr.Zero, window);
+
+                // Act
+                Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.SendMessageTimeout((HWND)window, WINDOW_MESSAGE.WM_NULL, default, default, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 100, out _));
+
+                // Assert
+                Assert.Equal((int)WIN32_ERROR.ERROR_TIMEOUT, thrown.NativeErrorCode);
+            }
+            finally
+            {
+                // The window goes with its thread.
+                release.Set();
+                thread.Join();
+            }
+        }
+
+        /// <summary>
         /// Verifies that an error the calling thread's own window procedure leaves behind isn't read as the send failing.
         /// </summary>
         /// <remarks>Windows runs that procedure inside the call, so its error is still set afterwards.</remarks>

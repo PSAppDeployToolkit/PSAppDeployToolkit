@@ -9,6 +9,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace PSADT.Utilities
 {
@@ -89,19 +90,37 @@ namespace PSADT.Utilities
         /// <summary>
         /// Minimizes all open windows on the desktop.
         /// </summary>
-        /// <remarks>This method sends a command to the system shell to minimize all currently open windows. It is equivalent to the "Show Desktop" functionality in Windows.</remarks>
+        /// <remarks>This method sends a command to the system shell to minimize all currently open windows. It is equivalent to the "Show Desktop" functionality in Windows.
+        /// A shell that doesn't answer within five seconds leaves the windows as they are.</remarks>
         internal static void MinimizeAllWindows()
         {
-            _ = NativeMethods.SendMessage(GetTrayWindowHandle(), WINDOW_MESSAGE.WM_COMMAND, NativeMethods.MIN_ALL);
+            SendTrayCommand(NativeMethods.MIN_ALL);
         }
 
         /// <summary>
         /// Restores all minimized windows on the desktop to their previous state.
         /// </summary>
-        /// <remarks>This method sends a system command to undo the "Minimize All Windows" action, effectively restoring all previously minimized windows. It has no effect if no windows are currently minimized.</remarks>
+        /// <remarks>This method sends a system command to undo the "Minimize All Windows" action, effectively restoring all previously minimized windows. It has no effect if no windows are currently minimized.
+        /// A shell that doesn't answer within five seconds leaves the windows as they are.</remarks>
         internal static void RestoreAllWindows()
         {
-            _ = NativeMethods.SendMessage(GetTrayWindowHandle(), WINDOW_MESSAGE.WM_COMMAND, NativeMethods.MIN_ALL_UNDO);
+            SendTrayCommand(NativeMethods.MIN_ALL_UNDO);
+        }
+
+        /// <summary>
+        /// Sends the taskbar a command, waiting no longer than five seconds for it.
+        /// </summary>
+        /// <param name="command">The command to send.</param>
+        private static void SendTrayCommand(nuint command)
+        {
+            try
+            {
+                _ = NativeMethods.SendMessageTimeout(GetTrayWindowHandle(), WINDOW_MESSAGE.WM_COMMAND, command, default, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 5000, out _);
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_TIMEOUT)
+            {
+                // A hung taskbar leaves the windows as they are.
+            }
         }
 
         /// <summary>

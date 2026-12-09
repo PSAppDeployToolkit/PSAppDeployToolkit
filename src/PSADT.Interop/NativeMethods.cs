@@ -4095,6 +4095,33 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Sends a message to a window, giving up once the timeout passes.
+        /// </summary>
+        /// <remarks>A window that doesn't answer in time raises a <see cref="System.ComponentModel.Win32Exception"/> for
+        /// ERROR_TIMEOUT.</remarks>
+        /// <param name="hWnd">A handle to the window whose window procedure will receive the message.</param>
+        /// <param name="Msg">The message to be sent.</param>
+        /// <param name="wParam">Additional message-specific information.</param>
+        /// <param name="lParam">Additional message-specific information.</param>
+        /// <param name="fuFlags">How the message is sent.</param>
+        /// <param name="uTimeout">How long to wait for the window's answer, in milliseconds.</param>
+        /// <param name="lpdwResult">The window's answer.</param>
+        /// <returns>A nonzero value. A failure throws instead.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
+        internal static LRESULT SendMessageTimeout(HWND hWnd, WINDOW_MESSAGE Msg, WPARAM wParam, LPARAM lParam, SEND_MESSAGE_TIMEOUT_FLAGS fuFlags, uint uTimeout, out nuint lpdwResult)
+        {
+            LRESULT res;
+            unsafe
+            {
+                ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
+                nuint result = 0;
+                res = PInvoke.SendMessageTimeout(hWnd, (uint)Msg, wParam, lParam, fuFlags, uTimeout, &result);
+                lpdwResult = result;
+            }
+            return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
         /// Places the specified message in the message queue of the thread that created the specified window, and
         /// returns without waiting for it to be processed.
         /// </summary>
