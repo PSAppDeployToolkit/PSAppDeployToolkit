@@ -3787,7 +3787,7 @@ namespace PSADT.Interop
             {
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
             }
-            // Microsoft documents the error only for failures; a window with no text leaves it alone (measured), so it is cleared first.
+            // Clear the last error first.
             PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); int res = PInvoke.GetWindowText(hWnd, lpString);
             if (res is 0)
             {
