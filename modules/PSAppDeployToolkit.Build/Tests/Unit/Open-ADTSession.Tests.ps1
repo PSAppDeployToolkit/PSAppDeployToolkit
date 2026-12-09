@@ -44,7 +44,7 @@ Describe 'Open-ADTSession' {
         }
 
         It 'Returns nothing without -PassThru' {
-            Open-Probe -Splat @{ PassThru = $false } | Should -BeNullOrEmpty
+            @(Open-Probe -Splat @{ PassThru = $false }).Count | Should -Be 0
             Test-ADTSessionActive | Should -BeTrue
         }
 

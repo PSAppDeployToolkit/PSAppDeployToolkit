@@ -77,7 +77,7 @@ Describe 'Expand-ADTConfigValuesInStringTable' {
         It 'Updates the supplied table in place and returns nothing' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = $script:TestConfig } {
                 $table = @{ Subtitle = '{Toolkit\CompanyName}' }
-                Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop | Should -BeNullOrEmpty
+                @(Expand-ADTConfigValuesInStringTable -Hashtable $table -Config $Config -ErrorAction Stop).Count | Should -Be 0
                 $table.Subtitle | Should -BeExactly 'Contoso'
             }
         }

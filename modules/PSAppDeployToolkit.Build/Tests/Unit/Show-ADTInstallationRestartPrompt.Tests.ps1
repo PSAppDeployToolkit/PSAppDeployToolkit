@@ -59,7 +59,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         }
 
         It 'Returns nothing' {
-            Show-ADTInstallationRestartPrompt -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTInstallationRestartPrompt -ErrorAction Stop).Count | Should -Be 0
         }
 
         # -Force is the way past the silence, and the dialog it reaches is mocked out because showing a

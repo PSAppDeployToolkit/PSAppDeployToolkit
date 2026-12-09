@@ -54,7 +54,7 @@ Describe 'Get-ADTApplication' {
         }
 
         It 'Returns nothing for a name nothing matches' {
-            Get-ADTApplication -Name 'ADTNoSuchApplicationIsInstalled12345' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTApplication -Name 'ADTNoSuchApplicationIsInstalled12345' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Applies a -FilterScript' {

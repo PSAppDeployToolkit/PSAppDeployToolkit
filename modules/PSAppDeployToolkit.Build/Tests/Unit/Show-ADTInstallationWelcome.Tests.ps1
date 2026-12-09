@@ -74,7 +74,7 @@ Describe 'Show-ADTInstallationWelcome' {
         It 'Returns nothing' {
             # Callers branch on a deferral result, so anything returned from the silent path would have a
             # deployment take a branch nobody chose.
-            Show-ADTInstallationWelcome -CloseProcesses $script:Absent -Silent -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTInstallationWelcome -CloseProcesses $script:Absent -Silent -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Can be called more than once' {

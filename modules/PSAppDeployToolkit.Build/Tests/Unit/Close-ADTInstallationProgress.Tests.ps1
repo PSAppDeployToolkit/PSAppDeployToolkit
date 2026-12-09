@@ -34,7 +34,7 @@ Describe 'Close-ADTInstallationProgress' {
         }
 
         It 'Returns nothing' {
-            Close-ADTInstallationProgress -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Close-ADTInstallationProgress -ErrorAction Stop).Count | Should -Be 0
         }
     }
 }

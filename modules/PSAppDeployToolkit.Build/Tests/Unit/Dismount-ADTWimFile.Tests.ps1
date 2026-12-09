@@ -25,7 +25,7 @@ Describe 'Dismount-ADTWimFile' {
         }
 
         It 'Returns nothing' {
-            Dismount-ADTWimFile -Path "$TestDrive\NotAMountPoint" -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Dismount-ADTWimFile -Path "$TestDrive\NotAMountPoint" -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

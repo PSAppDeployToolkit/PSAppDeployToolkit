@@ -10,7 +10,7 @@ Describe 'Get-ADTPresentationSettingsEnabledUsers' {
         It 'Returns nothing when no user is presenting' {
             # Presentation mode is off unless somebody turns it on, so the empty result is the case that
             # matters: callers treat anything returned as a reason not to interrupt.
-            Get-ADTPresentationSettingsEnabledUsers -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTPresentationSettingsEnabledUsers -ErrorAction Stop).Count | Should -Be 0
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
 

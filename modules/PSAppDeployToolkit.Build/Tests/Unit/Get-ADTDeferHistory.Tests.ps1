@@ -36,7 +36,7 @@ Describe 'Get-ADTDeferHistory' {
 
         It 'Returns nothing for a deployment that has never deferred' {
             # A first run has no history, and callers branch on that rather than on a zeroed record.
-            Get-ADTDeferHistory -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTDeferHistory -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Returns a history once something has been recorded' {

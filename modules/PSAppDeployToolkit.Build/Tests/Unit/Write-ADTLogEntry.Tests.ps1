@@ -92,7 +92,7 @@ Describe 'Write-ADTLogEntry' {
 
     Context 'Pass through' {
         It 'Returns nothing unless asked' {
-            Write-ADTLogEntry -Message 'quiet' -LogFileDirectory "$TestDrive\Pt" -LogFileName 'quiet.log' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Write-ADTLogEntry -Message 'quiet' -LogFileDirectory "$TestDrive\Pt" -LogFileName 'quiet.log' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Returns a log entry with -PassThru' {

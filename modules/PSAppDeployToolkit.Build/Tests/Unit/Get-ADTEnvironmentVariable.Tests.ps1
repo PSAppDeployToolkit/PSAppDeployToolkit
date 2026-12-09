@@ -47,7 +47,7 @@ Describe 'Get-ADTEnvironmentVariable' {
         }
 
         It 'Returns nothing for a variable that is not set' {
-            Get-ADTEnvironmentVariable -Variable 'ADTNoSuchEnvironmentVariable12345' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTEnvironmentVariable -Variable 'ADTNoSuchEnvironmentVariable12345' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(

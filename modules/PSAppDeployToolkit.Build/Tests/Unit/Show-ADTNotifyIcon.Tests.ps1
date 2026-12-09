@@ -43,7 +43,7 @@ Describe 'Show-ADTNotifyIcon' {
         }
 
         It 'Returns nothing' {
-            Show-ADTNotifyIcon -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTNotifyIcon -ErrorAction Stop).Count | Should -Be 0
         }
     }
 }

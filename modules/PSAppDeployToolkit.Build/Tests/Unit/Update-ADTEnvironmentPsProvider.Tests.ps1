@@ -71,7 +71,7 @@ Describe 'Update-ADTEnvironmentPsProvider' {
         }
 
         It 'Returns nothing' {
-            Update-ADTEnvironmentPsProvider -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Update-ADTEnvironmentPsProvider -ErrorAction Stop).Count | Should -Be 0
         }
     }
 }

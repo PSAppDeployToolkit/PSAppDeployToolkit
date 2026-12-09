@@ -28,7 +28,7 @@ Describe 'Get-ADTModuleCallback' {
         }
 
         It 'Returns nothing for <Hookpoint> when none are registered' -ForEach $script:Hookpoints {
-            Get-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Returns what was registered' {

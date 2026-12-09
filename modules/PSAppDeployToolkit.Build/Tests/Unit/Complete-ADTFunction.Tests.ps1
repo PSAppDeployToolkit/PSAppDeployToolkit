@@ -23,7 +23,7 @@ Describe 'Complete-ADTFunction' {
 
                 return Complete-ADTFunction -Cmdlet $PSCmdlet
             }
-            Test-Probe | Should -BeNullOrEmpty
+            @(Test-Probe).Count | Should -Be 0
         }
 
         It 'Writes its debug entry only when debug messages are being logged' {

@@ -63,7 +63,7 @@ Describe 'Close-ADTSession' {
 
         It 'Returns nothing without -PassThru' {
             $null = Open-Probe
-            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Records the exit code on the session' {

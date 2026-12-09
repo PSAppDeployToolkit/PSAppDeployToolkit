@@ -41,7 +41,7 @@ Describe 'Show-ADTDialogBox' {
         It 'Returns nothing' {
             # Callers branch on which button came back, so the silent path giving them a button name would
             # have a silent deployment take whichever branch that name implied.
-            Show-ADTDialogBox -Text 'Nothing should appear' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTDialogBox -Text 'Nothing should appear' -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

@@ -28,7 +28,7 @@ AfterAll {
 Describe 'Start-ADTProcess' {
     Context 'Running a process' {
         It 'Returns nothing unless asked' {
-            Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Returns a result with -PassThru' {

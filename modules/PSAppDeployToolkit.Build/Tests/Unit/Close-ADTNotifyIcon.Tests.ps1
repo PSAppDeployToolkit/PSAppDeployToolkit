@@ -32,7 +32,7 @@ Describe 'Close-ADTNotifyIcon' {
         }
 
         It 'Returns nothing' {
-            Close-ADTNotifyIcon -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Close-ADTNotifyIcon -ErrorAction Stop).Count | Should -Be 0
         }
     }
 }

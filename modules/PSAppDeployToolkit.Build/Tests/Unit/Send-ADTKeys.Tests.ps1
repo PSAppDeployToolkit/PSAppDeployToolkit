@@ -30,7 +30,7 @@ Describe 'Send-ADTKeys' {
         }
 
         It 'Returns nothing' {
-            Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Does not object to a window handle nothing owns' {

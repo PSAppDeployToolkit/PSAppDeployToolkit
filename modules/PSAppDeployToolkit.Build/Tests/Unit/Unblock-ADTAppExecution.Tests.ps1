@@ -45,7 +45,7 @@ Describe 'Unblock-ADTAppExecution' -Skip:(!$script:NothingBlocked) {
         }
 
         It 'Returns nothing' {
-            Unblock-ADTAppExecution -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Unblock-ADTAppExecution -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Leaves the execution options alone' {

@@ -54,7 +54,7 @@ Describe 'Show-ADTInstallationProgress' {
         }
 
         It 'Returns nothing' {
-            Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTInstallationProgress -StatusMessage 'Nothing should appear' -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

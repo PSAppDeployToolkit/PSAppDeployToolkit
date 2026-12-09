@@ -37,7 +37,7 @@ Describe 'Remove-ADTEnvironmentVariable' {
         }
 
         It 'Returns nothing' {
-            Remove-ADTEnvironmentVariable -Variable $script:Variable -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Remove-ADTEnvironmentVariable -Variable $script:Variable -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Leaves the variable alone with -WhatIf' {

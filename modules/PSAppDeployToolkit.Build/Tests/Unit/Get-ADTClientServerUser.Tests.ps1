@@ -60,10 +60,10 @@ Describe 'Get-ADTClientServerUser' {
         }
 
         It 'Returns nothing for a domain-qualified user who is not logged on' {
-            Get-Probe -Splat @{ Username = 'NoSuchDomain\NoSuchUserIsLoggedOn12345'; AllowAnyValidSession = $true } | Should -BeNullOrEmpty
+            @(Get-Probe -Splat @{ Username = 'NoSuchDomain\NoSuchUserIsLoggedOn12345'; AllowAnyValidSession = $true }).Count | Should -Be 0
         }
         It 'Returns nothing for a user who is not logged on' {
-            Get-Probe -Splat @{ Username = 'NoSuchUserIsLoggedOn12345'; AllowAnyValidSession = $true } | Should -BeNullOrEmpty
+            @(Get-Probe -Splat @{ Username = 'NoSuchUserIsLoggedOn12345'; AllowAnyValidSession = $true }).Count | Should -Be 0
         }
     }
 }

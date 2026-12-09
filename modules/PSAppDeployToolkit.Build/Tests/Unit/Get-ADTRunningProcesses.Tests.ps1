@@ -155,7 +155,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Returns nothing when no such process is running' {
-            Get-ADTRunningProcesses -ProcessObject (New-Definition -Name 'ADTNoSuchProcessIsRunning12345') -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name 'ADTNoSuchProcessIsRunning12345') -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Takes more than one definition at a time' {

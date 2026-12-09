@@ -41,7 +41,7 @@ Describe 'Show-ADTInstallationPrompt' {
         }
 
         It 'Returns nothing' {
-            Show-ADTInstallationPrompt -Message 'Nothing should appear' -ButtonRightText 'OK' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTInstallationPrompt -Message 'Nothing should appear' -ButtonRightText 'OK' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Requires at least one button' {
@@ -52,7 +52,7 @@ Describe 'Show-ADTInstallationPrompt' {
         It 'Returns nothing when it was asked for input' {
             # The caller is expecting a string back, so the silent path has to give them nothing to test
             # rather than an empty answer that reads as a real one.
-            Show-ADTInstallationPrompt -Message 'Nothing should appear' -ButtonRightText 'OK' -RequestInput -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTInstallationPrompt -Message 'Nothing should appear' -ButtonRightText 'OK' -RequestInput -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

@@ -16,13 +16,13 @@ Describe 'Get-ADTMountedWimFile' {
     Context 'Functionality' {
         It 'Returns nothing for an image that is not mounted' -Skip:(!$script:IsElevated) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Drive = $TestDrive } {
-                Get-ADTMountedWimFile -ImagePath "$Drive\notmounted.wim" -ErrorAction Stop | Should -BeNullOrEmpty
+                @(Get-ADTMountedWimFile -ImagePath "$Drive\notmounted.wim" -ErrorAction Stop).Count | Should -Be 0
             }
         }
 
         It 'Returns nothing for a path nothing is mounted at' -Skip:(!$script:IsElevated) {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Drive = $TestDrive } {
-                Get-ADTMountedWimFile -Path $Drive -ErrorAction Stop | Should -BeNullOrEmpty
+                @(Get-ADTMountedWimFile -Path $Drive -ErrorAction Stop).Count | Should -Be 0
             }
         }
 
@@ -85,7 +85,7 @@ Describe 'Get-ADTMountedWimFile' {
         }
 
         It 'Returns nothing when neither is mounted' {
-            InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTMountedWimFile -Path 'C:\Nowhere' -ErrorAction Stop | Should -BeNullOrEmpty }
+            InModuleScope -ModuleName PSAppDeployToolkit { @(Get-ADTMountedWimFile -Path 'C:\Nowhere' -ErrorAction Stop).Count | Should -Be 0 }
         }
     }
 }

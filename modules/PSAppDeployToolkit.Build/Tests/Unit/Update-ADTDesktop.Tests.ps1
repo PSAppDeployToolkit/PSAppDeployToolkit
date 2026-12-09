@@ -20,7 +20,7 @@ Describe 'Update-ADTDesktop' {
         It 'Returns nothing' {
             # It asks Explorer to re-read its environment and redraw, which is a request rather than
             # something with a result, and deployments call it for effect alone.
-            Update-ADTDesktop -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Update-ADTDesktop -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Does not object' {

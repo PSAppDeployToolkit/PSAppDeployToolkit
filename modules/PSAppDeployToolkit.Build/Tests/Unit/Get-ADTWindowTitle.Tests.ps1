@@ -96,11 +96,11 @@ Describe 'Get-ADTWindowTitle' {
         }
 
         It 'Returns nothing when the title matches no window' {
-            Get-ADTWindowTitle -WindowTitle 'ADTNoSuchWindowTitleExists12345' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTWindowTitle -WindowTitle 'ADTNoSuchWindowTitleExists12345' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Returns nothing for a process id that owns no window' {
-            Get-ADTWindowTitle -ParentProcessId 4 -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Get-ADTWindowTitle -ParentProcessId 4 -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

@@ -39,7 +39,7 @@ Describe 'Select-ADTUniqueObject' {
         ) {
             # Entries that render as empty are dropped before uniqueness is considered, so an input made
             # only of those yields nothing at all rather than an empty string.
-            Select-ADTUniqueObject -InputObject $Value -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Select-ADTUniqueObject -InputObject $Value -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Handles a mixture of types' {

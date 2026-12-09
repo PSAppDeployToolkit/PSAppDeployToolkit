@@ -87,7 +87,7 @@ Describe 'Update-ADTConfigAccessiblePaths' {
             # would land in their output instead.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Config = New-TestConfig } {
                 Mock Test-ADTCallerOwnsConfiguredPaths { $false }
-                Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop | Should -BeNullOrEmpty
+                @(Update-ADTConfigAccessiblePaths -Config $Config -ErrorAction Stop).Count | Should -Be 0
                 $Config.Toolkit.LogPath | Should -BeExactly 'C:\User\Logs'
             }
         }

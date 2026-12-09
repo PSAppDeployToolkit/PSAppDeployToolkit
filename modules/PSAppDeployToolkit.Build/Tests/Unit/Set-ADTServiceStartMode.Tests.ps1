@@ -50,7 +50,7 @@ Describe 'Set-ADTServiceStartMode' {
         }
 
         It 'Returns nothing without -PassThru' {
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Lets the failure of a downstream command through as itself' {
@@ -141,7 +141,7 @@ Describe 'Set-ADTServiceStartMode' {
             # -PassThru saying a service was set when sc.exe refused would have a caller reading a mode the
             # service never took.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(5, $null, $null, $null) }
-            Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -PassThru -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            @(Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -PassThru -ErrorAction SilentlyContinue).Count | Should -Be 0
         }
 
         It 'Passes over a service whose checks before sc.exe fail, as it does one sc.exe refuses' {

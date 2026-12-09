@@ -44,7 +44,7 @@ Describe 'Show-ADTBalloonTip' {
         }
 
         It 'Returns nothing' {
-            Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop).Count | Should -Be 0
         }
     }
 

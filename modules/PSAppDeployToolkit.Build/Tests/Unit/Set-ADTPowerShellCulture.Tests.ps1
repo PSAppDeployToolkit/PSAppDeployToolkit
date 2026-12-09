@@ -41,7 +41,7 @@ Describe 'Set-ADTPowerShellCulture' {
         }
 
         It 'Returns nothing' {
-            Set-ADTPowerShellCulture -CultureInfo ([System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)) -ErrorAction Stop | Should -BeNullOrEmpty
+            @(Set-ADTPowerShellCulture -CultureInfo ([System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)) -ErrorAction Stop).Count | Should -Be 0
         }
     }
 
