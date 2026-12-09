@@ -239,7 +239,7 @@ namespace PSADT.ProcessManagement
                         return null;
                     }
 
-                    // The process is this method's to close until the record is built around it: nulling it out is the handover.
+                    // Null the process out once the record has taken it.
                     RunningProcessInfo rpi = new(valueProcess, GetProcessDescription(processDefinition, valueProcess, systemProcess.ProcessName, argv[0], canUseProcessVersionInfo), argv[0], argv.Skip(1));
                     valueProcess = null;
                     return rpi;

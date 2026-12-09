@@ -25,7 +25,7 @@ namespace PSADT.Collections
         /// <summary>
         /// Takes ownership of the given list without copying it.
         /// </summary>
-        /// <remarks>The list is wrapped, so the caller must hand over its only reference to it.</remarks>
+        /// <remarks>The caller must hand over its only reference to the list.</remarks>
         /// <param name="items">The list to take ownership of.</param>
         /// <returns>A list owning the given elements.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="items"/> is <see langword="null"/>.</exception>

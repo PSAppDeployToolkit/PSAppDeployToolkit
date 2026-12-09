@@ -157,13 +157,10 @@ namespace PSADT.ProcessManagement
         /// Takes a fresh look at what is running and hands it to the caller to own.
         /// </summary>
         /// <remarks>
-        /// Each result holds an open handle to the process it describes, so one is read rather than borrowed from the
-        /// polled snapshot: that snapshot is replaced on every poll, and a caller still working through the previous
-        /// one would be acting on processes this service no longer answers for.
+        /// Each result holds an open handle to its process. They are read afresh, not taken from the polled snapshot.
         /// <para>
-        /// Anything that only needs to know what is running, rather than to act on it, should read
-        /// <see cref="ProcessesToClose"/> instead. Those are values holding no handle, so they cost nothing to keep
-        /// and go stale harmlessly.
+        /// Anything that only needs to know what is running should read <see cref="ProcessesToClose"/> instead. Those hold
+        /// no handle and cost nothing to keep.
         /// </para>
         /// </remarks>
         /// <returns>The running processes, which the caller must dispose of, or <see langword="null"/> if none are running.</returns>
