@@ -34,18 +34,19 @@ namespace PSADT.ProcessManagement
         /// line starts it, the path must be fully qualified once any environment variables are expanded.</param>
         /// <param name="argumentList">An optional collection of command-line arguments to pass to the process. If null or empty, no arguments are
         /// provided.</param>
-        /// <param name="workingDirectory">The working directory for the process. If null or whitespace, the process uses the current directory.</param>
+        /// <param name="workingDirectory">The working directory for the process. If null, the process uses the current directory.</param>
         /// <param name="runAsActiveUser">Specifies the user context under which to run the process. If null, the default user context is used.</param>
         /// <param name="inheritEnvironmentVariables">true to inherit the current process's environment variables; otherwise, false.</param>
         /// <param name="expandEnvironmentVariables">true to expand environment variables in the file path and arguments before launching the process; otherwise,
         /// false.</param>
         /// <param name="denyUserTermination">true to prevent the user from terminating the process; otherwise, false.</param>
-        /// <param name="elevatedTokenType">The type of elevated token to use when starting a process for another user. If null, no elevation is performed.</param>
+        /// <param name="elevatedTokenType">The type of token to start the process with. For another user, null gives an unelevated token. For
+        /// this process's user, null keeps its own token, and None de-elevates an elevated caller.</param>
         /// <param name="standardInput">Optional lines to write to the process's standard input stream. If null or empty, no data is written.
         /// The lines are encoded using the specified <paramref name="streamEncoding"/> (or the default encoding if not specified).</param>
         /// <param name="useShellExecute">true to use the operating system shell to start the process; otherwise, false.</param>
-        /// <param name="verb">The action to take when starting the process, such as 'runas' or 'open'. If null or whitespace, the default
-        /// verb is used.</param>
+        /// <param name="verb">The action to take when starting the process, such as 'runas' or 'open'. If null, the default verb is
+        /// used.</param>
         /// <param name="createNoWindow">true to start the process without creating a new window; otherwise, false.</param>
         /// <param name="waitForChildProcesses">true to wait for all child processes to exit before completing; otherwise, false.</param>
         /// <param name="killChildProcessesWithParent">true to terminate all child processes when the parent process exits; otherwise, false.</param>
@@ -74,13 +75,14 @@ namespace PSADT.ProcessManagement
         /// line starts it, the path must be fully qualified once any environment variables are expanded.</param>
         /// <param name="argumentList">An optional collection of command-line arguments to pass to the process. If null or empty, no arguments are
         /// provided.</param>
-        /// <param name="workingDirectory">The working directory for the process. If null or whitespace, the process uses the current directory.</param>
+        /// <param name="workingDirectory">The working directory for the process. If null, the process uses the current directory.</param>
         /// <param name="runAsActiveUser">Specifies the user context under which to run the process. If null, the default user context is used.</param>
         /// <param name="inheritEnvironmentVariables">true to inherit the current process's environment variables; otherwise, false.</param>
         /// <param name="expandEnvironmentVariables">true to expand environment variables in the file path and arguments before launching the process; otherwise,
         /// false.</param>
         /// <param name="denyUserTermination">true to prevent the user from terminating the process; otherwise, false.</param>
-        /// <param name="elevatedTokenType">The type of elevated token to use when starting a process for another user. If null, no elevation is performed.</param>
+        /// <param name="elevatedTokenType">The type of token to start the process with. For another user, null gives an unelevated token. For
+        /// this process's user, null keeps its own token, and None de-elevates an elevated caller.</param>
         /// <param name="runAsInvoker">true to launch the process with the same token as the parent process; otherwise, false.</param>
         /// <param name="uiAccess">true to launch the process with UI access privileges; otherwise, false.</param>
         /// <param name="bypassIfeo">true to append DEBUG_ONLY_THIS_PROCESS to the process creation flags so that any IFEO debuggers are bypassed and do not interfere with the launched process; otherwise, false.</param>
@@ -89,8 +91,8 @@ namespace PSADT.ProcessManagement
         /// <param name="handlesToInherit">An optional collection of handles to inherit by the new process. If null, no additional handles are
         /// inherited.</param>
         /// <param name="useShellExecute">true to use the operating system shell to start the process; otherwise, false.</param>
-        /// <param name="verb">The action to take when starting the process, such as 'runas' or 'open'. If null or whitespace, the default
-        /// verb is used.</param>
+        /// <param name="verb">The action to take when starting the process, such as 'runas' or 'open'. If null, the default verb is
+        /// used.</param>
         /// <param name="createNoWindow">true to start the process without creating a new window; otherwise, false.</param>
         /// <param name="waitForChildProcesses">true to wait for all child processes to exit before completing; otherwise, false.</param>
         /// <param name="killChildProcessesWithParent">true to terminate all child processes when the parent process exits; otherwise, false.</param>
@@ -359,7 +361,7 @@ namespace PSADT.ProcessManagement
         public readonly RunAsActiveUser? RunAsActiveUser;
 
         /// <summary>
-        /// Gets a value indicating the token type to use when starting a process for another user.
+        /// Gets the type of token to start the process with. None also de-elevates an elevated caller.
         /// </summary>
         [DataMember]
         public readonly ElevatedTokenType? ElevatedTokenType;
