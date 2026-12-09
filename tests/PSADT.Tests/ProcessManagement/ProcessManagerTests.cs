@@ -970,7 +970,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <returns>The child, which the caller disposes.</returns>
         private static async Task<Process> FindChildAsync(int parentId, string name)
         {
-            // A candidate that has gone since the list was taken, or that may not be opened, is not the child sought.
+            // A gone or unopenable candidate is not the child sought.
             static bool IsChildOf(Process candidate, int parentId)
             {
                 try
