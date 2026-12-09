@@ -1019,7 +1019,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
 
             // Assert
             Assert.Equal(Path.Join(configuration.LogPath, "Contoso", "TestApp"), session.LogPath.FullName, StringComparer.OrdinalIgnoreCase);
-            Assert.All(others, other => Assert.True(Directory.Exists(other), other));
+            Assert.All(others, static other => Assert.True(Directory.Exists(other), other));
         }
 
         /// <summary>
