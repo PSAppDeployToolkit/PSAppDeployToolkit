@@ -12,8 +12,9 @@ namespace PSADT.Interop.Tests
     /// <remarks>
     /// Nothing reads these fields by arithmetic, so a field typed wrongly or left out would not break the build.
     /// It would quietly move every field after it, and the enumeration would report nonsense identifiers and
-    /// creation times for every process on the machine. The documented size is what catches that: the fields and
-    /// their types can only add up to it if each one is right, so asserting it asserts the whole transcription.
+    /// creation times for every process on the machine. The documented size catches a field left out or added.
+    /// Alignment padding can hide a field typed four bytes too wide or narrow. Each field the enumeration reads
+    /// has its offset checked as well.
     /// </remarks>
     public sealed class SYSTEM_PROCESS_INFORMATIONTests
     {
@@ -30,7 +31,7 @@ namespace PSADT.Interop.Tests
         /// <summary>
         /// Verifies that the fields the enumeration reads sit where they are documented to.
         /// </summary>
-        /// <remarks>The first three are at one offset on both architectures. The identifier is not, since a
+        /// <remarks>The first three are at one offset on both architectures. The last three are not, since a
         /// UNICODE_STRING is half the size in a 32-bit process, and that difference is the reason the fields are
         /// declared and left to lay themselves out rather than reached by a fixed offset.</remarks>
         [Fact]
@@ -41,6 +42,8 @@ namespace PSADT.Interop.Tests
             Assert.Equal(0x20, OffsetOf(nameof(SYSTEM_PROCESS_INFORMATION.CreateTime)));
             Assert.Equal(0x38, OffsetOf(nameof(SYSTEM_PROCESS_INFORMATION.ImageName)));
             Assert.Equal(IntPtr.Size is 8 ? 0x50 : 0x44, OffsetOf(nameof(SYSTEM_PROCESS_INFORMATION.UniqueProcessId)));
+            Assert.Equal(IntPtr.Size is 8 ? 0x58 : 0x48, OffsetOf(nameof(SYSTEM_PROCESS_INFORMATION.InheritedFromUniqueProcessId)));
+            Assert.Equal(IntPtr.Size is 8 ? 0x64 : 0x50, OffsetOf(nameof(SYSTEM_PROCESS_INFORMATION.SessionId)));
         }
 
         /// <summary>
