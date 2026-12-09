@@ -279,7 +279,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Culture = 'en-US'; Deadline = '08/25/2013 18:00:00' }
             @{ Culture = 'en-US'; Deadline = '2013-08-25 18:00:00Z' }
         ) {
-            # A universal time is taken as given, as v3 took it, rather than moved into this time zone.
+            # A universal time is taken as given, as v3 took it.
             $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
             try
             {
