@@ -143,7 +143,7 @@ function Write-Log
             $null = $PSBoundParameters.Remove('LogType')
         }
 
-        # v3.10.2 passed back the messages, which the end block writes itself.
+        # The end block hands back the messages itself.
         $null = $PSBoundParameters.Remove('PassThru')
 
         # Set up collector for piped in messages.
