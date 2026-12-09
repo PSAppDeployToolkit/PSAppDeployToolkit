@@ -163,9 +163,12 @@ Describe 'Get-ADTApplication' {
 
         It 'Falls back to the key''s own timestamp for an entry with no install date' {
             # InstallDate is optional and often malformed, so the key's last write time stands in for it.
+            # Today is taken either side, in case the test runs across midnight.
             $name = New-ADTTestApplicationName
+            $before = [System.DateTime]::Now.Date
             New-ADTTestApplicationEntry -Name $name -Values @{ InstallDate = 'not-a-date' }
-            (Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).InstallDate | Should -Be ([System.DateTime]::Now.Date)
+            $installDate = (Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop).InstallDate
+            $installDate | Should -BeIn @($before, [System.DateTime]::Now.Date)
         }
     }
 }

@@ -29,6 +29,7 @@ Describe 'Initialize-ADTModule' {
         }
 
         It 'Marks the module as initialised' {
+            Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop
             Test-ADTModuleInitialized | Should -BeTrue
         }
 
