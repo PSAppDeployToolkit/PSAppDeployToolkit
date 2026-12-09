@@ -163,7 +163,6 @@ namespace PSADT.ClientServer
                 catch (Exception ex) when (ex is FormatException or ArgumentOutOfRangeException or SerializationException)
                 {
                     // Pass over a line that isn't a serialized exception.
-                    continue;
                 }
             }
             return null;
