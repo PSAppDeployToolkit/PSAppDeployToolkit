@@ -70,9 +70,7 @@ Describe 'Get-ADTPendingReboot' {
         }
 
         It 'Reports a reboot pending from a global App-V task' {
-            # The App-V client's key for global pending tasks is stood in for, as nothing here may write to HKLM, and a
-            # machine with none pending reads the same from the right key and from one that is never there. Every other path
-            # is tested as it is.
+            # Only the App-V pending tasks key is stood in for, to keep out of HKLM.
             Mock -ModuleName PSAppDeployToolkit Test-Path { Microsoft.PowerShell.Management\Test-Path @PesterBoundParameters }
             Mock -ModuleName PSAppDeployToolkit Test-Path { $true } -ParameterFilter { $LiteralPath -eq 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AppV\Client\PendingTasks' }
             (Get-ADTPendingReboot -ErrorAction Stop).IsAppVRebootPending | Should -BeTrue
