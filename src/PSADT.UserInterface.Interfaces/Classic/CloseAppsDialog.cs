@@ -355,9 +355,8 @@ namespace PSADT.UserInterface.Interfaces.Classic
         /// <remarks>This method updates UI elements to display the current processes that must be closed
         /// by the user. If there are processes to close, it lists them and enables the relevant controls. If no
         /// processes remain, it updates the UI to indicate that no action is required and may automatically continue if
-        /// configured. The dialog is set before the change is logged, as the dialog's thread takes the next update while
-        /// the log is awaited. As with the Fluent dialog's update, a failure is rethrown on this thread for the dialog
-        /// manager's unhandled exception handler rather than lost in a task nobody awaits.</remarks>
+        /// configured. The dialog is set before the change is logged. Like the Fluent dialog's update, a failure reaches the
+        /// dialog manager's unhandled exception handler.</remarks>
         /// <param name="e">An object containing event data, including the updated list of processes that need to be closed.</param>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD100:Avoid async void methods", Justification = "A failure has to reach the dialog manager's unhandled exception handler, as the Fluent dialog's does.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1046:Asynchronous method name should end with 'Async'", Justification = "This method is not awaitable.")]
