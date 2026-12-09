@@ -62,53 +62,12 @@ namespace PSAppDeployToolkit.Tests.Foundation
         public void Constructor_StartsWithNoSessionsAndNoExitCode()
         {
             // Act
-            ModuleState state = NewState();
+            ModuleState state = NewState(powerShell);
 
             // Assert
             Assert.Empty(state.Sessions);
             Assert.Null(state.LastExitCode);
             Assert.Null(state.RestartOnExitOptions);
-        }
-
-        /// <summary>
-        /// Verifies that the time spent initializing is measured from the moment the caller started.
-        /// </summary>
-        /// <remarks>
-        /// The caller passes when it began rather than how long it took, so the state times itself. Asserted as a
-        /// range rather than a value, since the only thing worth pinning is that it measures the caller's work and
-        /// not its own.
-        /// </remarks>
-        [Fact]
-        public void Constructor_MeasuresTheInitializationFromWhenItStarted()
-        {
-            // Arrange
-            DateTime started = DateTime.Now.AddSeconds(-5);
-
-            // Act
-            ModuleState state = NewState(started);
-
-            // Assert
-            Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
-        }
-
-        /// <summary>
-        /// Verifies that the time spent initializing is measured in universal time, whichever kind of time the caller passed.
-        /// </summary>
-        /// <remarks>
-        /// Local times shift when daylight saving starts or ends, so subtracting them puts an hour into a duration that spans
-        /// the change. A start time already in universal time shows the conversion happens.
-        /// </remarks>
-        [Fact]
-        public void Constructor_MeasuresTheInitializationInUniversalTime()
-        {
-            // Arrange
-            DateTime started = DateTime.UtcNow.AddSeconds(-5);
-
-            // Act
-            ModuleState state = NewState(started);
-
-            // Assert
-            Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
         }
 
         /// <summary>
@@ -187,7 +146,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         public void Sessions_IsTheLiveListRatherThanACopy()
         {
             // Arrange
-            ModuleState state = NewState();
+            ModuleState state = NewState(powerShell);
 
             // Act
             state.Sessions.Add(null!);
@@ -201,9 +160,10 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Builds a state around the fixture's environment table, for a case that does not turn on its contents.
         /// </summary>
+        /// <param name="powerShell">The hosted engine to build the environment table with.</param>
         /// <param name="initStartDateTime">When the initialization being measured began.</param>
         /// <returns>The state.</returns>
-        private ModuleState NewState(DateTime? initStartDateTime = null)
+        private static ModuleState NewState(PowerShellFixture powerShell, DateTime? initStartDateTime = null)
         {
             using IDisposable scope = powerShell.Enter();
             ReadOnlyCollection<DirectoryInfo> directories = Directories(@"C:\Script");
@@ -236,6 +196,60 @@ namespace PSAppDeployToolkit.Tests.Foundation
         private static Hashtable Strings()
         {
             return new Hashtable { { "BalloonTip", new Hashtable { { "Start", "Started." } } } };
+        }
+
+        /// <summary>
+        /// Tests run with this process's local zone moved ten hours ahead of universal time.
+        /// </summary>
+        /// <remarks>A machine on universal time can't show a duration measured in local time. They're in a collection of
+        /// their own because every other test would see the zone move.</remarks>
+        /// <param name="powerShell">The hosted engine, shared across the collection.</param>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class InAZoneAheadOfUniversalTime(PowerShellFixture powerShell)
+        {
+            /// <summary>
+            /// Verifies that the time spent initializing is measured from the moment the caller started.
+            /// </summary>
+            /// <remarks>
+            /// The caller passes when it began rather than how long it took, so the state times itself. Asserted as a
+            /// range rather than a value, since the only thing worth pinning is that it measures the caller's work and
+            /// not its own. A local start time still measures five seconds here.
+            /// </remarks>
+            [Fact]
+            public void Constructor_MeasuresTheInitializationFromWhenItStarted()
+            {
+                // Arrange
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                DateTime started = DateTime.Now.AddSeconds(-5);
+
+                // Act
+                ModuleState state = NewState(powerShell, started);
+
+                // Assert
+                Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
+            }
+
+            /// <summary>
+            /// Verifies that the time spent initializing is measured in universal time, whichever kind of time the caller passed.
+            /// </summary>
+            /// <remarks>
+            /// Local times shift when daylight saving starts or ends, so subtracting them puts an hour into a duration that spans
+            /// the change. A start time already in universal time shows the conversion happens. In this zone a duration taken
+            /// from local time is ten hours too long.
+            /// </remarks>
+            [Fact]
+            public void Constructor_MeasuresTheInitializationInUniversalTime()
+            {
+                // Arrange
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                DateTime started = DateTime.UtcNow.AddSeconds(-5);
+
+                // Act
+                ModuleState state = NewState(powerShell, started);
+
+                // Assert
+                Assert.InRange(state.InitDuration, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(30));
+            }
         }
     }
 }

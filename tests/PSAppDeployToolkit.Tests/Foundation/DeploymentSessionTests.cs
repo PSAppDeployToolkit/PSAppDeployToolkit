@@ -3117,6 +3117,41 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 // Assert
                 Assert.Equal(TimeSpan.FromHours(11), session.CurrentTimeZoneBias);
             }
+
+            /// <summary>
+            /// Verifies that the closing entry measures the deployment in universal time, whichever kind of time it began in.
+            /// </summary>
+            /// <remarks>A start already in universal time shows the conversion happens. In this zone a duration taken from local
+            /// time is ten hours or more too long.</remarks>
+            [SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The start time is read-only, and setting its field is the one way to give it a universal kind.")]
+            [Fact]
+            public void Close_MeasuresTheDeploymentInUniversalTime()
+            {
+                // Arrange: a session that began five seconds ago, in universal time
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                using IDisposable scope = powerShell.Enter();
+                using TempDirectory temp = new();
+                ModuleConfiguration configuration = Configuration(temp);
+                using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+                Dictionary<string, object> parameters = MinimalParameters();
+                parameters.Add("LogName", "duration.log");
+                DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+                FieldInfo started = typeof(DeploymentSession).GetField("<CurrentDateTime>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)
+                    ?? throw new InvalidOperationException("DeploymentSession no longer keeps its start time in a backing field.");
+                started.SetValue(session, DateTime.UtcNow.AddSeconds(-5));
+
+                // Act
+                _ = session.Close(exitMessage: null);
+
+                // Assert: the seconds between the brackets of the closing entry
+                const string Before = "completed in [";
+                string log = File.ReadAllText(Path.Join(configuration.LogPath, "duration.log"));
+                int start = log.IndexOf(Before, StringComparison.Ordinal);
+                Assert.True(start >= 0, log);
+                start += Before.Length;
+                double seconds = double.Parse(log[start..log.IndexOf(']', start)], CultureInfo.InvariantCulture);
+                Assert.InRange(seconds, 4, 30);
+            }
         }
     }
 }
