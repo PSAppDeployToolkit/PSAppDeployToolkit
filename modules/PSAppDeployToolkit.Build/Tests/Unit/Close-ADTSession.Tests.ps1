@@ -195,8 +195,7 @@ Describe 'Close-ADTSession' {
         }
 
         AfterEach {
-            # Taken off the stack rather than closed again, which would fail again, and forever if that
-            # failure were what left it there.
+            # Taken off the stack rather than closed again.
             InModuleScope PSAppDeployToolkit { (Get-ADTDeploymentSessions -ErrorAction Stop).Clear() }
         }
 
