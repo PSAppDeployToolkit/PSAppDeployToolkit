@@ -670,7 +670,7 @@ function Start-ADTProcess
         {
             Write-ADTLogEntry -Message "Please use [-SuccessExitCodes] and/or [-RebootExitCodes] to specify your process's exit codes."
         }
-        $result = $null
+        $result = $null; $resultWritten = $false
         $output = try
         {
             try
@@ -1041,6 +1041,7 @@ function Start-ADTProcess
                 {
                     Write-ADTLogEntry -Message 'PassThru parameter specified, returning execution results object.'
                     $result
+                    $resultWritten = $true
                 }
             }
             catch
@@ -1119,6 +1120,7 @@ function Start-ADTProcess
                 {
                     Write-ADTLogEntry -Message 'PassThru parameter specified, returning execution results object.'
                     $result
+                    $resultWritten = $true
                 }
                 else
                 {
@@ -1140,7 +1142,8 @@ function Start-ADTProcess
             {
                 $cancellationTokenSource.Dispose()
             }
-            if ($result -and !$PassThru)
+            # A result not handed back is this function's to dispose.
+            if ($result -and !$resultWritten)
             {
                 $result.Dispose()
             }

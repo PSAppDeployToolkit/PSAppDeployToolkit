@@ -103,6 +103,15 @@ Describe 'Start-ADTProcess' {
             { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess'
         }
 
+        It 'Disposes of a result a failure keeps it from handing back under -PassThru' {
+            # The result never reaches the caller, so its process handle is released here.
+            $failure = { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess' -PassThru
+            $result = $failure.Exception.Result
+            $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
+            $thrown = { $result.Process.Kill(1) } | Should -Throw -PassThru
+            $thrown.Exception.InnerException | Should -BeOfType ([System.ObjectDisposedException])
+        }
+
         It 'Reports the exit code rather than a binding failure when the arguments are secured' {
             # Securing the arguments means telling the error resolver which properties to print, and that
             # list belongs to a parameter set the silent handler is not in. A failing process is handled
