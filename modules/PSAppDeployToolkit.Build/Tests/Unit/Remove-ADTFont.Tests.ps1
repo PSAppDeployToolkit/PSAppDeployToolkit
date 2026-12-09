@@ -248,13 +248,8 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Should remove font by registry name (e.g., "Font Name (TrueType)")' {
-            # Skip if registry name wasn't captured
-            if (-not $script:TestFont.RegistryName)
-            {
-                Set-ItResult -Skipped -Because 'Could not determine registry name'
-                return
-            }
-
+            # The tests' own fonts always register under a name.
+            $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty
             $script:TestFont.FilePath | Should -Exist
 
             Remove-ADTFont -Name $script:TestFont.RegistryName -ErrorAction Stop
@@ -266,11 +261,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Should resolve filename from registry value data' {
-            if (-not $script:TestFont.RegistryName)
-            {
-                Set-ItResult -Skipped -Because 'Could not determine registry name'
-                return
-            }
+            $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty
 
             # Verify we can look up the filename from registry name
             $fileName = Get-ItemProperty -Path $script:FontRegKey -Name $script:TestFont.RegistryName |
