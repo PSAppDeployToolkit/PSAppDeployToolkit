@@ -522,6 +522,8 @@ namespace PSADT.Tests.Utilities
         [InlineData("Note", "line1<LF>Evil=2")]
         [InlineData("Bad=Key", "value")]
         [InlineData("Bad<CR><LF>Key", "value")]
+        [InlineData("[Other]", "value")]
+        [InlineData(" ;Comment", "value")]
         public void WriteSection_RejectsAKeyOrValueThatWouldWriteMore(string key, string value)
         {
             // Arrange
@@ -546,6 +548,8 @@ namespace PSADT.Tests.Utilities
         [InlineData("Note", "line1<CR><LF>[Other]<CR><LF>Evil=2")]
         [InlineData("Bad=Key", "value")]
         [InlineData("Bad<LF>Key", "value")]
+        [InlineData(" [Other]", "value")]
+        [InlineData(";Comment", "value")]
         public void WriteSectionKeyValue_RejectsAKeyOrValueThatWouldWriteMore(string key, string value)
         {
             // Arrange
@@ -558,6 +562,73 @@ namespace PSADT.Tests.Utilities
 
             // Assert
             Assert.False(File.Exists(path));
+        }
+
+        /// <summary>
+        /// Verifies that a section name that would write more than its own section is refused, and nothing is written.
+        /// </summary>
+        /// <param name="section">The section to write, with control characters spelled out.</param>
+        [Theory]
+        [InlineData("Section]Other")]
+        [InlineData("Section]<CR><LF>Injected=1<CR><LF>[Other")]
+        [InlineData("Section<NUL>Other")]
+        [InlineData("Section<LF>Other")]
+        public void WriteSection_RejectsASectionThatWouldWriteMore(string section)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("injected.ini");
+            OrderedDictionary content = new() { { "Key", "value" } };
+
+            // Act
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSection(path, Unescape(section), content));
+
+            // Assert
+            Assert.False(File.Exists(path));
+        }
+
+        /// <summary>
+        /// Verifies that a section name that would write more than its own section is refused, through both writers.
+        /// </summary>
+        /// <param name="section">The section to write, with control characters spelled out.</param>
+        [Theory]
+        [InlineData("Section]Other")]
+        [InlineData("Section]<CR><LF>Injected=1<CR><LF>[Other")]
+        [InlineData("Section<NUL>Other")]
+        [InlineData("Section<LF>Other")]
+        public void WriteSectionKeyValue_RejectsASectionThatWouldWriteMore(string section)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("injected.ini");
+
+            // Act
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSectionKeyValue(path, Unescape(section), "Key", "value"));
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSectionKeyUnverifiedValue(path, Unescape(section), "Key", "value"));
+
+            // Assert
+            Assert.False(File.Exists(path));
+        }
+
+        /// <summary>
+        /// Verifies that a bracket or semicolon Windows reads back as written is kept.
+        /// </summary>
+        /// <param name="section">The section to write.</param>
+        /// <param name="key">The key to write.</param>
+        [Theory]
+        [InlineData("[Section", "Key[1]")]
+        [InlineData(";Section", "Key;1")]
+        public void WriteSectionKeyValue_KeepsABracketOrSemicolonWindowsReadsBack(string section, string key)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("kept.ini");
+
+            // Act
+            IniUtilities.WriteSectionKeyValue(path, section, key, "value");
+
+            // Assert
+            Assert.Equal("value", IniUtilities.GetSectionKeyValue(path, section, key));
         }
 
         /// <summary>

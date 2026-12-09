@@ -55,9 +55,11 @@ namespace PSADT.Utilities
         /// not exist, it will be created.</param>
         /// <param name="key">The name of the key to write within the specified section. If null, the entire section is deleted.</param>
         /// <param name="value">The value to assign to the specified key. If null, the key is removed from the section.</param>
-        /// <exception cref="ArgumentException">Thrown if the key holds a NUL, a line break or an equals sign, or the value a NUL or a line break.</exception>
+        /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, the key holds a NUL, a line break or an
+        /// equals sign or starts with a bracket or semicolon, or the value holds a NUL or a line break.</exception>
         public static void WriteSectionKeyValue(string filepath, string section, string? key, string? value)
         {
+            ThrowIfNotWritableSection(section);
             ThrowIfNotWritable(key, isKey: true, nameof(key)); ThrowIfNotWritable(value, isKey: false, nameof(value));
             _ = NativeMethods.WritePrivateProfileString(section, key, value, filepath);
         }
@@ -73,10 +75,12 @@ namespace PSADT.Utilities
         /// not exist, it will be created.</param>
         /// <param name="key">The name of the key to write within the specified section. If null, the entire section is deleted.</param>
         /// <param name="value">The value to assign to the specified key. If null, the key is removed from the section.</param>
-        /// <exception cref="ArgumentException">Thrown if the section is blank, the key holds a NUL, a line break or an equals sign, or the value a NUL or a line break.</exception>
+        /// <exception cref="ArgumentException">Thrown if the section is blank or holds a NUL, a line break or a closing bracket, the key holds a NUL, a line
+        /// break or an equals sign or starts with a bracket or semicolon, or the value holds a NUL or a line break.</exception>
         public static void WriteSectionKeyUnverifiedValue(string filepath, string section, string? key, string? value)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(section);
+            ThrowIfNotWritableSection(section);
             ThrowIfNotWritable(key, isKey: true, nameof(key)); ThrowIfNotWritable(value, isKey: false, nameof(value));
             if (!PInvoke.WritePrivateProfileString(section, key, value, filepath.ThrowIfFileDirectoryDoesNotExist()))
             {
@@ -175,9 +179,11 @@ namespace PSADT.Utilities
         /// <param name="section">The section name</param>
         /// <param name="content">INI content to write. Numbers and other values are written in the invariant culture, so they
         /// read back the same under any culture.</param>
-        /// <exception cref="ArgumentException">Thrown if the content contains invalid keys or values.</exception>
+        /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, or the content contains invalid
+        /// keys or values.</exception>
         public static void WriteSection(string filepath, string section, IDictionary? content)
         {
+            ThrowIfNotWritableSection(section);
             if (content is null)
             {
                 _ = NativeMethods.WritePrivateProfileSection(section, lpString: null, filepath);
@@ -220,14 +226,34 @@ namespace PSADT.Utilities
         /// Refuses a key or value that would write more than itself into an INI file.
         /// </summary>
         /// <param name="text">The key or value, or null for none.</param>
-        /// <param name="isKey">Whether it is a key, which can't hold an equals sign either.</param>
+        /// <param name="isKey">Whether it is a key, which has more to refuse.</param>
         /// <param name="paramName">The parameter the text came from.</param>
-        /// <exception cref="ArgumentException">Thrown if the text holds a NUL or a line break, or a key holds an equals sign.</exception>
+        /// <exception cref="ArgumentException">Thrown if the text holds a NUL or a line break, or a key holds an equals sign or starts with a
+        /// bracket or semicolon.</exception>
         private static void ThrowIfNotWritable(string? text, bool isKey, string paramName)
         {
             if (text?.AsSpan().IndexOfAny(isKey ? "\0\r\n=" : "\0\r\n") >= 0)
             {
                 throw new ArgumentException($"The {(isKey ? "key" : "value")} [{text}] holds a character an INI file can't keep.", paramName);
+            }
+
+            // Windows reads such a key back as a section or a comment.
+            if (isKey && text.AsSpan().TrimStart() is ['[' or ';', ..])
+            {
+                throw new ArgumentException($"The key [{text}] starts like a section or a comment.", paramName);
+            }
+        }
+
+        /// <summary>
+        /// Refuses a section name that would write more than its own section into an INI file.
+        /// </summary>
+        /// <param name="section">The section name.</param>
+        /// <exception cref="ArgumentException">Thrown if the name holds a NUL, a line break or a closing bracket.</exception>
+        private static void ThrowIfNotWritableSection(string section)
+        {
+            if (section.AsSpan().IndexOfAny("\0\r\n]") >= 0)
+            {
+                throw new ArgumentException($"The section [{section}] holds a character an INI file can't keep.", nameof(section));
             }
         }
 
