@@ -267,7 +267,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                         Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e) { e.Cancel = true; };
                     }
 
-                    // The launcher writes to a pipe read here, as a creator capturing its output would.
+                    // Read the launcher's output through a pipe, like a capturing creator.
                     SECURITY_ATTRIBUTES security = new SECURITY_ATTRIBUTES();
                     security.nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES));
                     security.bInheritHandle = 1;
