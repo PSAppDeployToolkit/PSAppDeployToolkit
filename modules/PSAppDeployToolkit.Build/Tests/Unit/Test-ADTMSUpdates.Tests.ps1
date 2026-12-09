@@ -59,8 +59,7 @@ Describe 'Test-ADTMSUpdates' {
         }
 
         It 'Finds an update this machine actually has' {
-            # Read from the machine rather than hard-coded, so the positive case holds anywhere. Skipped
-            # where nothing is installed, which is legitimate on a fresh image.
+            # An installed update read from the machine, skipped on a fresh image.
             $installed = Get-HotFix -ErrorAction Ignore | Select-Object -First 1 -ExpandProperty HotFixID
             if (!$installed)
             {
