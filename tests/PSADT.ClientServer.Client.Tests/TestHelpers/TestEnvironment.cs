@@ -46,16 +46,6 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         public static bool IsLocalSystem { get; } = GetIsLocalSystem();
 
         /// <summary>
-        /// Whether the caller is anything other than the local system account.
-        /// </summary>
-        /// <remarks>
-        /// The inverse of <see cref="IsLocalSystem"/>, because the only account-gated path here refuses
-        /// every caller that is not the local system account and there is no <c language="csharp">SkipIf</c> to express
-        /// that with.
-        /// </remarks>
-        public static bool IsNotLocalSystem { get; } = !IsLocalSystem;
-
-        /// <summary>
         /// Whether every client/server executable is present beside this assembly, which choosing the client
         /// to run needs.
         /// </summary>
@@ -74,7 +64,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// to a signed executable in a secure path and otherwise refuses to launch at all. The launcher
         /// variants are excluded by that same resolution, which matters here beyond the signing: they
         /// are windowed, and <c language="csharp">InvokeMainErrorHandler</c> answers a failure in one with
-        /// <c language="csharp"    >Environment.FailFast</c> rather than a serialized exception on standard error.
+        /// <c language="csharp">Environment.FailFast</c> rather than a serialized exception on standard error.
         /// </remarks>
         public static FileInfo? ClientExecutable { get; } = GetClientExecutable();
 

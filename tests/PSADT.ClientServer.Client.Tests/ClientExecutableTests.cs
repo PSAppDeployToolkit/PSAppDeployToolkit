@@ -1274,7 +1274,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// guard standing in front of a primary token being handed to another process.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact(Skip = "Requires a caller that is not the local system account.", SkipUnless = nameof(TestEnvironment.IsNotLocalSystem), SkipType = typeof(TestEnvironment))]
+        [Fact(Skip = "Requires a caller that is not the local system account.", SkipWhen = nameof(TestEnvironment.IsLocalSystem), SkipType = typeof(TestEnvironment))]
         public async Task Client_RefusesToBrokerATokenForACallerThatIsNotLocalSystem()
         {
             Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
