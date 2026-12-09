@@ -459,7 +459,7 @@ function Start-ADTProcessAsUser
             $PSCmdlet.ThrowTerminatingError($_)
         }
 
-        # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+        # Return the result after the catch to let downstream failures through.
         return $output
     }
 
