@@ -103,7 +103,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Refuses a version with an octet too large to compare' {
-            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -Version '20240101123045' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -Version '20240101123045' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidVersionParameterValue,Set-ADTActiveSetup'
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse
         }
 
