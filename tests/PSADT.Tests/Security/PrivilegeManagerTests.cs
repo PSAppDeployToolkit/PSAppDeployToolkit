@@ -111,20 +111,6 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
-        /// Verifies that the privileges reported as enabled are exactly those the attribute-filtered
-        /// listing contains, so a caller can use either and get the same answer.
-        /// </summary>
-        [Fact]
-        public void IsPrivilegeEnabled_AgreesWithTheFilteredListing()
-        {
-            // Arrange
-            ReadOnlyCollection<SE_PRIVILEGE> enabled = PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED);
-
-            // Act & Assert
-            Assert.All(enabled, static privilege => Assert.True(IsPrivilegeEnabled(privilege), $"{privilege} was listed as enabled but reported as disabled."));
-        }
-
-        /// <summary>
         /// Verifies that the privilege every account holds is enabled, and that asking for it to be
         /// enabled when it already is changes nothing and reports no error.
         /// </summary>
@@ -221,6 +207,32 @@ namespace PSADT.Tests.Security
             {
                 ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Tests that read this process's own token and need it to stay put while they do.
+        /// </summary>
+        /// <remarks>
+        /// Another test enabling or disabling a privilege between two reads would change the answer.
+        /// </remarks>
+        [Collection(ProcessTokenCollection.Name)]
+        public sealed class WhileTheProcessTokenStaysPut
+        {
+            /// <summary>
+            /// Verifies that the privileges reported as enabled are exactly those the attribute-filtered
+            /// listing contains, so a caller can use either and get the same answer.
+            /// </summary>
+            /// <remarks>Checked both ways round. Every token holds some privileges it hasn't enabled.</remarks>
+            [Fact]
+            public void IsPrivilegeEnabled_AgreesWithTheFilteredListing()
+            {
+                // Arrange
+                ReadOnlyCollection<SE_PRIVILEGE> enabled = PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED);
+
+                // Act & Assert
+                Assert.All(enabled, static privilege => Assert.True(IsPrivilegeEnabled(privilege), $"{privilege} was listed as enabled but reported as disabled."));
+                Assert.All(PrivilegeManager.GetPrivileges().Except(enabled), static privilege => Assert.False(IsPrivilegeEnabled(privilege), $"{privilege} was left out of the enabled listing but reported as enabled."));
             }
         }
     }
