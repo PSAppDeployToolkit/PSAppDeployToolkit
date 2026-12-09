@@ -8,18 +8,23 @@
 Describe 'Invoke-ADTSCCMTask' {
     Context 'Functionality' {
         It 'Triggers nothing with -WhatIf' {
-            # Every path beyond the confirmation reaches the Configuration Manager client, so -WhatIf is
-            # how the parameter handling is exercised without asking the client to do anything.
-            { Invoke-ADTSCCMTask -ScheduleId HardwareInventory -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            # Stands in for the client, in case -WhatIf stops holding the call back.
+            Mock -ModuleName PSAppDeployToolkit Invoke-CimMethod { }
+            Invoke-ADTSCCMTask -ScheduleId HardwareInventory -WhatIf -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit -CommandName Invoke-CimMethod -Times 0 -Exactly
         }
 
-        It 'Accepts every task the client knows about' {
-            # The identifiers are turned into a schedule GUID by arithmetic on the underlying value, so a
-            # name the enum carries but the conversion cannot handle would only show up here.
-            foreach ($scheduleId in [System.Enum]::GetNames([PSADT.ConfigMgr.TriggerScheduleId]))
+        It 'Asks the client for every task by its schedule GUID' {
+            # The GUID's last group is the task's value in hexadecimal.
+            Mock -ModuleName PSAppDeployToolkit Invoke-CimMethod { [pscustomobject]@{ ReturnValue = 0 } }
+            $scheduleIds = [System.Enum]::GetValues([PSADT.ConfigMgr.TriggerScheduleId])
+            foreach ($scheduleId in $scheduleIds)
             {
-                { Invoke-ADTSCCMTask -ScheduleId $scheduleId -WhatIf -ErrorAction Stop } | Should -Not -Throw
+                Invoke-ADTSCCMTask -ScheduleId $scheduleId -ErrorAction Stop
+                $expected = '{{00000000-0000-0000-0000-{0:x12}}}' -f [System.Int32]$scheduleId
+                Should -Invoke -ModuleName PSAppDeployToolkit -CommandName Invoke-CimMethod -Times 1 -Exactly -ParameterFilter { $PesterBoundParameters['Arguments']['sScheduleID'] -eq $expected } -Because "$scheduleId should be asked for as $expected"
             }
+            Should -Invoke -ModuleName PSAppDeployToolkit -CommandName Invoke-CimMethod -Times $scheduleIds.Count -Exactly
         }
 
         It 'Reports a client that is not there' -Skip:(!!(Get-CimInstance -Namespace 'ROOT\CCM' -ClassName SMS_Client -ErrorAction Ignore)) {
