@@ -127,8 +127,8 @@ namespace PSADT.Invoke
             }
             if (!inDebugMode && Environment.UserInteractive)
             {
-                // PowerShell shares this console, so leave Ctrl+C and Ctrl+Break to it and keep waiting for its exit code.
-                // A parent may have started us ignoring Ctrl+C, which PowerShell would inherit, so undo that too.
+                // Leave Ctrl+C and Ctrl+Break to PowerShell, waiting for its exit code.
+                // Undo any Ctrl+C ignoring a parent handed down.
                 try
                 {
                     inDebugMode = NativeMethods.AllocConsole(); Console.CancelKeyPress += IgnoreCancelKeyPress;
@@ -192,7 +192,7 @@ namespace PSADT.Invoke
                 }
                 finally
                 {
-                    // Before the console is freed, as .NET Framework's unhook throws once it's gone.
+                    // Unhooked before the console is freed.
                     Console.CancelKeyPress -= IgnoreCancelKeyPress;
                 }
                 _ = NativeMethods.FreeConsole();
