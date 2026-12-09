@@ -16,11 +16,10 @@ namespace PSADT.Tests.TestHelpers
     /// A scratch directory that exists for the lifetime of one test and is removed with it.
     /// </summary>
     /// <remarks>
-    /// Tests in this assembly query system state but never change it. Anything that has to be written
-    /// is written here, so that rule is enforced by where the file goes rather than by the discipline
-    /// of each test. Disposal is best-effort: a file still held open by the code under test must not
-    /// turn a passing test into a failing one, so cleanup failures are swallowed and the directory is
-    /// left for the operating system to reclaim.
+    /// Anything a test writes to disk goes here, so it is removed with the test. A few tests change other
+    /// state, such as keys under HKCU or this process's token. Disposal is best-effort: a file still held
+    /// open by the code under test must not turn a passing test into a failing one, so cleanup failures
+    /// are swallowed and the directory is left for the operating system to reclaim.
     /// </remarks>
     public sealed class TempDirectory : IDisposable
     {

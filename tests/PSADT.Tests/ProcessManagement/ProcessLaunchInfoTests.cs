@@ -16,7 +16,7 @@ namespace PSADT.Tests.ProcessManagement
     /// token, which belongs with the elevation-gated tests rather than with pure construction.
     /// <para>
     /// The shell execute combination checks are the substance. Shell execute cannot carry a token, so the
-    /// constructor refuses four separate options alongside it, and each refusal has to name the option it
+    /// constructor refuses six separate options alongside it, and each refusal has to name the option it
     /// is actually complaining about or it sends whoever hits it looking in the wrong place.
     /// </para>
     /// </remarks>
@@ -97,7 +97,7 @@ namespace PSADT.Tests.ProcessManagement
         /// message names the option being refused.
         /// </summary>
         /// <remarks>
-        /// The message text is asserted because it is the only thing distinguishing four otherwise
+        /// The message text is asserted because it is the only thing distinguishing six otherwise
         /// identical exceptions, and one of them previously named the wrong option.
         /// </remarks>
         [Fact]
@@ -111,6 +111,22 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Contains("UseShellExecute", exception.Message, StringComparison.Ordinal);
             Assert.Contains("ElevatedTokenType", exception.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("RunAsActiveUser", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that shell execute refuses another user to run as, and names that option.
+        /// </summary>
+        /// <remarks>The refusal comes before any token is brokered, so the user needn't exist.</remarks>
+        [Fact]
+        public void Constructor_RefusesShellExecuteWithAnotherUser()
+        {
+            // Act
+            NotSupportedException exception = Assert.Throws<NotSupportedException>(
+                static () => new ProcessLaunchInfo(@"C:\app.exe", runAsActiveUser: new(new NTAccount(@"CONTOSO\jbloggs"), new SecurityIdentifier("S-1-5-21-1-2-3-1001"), sessionId: 1, isLocalAdmin: null), useShellExecute: true));
+
+            // Assert
+            Assert.Contains("UseShellExecute", exception.Message, StringComparison.Ordinal);
+            Assert.Contains("RunAsActiveUser", exception.Message, StringComparison.Ordinal);
         }
 
         /// <summary>

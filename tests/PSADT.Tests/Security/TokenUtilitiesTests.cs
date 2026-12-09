@@ -17,7 +17,7 @@ namespace PSADT.Tests.Security
     public sealed class TokenUtilitiesTests
     {
         /// <summary>
-        /// Verifies that the owner read from the current token is the identity the process is running as.
+        /// Verifies that the user read from the current token is the identity the process is running as.
         /// </summary>
         [Fact]
         public void GetTokenSid_ReportsTheCurrentIdentity()
