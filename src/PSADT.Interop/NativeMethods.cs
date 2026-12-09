@@ -2249,7 +2249,7 @@ namespace PSADT.Interop
         /// <exception cref="Win32Exception">Thrown if the call fails for any other reason.</exception>
         internal static BOOL GetProcessWorkingSetSizeEx(SafeProcessHandle hProcess, out nuint lpMinimumWorkingSetSize, out nuint lpMaximumWorkingSetSize, out uint Flags)
         {
-            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), without which a refusal would read as success.
+            // Windows sets an error here that Microsoft doesn't document.
             [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern BOOL GetProcessWorkingSetSizeEx(SafeProcessHandle hProcess, out nuint lpMinimumWorkingSetSize, out nuint lpMaximumWorkingSetSize, out uint Flags);
             ArgumentException.ThrowIfNullOrInvalid(hProcess);
