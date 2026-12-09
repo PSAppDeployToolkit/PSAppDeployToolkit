@@ -341,7 +341,7 @@ namespace PSADT.ProcessManagement
                     Trustee = aceTrustee,
                 };
 
-                // Grant the owner nothing through OWNER RIGHTS, as an owner may otherwise always change the ACL back.
+                // Grant the owner nothing through OWNER RIGHTS, keeping the ACL in place.
                 EXPLICIT_ACCESS_W ownerRightsAce = new()
                 {
                     grfAccessPermissions = 0,
