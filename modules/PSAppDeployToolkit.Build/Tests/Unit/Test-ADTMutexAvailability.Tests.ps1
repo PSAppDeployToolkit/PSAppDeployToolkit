@@ -143,8 +143,7 @@ Describe 'Test-ADTMutexAvailability' {
             }
         }
         It 'Should return $false and name the MSI installation holding the installer mutex during a real installation' -Skip:(!$script:IsElevated) {
-            # Nothing else may be installing, as the mutex found taken would then be another installation's.
-            # Probe the mutex directly, not through the function under test.
+            # Probe the mutex directly, skipping while another installation holds it.
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
             $existing = $null
             $taken = $false
