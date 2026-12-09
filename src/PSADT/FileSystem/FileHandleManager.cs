@@ -340,8 +340,7 @@ namespace PSADT.FileSystem
         /// </summary>
         /// <remarks>Each handle is closed by duplicating it with the flag that closes the source. It is first confirmed to
         /// still name the file it was recorded against. One that can't be is left alone, including one a synchronous operation
-        /// is pending on, which is not named until the operation ends, and could not be closed before then either. A
-        /// handle this process holds is left alone too, as closing it would pull it from under the code using it.</remarks>
+        /// is pending on. A handle this process holds is left alone too.</remarks>
         /// <param name="handles">The open file handles to close, as returned by <see cref="GetOpenHandles(string?)"/>.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="handles"/> is null.</exception>
         public static void CloseHandles(IReadOnlyList<FileHandleInfo> handles)
