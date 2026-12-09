@@ -822,7 +822,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = EditedVersionResourceImage.Write(directory, edit);
             using LoadedProcess process = LoadedProcess.Start(image);
 
-            // Act: on a task of its own, so that a walk that never ends fails this test rather than stalling the run
+            // Act: on a task of its own, failing the test if the walk never ends
             Task<DisposableList<RunningProcessInfo>?> getting = Task.Run(() => RunningProcessInfo.Get([new(image)]), TestContext.Current.CancellationToken);
             Task finished = await Task.WhenAny(getting, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
             Assert.True(ReferenceEquals(finished, getting), "The call was still running after thirty seconds.");
