@@ -527,5 +527,27 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             }
             $regEntry | Should -Not -BeNullOrEmpty
         }
+
+        It 'Loads a font once, however often it is added' {
+            $testFont = New-TestFontFile -Extension '.ttf'
+            $script:InstalledFontFile = Split-Path $testFont -Leaf
+            $destPath = Join-Path $script:FontsDir $script:InstalledFontFile
+
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+
+            # One removal takes the only load, and a second finds nothing.
+            [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+            $failure = $null
+            try
+            {
+                [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+            }
+            catch [System.ComponentModel.Win32Exception]
+            {
+                $failure = $_
+            }
+            $failure | Should -Not -BeNullOrEmpty -Because 'the font should have been loaded only once'
+        }
     }
 }

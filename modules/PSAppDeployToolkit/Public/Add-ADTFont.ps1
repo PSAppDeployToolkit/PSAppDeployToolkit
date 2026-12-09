@@ -15,6 +15,8 @@ function Add-ADTFont
 
         Supports .ttf, .ttc, and .otf file types.
 
+        A font that is registered already is not loaded a second time.
+
     .PARAMETER Path
         The path to the font file or directory containing font files.
 
@@ -121,7 +123,12 @@ function Add-ADTFont
                             }
 
                             # Register font resource and set up the font name correctly in the registry.
-                            $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
+                            # A registered font is loaded already and takes no second load.
+                            $registered = (Get-ItemProperty -LiteralPath $fontsRegKeyPath).PSObject.Properties | & { process { if ($_.Value -eq $fileItem.Name) { return $_ } } } | Select-Object -First 1
+                            if (!$registered)
+                            {
+                                $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
+                            }
                             $regName = "$([PSADT.Utilities.FontUtilities]::GetFontTitle($destPath))$($fontTypes[$extension])"
                             Set-ADTRegistryKey -LiteralPath $fontsRegKeyPath -Name $regName -Value $fileItem.Name -InformationAction SilentlyContinue
                             Write-ADTLogEntry -Message "Successfully installed font [$($fileItem.Name)] as [$regName]."
