@@ -64,7 +64,7 @@ Describe 'Get-ADTDefaultStringTable' {
 
         It 'Falls back to English for a language it does not ship' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -Not -BeNullOrEmpty
+                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-US')) -ErrorAction Stop).BalloonTip.Start.Install
             }
         }
 
