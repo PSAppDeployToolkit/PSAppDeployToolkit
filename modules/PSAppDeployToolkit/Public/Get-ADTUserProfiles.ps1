@@ -192,7 +192,7 @@ function Get-ADTUserProfiles
         }
         catch
         {
-            # Read nothing more, not even the Default profile, once the profile list could not be read.
+            # Read nothing more once the profile list could not be read.
             Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
             return
         }
@@ -308,7 +308,7 @@ function Get-ADTUserProfiles
                         }
                     }
 
-                    # Hand back the object, which is written out once the catches below are behind it.
+                    # Hand back the object, written out after the catches below.
                     if ($userProfile -and (!$FilterScript -or (ForEach-Object -InputObject $userProfile -Process $FilterScript -ErrorAction Ignore)))
                     {
                         $userProfile
@@ -389,7 +389,7 @@ function Get-ADTUserProfiles
                         }
                     }
 
-                    # Hand back the object, which is written out once the catches below are behind it.
+                    # Hand back the object, written out after the catches below.
                     if ($userProfile -and (!$FilterScript -or (ForEach-Object -InputObject $userProfile -Process $FilterScript -ErrorAction Ignore)))
                     {
                         $userProfile
