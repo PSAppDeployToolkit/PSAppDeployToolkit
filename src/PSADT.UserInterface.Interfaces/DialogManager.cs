@@ -93,14 +93,8 @@ namespace PSADT.UserInterface.Interfaces
                     };
                     _ = app.Run();
                 }
-                catch (Exception exception)
+                catch (Exception exception) when (!dispatcherSignalled)
                 {
-                    // The event may already be disposed once signalled.
-                    if (dispatcherSignalled)
-                    {
-                        throw;
-                    }
-
                     // We capture the error for later rethrowing so that we can ensure the dispatcher is signaled to avoid deadlocks.
                     appThreadException = exception;
                     if (!dispatcherRunning.Set())
