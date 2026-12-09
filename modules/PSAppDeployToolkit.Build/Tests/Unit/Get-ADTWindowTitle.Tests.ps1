@@ -103,7 +103,7 @@ Describe 'Get-ADTWindowTitle' {
 
     Context 'Handing back what it finds' {
         BeforeAll {
-            # The user and the client are stood in for, so that no window has to be put on screen to be found.
+            # The user and client are stood in for, keeping windows off screen.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [pscustomobject]@{ WindowTitle = 'Pester' } } -ParameterFilter { $PesterBoundParameters.ContainsKey('GetProcessWindowInfo') }
         }
@@ -112,8 +112,7 @@ Describe 'Get-ADTWindowTitle' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             $failure = { Get-ADTWindowTitle -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
