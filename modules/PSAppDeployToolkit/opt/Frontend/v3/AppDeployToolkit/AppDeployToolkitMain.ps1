@@ -1460,6 +1460,56 @@ function Show-InstallationWelcome
     {
         # v4 takes -Silent only in its silent sets.
         $null = $PSBoundParameters.Remove('Silent')
+
+        # v4's sets refuse what v3.10.2 settled itself, so its precedence is applied here.
+        $closesProcesses = $PSBoundParameters.ContainsKey('CloseProcesses')
+        if ($PSBoundParameters.ContainsKey('AllowDeferCloseProcesses'))
+        {
+            # It turned deferral on, and with nothing to close v3 showed no prompt.
+            $null = $PSBoundParameters.Remove('AllowDefer')
+            if (!$closesProcesses)
+            {
+                $null = $PSBoundParameters.Remove('AllowDeferCloseProcesses')
+            }
+        }
+        $defers = $PSBoundParameters.ContainsKey('AllowDefer') -or $PSBoundParameters.ContainsKey('AllowDeferCloseProcesses')
+        if ($ForceCloseAppsCountdown -gt 0)
+        {
+            # It overrode the other countdowns, and counted down to continuing when nothing was to close.
+            $null = $PSBoundParameters.Remove('ForceCountdown')
+            $null = $PSBoundParameters.Remove('CloseProcessesCountdown')
+            if (!$closesProcesses -and $defers)
+            {
+                $PSBoundParameters.ForceCountdown = $ForceCloseAppsCountdown
+            }
+        }
+        elseif ($ForceCountdown -gt 0)
+        {
+            $null = $PSBoundParameters.Remove('CloseProcessesCountdown')
+        }
+
+        # v3 ignored a zero countdown, and options for processes or deferral that weren't asked for.
+        foreach ($name in 'CloseProcessesCountdown', 'ForceCloseProcessesCountdown', 'ForceCountdown')
+        {
+            if ($PSBoundParameters.ContainsKey($name) -and !($PSBoundParameters.$name -gt 0))
+            {
+                $null = $PSBoundParameters.Remove($name)
+            }
+        }
+        if (!$closesProcesses)
+        {
+            foreach ($name in 'CloseProcessesCountdown', 'ForceCloseProcessesCountdown', 'PromptToSave', 'BlockExecution')
+            {
+                $null = $PSBoundParameters.Remove($name)
+            }
+        }
+        if (!$defers)
+        {
+            foreach ($name in 'ForceCountdown', 'DeferTimes', 'DeferDays', 'DeferDeadline')
+            {
+                $null = $PSBoundParameters.Remove($name)
+            }
+        }
         if ($PSBoundParameters.ContainsKey('TopMost'))
         {
             $PSBoundParameters.Add('NotTopMost', !$PSBoundParameters.TopMost)
@@ -1623,6 +1673,17 @@ function Show-InstallationRestartPrompt
     {
         $PSBoundParameters.Add('SilentCountdown', $PSBoundParameters.SilentCountdownSeconds)
         $null = $PSBoundParameters.Remove('SilentCountdownSeconds')
+    }
+
+    # v3.10.2 ignored countdowns that -NoCountdown or a disallowed silent restart left unused.
+    if ($NoCountdown)
+    {
+        $null = $PSBoundParameters.Remove('InteractiveCountdown')
+        $null = $PSBoundParameters.Remove('InteractiveCountdownNoHide')
+    }
+    if ($NoSilentRestart -ne $false)
+    {
+        $null = $PSBoundParameters.Remove('SilentCountdown')
     }
     $output = try
     {
@@ -2670,6 +2731,20 @@ function Execute-Process
     }
     $null = $PSBoundParameters.Remove('ContinueOnError')
     $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
+
+    # v3.10.2 honoured the window style through the shell, and no window otherwise.
+    if ($PSBoundParameters.ContainsKey('WindowStyle') -and $PSBoundParameters.ContainsKey('CreateNoWindow'))
+    {
+        if (!$CreateNoWindow -or $UseShellExecute -or ($WindowStyle -eq [System.Diagnostics.ProcessWindowStyle]::Hidden))
+        {
+            $null = $PSBoundParameters.Remove('CreateNoWindow')
+        }
+        else
+        {
+            $null = $PSBoundParameters.Remove('WindowStyle')
+        }
+    }
+
     # A launch nobody waits on has no exit code to judge.
     if (!$NoWait)
     {
@@ -2683,6 +2758,10 @@ function Execute-Process
             # Otherwise v3.10.2 passed over a failing exit code.
             $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
         }
+    }
+    else
+    {
+        $null = $PSBoundParameters.Remove('IgnoreExitCodes')
     }
 
     # Invoke function with amended parameters.
@@ -2839,6 +2918,10 @@ function Execute-MSI
             # Otherwise v3.10.2 passed over a failing exit code.
             $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
         }
+    }
+    else
+    {
+        $null = $PSBoundParameters.Remove('IgnoreExitCodes')
     }
 
     # Invoke function with amended parameters.

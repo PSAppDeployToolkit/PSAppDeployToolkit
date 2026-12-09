@@ -74,6 +74,19 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Start-ADTMsiProcess { [PSADT.ProcessManagement.ProcessResult]::new(0) }
         }
 
+        It 'Hands Start-<Target> a call it binds for <Case>, as v3.10.2 settled it' -ForEach @(
+            @{ Case = '-WindowStyle Normal with -CreateNoWindow'; Command = 'Execute-Process'; Target = 'ADTProcess'; Arguments = @{ Path = 'cmd.exe'; WindowStyle = 'Normal'; CreateNoWindow = $true }; Present = @('CreateNoWindow'); Absent = @('WindowStyle') }
+            @{ Case = '-WindowStyle Hidden with -CreateNoWindow'; Command = 'Execute-Process'; Target = 'ADTProcess'; Arguments = @{ Path = 'cmd.exe'; WindowStyle = 'Hidden'; CreateNoWindow = $true }; Present = @('WindowStyle'); Absent = @('CreateNoWindow') }
+            @{ Case = '-WindowStyle with -CreateNoWindow through the shell'; Command = 'Execute-Process'; Target = 'ADTProcess'; Arguments = @{ Path = 'cmd.exe'; WindowStyle = 'Normal'; CreateNoWindow = $true; UseShellExecute = $true }; Present = @('WindowStyle'); Absent = @('CreateNoWindow') }
+            @{ Case = '-NoWait with -IgnoreExitCodes'; Command = 'Execute-Process'; Target = 'ADTProcess'; Arguments = @{ Path = 'cmd.exe'; NoWait = $true; IgnoreExitCodes = '1,2' }; Present = @('NoWait'); Absent = @('IgnoreExitCodes') }
+            @{ Case = '-NoWait with -IgnoreExitCodes'; Command = 'Execute-MSI'; Target = 'ADTMsiProcess'; Arguments = @{ Path = 'Package.msi'; NoWait = $true; IgnoreExitCodes = '1,2' }; Present = @('NoWait'); Absent = @('IgnoreExitCodes') }
+        ) {
+            # v4 keeps each pair in sets of their own, where v3.10.2 had no sets at all.
+            $Arguments.Path = [System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Arguments.Path)
+            { & $Command @Arguments } | Should -Not -Throw
+            Should -Invoke "Start-$Target" -Times 1 -Exactly -ParameterFilter { @($Present | Where-Object { !$PesterBoundParameters.ContainsKey($_) }).Count -eq 0 -and @($Absent | Where-Object { $PesterBoundParameters.ContainsKey($_) }).Count -eq 0 }
+        }
+
         It 'Lets the failure of a downstream command through as itself, under -ContinueOnError <ContinueOnError>' -ForEach @(
             @{ ContinueOnError = $true }
             @{ ContinueOnError = $false }
@@ -117,6 +130,52 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Exit-Script { }
             Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -ContinueOnError $true -ExitOnProcessFailure $true
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
+        }
+    }
+
+    Context 'Show-InstallationWelcome' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Show-InstallationWelcome') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+            Mock Show-ADTInstallationWelcome { }
+        }
+
+        It 'Hands Show-ADTInstallationWelcome a call it binds for <Case>, as v3.10.2 settled it' -ForEach @(
+            @{ Case = '-AllowDefer with -AllowDeferCloseApps'; Arguments = @{ CloseApps = 'notepad'; AllowDefer = $true; AllowDeferCloseApps = $true }; Present = @('AllowDeferCloseProcesses'); Absent = @('AllowDefer') }
+            @{ Case = '-CloseAppsCountdown with -ForceCountdown'; Arguments = @{ CloseApps = 'notepad'; AllowDefer = $true; CloseAppsCountdown = 60; ForceCountdown = 30 }; Present = @('ForceCountdown'); Absent = @('CloseProcessesCountdown') }
+            @{ Case = '-CloseAppsCountdown with -ForceCloseAppsCountdown'; Arguments = @{ CloseApps = 'notepad'; CloseAppsCountdown = 60; ForceCloseAppsCountdown = 30 }; Present = @('ForceCloseProcessesCountdown'); Absent = @('CloseProcessesCountdown') }
+            @{ Case = '-ForceCloseAppsCountdown with -ForceCountdown'; Arguments = @{ CloseApps = 'notepad'; AllowDefer = $true; ForceCloseAppsCountdown = 60; ForceCountdown = 30 }; Present = @('ForceCloseProcessesCountdown'); Absent = @('ForceCountdown') }
+            @{ Case = 'options for closing apps without -CloseApps'; Arguments = @{ CloseAppsCountdown = 60; PromptToSave = $true; BlockExecution = $true }; Present = @(); Absent = @('CloseProcessesCountdown', 'PromptToSave', 'BlockExecution') }
+            @{ Case = '-AllowDeferCloseApps without -CloseApps'; Arguments = @{ AllowDefer = $true; AllowDeferCloseApps = $true; DeferTimes = 3 }; Present = @(); Absent = @('AllowDefer', 'AllowDeferCloseProcesses', 'DeferTimes') }
+            @{ Case = '-ForceCloseAppsCountdown with deferral and without -CloseApps'; Arguments = @{ AllowDefer = $true; ForceCloseAppsCountdown = 60 }; Present = @('AllowDefer', 'ForceCountdown'); Absent = @('ForceCloseProcessesCountdown') }
+            @{ Case = '-ForceCountdown and -DeferTimes without -AllowDefer'; Arguments = @{ CloseApps = 'notepad'; ForceCountdown = 60; DeferTimes = 3 }; Present = @('CloseProcesses'); Absent = @('ForceCountdown', 'DeferTimes') }
+            @{ Case = 'a countdown of zero'; Arguments = @{ CloseApps = 'notepad'; CloseAppsCountdown = 0 }; Present = @('CloseProcesses'); Absent = @('CloseProcessesCountdown') }
+        ) {
+            # v4 keeps these in sets of their own, where v3.10.2 had no sets at all.
+            { Show-InstallationWelcome @Arguments } | Should -Not -Throw
+            Should -Invoke Show-ADTInstallationWelcome -Times 1 -Exactly -ParameterFilter { @($Present | Where-Object { !$PesterBoundParameters.ContainsKey($_) }).Count -eq 0 -and @($Absent | Where-Object { $PesterBoundParameters.ContainsKey($_) }).Count -eq 0 }
+        }
+    }
+
+    Context 'Show-InstallationRestartPrompt' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Show-InstallationRestartPrompt') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+            Mock Show-ADTInstallationRestartPrompt { }
+        }
+
+        It 'Hands Show-ADTInstallationRestartPrompt a call it binds for <Case>, as v3.10.2 settled it' -ForEach @(
+            @{ Case = '-NoCountdown with -CountdownSeconds'; Arguments = @{ NoCountdown = $true; CountdownSeconds = 60; CountdownNoHideSeconds = 30 }; Present = @('NoInteractiveCountdown'); Absent = @('InteractiveCountdown', 'InteractiveCountdownNoHide') }
+            @{ Case = '-SilentCountdownSeconds without a silent restart'; Arguments = @{ SilentCountdownSeconds = 10 }; Present = @(); Absent = @('SilentCountdown') }
+            @{ Case = '-SilentCountdownSeconds with a silent restart'; Arguments = @{ NoSilentRestart = $false; SilentCountdownSeconds = 10 }; Present = @('AllowSilentRestart', 'SilentCountdown'); Absent = @() }
+        ) {
+            # v4 keeps these in sets of their own, where v3.10.2 had no sets at all.
+            { Show-InstallationRestartPrompt @Arguments } | Should -Not -Throw
+            Should -Invoke Show-ADTInstallationRestartPrompt -Times 1 -Exactly -ParameterFilter { @($Present | Where-Object { !$PesterBoundParameters.ContainsKey($_) }).Count -eq 0 -and @($Absent | Where-Object { $PesterBoundParameters.ContainsKey($_) }).Count -eq 0 }
         }
     }
 
