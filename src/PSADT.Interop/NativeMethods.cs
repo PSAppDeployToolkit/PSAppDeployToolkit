@@ -1547,7 +1547,7 @@ namespace PSADT.Interop
             {
                 fixed (char* pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfFileDoesNotExist())
                 {
-                    // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a file that can't be read from one with no sections.
+                    // Windows sets an error here that Microsoft doesn't document.
                     [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
                     static extern uint GetPrivateProfileSectionNamesW(char* lpszReturnBuffer, uint nSize, char* lpFileName);
                     PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); res = GetPrivateProfileSectionNamesW(pReturnedString, (uint)lpReturnedString.Length, lpFileNameLocal);
@@ -1582,7 +1582,7 @@ namespace PSADT.Interop
             {
                 fixed (char* lpAppNameLocal = lpAppName, pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfFileDoesNotExist())
                 {
-                    // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a file that can't be read, or a section it doesn't hold, from an empty section.
+                    // Windows sets an error here that Microsoft doesn't document.
                     [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
                     static extern uint GetPrivateProfileSectionW(char* lpAppName, char* lpReturnedString, uint nSize, char* lpFileName);
                     PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); res = GetPrivateProfileSectionW(lpAppNameLocal, pReturnedString, (uint)lpReturnedString.Length, lpFileNameLocal);
