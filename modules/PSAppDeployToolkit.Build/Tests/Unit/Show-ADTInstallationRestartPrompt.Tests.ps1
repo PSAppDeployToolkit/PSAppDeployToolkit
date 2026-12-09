@@ -136,8 +136,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
             }
         }
 
-        # A prompt already open is counting down to a restart of its own, so another is not shown over it, and
-        # nothing is armed behind it either. It is found by the title every restart prompt is given.
+        # A prompt already counting down is left alone, found by its title.
         It 'Leaves a prompt that is already open alone' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
@@ -167,8 +166,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
             }
         }
 
-        # Looking starts a client as the logged-on user, which can fail where the restart's own client, run
-        # as the caller, would not. The real lookup runs here, so its failure is handled as it would be.
+        # The real lookup runs here, failing the way it would for real.
         It 'Arms the restart even when it cannot look for a prompt already open' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { & (Get-Command -Source PSAppDeployToolkit -CommandType Function -Name 'Get-ADTWindowTitle') @PesterBoundParameters }

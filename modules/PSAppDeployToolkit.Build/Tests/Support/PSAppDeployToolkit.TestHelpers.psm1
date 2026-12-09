@@ -1103,8 +1103,8 @@ function Add-ADTTestNativeType
     (
     )
 
-    # Written for the C# 5 compiler, which is what Add-Type uses under Windows PowerShell. Adding the same source
-    # again is a no-op, so only the first call compiles it.
+    # Written for the C# 5 compiler that Add-Type uses in Windows PowerShell.
+    # Only the first call compiles it.
     Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;

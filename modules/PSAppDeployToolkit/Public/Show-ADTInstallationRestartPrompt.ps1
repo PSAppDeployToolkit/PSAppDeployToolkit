@@ -291,8 +291,8 @@ function Show-ADTInstallationRestartPrompt
 
     process
     {
-        # Check if we are already displaying a restart prompt. A failure to look is only logged, so that it
-        # cannot stop a silent restart, whose client runs as the caller rather than the logged-on user.
+        # Check for a restart prompt already showing.
+        # A failure to look is only logged, keeping a silent restart going.
         if (Get-ADTWindowTitle -WindowTitle $adtStrings.RestartPrompt.Title -InformationAction SilentlyContinue -ErrorAction SilentlyContinue)
         {
             Write-ADTLogEntry -Message "$($MyInvocation.MyCommand.Name) was invoked, but an existing restart prompt was detected. Cancelling restart prompt." -Severity Warning

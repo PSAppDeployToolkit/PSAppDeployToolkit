@@ -1,5 +1,5 @@
 ﻿BeforeDiscovery {
-    # What draws the page, which the tests below create suspended to stand in for it, where Windows ships one.
+    # The tests below start wwahost suspended where Windows ships it.
     $script:HasWwaHost = [System.IO.File]::Exists("$env:SystemRoot\System32\WWAHost.exe")
 }
 BeforeAll {
@@ -50,8 +50,8 @@ Describe 'Test-ADTEspActive' {
         }
     }
 
-    # A wwahost that never runs stands in for the one drawing the page, so what is decided past its presence can be
-    # reached on any machine. The out-of-box experience, the user and their enrolment data are stood in for too.
+    # A suspended wwahost stands in for the one drawing the page.
+    # The out-of-box experience, user and enrolment data are stood in for.
     Context 'With wwahost running' -Skip:(!$script:HasWwaHost) {
         BeforeAll {
             $script:WwaHost = Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\WWAHost.exe"

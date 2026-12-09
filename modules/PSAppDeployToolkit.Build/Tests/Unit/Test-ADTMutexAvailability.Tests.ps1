@@ -118,7 +118,7 @@ Describe 'Test-ADTMutexAvailability' {
                     Set-ItResult -Skipped -Because 'the installer mutex could not be taken to test against'
                 }
 
-                # A real msiexec, installing a package as far as its command line says, which never runs.
+                # A real msiexec that never runs, installing by its command line.
                 $installing = Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i Pester.msi'
                 try
                 {
