@@ -455,7 +455,8 @@ Describe 'Uninstall-ADTApplication' {
         It 'Refuses a search alongside an application it was handed' {
             # The two parameter sets are the two ways of naming what to remove, and mixing them would
             # leave it ambiguous which one won.
-            { Uninstall-ADTApplication -Name 'Anything' -InstalledApplication (New-Object -TypeName PSObject) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            $application = [PSADT.AppManagement.InstalledApplication]::new('Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE\PSADTTestNoSuchApp', 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE', 'PSADTTestNoSuchApp', $null, $null, 'PSADTTestNoSuchApp', [NullString]::Value, [NullString]::Value, [NullString]::Value, $null, $null, $null, [NullString]::Value, $null, $null, $false, $false, $false, $null)
+            { Uninstall-ADTApplication -Name 'Anything' -InstalledApplication $application -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Uninstall-ADTApplication'
         }
 
         It 'Insists on being told what to remove' {

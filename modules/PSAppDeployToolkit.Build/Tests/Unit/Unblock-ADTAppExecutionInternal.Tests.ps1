@@ -78,7 +78,8 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         It 'Refuses a name and a set of tasks together' {
             # They are the two ways of naming what to clean up, and one of them has to win.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Unblock-ADTAppExecutionInternal -TaskName 'anything' -Tasks @() -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                $task = New-CimInstance -ClassName MSFT_ScheduledTask -Namespace Root/Microsoft/Windows/TaskScheduler -ClientOnly
+                { Unblock-ADTAppExecutionInternal -TaskName 'anything' -Tasks $task -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Unblock-ADTAppExecutionInternal'
             }
         }
     }
