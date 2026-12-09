@@ -27,7 +27,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
     /// </summary>
     /// <remarks>
     /// The program <see cref="Build"/> makes reads the launcher's output through a pipe, writes it out, then writes the
-    /// launcher's exit code. Given only <c>program</c>, it stands for a relaunched program instead. Each run is on a desktop
+    /// launcher's exit code. Given only <c language="text">program</c>, it stands for a relaunched program instead. Each run is on a desktop
     /// of its own, and in <see cref="HelperProcessJob"/>.
     /// </remarks>
     internal static class ConsoleCreator
@@ -56,7 +56,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// </summary>
         /// <param name="creatorPath">The program <see cref="Build"/> made.</param>
         /// <param name="command">The command the launcher relaunches.</param>
-        /// <param name="key">The key the program sends once the command writes <c>ready</c>, if any.</param>
+        /// <param name="key">The key the program sends once the command writes <c language="text">ready</c>, if any.</param>
         /// <param name="hasConsole">Whether the program has a console for the launcher to share.</param>
         /// <returns>What the program wrote, ending with the launcher's exit code.</returns>
         /// <exception cref="Win32Exception">Thrown if the desktop could not be made.</exception>
@@ -105,7 +105,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <param name="desktopName">The desktop to start it on.</param>
         /// <param name="output">The pipe the program writes to.</param>
         /// <param name="command">The command the launcher relaunches.</param>
-        /// <param name="key">The key the program sends once the command writes <c>ready</c>, if any.</param>
+        /// <param name="key">The key the program sends once the command writes <c language="text">ready</c>, if any.</param>
         /// <param name="hasConsole">Whether the program has a console for the launcher to share.</param>
         /// <returns>The started program, which the caller must dispose of.</returns>
         private static SafeProcessHandle Start(string creatorPath, string desktopName, AnonymousPipeServerStream output, string command, ConsoleSpecialKey? key, bool hasConsole)
@@ -158,8 +158,8 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <summary>
         /// The program, written for the C# 5 compiler that ships with .NET Framework.
         /// </summary>
-        /// <remarks>Arguments: <c>create</c>, the launcher, the key to send or <c>None</c>, and the command in Base64. As a
-        /// relaunched program it writes <c>ready</c>, then exits with 9 once either key reaches it, or with 10 after 20 seconds.</remarks>
+        /// <remarks>Arguments: <c language="text">create</c>, the launcher, the key to send or <c language="text">None</c>, and the command in Base64. As a
+        /// relaunched program it writes <c language="text">ready</c>, then exits with 9 once either key reaches it, or with 10 after 20 seconds.</remarks>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is C# source, which compiles from either line ending, so the source file's choice cannot change what this does.")]
         private const string Source = """
             using System;
