@@ -178,7 +178,7 @@ function Stop-ADTServiceAndDependencies
                         Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already stopped."
                         if ($PassThru)
                         {
-                            # Captured like the rest, and handed on outside the catches once the continue below abandons the capture.
+                            # Handed on outside the catches like the rest, despite the continue below.
                             $service
                         }
                         continue
