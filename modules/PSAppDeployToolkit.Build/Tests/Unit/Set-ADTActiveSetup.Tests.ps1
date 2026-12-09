@@ -110,6 +110,12 @@ Describe 'Set-ADTActiveSetup' {
             Test-Path -LiteralPath $marker | Should -BeTrue
         }
 
+        It 'Registers a stub whose path names a variable holding parentheses, unchecked' {
+            # Such a variable wasn't recognised, so the path was checked as written and refused.
+            Set-ADTActiveSetup -StubExePath '%ProgramFiles(x86)%\ADTNoSuchVendor\stub.exe' -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            (Get-Item -LiteralPath $script:MachineKey).GetValue('StubPath', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) | Should -BeExactly '"%ProgramFiles(x86)%\ADTNoSuchVendor\stub.exe"'
+        }
+
         It 'Refuses a version with an octet too large to compare' {
             { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -Version '20240101123045' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId 'InvalidVersionParameterValue,Set-ADTActiveSetup'
             Test-Path -LiteralPath $script:MachineKey | Should -BeFalse

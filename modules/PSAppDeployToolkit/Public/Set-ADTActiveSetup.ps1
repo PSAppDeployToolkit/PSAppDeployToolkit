@@ -571,7 +571,8 @@ function Set-ADTActiveSetup
                 }
 
                 # Check if the $StubExePath file exists, unless -WhatIf only pretended to copy it.
-                if (!$stubCopied -and ($StubExePath -notmatch '%\w+%') -and !(Test-Path -LiteralPath $StubExePath -PathType Leaf))
+                # A path naming any variable is left for each user's own expansion.
+                if (!$stubCopied -and ($StubExePath -notmatch '%[^%]+%') -and !(Test-Path -LiteralPath $StubExePath -PathType Leaf))
                 {
                     $naerParams = @{
                         Exception = [System.IO.FileNotFoundException]::new("Active Setup StubPath file [$ActiveSetupFileName] is missing.", $ActiveSetupFileName)
