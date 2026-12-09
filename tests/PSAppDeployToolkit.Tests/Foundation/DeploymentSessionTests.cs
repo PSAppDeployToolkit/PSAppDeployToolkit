@@ -853,7 +853,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         [Fact]
         public void LogPath_StripsWhatAFolderNameCannotCarryWhenLoggingToAHierarchy()
         {
-            // Arrange: a vendor of nothing a folder name can carry, a colon and a slash in the name, and a wildcard in the version
+            // Arrange: names that no folder can carry, and a wildcard version
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
             ModuleConfiguration configuration = Configuration(temp);
