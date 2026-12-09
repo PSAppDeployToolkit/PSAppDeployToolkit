@@ -116,7 +116,7 @@ namespace PSADT.FileSystem
             }
             PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTakeOwnershipPrivilege);
 
-            // Enable the restore privilege if held, so any account can be the owner.
+            // Enable the restore privilege if held, letting any account own it.
             if (PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeRestorePrivilege))
             {
                 PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeRestorePrivilege);
@@ -150,7 +150,7 @@ namespace PSADT.FileSystem
             }
             PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTakeOwnershipPrivilege);
 
-            // Enable the restore privilege if held, so any account can be the owner.
+            // Enable the restore privilege if held, letting any account own it.
             if (PrivilegeManager.HasPrivilege(SE_PRIVILEGE.SeRestorePrivilege))
             {
                 PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeRestorePrivilege);
