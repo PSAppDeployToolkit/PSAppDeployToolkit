@@ -455,7 +455,7 @@ Describe 'New-ADTTemplate' {
     }
 
     Context 'Strings error handling' {
-        It 'Throws StringsLanguageInvalid for a language code that is not a valid folder name' -ForEach @(
+        It 'Throws StringsLanguageInvalid for <Value>, a language code that is not a valid folder name' -ForEach @(
             @{ Value = '..\evil' }
             @{ Value = 'fr\..\..' }
             @{ Value = 'x' }
@@ -784,14 +784,14 @@ Describe 'New-ADTTemplate' {
             { New-ADTTemplate @params -ErrorAction Stop } | Should -Throw -ErrorId $ErrorId
         }
 
-        It 'Rejects relative directory aliases for Name' -ForEach @(
+        It 'Rejects the relative directory alias <Value> for Name' -ForEach @(
             @{ Value = '.' }
             @{ Value = '..' }
         ) {
             { New-ADTTemplate -Destination $TestDrive -Name $Value -Force -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidNameParameterValue*'
         }
 
-        It 'Rejects a file extension in LauncherName' -ForEach @(
+        It 'Rejects a file extension in LauncherName <Value>' -ForEach @(
             @{ Value = 'Deploy.exe' }
             @{ Value = 'Deploy.ps1' }
             @{ Value = 'Deploy.pdb' }

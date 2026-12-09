@@ -31,10 +31,6 @@ BeforeAll {
     # The package is 32-bit, so its key lands in the WOW6432Node view of the registry.
     $script:ProductKey = 'HKLM:\SOFTWARE\WOW6432Node\PSAppDeployToolkit TEST Reg'
 
-    # The package creates this key with a Registry row of '+', which by design leaves it behind when the
-    # product is removed, so installing here would otherwise add a key to the machine that nothing takes
-    # away again.
-
     function Test-ProductInstalled
     {
         [CmdletBinding()]

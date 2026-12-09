@@ -5,7 +5,7 @@
 
 Describe 'Out-ADTPowerShellEncodedCommand' {
     Context 'Functionality' {
-        It 'Round-trips the command it was given' -ForEach @(
+        It 'Round-trips the command <Command>' -ForEach @(
             @{ Command = 'Get-Process' }
             @{ Command = 'Write-Host "hello world"; exit 0' }
             @{ Command = 'Write-Output "quotes '' and `"double`" and $dollar"' }

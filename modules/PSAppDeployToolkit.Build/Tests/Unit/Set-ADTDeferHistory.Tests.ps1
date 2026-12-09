@@ -6,7 +6,7 @@
 
     # Deferral history persists to the registry under the toolkit's configured key, so that key is pointed
     # at the test hive before a session is opened. The session captures it on construction.
-    $script:RegistryRoot = (New-Item -Path 'TestRegistry:\DeferHistoryProbe' -ItemType Directory).PSPath -replace '^Microsoft\.PowerShell\.Core\\Registry::', 'Microsoft.PowerShell.Core\Registry::'
+    $script:RegistryRoot = (New-Item -Path 'TestRegistry:\DeferHistoryProbe' -ItemType Directory).PSPath
     Initialize-ADTTestModule -Path $TestDrive -RegistryPath $script:RegistryRoot
 }
 

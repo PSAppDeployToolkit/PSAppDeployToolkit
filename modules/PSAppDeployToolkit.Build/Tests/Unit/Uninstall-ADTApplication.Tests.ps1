@@ -420,7 +420,7 @@ Describe 'Uninstall-ADTApplication' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
         }
 
-        It 'Accepts each way of matching a name' -ForEach @(
+        It 'Accepts matching a name by <Mode>' -ForEach @(
             @{ Mode = 'Contains' }
             @{ Mode = 'Exact' }
             @{ Mode = 'Wildcard' }

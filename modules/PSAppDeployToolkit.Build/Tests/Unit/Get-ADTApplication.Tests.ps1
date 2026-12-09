@@ -116,7 +116,7 @@ Describe 'Get-ADTApplication' {
             Get-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop | Should -BeNullOrEmpty
         }
 
-        It 'Says how many entries it passed over as updates' -ForEach @(
+        It 'Says how many entries it passed over as updates, for <Count>' -ForEach @(
             @{ Count = 1; Expected = 'Skipped 1 entry while searching' }
             @{ Count = 2; Expected = 'Skipped 2 entries while searching' }
         ) {

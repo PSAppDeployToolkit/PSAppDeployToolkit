@@ -110,10 +110,10 @@ Describe 'Get-ADTServiceStartMode' {
             @($services | Get-ADTServiceStartMode -ErrorAction Stop).Count | Should -Be 3
         }
 
-        It "Should thow when the name provided doesn't exist" {
+        It "Should throw when the name provided doesn't exist" {
             $shouldParams = @{
                 Throw = $true
-                Exception = [Microsoft.PowerShell.Commands.ServiceCommandException]
+                ExceptionType = [Microsoft.PowerShell.Commands.ServiceCommandException]
             }
             { Get-ADTServiceStartMode -Name * -ErrorAction Stop } | Should @shouldParams -ErrorId 'NoServiceFoundForGivenName,Get-ADTServiceStartMode'
             { Get-ADTServiceStartMode -DisplayName * -ErrorAction Stop } | Should @shouldParams -ErrorId 'NoServiceFoundForGivenDisplayName,Get-ADTServiceStartMode'

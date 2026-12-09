@@ -45,7 +45,7 @@ Describe 'Get-ADTStringLanguage' {
 
         It 'Refuses a config once the module is initialized' {
             # There is nothing for a parameter to change once the answer is seated,
-            # so being handed onemeans the caller believes it is still deciding.
+            # so being handed one means the caller believes it is still deciding.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 { Get-ADTStringLanguage -Config @{ UI = @{ LanguageOverride = 'de-DE' } } -ErrorAction Stop } | Should -Throw -ErrorId 'GetStringLanguageInvalidOperation,Get-ADTStringLanguage'
             }

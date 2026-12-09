@@ -54,7 +54,7 @@ Describe 'Convert-ADTValueType' {
             Convert-ADTValueType -Value 256 -To SByte -ErrorAction Stop | Should -Be 0
         }
 
-        It 'Treats the aliased members as the same type' -ForEach @(
+        It 'Treats <First> and <Second> as the same type' -ForEach @(
             @{ First = 'Short'; Second = 'Int16' }
             @{ First = 'UShort'; Second = 'UInt16' }
             @{ First = 'Int'; Second = 'Int32' }
