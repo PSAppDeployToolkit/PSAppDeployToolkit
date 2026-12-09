@@ -43,6 +43,12 @@ function Confirm-ADTScriptIntegrity
             Complete-ADTModuleBuildFunction -ErrorRecord $_
             throw
         }
+        catch
+        {
+            # Any other failure on the retry is reported the same way.
+            Complete-ADTModuleBuildFunction -ErrorRecord $_
+            throw
+        }
     }
     catch
     {
