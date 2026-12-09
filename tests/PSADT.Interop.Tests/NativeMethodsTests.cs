@@ -88,7 +88,7 @@ namespace PSADT.Interop.Tests
             // Arrange
             using SafeAccessTokenHandle token = GetLowIntegrityImpersonationToken();
 
-            // Act: the refusal is confirmed first, so that the duplicate has something to get past
+            // Act: the refusal is confirmed before the duplicate gets past it
             PROCESS_ACCESS_RIGHTS grantedAccess = WindowsIdentity.RunImpersonated(token, static () =>
             {
                 _ = Assert.Throws<UnauthorizedAccessException>(static () => { using SafeProcessHandle refused = NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_ALL_ACCESS, bInheritHandle: false, PInvoke.GetCurrentProcessId()); });
@@ -3159,7 +3159,7 @@ namespace PSADT.Interop.Tests
                 lowIntegrity.GetBinaryForm(label, Unsafe.SizeOf<TOKEN_MANDATORY_LABEL>());
                 unsafe
                 {
-                    // The label points at its identifier, which is laid out straight after it.
+                    // The label points at its identifier, laid out straight after it.
                     fixed (byte* labelPtr = label)
                     {
                         ref TOKEN_MANDATORY_LABEL mandatoryLabel = ref Unsafe.As<byte, TOKEN_MANDATORY_LABEL>(ref label[0]);

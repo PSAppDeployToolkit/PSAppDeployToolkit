@@ -338,7 +338,7 @@ namespace PSADT.ProcessManagement
             }
             catch (Exception ex1)
             {
-                // Built here rather than up front, as the call above answers for everything bar the kernel's own processes.
+                // Built only when the call above can't answer.
                 ntPathLookupTable ??= FileSystemUtilities.MakeNtPathLookupTable();
                 try
                 {

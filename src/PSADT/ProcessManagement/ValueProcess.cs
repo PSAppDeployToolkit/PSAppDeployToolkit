@@ -549,18 +549,12 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Determines whether the given process is this process.
         /// </summary>
-        /// <remarks>A process says which one it is by its identifier and when it started, and both are read from the
-        /// one given here rather than trusted. A process that says nothing - one standing for nothing at all, one this
-        /// caller may not ask about, or one on another machine - is answered no, which is the truthful answer: this is
-        /// a process that was opened, so it is none of those.
+        /// <remarks>The identifier and start time are read from the given process rather than trusted. One that says nothing
+        /// is answered no, like one on another machine.
         /// <para>
-        /// A process given here that holds no handle of its own can only say when whatever holds its identifier now
-        /// started, which while this is undisposed of is this very process, since the handle held here is what stops
-        /// the identifier being given away. So for one of those the identifier is the whole of the answer, and an
-        /// object left over from before this process started cannot be told from a freshly made one. Nothing in the
-        /// framework can tell them apart either, and holding a handle is what a caller does about it.
+        /// For one holding no handle of its own, the identifier is the whole answer.
         /// </para></remarks>
-        /// <param name="process">The process to compare against, which may be <see langword="null"/>.</param>
+        /// <param name="process">The process to compare against, or <see langword="null"/>.</param>
         /// <returns><see langword="true"/> if the given process is this one; otherwise, <see langword="false"/>.</returns>
         public bool IsSameProcess([NotNullWhen(true)] Process? process)
         {
