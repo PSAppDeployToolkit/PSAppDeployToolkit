@@ -952,7 +952,7 @@ namespace PSADT.Interop
         /// name="SecurityInfo"/> doesn't name it. Where it does, an empty span sets a null DACL that grants everyone full access.</param>
         /// <param name="pSacl">A span representing the SACL buffer. Pass an empty span to leave it unchanged where <paramref
         /// name="SecurityInfo"/> doesn't name it. Where it does, an empty span removes the SACL.</param>
-        /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR SetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, PSID psidOwner, PSID psidGroup, Span<byte> pDacl, Span<byte> pSacl)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pObjectName);
@@ -2605,7 +2605,7 @@ namespace PSADT.Interop
         /// <param name="lpBuffer">A pointer to a buffer that receives the contents from the address space of the specified process.</param>
         /// <param name="lpNumberOfBytesRead">A pointer to a variable that receives the number of bytes transferred into the specified buffer. This
         /// parameter can be null.</param>
-        /// <returns>A <see cref="BOOL"/> indicating whether the operation succeeded.</returns>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         /// <exception cref="Win32Exception">Thrown if the memory could not be read, as when only part of it could be.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the call reports that nothing was read.</exception>
         internal static BOOL ReadProcessMemory(SafeProcessHandle hProcess, nint lpBaseAddress, Span<byte> lpBuffer, out nuint lpNumberOfBytesRead)
@@ -3971,8 +3971,7 @@ namespace PSADT.Interop
         /// <param name="Msg">The message to be sent.</param>
         /// <param name="wParam">The message-specific first parameter, passed as a string. Can be null.</param>
         /// <param name="lParam">The message-specific second parameter, passed as a string. Can be null.</param>
-        /// <returns>A value of type LRESULT that indicates the result of the message processing. The meaning of the return value
-        /// depends on the message sent.</returns>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static BOOL SendNotifyMessage(HWND hWnd, WINDOW_MESSAGE Msg, string? wParam = null, string? lParam = null)
         {
@@ -4137,7 +4136,7 @@ namespace PSADT.Interop
         /// <remarks>This method wraps the native ReleaseCapture function. If the operation fails, a Win32
         /// exception is thrown. Typically used in scenarios where mouse capture was previously set and needs to be
         /// released to restore normal mouse input behavior.</remarks>
-        /// <returns>A value indicating whether the mouse capture was successfully released.</returns>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         internal static BOOL ReleaseCapture()
         {
             BOOL res = PInvoke.ReleaseCapture();
@@ -4661,8 +4660,7 @@ namespace PSADT.Interop
         /// <typeparam name="T">The type of the COM interface to retrieve. Must be a supported DirectWrite factory interface.</typeparam>
         /// <param name="factoryType">The type of factory object to create. Specifies whether the factory object will be shared or isolated.</param>
         /// <param name="factory">When this method returns, contains the created factory object cast to the specified interface type.</param>
-        /// <returns>An HRESULT value indicating whether the factory was created successfully. Returns S_OK if successful;
-        /// otherwise, an error code.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT DWriteCreateFactory<T>(DWRITE_FACTORY_TYPE factoryType, out T factory) where T : class
         {
             HRESULT res = PInvoke.DWriteCreateFactory(factoryType, out factory);
@@ -4823,7 +4821,7 @@ namespace PSADT.Interop
         /// <param name="pszPath">A buffer that receives the path.</param>
         /// <param name="pcchPath">When this method returns, contains the number of characters written to <paramref
         /// name="pszPath"/>.</param>
-        /// <returns>An <see cref="HRESULT"/> indicating the result of the operation.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT PathCreateFromUrl(string pszUrl, Span<char> pszPath, out uint pcchPath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pszUrl);
@@ -4912,6 +4910,7 @@ namespace PSADT.Interop
         /// about each session, such as session ID, user name, and session state.</remarks>
         /// <param name="pSessionInfo">When this method returns, contains a handle to a buffer that receives an array of session information
         /// structures. The caller is responsible for releasing the handle when it is no longer needed.</param>
+        /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         internal static BOOL WTSEnumerateSessionsEx(out SafeWtsExHandle pSessionInfo)
         {
             uint pLevel = 1;
@@ -4940,7 +4939,7 @@ namespace PSADT.Interop
         /// <param name="dwClsContext">The context in which the code that manages the newly created object will run.</param>
         /// <param name="ppv">When this method returns, contains the interface pointer requested in type parameter T if the call is
         /// successful; otherwise, null. This parameter is passed uninitialized.</param>
-        /// <returns>An HRESULT value indicating the success or failure of the operation.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT CoCreateInstance<T>(in Guid rclsid, CLSCTX dwClsContext, out T ppv) where T : class
         {
             HRESULT res = PInvoke.CoCreateInstance(in rclsid, pUnkOuter: null, dwClsContext, out ppv);
