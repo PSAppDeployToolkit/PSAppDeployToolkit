@@ -93,6 +93,7 @@ namespace PSADT.Tests.TestHelpers
             {
                 _ = routine.Write(code);
                 using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
+                _ = NativeMethods.FlushInstructionCache(currentProcess, routine, (nuint)code.Length);
                 _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle started, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcess, routine, CreateFlags: THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
                 ProcessorHold hold = new(started, routine);
                 routine = null;
