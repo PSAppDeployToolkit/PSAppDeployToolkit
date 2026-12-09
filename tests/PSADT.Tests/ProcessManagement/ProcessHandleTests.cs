@@ -266,7 +266,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task Task_ReportsAProcessThatEndedThoughItsOutputIsHeldPastTheTimeoutAsync()
         {
-            // Arrange: unique, as a waitfor signal is seen machine-wide
+            // Arrange: a unique name for a machine-wide waitfor signal
             string signal = $"PSADTOutputHeld{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(5));
             try
@@ -297,7 +297,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task Task_ReportsAProcessEndedAtItsTimeoutThoughItsOutputIsStillHeldAsync()
         {
-            // Arrange: unique, as a waitfor signal is seen machine-wide
+            // Arrange: a unique name for a machine-wide waitfor signal
             string signal = $"PSADTOutputHeld{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(3));
             try

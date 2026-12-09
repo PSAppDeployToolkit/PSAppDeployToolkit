@@ -184,7 +184,7 @@ namespace PSADT.ProcessManagement
                 }
                 if (processFinished)
                 {
-                    // Read until the pipes close or the timeout fires, as something the process started can hold them open.
+                    // Read until the pipes close or the timeout fires.
                     try
                     {
                         await System.Threading.Tasks.Task.WhenAll(stdOutErrHandles?.StdOut.Task ?? System.Threading.Tasks.Task.CompletedTask, stdOutErrHandles?.StdErr.Task ?? System.Threading.Tasks.Task.CompletedTask, stdInHandle?.Task ?? System.Threading.Tasks.Task.CompletedTask).WaitAsync(cancellationToken).ConfigureAwait(false);
