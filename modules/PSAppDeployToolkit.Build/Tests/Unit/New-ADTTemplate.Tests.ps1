@@ -825,8 +825,7 @@ Describe 'New-ADTTemplate' {
         }
 
         It 'Accepts -Config with -Version 3' {
-            # Template created successfully in BeforeAll with -Config; reaching here proves no throw.
-            $template.Path | Should -Not -BeNullOrEmpty
+            $template.ConfigData.MSI.InstallParams | Should -Be 'TEST'
         }
     }
 
