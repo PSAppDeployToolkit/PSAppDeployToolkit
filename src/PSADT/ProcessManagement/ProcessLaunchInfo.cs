@@ -383,7 +383,7 @@ namespace PSADT.ProcessManagement
         public readonly bool DenyUserTermination;
 
         /// <summary>
-        /// Indicates whether an unelevated token should be used for operations.
+        /// Indicates whether the process runs with its creator's own token, rather than the elevation its manifest asks for.
         /// </summary>
         [DataMember]
         public readonly bool RunAsInvoker;
