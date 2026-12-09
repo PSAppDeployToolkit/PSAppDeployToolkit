@@ -105,7 +105,17 @@ Describe 'Invoke-ADTClientServerOperation' {
                 }
                 $script:MadeReports = @($others | Where-Object { $existing -notcontains $_ })
                 Mock -ModuleName PSAppDeployToolkit Get-ADTRegistryKey -ParameterFilter { $LiteralPath -eq [PSADT.Foundation.ClientServerUtilities]::UserDataRegistryPath } {
-                    $data = [Microsoft.Win32.Registry]::Users.OpenSubKey("$($SID.Value)\$($LiteralPath -replace '^HKEY_CURRENT_USER\\')", $true)
+                    # The key is made as the module makes it, its stable parent first.
+                    $relative = "$($SID.Value)\$($LiteralPath -replace '^HKEY_CURRENT_USER\\')"
+                    $parent = [Microsoft.Win32.Registry]::Users.CreateSubKey([System.IO.Path]::GetDirectoryName($relative))
+                    try
+                    {
+                        $data = $parent.CreateSubKey([System.IO.Path]::GetFileName($relative), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
+                    }
+                    finally
+                    {
+                        $parent.Dispose()
+                    }
                     try
                     {
                         foreach ($other in $script:MadeReports)
