@@ -1456,7 +1456,7 @@ function Show-InstallationWelcome
     # v4 splits its parameters between silent and interactive sets.
     if ($Silent)
     {
-        # Drop what v4's silent sets don't take, which v3 ignored.
+        # Drop what v4's silent sets don't take and v3 ignored anyway.
         foreach ($name in 'CloseProcessesCountdown', 'ForceCloseProcessesCountdown', 'ForceCountdown', 'PromptToSave', 'PersistPrompt', 'AllowDefer', 'AllowDeferCloseProcesses', 'DeferTimes', 'DeferDays', 'DeferDeadline', 'MinimizeWindows', 'TopMost', 'CustomText')
         {
             $null = $PSBoundParameters.Remove($name)
