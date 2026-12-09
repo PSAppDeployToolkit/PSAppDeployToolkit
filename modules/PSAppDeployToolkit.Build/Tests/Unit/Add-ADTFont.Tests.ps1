@@ -107,8 +107,7 @@ BeforeAll {
         }
     }
 
-    # Clears anything an earlier run left installed, however long ago. Matching only the tests' own font
-    # names and file names means it can touch nothing but fonts these tests created.
+    # Clears what earlier runs left, touching only the tests' own fonts.
     function Remove-OrphanedTestFont
     {
         foreach ($value in @((Get-Item -LiteralPath $script:FontRegKey -ErrorAction SilentlyContinue).Property))

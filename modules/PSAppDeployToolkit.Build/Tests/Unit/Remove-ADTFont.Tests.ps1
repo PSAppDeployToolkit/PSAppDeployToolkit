@@ -29,8 +29,8 @@ BeforeAll {
 
         $uniqueName = "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8))$Extension"
 
-        # One of the tests' own fonts, named so that no registration of theirs can replace an installed font's.
-        # Skip picks the second TrueType font, whose name differs from the first's.
+        # One of the tests' own fonts, under a name no installed font has.
+        # Skip picks the second TrueType font, named differently.
         $sourceFont = switch ($Extension)
         {
             '.ttf' { @("$PSScriptRoot\..\Assets\PSADT Test Font One.ttf", "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf")[$Skip] }
@@ -146,8 +146,7 @@ BeforeAll {
         }
     }
 
-    # Clears anything an earlier run left installed, however long ago. Matching only the tests' own font
-    # names and this file's prefix means it can touch nothing but fonts these tests created.
+    # Clears what earlier runs left, touching only the tests' own fonts.
     function Remove-OrphanedTestFont
     {
         foreach ($value in @((Get-Item -LiteralPath $script:FontRegKey -ErrorAction SilentlyContinue).Property))
