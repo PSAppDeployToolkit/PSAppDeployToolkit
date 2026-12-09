@@ -231,25 +231,25 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Unloads the font before deleting its file' {
-            # A stand-in for the deletion records whether the font was still loaded when its file went.
-            $stillLoaded = [System.Collections.Generic.List[System.Boolean]]::new()
+            # A stand-in for the deletion fails while the font is still loaded.
             Mock -ModuleName PSAppDeployToolkit Remove-Item {
+                # Unloading succeeds only if the font is still loaded.
                 try
                 {
-                    [PSADT.Utilities.FontUtilities]::RemoveFont($PesterBoundParameters.LiteralPath)
-                    $stillLoaded.Add($true)
+                    [PSADT.Utilities.FontUtilities]::RemoveFont($PesterBoundParameters['LiteralPath'])
                 }
                 catch [System.ComponentModel.Win32Exception]
                 {
-                    $stillLoaded.Add($false)
+                    [System.IO.File]::Delete($PesterBoundParameters['LiteralPath'])
+                    return
                 }
-                [System.IO.File]::Delete($PesterBoundParameters.LiteralPath)
-            }.GetNewClosure()
+                throw 'The font was still loaded when its file was deleted.'
+            }
             $script:TestFont.FilePath | Should -Exist
 
             Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
-            $stillLoaded.ToArray() | Should -Be @($false)
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-Item -Times 1 -Exactly
             $script:TestFont.FilePath | Should -Not -Exist
         }
 
@@ -588,7 +588,8 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $matchingEntry | Should -BeNullOrEmpty
 
             # Nothing is left loaded for a further removal to take.
-            { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Throw -ExceptionType ([System.ComponentModel.Win32Exception])
+            $thrown = { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Throw -PassThru
+            $thrown.Exception.InnerException | Should -BeOfType ([System.ComponentModel.Win32Exception])
         }
     }
 }
