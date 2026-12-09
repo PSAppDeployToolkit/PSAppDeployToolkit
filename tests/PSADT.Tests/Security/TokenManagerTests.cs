@@ -395,7 +395,10 @@ namespace PSADT.Tests.Security
             Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync("""
                     $psadt = [System.AppDomain]::CurrentDomain.GetAssemblies().Where({ $_.GetName().Name -eq 'PSADT' }, 'First')[0]
                     $broker = $psadt.GetType('PSADT.Security.TokenManager', $true).GetMethod('GetUserPrimaryTokenViaBrokerAsync', [System.Reflection.BindingFlags]'NonPublic, Static')
-                    $broker.Invoke($null, @([System.UInt32](Get-Process -Id $PID).SessionId, [PSADT.Security.ElevatedTokenType]::None, $false))
+                    $task = $broker.Invoke($null, @([System.UInt32](Get-Process -Id $PID).SessionId, [PSADT.Security.ElevatedTokenType]::None, $false))
+
+                    # Wait on any task it starts, letting a started broker remove its scheduled task.
+                    $null = $task.GetAwaiter().GetResult()
                     """, build).ConfigureAwait(true);
 
             // Assert: refused before any task, which would have been waited on for thirty seconds
