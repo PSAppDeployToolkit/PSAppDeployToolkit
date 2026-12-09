@@ -1816,6 +1816,7 @@ namespace PSADT.Interop.Tests
         /// <summary>
         /// Verifies that a task dialog without an icon is refused before anything is shown.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void TaskDialog_RefusesANullIcon()
         {
