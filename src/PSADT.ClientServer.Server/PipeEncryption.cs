@@ -468,7 +468,7 @@ namespace PSADT.ClientServer
         [StackTraceHidden]
         private void ThrowIfKeyExchangeNotComplete()
         {
-            InvalidOperationException.ThrowIfNull(_aesGcm, "Key exchange has not been completed. Call PerformKeyExchange first.");
+            InvalidOperationException.ThrowIfNull(_aesGcm, "Key exchange has not been completed. Call PerformKeyExchangeBlocking first.");
         }
 
         /// <summary>

@@ -77,7 +77,7 @@
         InvalidDialogStyle = 14,
 
         /// <summary>
-        /// The client operation failed due to an invalid close applications dialog state being specified.
+        /// The client operation failed because no close applications dialog state had been set up.
         /// </summary>
         NoCloseAppsDialogState = 15,
 

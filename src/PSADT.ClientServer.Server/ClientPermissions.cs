@@ -26,6 +26,9 @@ namespace PSADT.ClientServer
         /// <param name="extraPaths">An optional list of additional file paths to include in the remediation process. All paths must be absolute
         /// and point to existing files.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="runAsActiveUser"/> is <see langword="null"/>.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if any path in <paramref name="extraPaths"/> or the default assemblies does not exist.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the permissions cannot be modified for any path, such as when the file is on a network share.</exception>
+        /// <exception cref="NotSupportedException">Thrown if <paramref name="runAsActiveUser"/> is another user whose session token cannot be brokered.</exception>
         public static ValueTask RemediateAsync(RunAsActiveUser runAsActiveUser, IReadOnlyList<FileInfo>? extraPaths)
         {
             // Check for null before calling an async method.

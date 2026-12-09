@@ -37,7 +37,7 @@ namespace PSADT.ClientServer
         /// Initializes a new instance of the <see cref="ServerInstance"/> class, setting up inter-process communication
         /// infrastructure using anonymous pipes.
         /// </summary>
-        /// <param name="runAsActiveUser">Specifies whether the server instance should run as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as.</param>
         /// <remarks>This constructor creates the instance with the specified user session information.
         /// All communication infrastructure (pipes, encryption, cancellation tokens) is initialized inline.
         /// Call <see cref="OpenAsync"/> to start the client process and begin communication.</remarks>
@@ -52,8 +52,11 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <remarks>This method launches the client process, performs key exchange for encrypted communication,
         /// and ensures that the client process is ready to receive commands before returning.</remarks>
-        /// <exception cref="InvalidOperationException">Thrown if the server instance already has an associated client process.</exception>
-        /// <exception cref="InvalidProgramException">Thrown if the opened client process returns an invalid response.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if the server instance has been disposed of.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the server instance already has an associated client process, or another user's
+        /// token can't be had for the client.</exception>
+        /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         /// <exception cref="ServerException">Thrown if the client process fails the key exchange or to respond to the initial command, with the
         /// client's process on it.</exception>
         public async ValueTask OpenAsync()
@@ -200,9 +203,9 @@ namespace PSADT.ClientServer
         /// Prompts the user to close any running applications that may interfere with the installation process.
         /// </summary>
         /// <param name="promptToCloseTimeout">The timeout duration for the prompt to close applications.</param>
-        /// <remarks>This method invokes a prompt to the user and returns their response. Ensure that the
+        /// <remarks>The client asks the applications to close, prompting the user to save their work. Ensure that the
         /// environment allows user interaction before calling this method.</remarks>
-        /// <returns><see langword="true"/> if the user agrees to close the applications; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished.</returns>
         public ValueTask<bool> PromptToCloseAppsAsync(TimeSpan promptToCloseTimeout)
         {
             return InvokeAsync<PromptToCloseAppsPayload, bool>(PipeCommand.PromptToCloseApps, new(promptToCloseTimeout));
@@ -295,7 +298,7 @@ namespace PSADT.ClientServer
         /// Displays a restart dialog to the user and returns the user's answer.
         /// </summary>
         /// <remarks>This method displays a modal dialog of type <see cref="DialogType.RestartDialog"/> and
-        /// blocks execution until the user provides input or dismisses the dialog.</remarks>
+        /// completes once the user provides input or dismisses the dialog.</remarks>
         /// <param name="dialogStyle">The style of the dialog, which determines its appearance and behavior.</param>
         /// <param name="options">The options to configure the restart dialog, such as title, message, and default values.</param>
         /// <returns>The user's answer: to restart now, or to cancel.</returns>
@@ -591,11 +594,8 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Gets the current focus mode state for the user.
         /// </summary>
-        /// <remarks>Focus mode may affect how notifications or interruptions are handled for the user.
-        /// Refer to the application's documentation for the mapping of integer values to specific focus mode
-        /// states.</remarks>
-        /// <returns>An integer value representing the user's focus mode state. The meaning of the value depends on the
-        /// application's focus mode enumeration.</returns>
+        /// <remarks>Focus mode may affect how notifications or interruptions are handled for the user.</remarks>
+        /// <returns>1 if focus mode is on, 0 if it's off, or -1 if its state can't be read.</returns>
         public ValueTask<int> GetUserFocusModeStateAsync()
         {
             return InvokeAsync<int>(PipeCommand.GetUserFocusModeState);
@@ -740,7 +740,7 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Invokes a modal dialog command and sets the appropriate log source.
+        /// Invokes a modal dialog command.
         /// </summary>
         /// <typeparam name="TResult">The expected return type from the dialog.</typeparam>
         /// <param name="dialogType">The type of the dialog to display.</param>
@@ -1015,8 +1015,8 @@ namespace PSADT.ClientServer
         /// Represents the server side of an anonymous pipe used for inter-process communication.
         /// </summary>
         /// <remarks>This field is used to manage the server stream for logging purposes. It provides a
-        /// communication channel between processes, allowing data to be sent from the server to a connected
-        /// client.</remarks>
+        /// communication channel between processes, allowing data to be sent from a connected client to the
+        /// server.</remarks>
         private readonly AnonymousPipeServerStream _logServer = new(PipeDirection.In, HandleInheritability.Inheritable);
 
         /// <summary>
@@ -1036,15 +1036,14 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Represents the <see cref="CancellationTokenSource"/> used to manage cancellation of the client process.
         /// </summary>
-        /// <remarks>This field is initialized in the constructor and is intended for internal use to signal
-        /// cancellation of the client process. It is not exposed publicly.</remarks>
+        /// <remarks>This field is intended for internal use to signal cancellation of the client process. It is not
+        /// exposed publicly.</remarks>
         private readonly CancellationTokenSource _clientProcessCts = new();
 
         /// <summary>
         /// Provides a mechanism to cancel the ongoing log writer task.
         /// </summary>
-        /// <remarks>This field is initialized in the constructor and is used internally to signal
-        /// cancellation for the log writer task.</remarks>
+        /// <remarks>This field is used internally to signal cancellation for the log writer task.</remarks>
         private readonly CancellationTokenSource _logWriterTaskCts = new();
     }
 }
