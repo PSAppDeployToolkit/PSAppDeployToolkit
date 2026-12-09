@@ -93,7 +93,7 @@ namespace PSADT.ProcessManagement
             }
 
             // If we got a valid version resource, parse it.
-            // Read the version information from the resource, which can lack it, leaving every part zero as FileVersionInfo does.
+            // A resource without version information leaves every part zero, like FileVersionInfo.
             if (TryFindVersionValue(versionResource, @"\", out int fixedInfoOffset, out int fixedInfoLength) && fixedInfoLength >= Unsafe.SizeOf<VS_FIXEDFILEINFO>())
             {
                 ref readonly VS_FIXEDFILEINFO fixedFileInfo = ref versionResource.AsSpan(fixedInfoOffset).AsReadOnlyStructure<VS_FIXEDFILEINFO>();
@@ -364,7 +364,7 @@ namespace PSADT.ProcessManagement
             // Internal implementation to yield a list of language/codepage combinations from the version resource.
             static IEnumerable<string> GetTranslationTableCombinationsImpl(byte[] versionResource)
             {
-                // Return any translation pairs found in the version resource, which need not have a table of them.
+                // Return the translation pairs from the version resource's table, if it has one.
                 if (TryFindVersionValue(versionResource, @"\VarFileInfo\Translation", out int translationOffset, out int translationLength))
                 {
                     int langAndCodepageSize = Unsafe.SizeOf<LANGANDCODEPAGE>();
