@@ -4187,14 +4187,17 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Displays a message box with a specified timeout, allowing the caller to specify text, caption, style, language, and timeout duration.
+        /// Displays a message box with a specified timeout, allowing the caller to specify text, caption, style and timeout duration.
         /// </summary>
         /// <remarks>This method wraps a native Windows API call to display a message box with a timeout. If the timeout elapses before the user responds, the message box will close automatically.</remarks>
         /// <param name="lpText">The text to be displayed in the message box.</param>
         /// <param name="lpCaption">The caption to be displayed in the title bar of the message box.</param>
         /// <param name="uType">A combination of flags that specify the contents and behavior of the message box. See <see cref="MESSAGEBOX_STYLE"/> for valid options.</param>
-        /// <param name="dwTimeout">The timeout duration after which the message box will automatically close if no user action is taken.</param>
-        /// <returns>A <see cref="MESSAGEBOX_RESULT"/> value indicating the user's response to the message box.</returns>
+        /// <param name="dwTimeout">The milliseconds after which the message box closes itself if no user action is taken, or zero to wait
+        /// for ever.</param>
+        /// <returns>A <see cref="MESSAGEBOX_RESULT"/> value indicating the user's response to the message box, or
+        /// <see cref="MESSAGEBOX_RESULT.IDTIMEOUT"/> if the timeout passed first. A box with only an OK button answers
+        /// <see cref="MESSAGEBOX_RESULT.IDOK"/> either way.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
         internal static MESSAGEBOX_RESULT MessageBoxTimeout(string lpText, string lpCaption, MESSAGEBOX_STYLE uType, uint dwTimeout)
         {
