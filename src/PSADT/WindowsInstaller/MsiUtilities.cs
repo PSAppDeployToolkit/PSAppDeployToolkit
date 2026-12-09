@@ -116,8 +116,8 @@ namespace PSADT.WindowsInstaller
         /// </summary>
         /// <param name="szDatabasePath">The path to the MSI database file from which to retrieve column values. Cannot be null or empty.</param>
         /// <param name="table">The name of the table to query for column values. Must exist in the database.</param>
-        /// <param name="column">The zero-based index of the column whose values are to be retrieved. Must refer to a valid column in the
-        /// specified table.</param>
+        /// <param name="column">The one-based number of the column whose values are to be retrieved, as the _Columns table numbers
+        /// it.</param>
         /// <param name="szTransformFiles">An optional collection of transform files to apply when opening the database. If provided, transforms are
         /// applied in the order specified.</param>
         /// <returns>A read-only list of strings containing the values from the specified column in the specified table. The list
