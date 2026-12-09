@@ -1470,12 +1470,14 @@ function Show-InstallationWelcome
         # v4 takes -Silent only in its silent sets.
         $null = $PSBoundParameters.Remove('Silent')
 
-        # v4's sets refuse what v3.10.2 settled itself, so its precedence is applied here.
+        # Apply v3.10.2's own precedence before v4's parameter sets see it.
         $closesProcesses = $PSBoundParameters.ContainsKey('CloseProcesses')
         if ($PSBoundParameters.ContainsKey('AllowDeferCloseProcesses'))
         {
-            # It turned deferral on, and with nothing to close v3 showed no prompt.
+            # This switch turned deferral on in v3.
             $null = $PSBoundParameters.Remove('AllowDefer')
+
+            # With nothing to close v3 showed no prompt.
             if (!$closesProcesses)
             {
                 $null = $PSBoundParameters.Remove('AllowDeferCloseProcesses')
@@ -1484,9 +1486,11 @@ function Show-InstallationWelcome
         $defers = $PSBoundParameters.ContainsKey('AllowDefer') -or $PSBoundParameters.ContainsKey('AllowDeferCloseProcesses')
         if ($ForceCloseAppsCountdown -gt 0)
         {
-            # It overrode the other countdowns, and counted down to continuing when nothing was to close.
+            # This countdown overrode the other two in v3.
             $null = $PSBoundParameters.Remove('ForceCountdown')
             $null = $PSBoundParameters.Remove('CloseProcessesCountdown')
+
+            # With nothing to close it counted down to continuing.
             if (!$closesProcesses -and $defers)
             {
                 $PSBoundParameters.ForceCountdown = $ForceCloseAppsCountdown
