@@ -387,15 +387,15 @@ namespace PSADT.Tests.WindowManagement
                 }
 
                 // Act & Assert: by title, handle, process name, process identifier and main window, each both ways
-                Assert.Equal<nint[]>([main], Found(title: "^PSADT main window$"));
+                Assert.Equal([main], Found(title: "^PSADT main window$"));
                 Assert.Empty(Found(title: "^PSADTNoSuchWindowTitleForTesting$"));
-                Assert.Equal<nint[]>([owned], Found(handles: [owned]));
+                Assert.Equal([owned], Found(handles: [owned]));
                 Assert.Empty(Found(handles: [1]));
-                Assert.Equal<nint[]>([owned, main], Found(names: [current.ProcessName]));
+                Assert.Equal([owned, main], Found(names: [current.ProcessName]));
                 Assert.Empty(Found(names: ["System"]));
-                Assert.Equal<nint[]>([owned, main], Found(ids: [(uint)current.Id]));
+                Assert.Equal([owned, main], Found(ids: [(uint)current.Id]));
                 Assert.Empty(Found(ids: [4]));
-                Assert.Equal<nint[]>([owned, main], Found(mainWindows: [main]));
+                Assert.Equal([owned, main], Found(mainWindows: [main]));
                 Assert.Empty(Found(mainWindows: [owned]));
             });
         }
