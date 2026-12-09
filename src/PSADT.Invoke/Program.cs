@@ -266,8 +266,8 @@ namespace PSADT.Invoke
         /// </summary>
         /// <remarks>The script path is taken from a "-File" argument, a first argument ending in ".ps1", or a default beside
         /// the executable. It is run through -Command rather than -File to work under WDAC and Constrained Language Mode,
-        /// wrapped in a try/catch that propagates the script's exit code. The remaining arguments are joined as given,
-        /// unquoted, as 4.1 did, so PowerShell parses them afresh as part of that command.</remarks>
+        /// wrapped in a try/catch that propagates the script's exit code. The remaining arguments are joined as given and
+        /// unquoted, matching 4.1. PowerShell parses them afresh as part of that command.</remarks>
         /// <param name="argv">The list of command-line arguments to be passed to the PowerShell script. Must not include the -Command
         /// parameter. The list might be modified by this method.</param>
         /// <returns>A string containing the complete set of arguments to be supplied to PowerShell.exe, including the script
