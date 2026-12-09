@@ -199,8 +199,9 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// The program each windowed process runs, written for the C# 5 compiler that ships with .NET Framework.
         /// </summary>
         /// <remarks>Arguments: the event to set once the window is shown, the window's title, the title of a window to close
-        /// first or "-" for none, when to disable the window as a <see cref="DisabledWhen"/> name, and "StaysOpen" or
-        /// "Closes" for what the window does when asked to close. It runs until ended.</remarks>
+        /// first or "-" for none, when to disable the window as a <see cref="DisabledWhen"/> name, "StaysOpen" or
+        /// "Closes" for what the window does when asked to close, and "DropsFocus" or "KeepsFocus" for whether it drops
+        /// the focus whenever it gets it. It runs until ended.</remarks>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is C# source, which compiles from either line ending, so the source file's choice cannot change what this does.")]
         private const string Source = """
             using System;
