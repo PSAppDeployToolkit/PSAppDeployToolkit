@@ -1135,7 +1135,7 @@ namespace PSAppDeployToolkit.Foundation
                     // Compression of the log files, before any older archive is given up for it.
                     FileSystemUtilities.CreateZipFromDirectory(LogPath, Path.Join(destArchiveFilePath.FullName, destArchiveFileName));
 
-                    // Later entries go to the host alone, as the archive can't take them.
+                    // Later entries go to the host alone.
                     Volatile.Write(ref LogArchived, true);
 
                     // Keep only the max number of archive files, counting the one just created.
