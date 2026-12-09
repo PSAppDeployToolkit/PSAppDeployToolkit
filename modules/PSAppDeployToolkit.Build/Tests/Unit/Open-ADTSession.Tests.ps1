@@ -52,8 +52,7 @@ Describe 'Open-ADTSession' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for one following the session's opening,
-            # which is rethrown relabelled or passed over, and closes the session it had just opened.
+            # The output leaves the function outside its catches, after the session opens.
             $failure = { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'Downstream' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
