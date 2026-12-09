@@ -513,6 +513,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", expandEnvironmentVariables: true).ExpandEnvironmentVariables);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", denyUserTermination: true).DenyUserTermination);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", runAsInvoker: true).RunAsInvoker);
+            Assert.True(new ProcessLaunchInfo(@"C:\app.exe", uiAccess: true).UIAccess);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", bypassIfeo: true).BypassIfeo);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", createNoWindow: true).CreateNoWindow);
             Assert.True(new ProcessLaunchInfo(@"C:\app.exe", waitForChildProcesses: true).WaitForChildProcesses);
