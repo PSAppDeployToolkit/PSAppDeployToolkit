@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -11,7 +20,7 @@ Describe 'Test-ADTUserIsBusy' {
             Test-ADTUserIsBusy -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
-        It 'Says the user is busy exactly when one of its inputs says so' {
+        It 'Says the user is busy exactly when one of its inputs says so' -Skip:(!$script:UserSignedIn) {
             # The function is the union of the individual checks, so it must not report quiet while any one
             # of them reports busy, nor busy while all of them are quiet.
             $notificationState = Get-ADTUserNotificationState -ErrorAction Stop

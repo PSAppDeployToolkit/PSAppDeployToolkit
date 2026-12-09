@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -7,11 +16,11 @@
 }
 Describe 'Get-ADTUserToastNotificationMode' {
     Context 'Functionality' {
-        It 'Returns a toast notification mode' {
+        It 'Returns a toast notification mode' -Skip:(!$script:UserSignedIn) {
             Get-ADTUserToastNotificationMode -ErrorAction Stop | Should -BeOfType ([Windows.UI.Notifications.ToastNotificationMode])
         }
 
-        It 'Returns a mode the enumeration declares' {
+        It 'Returns a mode the enumeration declares' -Skip:(!$script:UserSignedIn) {
             [System.Enum]::IsDefined([Windows.UI.Notifications.ToastNotificationMode], (Get-ADTUserToastNotificationMode -ErrorAction Stop)) | Should -BeTrue
         }
 

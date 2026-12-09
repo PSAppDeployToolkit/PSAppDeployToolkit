@@ -6,6 +6,10 @@
     # running as LocalSystem inside somebody else's session is refused outright rather than de-elevated.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerOwnsItsSession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:CallerOwnsItsSession = (Get-ADTLoggedOnUser -ErrorAction Stop | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1 -ExpandProperty SID) -eq (Get-ADTCallerSid)
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
 }
 
 BeforeAll {
@@ -367,7 +371,7 @@ Describe 'Start-ADTProcess' {
         }
     }
 
-    Context 'Running as the active user' {
+    Context 'Running as the active user' -Skip:(!$script:UserSignedIn) {
         BeforeAll {
             $script:ActiveUser = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }
         }
@@ -452,7 +456,7 @@ Describe 'Start-ADTProcess' {
             $script:Session.GetExitCode() | Should -Be 0
         }
 
-        It 'Runs in the user''s session from within a deployment' {
+        It 'Runs in the user''s session from within a deployment' -Skip:(!$script:UserSignedIn) {
             # Reaching the user's session from a deployment is the case that has to make the deployment's
             # own content readable to them first.
             $user = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }

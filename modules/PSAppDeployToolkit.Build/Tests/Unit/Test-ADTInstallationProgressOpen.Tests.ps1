@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -13,7 +22,7 @@ AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Test-ADTInstallationProgressOpen' {
-    Context 'Functionality' {
+    Context 'Functionality' -Skip:(!$script:UserSignedIn) {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProgressOpenProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }

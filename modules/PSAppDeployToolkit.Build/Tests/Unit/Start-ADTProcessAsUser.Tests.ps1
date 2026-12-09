@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -13,7 +22,7 @@ AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Start-ADTProcessAsUser' {
-    Context 'Running a process' {
+    Context 'Running a process' -Skip:(!$script:UserSignedIn) {
         It 'Returns a result with -PassThru' {
             # The process is started in the logged-on user's session through the client, so this covers
             # that round trip as well as the function itself.

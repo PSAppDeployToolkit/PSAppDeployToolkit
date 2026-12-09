@@ -5,6 +5,11 @@
     # gated on it. Everything that stops before handing the package over runs either way.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'IsElevated', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:IsElevated = Test-ADTCallerElevated
+
+    Import-ADTModuleUnderTest
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
 }
 
 BeforeAll {
@@ -278,7 +283,7 @@ Describe 'Start-ADTMsiProcess' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains '/l*v' }
         }
 
-        It 'Prepares it for the logged-on user' {
+        It 'Prepares it for the logged-on user' -Skip:(!$script:UserSignedIn) {
             # A package run in the user's own session logs under their name, so that two users installing
             # the same thing do not write over each other's log.
             $user = InModuleScope PSAppDeployToolkit { Get-ADTClientServerUser -ErrorAction Stop }

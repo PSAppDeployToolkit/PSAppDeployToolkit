@@ -1,4 +1,11 @@
 ﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+
     # Office registers where PowerPoint is, and the tests needing it running skip without it.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'PowerPointImage', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:PowerPointImage = $null
@@ -28,11 +35,11 @@ BeforeAll {
 }
 Describe 'Test-ADTPowerPoint' {
     Context 'Functionality' {
-        It 'Returns a boolean' {
+        It 'Returns a boolean' -Skip:(!$script:UserSignedIn) {
             Test-ADTPowerPoint -ErrorAction Stop | Should -BeOfType ([System.Boolean])
         }
 
-        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
+        It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -Skip:(!$script:UserSignedIn) -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {

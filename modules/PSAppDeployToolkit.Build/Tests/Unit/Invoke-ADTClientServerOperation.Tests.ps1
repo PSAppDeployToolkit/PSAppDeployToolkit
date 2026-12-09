@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -8,7 +17,7 @@
 Describe 'Invoke-ADTClientServerOperation' {
     # The operations are covered through their callers.
     # Here is only the handover and the report back.
-    Context 'Functionality' {
+    Context 'Functionality' -Skip:(!$script:UserSignedIn) {
         It 'Hands a standalone client its arguments on its standard input, writing nothing to the registry' {
             # Without a session, a standalone client gets the operation.
             Mock -ModuleName PSAppDeployToolkit Set-ADTRegistryKey { }
@@ -193,8 +202,10 @@ Describe 'Invoke-ADTClientServerOperation' {
         }
 
         It 'Refuses two operations at once' {
+            # A stand-in user leaves the two operations as the only thing to refuse.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                { Invoke-ADTClientServerOperation -ProgressDialogOpen -NotifyIconOpen -User (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+                $user = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false)
+                { Invoke-ADTClientServerOperation -ProgressDialogOpen -NotifyIconOpen -User $user -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Invoke-ADTClientServerOperation'
             }
         }
 

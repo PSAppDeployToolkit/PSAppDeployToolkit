@@ -4,6 +4,10 @@
     # LocalSystem has no profile of its own here, so it has no loaded hive to read shell folders from.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerIsLocalSystem', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:CallerIsLocalSystem = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+
+    # Other service accounts' own profiles are left out by default too.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerIsServiceAccount', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:CallerIsServiceAccount = (Get-ADTCallerSid).Value -match '^S-1-5-(19|20|80|82|110)(-|$)'
 }
 
 BeforeAll {
@@ -37,7 +41,7 @@ Describe 'Get-ADTUserProfiles' {
             }
         }
 
-        It 'Includes the account running the test' {
+        It 'Includes the account running the test' -Skip:$script:CallerIsServiceAccount {
             # Unless that account has no profile to include. LocalSystem's lives under the Windows
             # directory and is a system profile, which this leaves out unless asked for them - so the
             # thing to check there is that it was correctly left out.
@@ -88,7 +92,7 @@ Describe 'Get-ADTUserProfiles' {
             $filtered.Count | Should -Be 1
         }
 
-        It 'Fills in the shell folder paths only with -LoadProfilePaths' -Skip:$script:CallerIsLocalSystem {
+        It 'Fills in the shell folder paths only with -LoadProfilePaths' -Skip:($script:CallerIsLocalSystem -or $script:CallerIsServiceAccount) {
             # Shell folder paths are opt-in and empty without it.
             # Asked of the caller's own profile alone, whose hive is loaded.
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }

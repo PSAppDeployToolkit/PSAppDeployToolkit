@@ -1,4 +1,26 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+
+    # A test running in session 0 finds no session of its own listed.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'InSessionZero', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:InSessionZero = $false
+    $process = [System.Diagnostics.Process]::GetCurrentProcess()
+    try
+    {
+        $script:InSessionZero = $process.SessionId -eq 0
+    }
+    finally
+    {
+        $process.Dispose()
+    }
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -7,7 +29,7 @@
 }
 
 Describe 'Get-ADTLoggedOnUser' {
-    Context 'Functionality' {
+    Context 'Functionality' -Skip:(!$script:UserSignedIn) {
         BeforeAll {
             # Typed rather than wrapped, so that Count is the array's own and not an ETS member that
             # StrictMode withholds from a lone session.
@@ -19,7 +41,7 @@ Describe 'Get-ADTLoggedOnUser' {
             $script:Sessions[0] | Should -BeOfType ([PSADT.TerminalServices.SessionInfo])
         }
 
-        It 'Finds the session this test is running in' {
+        It 'Finds the session this test is running in' -Skip:$script:InSessionZero {
             # There is exactly one current session by definition, and it has to be the one the test process
             # belongs to.
             $current = @($script:Sessions | & { process { if ($_.IsCurrentSession) { return $_ } } })
@@ -35,7 +57,7 @@ Describe 'Get-ADTLoggedOnUser' {
             }
         }
 
-        It 'Identifies the account signed into the session the test is running in' {
+        It 'Identifies the account signed into the session the test is running in' -Skip:$script:InSessionZero {
             # Not always the account running the test. A deployment runs as LocalSystem inside somebody
             # else's session: the process belongs to the machine and the session belongs to them, so what
             # comes back describes them rather than the caller.
@@ -49,7 +71,7 @@ Describe 'Get-ADTLoggedOnUser' {
             }
         }
 
-        It 'Splits the account into its domain and user parts' {
+        It 'Splits the account into its domain and user parts' -Skip:$script:InSessionZero {
             $current = $script:Sessions | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1
             $current.NTAccount.Value | Should -BeExactly "$($current.DomainName)\$($current.UserName)"
         }

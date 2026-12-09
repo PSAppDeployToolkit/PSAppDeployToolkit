@@ -64,7 +64,7 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
             $probe.BoundParameters['RunAsActiveUser'] | Should -Not -BeNullOrEmpty
         }
 
-        It 'Removes the parameters the subsystem does not take' {
+        It 'Removes the parameters the subsystem does not take' -Skip:(!$script:UserSignedIn) {
             # -Username and -ContinueWhenNoUserLoggedOn are translated away, because what the subsystem
             # wants is the resolved user object rather than either of them.
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe'; Username = $script:LoggedOnUserName; ContinueWhenNoUserLoggedOn = $true }
@@ -72,7 +72,7 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
             $probe.BoundParameters.ContainsKey('ContinueWhenNoUserLoggedOn') | Should -BeFalse
         }
 
-        It 'Leaves the caller''s other parameters alone' {
+        It 'Leaves the caller''s other parameters alone' -Skip:(!$script:UserSignedIn) {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe'; ArgumentList = '/c exit 0' }
             $probe.BoundParameters['FilePath'] | Should -BeExactly 'cmd.exe'
             $probe.BoundParameters['ArgumentList'] | Should -BeExactly '/c exit 0'
