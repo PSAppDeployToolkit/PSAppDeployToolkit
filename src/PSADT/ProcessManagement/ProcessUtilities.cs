@@ -424,7 +424,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
         /// <returns>The executable file of the process.</returns>
-        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the process image name cannot be retrieved.</exception>
+        /// <exception cref="Win32Exception">Thrown if the process image name cannot be retrieved.</exception>
         /// <exception cref="InvalidProgramException">Thrown if the result is empty.</exception>
         private static FileInfo QueryFullProcessImageName(SafeProcessHandle hProcess)
         {
