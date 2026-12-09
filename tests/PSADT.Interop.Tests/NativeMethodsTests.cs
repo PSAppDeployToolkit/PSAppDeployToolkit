@@ -1975,8 +1975,8 @@ namespace PSADT.Interop.Tests
                 {
                     unsafe
                     {
-                        // Both structures are six pointers wide on x64, with the TEB's address and the allocation base
-                        // second; the TEB starts with an NT_TIB, whose stack base is second too.
+                        // Both structures are six pointers wide on x64, with the TEB's address and the allocation base second.
+                        // The stack base is second in the NT_TIB that opens the TEB.
                         nint* basic = stackalloc nint[6];
                         nint* region = stackalloc nint[6];
                         Assert.Equal(0, NtQueryInformationThread(thread, ThreadBasicInformation, basic, 6 * (uint)sizeof(nint), ReturnLength: null));
