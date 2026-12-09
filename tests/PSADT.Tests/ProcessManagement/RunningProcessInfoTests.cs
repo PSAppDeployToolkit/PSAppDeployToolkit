@@ -1146,7 +1146,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process child = Process.Start(startInfo) ?? throw new InvalidOperationException($"Failed to start [{startInfo.FileName}].");
             try
             {
-                // Arrange: in the job that ends it with the host, and held open with the right to wait on it, which is what tells exiting from exited
+                // Arrange: in the host's job, held open with the right to wait on it
                 HelperProcessJob.Add(child.SafeHandle);
                 Assert.Equal("ready", await BoundedRead.LineAsync(child.StandardOutput).ConfigureAwait(true));
                 using ValueProcess exiting = ValueProcess.GetProcessById(child.Id);
@@ -1178,7 +1178,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                // Ended without raising, as one already on its way out refuses it, and that would replace a failed assertion.
+                // Ended without raising, keeping any failed assertion in view.
                 _ = PInvoke.TerminateProcess(child.SafeHandle, 1);
                 _ = child.WaitForExit(30_000);
             }

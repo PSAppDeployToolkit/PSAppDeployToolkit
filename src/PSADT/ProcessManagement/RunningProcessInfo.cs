@@ -141,7 +141,7 @@ namespace PSADT.ProcessManagement
                 }
                 catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_PARTIAL_COPY)
                 {
-                    // Isolated, or pointed somewhere this caller cannot copy from, so it is described by its image alone.
+                    // Described by its image alone when its command line can't be read.
                     commandLine = null;
                 }
                 catch (BadImageFormatException ex) when (ex.InnerException is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_NOACCESS })

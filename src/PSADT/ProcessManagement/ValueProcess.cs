@@ -1043,7 +1043,7 @@ namespace PSADT.ProcessManagement
                 ObjectDisposedException.ThrowIf(ProcessDisposed, this);
                 if ((AccessRights & PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE) is PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)
                 {
-                    // Held open while the base is asked, as on .NET it reads the raw value, which a handle closed meanwhile would free for reuse.
+                    // Held open while the base reads the raw handle value.
                     SafeProcessHandle hProcess = SafeHandle;
                     bool hProcessAddRef = false;
                     try
