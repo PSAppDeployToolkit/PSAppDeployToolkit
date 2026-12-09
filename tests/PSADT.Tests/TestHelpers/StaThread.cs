@@ -44,10 +44,18 @@ namespace PSADT.Tests.TestHelpers
                 {
                     captured = ExceptionDispatchInfo.Capture(ex);
                 }
-            });
+            })
+            {
+                IsBackground = true,
+            };
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
-            thread.Join();
+
+            // A hung action fails its test rather than holding the host open.
+            if (!thread.Join(TimeSpan.FromSeconds(30)))
+            {
+                throw new TimeoutException("An action on the single-threaded apartment did not finish within 30 seconds.");
+            }
             captured?.Throw();
         }
     }
