@@ -16,9 +16,11 @@ Describe 'Get-ADTEdgeExtensions' {
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Test-ADTRegistryValue { return $true }
                 Mock Get-ADTRegistryKey { return '{"abcdef":{"installation_mode":"blocked"}}' }
+                Mock Set-ADTRegistryKey { }
 
                 $result = Get-ADTEdgeExtensions
                 $result.abcdef.installation_mode | Should -BeExactly 'blocked'
+                Should -Invoke Set-ADTRegistryKey -Times 0 -Exactly
             }
         }
 
@@ -53,8 +55,10 @@ Describe 'Get-ADTEdgeExtensions' {
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Test-ADTRegistryValue { return $true }
                 Mock Get-ADTRegistryKey { return [System.String]::Empty }
+                Mock Set-ADTRegistryKey { }
 
                 Get-ADTEdgeExtensions | Should -BeOfType ([System.Management.Automation.PSCustomObject])
+                Should -Invoke Set-ADTRegistryKey -Times 0 -Exactly
             }
         }
 
@@ -73,8 +77,10 @@ Describe 'Get-ADTEdgeExtensions' {
             InModuleScope -ModuleName PSAppDeployToolkit {
                 Mock Test-ADTRegistryValue { return $true }
                 Mock Get-ADTRegistryKey { return 'not json at all' }
+                Mock Set-ADTRegistryKey { }
 
                 { Get-ADTEdgeExtensions -ErrorAction Stop } | Should -Throw -ErrorId 'System.ArgumentException,Microsoft.PowerShell.Commands.ConvertFromJsonCommand'
+                Should -Invoke Set-ADTRegistryKey -Times 0 -Exactly
             }
         }
     }

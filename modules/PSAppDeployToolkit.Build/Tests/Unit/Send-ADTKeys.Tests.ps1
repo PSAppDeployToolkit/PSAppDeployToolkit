@@ -18,10 +18,17 @@ Describe 'Send-ADTKeys' {
     Context 'When no window matches' {
         BeforeAll {
             $script:AbsentTitle = "ADTNoSuchWindow$([System.Guid]::NewGuid().ToString('N'))"
+
+            # Stand in for the client, keeping keystrokes away from every window.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter { $SendKeys }
+
+            # The stand-in answers the window lookup too, finding nothing.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
         }
 
         It 'Does not object' {
             { Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter { $SendKeys } -Times 0 -Exactly
         }
 
         It 'Says it found no window' {
@@ -37,6 +44,7 @@ Describe 'Send-ADTKeys' {
             # A handle that has gone stale between being looked up and being used is the ordinary case,
             # not an exceptional one.
             { Send-ADTKeys -WindowHandle ([System.IntPtr]::new(-1)) -Keys 'abc' -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter { $SendKeys } -Times 0 -Exactly
         }
     }
 
