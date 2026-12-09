@@ -1,4 +1,10 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    # Machine policy is laid over the configuration last, overriding these tests' values.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'MachinePolicyPresent', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:MachinePolicyPresent = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Policies\PSAppDeployToolkit'
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -10,7 +16,7 @@ AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Import-ADTConfig' {
-    Context 'The module defaults' {
+    Context 'The module defaults' -Skip:($script:MachinePolicyPresent) {
         BeforeAll {
             $script:Config = InModuleScope -ModuleName PSAppDeployToolkit { Import-ADTConfig -Environment (Get-ADTEnvironmentTable -ErrorAction Stop) -BaseDirectory $null -ErrorAction Stop }
         }
@@ -78,7 +84,7 @@ Describe 'Import-ADTConfig' {
         }
     }
 
-    Context 'Supplemental configuration' {
+    Context 'Supplemental configuration' -Skip:($script:MachinePolicyPresent) {
         It 'Takes a value from the supplied directory' {
             $dir = "$TestDrive\Merge"
             $null = New-Item -Path $dir -ItemType Directory -Force
@@ -144,7 +150,7 @@ Describe 'Import-ADTConfig' {
         }
     }
 
-    Context 'Path redirection' {
+    Context 'Path redirection' -Skip:($script:MachinePolicyPresent) {
         It 'Leaves the redirection on admin rights by default' {
             # The mode has to be opt-in, since turning it on moves an administrator's deferral history to HKCU.
             InModuleScope -ModuleName PSAppDeployToolkit {
