@@ -347,11 +347,7 @@ namespace PSADT.Tests.TerminalServices
 
             // A session nobody is signed into isn't described at all.
             string? userName = ReadCallerSessionString(WTS_INFO_CLASS.WTSUserName);
-            if (string.IsNullOrWhiteSpace(userName))
-            {
-                return false;
-            }
-            return new NTAccount(ReadCallerSessionString(WTS_INFO_CLASS.WTSDomainName) ?? string.Empty, userName) != AccountUtilities.CallerUsername;
+            return !string.IsNullOrWhiteSpace(userName) && new NTAccount(ReadCallerSessionString(WTS_INFO_CLASS.WTSDomainName) ?? string.Empty, userName) != AccountUtilities.CallerUsername;
         }
 
         /// <summary>
