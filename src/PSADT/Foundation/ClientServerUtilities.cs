@@ -41,7 +41,7 @@ namespace PSADT.Foundation
             ClientLauncherCompatiblePath = new(Path.Join(clientServerDirectory, "PSADT.ClientServer.Client.Launcher.Compatible.exe"));
             ClientServerDirectory = new(clientServerDirectory);
 
-            // Built here rather than inline, as the paths they read are only assigned above.
+            // Built here, after the paths they read are assigned.
             ClientAutoPathValue = new(static () => !ClientDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess ? ClientCompatiblePath : ClientDefaultPath);
             ClientLauncherAutoPathValue = new(static () => !ClientLauncherDefaultPath.IsAuthenticodeTrusted() || !UseUiAccess ? ClientLauncherCompatiblePath : ClientLauncherDefaultPath);
 
