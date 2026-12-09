@@ -1,10 +1,14 @@
 ﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
-    Import-ADTModuleUnderTest
+    Import-ADTModuleUnderTest -Force
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
     Initialize-ADTTestModule -Path $TestDrive
+}
+
+AfterAll {
+    Import-ADTModuleUnderTest -Force
 }
 Describe 'Test-ADTCallerOwnsConfiguredPaths' {
     Context 'Functionality' {
