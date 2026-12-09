@@ -43,8 +43,8 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="noExitOnClose">Indicates that the shell shouldn't exit on the last session closure.</param>
         /// <param name="compatibilityMode">Indicates whether compatibility mode is enabled.</param>
         /// <exception cref="ApplicationException">Thrown if the session can't be set up, with what stopped it as the inner exception. The
-        /// session is closed first, with the deferral exit code for a <see cref="NotSupportedException"/>, as when it needs an
-        /// interactive user it can't have, and 60008 for anything else.</exception>
+        /// session is closed first. A <see cref="NotSupportedException"/>, raised when it needs an interactive user it can't have,
+        /// closes it with the deferral exit code. Anything else closes it with 60008.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1505:Avoid unmaintainable code", Justification = "This is unfortunately unavoidable.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types", Justification = "This exception type is fine here.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3366:\"this\" should not be exposed from constructors", Justification = "This is deliberate, unfortunately.")]
