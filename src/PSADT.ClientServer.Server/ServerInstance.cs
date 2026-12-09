@@ -56,7 +56,7 @@ namespace PSADT.ClientServer
         /// <exception cref="InvalidOperationException">Thrown if the server instance already has an associated client process, or another user's
         /// token can't be had for the client.</exception>
         /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
-        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
+        /// <exception cref="Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         /// <exception cref="ServerException">Thrown if the client process fails the key exchange or to respond to the initial command, with the
         /// client's process on it.</exception>
         public async ValueTask OpenAsync()
