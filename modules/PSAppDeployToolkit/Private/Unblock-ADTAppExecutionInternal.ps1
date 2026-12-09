@@ -141,7 +141,7 @@ function Private:Unblock-ADTAppExecutionInternal
         {
             Write-Verbose -Message "Deleting Scheduled Task [$TaskName]."
 
-            # Get-ScheduledTask takes wildcards, so the name is escaped to match only itself.
+            # Escape the task name to match it literally.
             Get-ScheduledTask -TaskName ([System.Management.Automation.WildcardPattern]::Escape($TaskName)) -Verbose:$false -ErrorAction Ignore | Unregister-ScheduledTask -Confirm:$false -Verbose:$false
             break
         }

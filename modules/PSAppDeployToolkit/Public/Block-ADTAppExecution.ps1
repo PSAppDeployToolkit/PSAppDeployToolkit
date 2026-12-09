@@ -117,7 +117,7 @@ function Block-ADTAppExecution
             try
             {
                 # Clean up any previous state that might be lingering.
-                # Get-ScheduledTask takes wildcards, so the name is escaped to match only itself.
+                # Escape the task name to match it literally.
                 $taskName = $adtEnv.InvalidScheduledTaskNameCharsRegExPattern.Replace("$($adtEnv.appDeployToolkitName)_$($adtSession.InstallName)_BlockedApps", [System.String]::Empty)
                 if ($task = Get-ScheduledTask -TaskName ([System.Management.Automation.WildcardPattern]::Escape($taskName)) -ErrorAction Ignore)
                 {
