@@ -71,7 +71,7 @@ namespace PSADT.ProcessManagement
             StringBuilder sb = new();
             foreach (string arg in argv)
             {
-                if (!string.IsNullOrEmpty(arg) && string.IsNullOrWhiteSpace(arg))
+                if (string.IsNullOrWhiteSpace(arg) && arg?.Length > 0)
                 {
                     throw new ArgumentException("The specified enumerable contains whitespace arguments.", nameof(argv));
                 }
@@ -797,7 +797,7 @@ namespace PSADT.ProcessManagement
         /// quoted string (<c language="text">""</c>). If the argument is a key-value pair with an already quoted value, or is NSIS's
         /// <c language="text">/D=</c> parameter, the original argument is returned unchanged. Otherwise, the argument is escaped using
         /// strict escaping rules.</returns>
-        private static string EscapeArgumentCompatible(string argument)
+        private static string EscapeArgumentCompatible(string? argument)
         {
             // Return empty quotes for a null argument.
             if (argument is null)
@@ -1070,7 +1070,7 @@ namespace PSADT.ProcessManagement
         /// <param name="argument">The argument to escape.</param>
         /// <returns>The escaped argument string.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S127:\"for\" loop stop conditions should be invariant", Justification = "This manual loop increment is part of the design.")]
-        private static string EscapeArgumentStrict(string argument)
+        private static string EscapeArgumentStrict(string? argument)
         {
             // Return empty quotes for a null argument.
             if (argument is null)
