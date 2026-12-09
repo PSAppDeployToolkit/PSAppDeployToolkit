@@ -253,6 +253,38 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that cancelling a wait on a child that outlived its parent still ends it promptly.
+        /// </summary>
+        /// <remarks>The parent's own exit has come before the cancellation, so the end can't wait for it. The parent keeps
+        /// its own exit code.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task LaunchAsync_CancellingEndsAWaitOnAChildThatOutlivedItsParentAsync()
+        {
+            // Arrange
+            using CancellationTokenSource cancellation = new();
+            ProcessLaunchInfo launchInfo = new(
+                CommandInterpreter,
+                ["/c", "start /b ping -n 120 127.0.0.1"],
+                createNoWindow: true,
+                waitForChildProcesses: true,
+                cancellationToken: cancellation.Token);
+
+            // Act
+            ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
+            Assert.NotNull(handle);
+            Assert.True(handle.Process.WaitForExit(30_000), "The interpreter did not exit after starting the ping.");
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            await cancellation.CancelAsync().ConfigureAwait(true);
+            using ProcessResult result = await handle.Task.ConfigureAwait(true);
+            TimeSpan elapsed = stopwatch.Elapsed;
+
+            // Assert
+            Assert.Equal(0, result.ExitCode);
+            Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end after being cancelled.");
+        }
+
+        /// <summary>
         /// Verifies that a launch that kills child processes with the parent, without waiting for them, ends once the parent exits
         /// and takes its children with it, whatever code the parent exits with.
         /// </summary>

@@ -103,7 +103,7 @@ namespace PSADT.ProcessManagement
                             using ValueProcess.ProcessWaitHandle processExit = new(Process.SafeHandle);
                             using ManualResetEvent unregistered = new(initialState: false);
                             RegisteredWaitHandle registration = ThreadPool.RegisterWaitForSingleObject(processExit, (_, _) => NativeMethods.PostQueuedCompletionStatus(ioCompletionPort, processExitedCode, default), state: null, Timeout.Infinite, executeOnlyOnce: true);
-                            bool terminated = false;
+                            bool terminated = false, exited = false;
                             try
                             {
                                 while (true)
@@ -137,8 +137,14 @@ namespace PSADT.ProcessManagement
                                         _ = NativeMethods.TerminateJobObject(jobObject, timeoutExitCode);
                                         terminated = true;
                                     }
+                                    else if (lpCompletionCode == processExitedCode)
+                                    {
+                                        // A later termination ends the wait on this alone.
+                                        exited = true;
+                                    }
+
                                     // An abnormal exit like a crash's comes as its own message.
-                                    else if ((lpCompletionCode is (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_EXIT_PROCESS or (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS && (uint)lpOverlapped == Process.Id && !launchInfo.WaitForChildProcesses) || (lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) || (lpCompletionCode == processExitedCode && (terminated || !launchInfo.WaitForChildProcesses)))
+                                    if ((lpCompletionCode is (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_EXIT_PROCESS or (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS && (uint)lpOverlapped == Process.Id && !launchInfo.WaitForChildProcesses) || (lpCompletionCode == (uint)JOB_OBJECT_MSG.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) || (exited && (terminated || !launchInfo.WaitForChildProcesses)))
                                     {
                                         _ = NativeMethods.GetExitCodeProcess(Process.SafeHandle, out uint lpExitCode);
                                         exitCode = unchecked((int)lpExitCode);
