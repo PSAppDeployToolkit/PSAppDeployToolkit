@@ -19,8 +19,8 @@ Describe 'Get-ADTUserToastNotificationMode' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating. The user and the client are stood in for, so there is a mode.
+            # The output leaves the function outside its catches.
+            # The user and client are stood in for, giving a mode.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { 0 } -ParameterFilter { $PesterBoundParameters.ContainsKey('GetUserToastNotificationMode') }
             $failure = { Get-ADTUserToastNotificationMode -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
