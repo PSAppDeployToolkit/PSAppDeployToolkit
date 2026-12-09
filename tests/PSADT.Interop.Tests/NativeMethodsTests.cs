@@ -2893,13 +2893,13 @@ namespace PSADT.Interop.Tests
             try
             {
                 original = SetWindowLongPtrW(window, GWLP_WNDPROC, Marshal.GetFunctionPointerForDelegate(procedure));
-                Assert.NotEqual((nint)0, original);
+                Assert.NotEqual(0, original);
 
                 // Act
                 LRESULT res = NativeMethods.SendMessage((HWND)window, (WINDOW_MESSAGE)(WM_APP + 1), default(WPARAM));
 
                 // Assert
-                Assert.Equal((nint)42, res.Value);
+                Assert.Equal(42, res.Value);
             }
             finally
             {
