@@ -135,4 +135,38 @@ Describe 'Get-ADTMsiTableProperty' {
             { Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -GetSummaryInformation -NoClobber -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
+
+    Context 'Tables with no rows' {
+        BeforeAll {
+            # A copy of the committed package carrying a two-column table that holds nothing.
+            $script:EmptyTableMsiPath = "$TestDrive\emptytable.msi"
+            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi" -Destination $script:EmptyTableMsiPath
+            Set-ItemProperty -LiteralPath $script:EmptyTableMsiPath -Name IsReadOnly -Value $false
+
+            $installer = New-Object -ComObject WindowsInstaller.Installer
+            try
+            {
+                # msiOpenDatabaseModeTransact, so the change is written back to the copy on commit.
+                $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($script:EmptyTableMsiPath, 1))
+                $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @('CREATE TABLE `Empty` (`Name` CHAR(72) NOT NULL, `Value` CHAR(0) PRIMARY KEY `Name`)'))
+                $null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+                $null = $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null)
+                $null = $database.GetType().InvokeMember('Commit', 'InvokeMethod', $null, $database, $null)
+            }
+            finally
+            {
+                foreach ($comObject in $view, $database, $installer)
+                {
+                    if ($comObject)
+                    {
+                        $null = [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
+                    }
+                }
+            }
+        }
+
+        It 'Writes nothing for a table with no rows' {
+            @(Get-ADTMsiTableProperty -LiteralPath $script:EmptyTableMsiPath -Table 'Empty' -ErrorAction Stop).Count | Should -Be 0
+        }
+    }
 }

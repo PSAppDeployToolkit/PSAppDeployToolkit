@@ -46,7 +46,7 @@ function Get-ADTMsiTableProperty
     .OUTPUTS
         System.Collections.Generic.IReadOnlyDictionary[System.String, System.Object]
 
-        Returns a readonly dictionary with the properties as key/value pairs.
+        Returns a readonly dictionary with the properties as key/value pairs, or nothing for a table with no rows.
 
     .OUTPUTS
         PSADT.WindowsInstaller.MsiSummaryInfo
@@ -182,7 +182,11 @@ function Get-ADTMsiTableProperty
                 else
                 {
                     Write-ADTLogEntry -Message "Reading data from Windows Installer database file [$LiteralPath] in table [$Table]."
-                    [PSADT.WindowsInstaller.MsiUtilities]::GetMsiTableDictionary($LiteralPath, $Table, $TablePropertyNameColumnNum, $TablePropertyValueColumnNum, $TransformPath, $NoClobber)
+                    $tableDictionary = [PSADT.WindowsInstaller.MsiUtilities]::GetMsiTableDictionary($LiteralPath, $Table, $TablePropertyNameColumnNum, $TablePropertyValueColumnNum, $TransformPath, $NoClobber)
+                    if ($null -ne $tableDictionary)
+                    {
+                        $tableDictionary
+                    }
                 }
             }
             catch
