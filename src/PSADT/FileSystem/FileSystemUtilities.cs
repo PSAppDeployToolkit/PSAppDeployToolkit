@@ -472,6 +472,9 @@ namespace PSADT.FileSystem
         /// <param name="desiredAccessMask">The access rights to check, specified as a combination of <see cref="FileSystemRights"/> flags.</param>
         /// <returns><see langword="true"/> if the specified SID has the desired access rights to the file or directory;
         /// otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="sid"/> is null.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> is a file that doesn't exist.</exception>
+        /// <exception cref="DirectoryNotFoundException">Thrown if <paramref name="path"/> is a directory that doesn't exist.</exception>
         public static bool TestEffectiveAccess(FileSystemInfo path, SecurityIdentifier sid, FileSystemRights desiredAccessMask)
         {
             return (GetEffectiveAccess(path, sid, desiredAccessMask) & desiredAccessMask) == desiredAccessMask;
@@ -490,6 +493,11 @@ namespace PSADT.FileSystem
         /// cref="FileSystemRights"/> flags.</param>
         /// <returns><see langword="true"/> if the specified token has all the requested access rights to the path; otherwise,
         /// <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="token"/> is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="token"/> is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="token"/> is invalid.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> is a file that doesn't exist.</exception>
+        /// <exception cref="DirectoryNotFoundException">Thrown if <paramref name="path"/> is a directory that doesn't exist.</exception>
         public static bool TestEffectiveAccess(FileSystemInfo path, SafeAccessTokenHandle token, FileSystemRights desiredAccessMask)
         {
             return (GetEffectiveAccess(path, token, desiredAccessMask) & desiredAccessMask) == desiredAccessMask;
@@ -508,6 +516,9 @@ namespace PSADT.FileSystem
         /// <param name="desiredAccessMask">The desired access mask specifying the access rights to evaluate.</param>
         /// <returns>A <see cref="FileSystemRights"/> value representing the effective access rights for the specified SID on the
         /// given path.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="sid"/> is null.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> is a file that doesn't exist.</exception>
+        /// <exception cref="DirectoryNotFoundException">Thrown if <paramref name="path"/> is a directory that doesn't exist.</exception>
         public static FileSystemRights GetEffectiveAccess(FileSystemInfo path, SecurityIdentifier sid, FileSystemRights desiredAccessMask)
         {
             ArgumentNullException.ThrowIfNull(sid);
@@ -529,7 +540,11 @@ namespace PSADT.FileSystem
         /// <param name="desiredAccessMask">The desired access rights to evaluate, specified as a combination of <see cref="FileSystemRights"/> flags.</param>
         /// <returns>The effective access rights, represented as a <see cref="FileSystemRights"/> value, that the specified token
         /// has for the given path.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="token"/> is null or invalid.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="token"/> is null.</exception>
+        /// <exception cref="ObjectDisposedException">Thrown if <paramref name="token"/> is closed.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="token"/> is invalid.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> is a file that doesn't exist.</exception>
+        /// <exception cref="DirectoryNotFoundException">Thrown if <paramref name="path"/> is a directory that doesn't exist.</exception>
         public static FileSystemRights GetEffectiveAccess(FileSystemInfo path, SafeAccessTokenHandle token, FileSystemRights desiredAccessMask)
         {
             return GetEffectiveAccess(path, token, desiredAccessMask, NativeMethods.AuthzInitializeContextFromToken);
