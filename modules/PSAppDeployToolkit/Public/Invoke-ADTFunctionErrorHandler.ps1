@@ -175,8 +175,8 @@ function Invoke-ADTFunctionErrorHandler
     }
     elseif (!(Test-ADTSessionActive) -or ($ErrorActionPreference -notmatch '^(SilentlyContinue|Ignore)$'))
     {
-        # WriteError follows an -ErrorAction the calling command was given ahead of $ErrorActionPreference, so one given to this
-        # function is lent to the command's runtime for the write, then its fields, private and named per edition, are put back.
+        # Lend this function's -ErrorAction to the command's runtime for the write.
+        # The runtime's private fields are put back after the write.
         $commandRuntime = $Cmdlet.CommandRuntime; [System.Reflection.BindingFlags]$bindingFlags = 'Instance, NonPublic'
         $errorActionField, $isErrorActionSetField = if ($PSVersionTable.PSEdition.Equals('Desktop'))
         {
