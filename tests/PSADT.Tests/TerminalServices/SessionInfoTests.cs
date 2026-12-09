@@ -5,10 +5,13 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Principal;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
 using PSADT.Interop.SafeHandles;
+using PSADT.Security;
 using PSADT.TerminalServices;
 using PSADT.Tests.TestHelpers;
+using Windows.Win32.Security;
 using Windows.Win32.System.RemoteDesktop;
 using Xunit;
 
@@ -71,7 +74,7 @@ namespace PSADT.Tests.TerminalServices
             else if (expectedSid.Equals(AccountUtilities.CallerSid))
             {
                 Assert.Equal(AccountUtilities.CallerUsername.Value, session.NTAccount.Value, StringComparer.OrdinalIgnoreCase);
-                Assert.Equal(AccountUtilities.CallerIsAdmin, session.IsLocalAdmin);
+                Assert.Equal(AccountUtilities.CallerIsAdmin || CallerLinkedTokenIsAdministrative(), session.IsLocalAdmin);
             }
         }
 
@@ -332,6 +335,21 @@ namespace PSADT.Tests.TerminalServices
         /// The reason a test of the caller's own session is skipped where describing it would broker a token.
         /// </summary>
         private const string BrokerSkipReason = "Describing a session another account owns as an administrator brokers a token through a scheduled task, which changes the machine.";
+
+        /// <summary>
+        /// Works out whether the caller's token is filtered from an administrative one.
+        /// </summary>
+        /// <returns><see langword="true"/> if the caller's token is limited and its linked token holds Administrators.</returns>
+        private static bool CallerLinkedTokenIsAdministrative()
+        {
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            if (TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType) is not TOKEN_ELEVATION_TYPE.TokenElevationTypeLimited)
+            {
+                return false;
+            }
+            using SafeAccessTokenHandle linked = TokenManager.GetLinkedToken(token);
+            return TokenUtilities.IsTokenAdministrative(linked);
+        }
 
         /// <summary>
         /// Works out whether describing the caller's own session would broker a token.
