@@ -11,8 +11,8 @@ function Private:Get-ADTDeploymentSessions
     (
     )
 
-    # Hand back the live session list itself, which callers add to. It is wrapped twice, as the capture unrolls one
-    # wrapper and the return below the other.
+    # Hand back the live session list itself for callers to add to.
+    # The capture and the return below each unroll one wrapper.
     $output = try
     {
         , , (Get-ADTModuleState).Sessions
@@ -22,7 +22,6 @@ function Private:Get-ADTDeploymentSessions
         $PSCmdlet.ThrowTerminatingError($_)
     }
 
-    # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself, and as
-    # plain output rather than through WriteObject, which would wrap it.
+    # Return the result after the catch to let downstream failures through.
     return $output
 }

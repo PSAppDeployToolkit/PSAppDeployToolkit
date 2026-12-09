@@ -61,7 +61,7 @@ Describe 'Get-ADTDeploymentSessions' {
         }
 
         It 'Lets the failure of a downstream command through as itself' {
-            # Handed back outside the function's catch, and not through WriteObject, which would wrap the failure.
+            # Handed back outside the catch as plain output, keeping the failure unwrapped.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $failure = { Get-ADTDeploymentSessions -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
                 $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
