@@ -4067,7 +4067,7 @@ namespace PSADT.Interop
         /// <summary>
         /// Sends a message to a window, giving up once the timeout passes.
         /// </summary>
-        /// <remarks>A window that doesn't answer in time raises a <see cref="System.ComponentModel.Win32Exception"/> for
+        /// <remarks>A window that doesn't answer in time raises a <see cref="Win32Exception"/> for
         /// ERROR_TIMEOUT.</remarks>
         /// <param name="hWnd">A handle to the window whose window procedure will receive the message.</param>
         /// <param name="Msg">The message to be sent.</param>
