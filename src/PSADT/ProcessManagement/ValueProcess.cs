@@ -274,7 +274,7 @@ namespace PSADT.ProcessManagement
                 throw new UnauthorizedAccessException("The process was opened without the right to end it, so its tree cannot be ended.");
             }
 
-            // Held open while the base works through the tree, as it reads the raw value, which a handle closed meanwhile would free for reuse.
+            // Held open while the base reads the raw handle value.
             SafeProcessHandle hProcess = SafeHandle;
             bool hProcessAddRef = false;
             try
