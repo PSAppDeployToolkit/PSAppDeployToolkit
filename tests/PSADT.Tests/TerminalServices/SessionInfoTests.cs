@@ -5,7 +5,6 @@ using System.Linq;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using PSADT.AccountManagement;
-using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
 using PSADT.TerminalServices;
 using PSADT.Tests.TestHelpers;
@@ -334,7 +333,7 @@ namespace PSADT.Tests.TerminalServices
         /// <returns>The text, or <see langword="null"/> where there is none.</returns>
         private static string? ReadCallerSessionString(WTS_INFO_CLASS infoClass)
         {
-            _ = NativeMethods.WTSQuerySessionInformation(AccountUtilities.CallerSessionId, infoClass, out SafeWtsHandle buffer);
+            _ = Interop.NativeMethods.WTSQuerySessionInformation(AccountUtilities.CallerSessionId, infoClass, out SafeWtsHandle buffer);
             using (buffer)
             {
                 return buffer.ReadNullTerminatedString();
