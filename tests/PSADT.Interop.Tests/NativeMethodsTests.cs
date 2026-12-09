@@ -2584,6 +2584,45 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a buffer too small to expand into is raised when it isn't empty.
+        /// </summary>
+        /// <remarks>Only an empty buffer asks the size, so one with room for a character gets the failure.</remarks>
+        [Fact]
+        public void RtlExpandEnvironmentStrings_U_RaisesABufferTooSmallThatIsNotEmpty()
+        {
+            // Arrange: this process's user, whose block inherits this process's environment
+            using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
+            _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY | TOKEN_ACCESS_MASK.TOKEN_DUPLICATE, out SafeAccessTokenHandle token);
+
+            // Act: expand into room for one character
+            Win32Exception thrown;
+            using (token)
+            {
+                _ = NativeMethods.CreateEnvironmentBlock(out SafeEnvironmentBlockHandle environment, token, bInherit: true);
+                using (environment)
+                {
+                    unsafe
+                    {
+                        fixed (char* pSource = @"%SystemRoot%\System32")
+                        {
+                            fixed (char* pDestination = new char[1])
+                            {
+                                UNICODE_STRING initialized = default;
+                                PInvoke.RtlInitUnicodeString(&initialized, pSource);
+                                UNICODE_STRING source = initialized;
+                                UNICODE_STRING destination = new() { Buffer = pDestination, Length = 0, MaximumLength = sizeof(char) };
+                                thrown = Assert.Throws<Win32Exception>(() => NativeMethods.RtlExpandEnvironmentStrings_U(environment, in source, ref destination, out _));
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Assert
+            Assert.Equal(NTSTATUS.STATUS_BUFFER_TOO_SMALL, Assert.IsType<NtStatusException>(thrown.InnerException).NtStatus);
+        }
+
+        /// <summary>
         /// Verifies that disposing a window's system menu handle leaves the menu with the window, which owns it.
         /// A destroyed system menu stays dead, because the window keeps handing back the same handle.
         /// </summary>
