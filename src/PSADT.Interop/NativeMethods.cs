@@ -4939,16 +4939,17 @@ namespace PSADT.Interop
         }
 
         /// <summary>
-        /// Creates and initializes a stream object that is associated with a specified file. The stream object can be used
-        /// to read from or write to the file.
+        /// Opens a stream object on an existing file. The stream object can be used to read from or write to the file.
         /// </summary>
-        /// <param name="pszFile">The path of the file to be associated with the stream object.</param>
+        /// <remarks>The file must already exist, so a missing file is never created here.</remarks>
+        /// <param name="pszFile">The path of the existing file to open the stream on.</param>
         /// <param name="grfMode">The access mode for the stream object.</param>
         /// <param name="dwAttributes">The file attributes for the file.</param>
-        /// <param name="fCreate">Indicates whether to create the file if it does not exist.</param>
+        /// <param name="fCreate">How an existing file is treated, together with <paramref name="grfMode"/>.</param>
         /// <param name="pstmTemplate">A pointer to an existing stream object to be used as a template.</param>
         /// <param name="ppstm">When this method returns, contains the interface pointer to the stream object.</param>
         /// <returns>An HRESULT value indicating the success or failure of the operation.</returns>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="pszFile"/> names no existing file.</exception>
         internal static HRESULT SHCreateStreamOnFileEx(string pszFile, STGM grfMode, FileAttributes dwAttributes, BOOL fCreate, [Optional] IStream? pstmTemplate, out IStream ppstm)
         {
             HRESULT res = PInvoke.SHCreateStreamOnFileEx(pszFile.ThrowIfFileDoesNotExist(), (uint)grfMode, (uint)dwAttributes, fCreate, pstmTemplate, out ppstm);
