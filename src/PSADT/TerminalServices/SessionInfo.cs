@@ -97,7 +97,7 @@ namespace PSADT.TerminalServices
                     int objCount = pSessionInfo.Length / objLength;
                     for (int i = 0; i < objCount; i++)
                     {
-                        // Read what is needed from the session's entry before anything is awaited, as no reference into it can live across an await.
+                        // Read the session's entry before anything is awaited.
                         ref readonly WTS_SESSION_INFO_1W wtsSessionInfo = ref pSessionInfoPtr.AsReadOnlyStructure<WTS_SESSION_INFO_1W>(objLength * i);
                         if (sessionId?.Equals(wtsSessionInfo.SessionId) is false || wtsSessionInfo.pUserName.ToString() is not string userName || string.IsNullOrWhiteSpace(userName))
                         {
