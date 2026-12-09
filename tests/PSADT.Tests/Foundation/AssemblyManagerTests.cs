@@ -9,10 +9,8 @@ namespace PSADT.Tests.Foundation
     /// Tests the record of which executable is hosting this library.
     /// </summary>
     /// <remarks>
-    /// This is read once in a static constructor and used to decide whether the caller is one of the
-    /// client executables, so getting it wrong changes how every client operation is launched. It is also
-    /// the reason that constructor exists at all: the process it reads has to be disposed, which cannot be
-    /// done from a field initialiser.
+    /// This is read once, by a field initialiser, from the image of the current process. The module reports it as the
+    /// PowerShell host's path, and the classic help console takes its icon from it.
     /// </remarks>
     public sealed class AssemblyManagerTests
     {
