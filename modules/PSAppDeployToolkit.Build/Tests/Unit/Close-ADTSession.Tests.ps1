@@ -139,8 +139,8 @@ Describe 'Close-ADTSession' {
             @{ Hookpoint = 'OnFinish' }
             @{ Hookpoint = 'PostClose' }
         ) {
-            # A callback's failure has a console host forced out at the exit routine, past -NoShellExit, so its output alone
-            # must not count as one. The exit routine is stood in for, so it is what it is told that shows.
+            # A callback's output alone must not count as a failure.
+            # The exit routine is stood in for, showing what it is told.
             $script:CallbackRan = $false
             function Test-ChattyCloseCallback
             {
