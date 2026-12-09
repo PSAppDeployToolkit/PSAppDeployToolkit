@@ -798,7 +798,7 @@ namespace PSADT.ProcessManagement
             ThrowIfExited();
             _ = NativeMethods.GetProcessWorkingSetSizeEx(SafeHandle, out nuint minimumWorkingSetSize, out nuint maximumWorkingSetSize, out _);
 
-            // Reinterpreted rather than converted, as the base reads them, so a 32-bit caller gets 2 GB and over back as negative.
+            // Reinterpreted like the base's values, negative from 2 GB on 32-bit.
             minWorkingSet = Unsafe.As<nuint, nint>(ref minimumWorkingSetSize);
             maxWorkingSet = Unsafe.As<nuint, nint>(ref maximumWorkingSetSize);
         }
@@ -1256,7 +1256,7 @@ namespace PSADT.ProcessManagement
                 ThrowIfExited();
                 _ = NativeMethods.GetProcessAffinityMask(SafeHandle, out nuint processAffinityMask, out _);
 
-                // Reinterpreted rather than converted, as the base reads it, so a mask with its top processor set comes back negative.
+                // Reinterpreted like the base's value, negative with the top processor set.
                 return Unsafe.As<nuint, nint>(ref processAffinityMask);
             }
             set
