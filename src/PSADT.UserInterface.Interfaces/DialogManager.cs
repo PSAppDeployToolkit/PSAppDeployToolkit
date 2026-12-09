@@ -134,7 +134,7 @@ namespace PSADT.UserInterface.Interfaces
         /// <param name="options">The options specifying the applications to be closed and other dialog configurations.</param>
         /// <param name="state">The current state of the dialog, including services for tracking running processes and logging.</param>
         /// <returns>A <see cref="CloseAppsDialogResult"/> holding the user's response to the dialog.</returns>
-        /// <exception cref="InvalidProgramException">Thrown if the WPF application fails to initialize or the dispatcher throws an exception.</exception>
+        /// <exception cref="TypeInitializationException">Thrown if the WPF application failed to start.</exception>
         internal static async ValueTask<CloseAppsDialogResult> ShowCloseAppsDialogAsync(DialogStyle dialogStyle, CloseAppsDialogOptions options, CloseAppsDialogState state)
         {
             // Start the RunningProcessService if it is not already running.

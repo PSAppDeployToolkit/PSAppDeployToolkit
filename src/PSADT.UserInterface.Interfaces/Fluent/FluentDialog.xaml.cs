@@ -287,8 +287,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             UpdateLayout();
             PositionWindow();
 
-            // Show the real remaining time on the first frame rather than the XAML default. The stopwatch
-            // has not started, so remaining is the full duration; this sets the text only, not the timer.
+            // Show the real remaining time on the first frame rather than the XAML default.
+            // This sets the text only, not the timer.
             UpdateCountdownDisplay();
         }
 

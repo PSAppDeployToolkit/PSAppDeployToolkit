@@ -39,8 +39,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             /// initialization.</remarks>
             /// <param name="processToClose">The process information containing the application's path and description. Cannot be null, and its Path
             /// and Description properties must not be null or whitespace.</param>
-            /// <exception cref="ArgumentNullException">Thrown if the application's icon cannot be retrieved, or if the process name or description is null or
-            /// whitespace.</exception>
+            /// <exception cref="ArgumentNullException">Thrown if the process's path or description is null.</exception>
+            /// <exception cref="ArgumentException">Thrown if the process's description is empty or white space.</exception>
             public AppToClose(ProcessToClose processToClose)
             {
                 ArgumentNullException.ThrowIfNull(processToClose.Path);

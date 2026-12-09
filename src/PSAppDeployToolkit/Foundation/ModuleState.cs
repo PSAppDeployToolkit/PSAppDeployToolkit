@@ -23,7 +23,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="stringTable">The strings hashtable for the module.</param>
         /// <param name="language">The culture info for the module.</param>
         /// <param name="initStartDateTime">The initialization start date and time for the module.</param>
-        /// <exception cref="ArgumentNullException">Thrown when any of the parameters are null.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when any parameter but the config and string directories is null.</exception>
         /// <exception cref="ArgumentException">Thrown when the configuration or strings hashtable is empty.</exception>
         public ModuleState(ReadOnlyCollection<DirectoryInfo> scriptDirectories, ReadOnlyCollection<DirectoryInfo>? configDirectories, ReadOnlyCollection<DirectoryInfo>? stringDirectories, EnvironmentTable environment, Hashtable config, Hashtable stringTable, CultureInfo language, DateTime initStartDateTime)
         {
@@ -84,7 +84,7 @@ namespace PSAppDeployToolkit.Foundation
         public int? LastExitCode { get; set; }
 
         /// <summary>
-        /// Gets the initialization start date and time for the module.
+        /// Gets how long the module took to initialize.
         /// </summary>
         internal TimeSpan InitDuration { get; }
     }
