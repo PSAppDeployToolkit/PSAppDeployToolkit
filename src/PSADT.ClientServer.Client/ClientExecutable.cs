@@ -1022,6 +1022,7 @@ namespace PSADT.ClientServer
         /// <exception cref="ClientException">Thrown if the block intercepted no command, or one naming no program.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the intercepted command can't be started, or a more specific exception for
         /// its error.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the launch hands back no process to wait on.</exception>
         private static async ValueTask<int> StartInterceptedCommandAsync()
         {
             string commandLine = GetInterceptedCommandLine(Environment.CommandLine) ?? throw new ClientException("The block intercepted no command to start.", ClientExitCode.InvalidArguments);
