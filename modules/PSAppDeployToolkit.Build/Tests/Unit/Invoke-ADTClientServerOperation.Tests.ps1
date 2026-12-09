@@ -6,9 +6,8 @@
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 }
 Describe 'Invoke-ADTClientServerOperation' {
-    # Every operation this offers reaches the client running in the logged-on user's session, and the
-    # ones worth asserting against are covered through the functions that call it: Test-ADTNotifyIconOpen,
-    # Test-ADTInstallationProgressOpen and Start-ADTProcessAsUser among them. Here is only the handover and the report back.
+    # The operations are covered through their callers.
+    # Here is only the handover and the report back.
     Context 'Functionality' {
         It 'Hands a standalone client its arguments on its standard input, writing nothing to the registry' {
             # Without a session, a standalone client gets the operation.
