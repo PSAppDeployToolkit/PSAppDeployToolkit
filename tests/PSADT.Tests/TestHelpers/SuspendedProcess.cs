@@ -74,7 +74,7 @@ namespace PSADT.Tests.TestHelpers
         /// <returns>The created process.</returns>
         public static SuspendedProcess Start(SuspendedProcess parent)
         {
-            // The attribute list points at the parent's handle rather than copying it, so it stays pinned until the process exists.
+            // The attribute list points at this pinned handle until the process exists.
             using SafePinnedGCHandle parentHandle = SafePinnedGCHandle.Alloc([parent.Handle.DangerousGetHandle()]);
             using SafeProcThreadAttributeListHandle attributeList = SafeProcThreadAttributeListHandle.Alloc(1);
             _ = attributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_PARENT_PROCESS, parentHandle.AsReadOnlySpan<byte>());
