@@ -480,11 +480,14 @@ namespace PSADT.Tests.ProcessManagement
             using Process current = Process.GetCurrentProcess();
 
             // Act
-            string described = ProcessVersionInfo.GetVersionInfo((uint)current.Id).ToString();
+            ProcessVersionInfo info = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
+            string described = info.ToString();
 
-            // Assert
+            // Assert: the version on its own line, apart from the product version
             Assert.False(string.IsNullOrWhiteSpace(described));
             Assert.Contains(current.ProcessName, described, StringComparison.OrdinalIgnoreCase);
+            Assert.False(string.IsNullOrWhiteSpace(info.FileVersion));
+            Assert.Contains($"FileVersion:      {info.FileVersion}", described, StringComparison.Ordinal);
         }
 
         /// <summary>
