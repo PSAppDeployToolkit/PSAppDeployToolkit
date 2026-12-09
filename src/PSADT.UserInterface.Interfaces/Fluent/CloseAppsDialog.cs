@@ -220,14 +220,15 @@ namespace PSADT.UserInterface.Interfaces.Fluent
             }
             if (_deferralDeadline is not null)
             {
-                // Set button state based on deadline
+                // Set button state based on deadline, leaving it off where no deferrals remain.
                 TimeSpan timeRemaining = _deferralDeadline.Value - DateTime.Now;
-                ButtonRight.IsEnabled = timeRemaining > TimeSpan.Zero;
+                bool beforeDeadline = timeRemaining > TimeSpan.Zero;
+                ButtonRight.IsEnabled = ButtonRight.IsEnabled && beforeDeadline;
 
                 // Update text content
                 DateTimeOffset deferralDeadlineOffset = new(_deferralDeadline.Value);
                 string displayText = deferralDeadlineOffset.ToLocalTime().ToString("f", CultureInfo.CurrentCulture);
-                if (ButtonRight.IsEnabled)
+                if (beforeDeadline)
                 {
                     if (timeRemaining < TimeSpan.FromDays(1))
                     {

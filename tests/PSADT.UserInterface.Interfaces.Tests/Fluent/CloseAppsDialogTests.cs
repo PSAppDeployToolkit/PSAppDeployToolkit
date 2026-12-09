@@ -300,6 +300,28 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that a deadline still in the future doesn't offer deferring once none are left, as in the Classic dialog.
+        /// </summary>
+        /// <remarks>The deadline itself isn't shown as passed.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task Constructor_RefusesToDeferWithNoneLeftBeforeTheDeadline()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["DeferralsRemaining"] = 0u;
+            table["DeferralDeadline"] = DateTime.Now.AddDays(7);
+
+            // Act & Assert
+            await using CloseAppsDialogState state = NothingRunning();
+            WithDialog(table, state, static dialog =>
+            {
+                Assert.False(dialog.ButtonRight.IsEnabled);
+                Assert.NotEqual(FontWeights.ExtraBold, dialog.DeferDeadlineValueTextBlock.FontWeight);
+            });
+        }
+
+        /// <summary>
         /// Verifies that the dialog starts out reporting a timeout.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
