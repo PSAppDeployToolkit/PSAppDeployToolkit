@@ -62,7 +62,8 @@ Describe 'Expand-ADTVariablesInHashtable' {
         It 'Rejects an empty hashtable' {
             # ValidateNotNullOrEmpty on the parameter, so a section with no keys is refused outright rather
             # than walked and left alone.
-            { Invoke-Expansion -Hashtable @{} } | Should -Throw -ExpectedMessage "*Cannot validate argument on parameter 'Hashtable'*"
+            $thrown = { Invoke-Expansion -Hashtable @{} } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Expand-ADTVariablesInHashtable' -PassThru
+            $thrown.Exception.ParameterName | Should -BeExactly 'Hashtable'
         }
 
         It 'Refuses a <Name> rather than expanding it' -ForEach @(
