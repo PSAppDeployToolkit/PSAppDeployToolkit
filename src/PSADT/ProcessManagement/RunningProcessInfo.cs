@@ -175,7 +175,7 @@ namespace PSADT.ProcessManagement
             // Inline lambda to get the description from the given process's memory, or null where its module cannot be read.
             static string? GetProcessVersionDescription(ValueProcess valueProcess)
             {
-                // The file is read instead where there is no module to read, as the loader path's read declines these too.
+                // The file is read instead where there is no module to read.
                 try
                 {
                     return ProcessVersionInfo.GetVersionInfo((uint)valueProcess.Id).FileDescription;
