@@ -101,7 +101,7 @@ function Remove-ADTIniValue
                     Write-ADTLogEntry -Message "The INI file [$FilePath] starts with a UTF-8 byte order mark, which hides its first section from Windows' INI functions." -Severity Warning
                 }
 
-                # An unbound key arrives as an empty string, which names no key.
+                # An unbound key arrives as an empty string.
                 if ($PSBoundParameters.ContainsKey('Key'))
                 {
                     Write-ADTLogEntry -Message "Removing INI value: [Section = $Section] [Key = $Key]."
