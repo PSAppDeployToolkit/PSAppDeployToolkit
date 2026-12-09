@@ -106,7 +106,7 @@ MyKey2=MyValue2
             $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nNewKey=NewValue'
         }
         It 'Raises a section it cannot read, rather than writing the new keys alone' {
-            # Held open without sharing, the file cannot be read, and -WhatIf leaves the write out, so only the read can fail.
+            # Held unshared under -WhatIf, only the read can fail.
             $holder = [System.IO.File]::Open($IniPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
             try
             {

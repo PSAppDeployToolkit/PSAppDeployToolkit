@@ -176,7 +176,8 @@ function Set-ADTIniSection
                         }
                         catch [System.ArgumentOutOfRangeException]
                         {
-                            # The section does not exist yet. Any other failure is raised, as writing only the new keys would drop the rest.
+                            # The section does not exist yet.
+                            # Any other failure is raised rather than dropping the other keys.
                             $writeContent = $Content
                         }
                     }
