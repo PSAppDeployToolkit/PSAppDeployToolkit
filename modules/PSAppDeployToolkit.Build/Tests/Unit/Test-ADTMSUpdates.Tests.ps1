@@ -38,8 +38,7 @@ Describe 'Test-ADTMSUpdates' {
         }
 
         It 'Answers $false just the once when the hotfix lookup misses and the update history is empty' {
-            # The update session is stood in for by a real COM object, as it is released as one, dressed up so that its
-            # searcher reports no history.
+            # A real COM object stands in for the update session, reporting no history.
             Mock -ModuleName PSAppDeployToolkit Get-HotFix { }
             Mock -ModuleName PSAppDeployToolkit New-Object {
                 $session = [System.Management.Automation.PSObject]::AsPSObject((Microsoft.PowerShell.Utility\New-Object -ComObject WScript.Network))
