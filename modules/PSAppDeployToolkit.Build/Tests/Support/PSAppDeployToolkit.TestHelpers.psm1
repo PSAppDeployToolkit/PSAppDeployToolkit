@@ -16,7 +16,16 @@ New-Variable -Name ADTTestApplicationRootNative -Option Constant -Value 'HKCU\SO
 New-Variable -Name ADTTestApplicationPrefix -Option Constant -Value 'ADTTestApplication'
 
 # Each name carries its run's process and start time.
-New-Variable -Name ADTTestApplicationRunPrefix -Option Constant -Value ('{0}_{1}_{2:x}_' -f $Script:ADTTestApplicationPrefix, $PID, [System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToFileTimeUtc())
+$currentProcess = [System.Diagnostics.Process]::GetCurrentProcess()
+try
+{
+    New-Variable -Name ADTTestApplicationRunPrefix -Option Constant -Value ('{0}_{1}_{2:x}_' -f $Script:ADTTestApplicationPrefix, $PID, $currentProcess.StartTime.ToFileTimeUtc())
+}
+finally
+{
+    $currentProcess.Dispose()
+    Remove-Variable -Name currentProcess
+}
 
 
 #-----------------------------------------------------------------------------
