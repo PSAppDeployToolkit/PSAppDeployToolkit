@@ -26,7 +26,7 @@
         }
     }
 
-    # Two services both running and refusing to be stopped, so that both are still running by the time the tests using them run.
+    # Two running services that refuse to be stopped.
     $script:RunningNames = @(Get-Service | & { process { if ($_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running) -and !$_.CanStop) { return $_.ServiceName } } } | Select-Object -First 2)
 }
 
@@ -82,7 +82,7 @@ Describe 'Start-ADTServiceAndDependencies' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
         It 'Lets the failure of a downstream command through as itself, for a service it started' {
-            # Written out once its dependents are started too, and not caught as this service's own failure, or wrapped.
+            # Written out after the dependents start, keeping the failure unwrapped.
             $failure = { Start-ADTServiceAndDependencies -InputObject $script:Subject -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'

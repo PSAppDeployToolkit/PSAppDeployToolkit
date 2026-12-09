@@ -183,7 +183,7 @@ function Start-ADTServiceAndDependencies
                         Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already running."
                         if ($PassThru)
                         {
-                            # Captured like the rest, and handed on outside the catches by the continue below or once the work is done.
+                            # Handed on outside the catches like the rest.
                             $service
                         }
                         if (!$dependentServices)
