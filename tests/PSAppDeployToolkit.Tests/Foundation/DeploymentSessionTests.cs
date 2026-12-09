@@ -2826,7 +2826,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         [Fact]
         public void WriteClientLogEntry_TakesTheSectionAV3ScriptsLastEntryRead()
         {
-            // Arrange: a v3 session whose script set its phase, logged, then set it again without logging
+            // Arrange: a v3 script logs under one phase, then sets another without logging
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
