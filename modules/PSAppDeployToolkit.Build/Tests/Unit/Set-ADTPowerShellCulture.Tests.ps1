@@ -36,6 +36,16 @@ Describe 'Set-ADTPowerShellCulture' {
             # This is the whole point of the function: Import-LocalizedData and the string tables read
             # PowerShell's resolved culture, not the thread's, so the change has to reach that far.
             $target = [System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)
+
+            # Moved off the target first, so the change is the function's own.
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+            foreach ($field in $script:ResolverFields)
+            {
+                $field.SetValue($null, [System.Globalization.CultureInfo]::InvariantCulture)
+            }
+            (Get-UICulture).Name | Should -Not -BeExactly $target.Name
+
             Set-ADTPowerShellCulture -CultureInfo $target -ErrorAction Stop
             (Get-UICulture).Name | Should -BeExactly $target.Name
         }
