@@ -225,7 +225,7 @@ namespace PSADT.Utilities
         /// <exception cref="ArgumentException">Thrown if the text holds a NUL or a line break, or a key holds an equals sign.</exception>
         private static void ThrowIfNotWritable(string? text, bool isKey, string paramName)
         {
-            if (text is not null && text.AsSpan().IndexOfAny(isKey ? "\0\r\n=" : "\0\r\n") >= 0)
+            if (text?.AsSpan().IndexOfAny(isKey ? "\0\r\n=" : "\0\r\n") >= 0)
             {
                 throw new ArgumentException($"The {(isKey ? "key" : "value")} [{text}] holds a character an INI file can't keep.", paramName);
             }
