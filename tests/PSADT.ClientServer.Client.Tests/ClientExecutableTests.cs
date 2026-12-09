@@ -56,6 +56,11 @@ namespace PSADT.ClientServer.Client.Tests
         private const string BlockInPlace = "A block is in place on this machine, so its arguments are left alone.";
 
         /// <summary>
+        /// The lock runs going at once take over the operation reports, as the Pester tests name it.
+        /// </summary>
+        private const string OperationReportsLock = @"Global\PSADT.Tests.OperationReports";
+
+        /// <summary>
         /// The reason a test is skipped when the client executables are not beside the assembly.
         /// </summary>
         private const string ClientRequired = "Requires the client executables alongside the test assembly.";
@@ -1344,6 +1349,7 @@ namespace PSADT.ClientServer.Client.Tests
         {
             // Arrange. A report already under the name every operation once shared would hide a new one made there.
             string options = DataSerialization.SerializeToString(new UserShellExecuteOptions("cmd.exe", ["/c", "exit 0"], createNoWindow: true));
+            using CrossRunLock reports = CrossRunLock.Take(OperationReportsLock);
             ClearOperationSuccess(ClientServerUtilities.OperationSuccessRegistryProperty);
             string[] before = GetOperationSuccessFlagNames();
             try
