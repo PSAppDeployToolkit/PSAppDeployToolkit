@@ -412,8 +412,7 @@ namespace PSADT.Invoke.Tests
             string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
             File.WriteAllText(GetScriptPath(temporaryDirectory.DirectoryPath, DefaultMode), GetExitScript(0), Encoding.UTF8);
 
-            // PowerShell's command line adds its own path, switches and wrapper to the launcher's arguments, so filling the
-            // launcher's to just under CreateProcess's 32,767 characters takes PowerShell's past them.
+            // Arguments just under the limit push PowerShell's command line past it.
             const string prefix = "-Note a";
             string arguments = prefix + new string('a', 32_700 - $"\"{invokerPath}\" /Debug {prefix}".Length);
             Assert.Equal(60011, RunDebugInvokerWithArguments(invokerPath, arguments));
