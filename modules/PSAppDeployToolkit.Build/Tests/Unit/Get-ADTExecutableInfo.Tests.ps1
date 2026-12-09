@@ -90,5 +90,15 @@ Describe 'Get-ADTExecutableInfo' {
             # The files read before the missing one used to come out as raw FileInfo objects.
             @(Get-ADTExecutableInfo -LiteralPath $script:Notepad, "$TestDrive\missing.exe" -ErrorAction $Preference 2>$null).Count | Should -Be 0
         }
+
+        It 'Writes nothing for a -<Parameter> that matches no file' -ForEach @(
+            @{ Parameter = 'Path'; Child = '*.none' }
+            @{ Parameter = 'LiteralPath'; Child = '' }
+        ) {
+            # Its log line read a property of nothing, which StrictMode refuses.
+            $folder = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($TestDrive, "NoMatch$Parameter")).FullName
+            $arguments = @{ $Parameter = [System.IO.Path]::Combine($folder, $Child) }
+            @(Get-ADTExecutableInfo @arguments -ErrorAction Stop).Count | Should -Be 0
+        }
     }
 }

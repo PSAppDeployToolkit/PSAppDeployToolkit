@@ -115,6 +115,12 @@ function Get-ADTExecutableInfo
             return
         }
 
+        # A path that matched nothing has nothing to report.
+        if (!$files)
+        {
+            return
+        }
+
         # Return the executable info for each file, continuing to the next file on error by default.
         Write-ADTLogEntry -Message "Retrieving executable info for ['$([System.String]::Join("', '", $files.FullName))']."
         foreach ($file in $files)
