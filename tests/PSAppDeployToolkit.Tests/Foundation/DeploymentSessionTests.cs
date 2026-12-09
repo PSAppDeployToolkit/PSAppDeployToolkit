@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -8,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Management.Automation;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading.Tasks;
@@ -413,17 +415,29 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <remarks>
         /// Windows PowerShell's .NET matches a pattern's three-letter extension against a longer one through its short
         /// name, which a volume making 8.3 names gives <c language="text">image.wimx</c> as <c language="text">IMAGE~1.WIM</c>.
-        /// Mounting that would fail the session.
+        /// Mounting that would fail the session. The test skips where nothing matches that way.
         /// </remarks>
+        /// <exception cref="Win32Exception">Thrown if the file's short name could not be read.</exception>
         [Fact]
         public void DeploymentSession_MountsNoImageForAFileWhoseExtensionOnlyBeginsWithWim()
         {
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint GetShortPathNameW(string lpszLongPath, char[] lpszShortPath, uint cchBuffer);
+
             // Arrange: a files folder holding only such a file, with detection forced
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
             DirectoryInfo files = Directory.CreateDirectory(temp.GetPath("Files"));
-            File.WriteAllText(Path.Join(files.FullName, "image.wimx"), "not an image");
+            string image = Path.Join(files.FullName, "image.wimx");
+            File.WriteAllText(image, "not an image");
+            char[] buffer = new char[1024];
+            uint length = GetShortPathNameW(image, buffer, (uint)buffer.Length);
+            if (length is 0 || length >= buffer.Length)
+            {
+                throw new Win32Exception();
+            }
+            Assert.SkipUnless(RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal) && new string(buffer, 0, (int)length).EndsWith(".WIM", StringComparison.OrdinalIgnoreCase), "Requires .NET Framework and a volume that gives the file a short name ending in .WIM.");
             Dictionary<string, object> parameters = MinimalParameters();
             parameters.Add("DirFiles", files.FullName);
             parameters.Add("ForceWimDetection", new SwitchParameter(isPresent: true));
