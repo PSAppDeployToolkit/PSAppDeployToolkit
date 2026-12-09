@@ -3653,7 +3653,7 @@ namespace PSADT.Interop
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         internal static BOOL IsWindowEnabled(HWND hWnd)
         {
-            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a closed window from a disabled one.
+            // Windows sets an error here that Microsoft doesn't document.
             [DllImport("USER32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern BOOL IsWindowEnabled(HWND hWnd);
             unsafe

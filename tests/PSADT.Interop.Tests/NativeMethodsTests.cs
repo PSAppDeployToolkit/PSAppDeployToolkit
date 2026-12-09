@@ -3005,7 +3005,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void PostMessage_QueuesTheMessageForItsWindow()
         {
-            // Arrange: a hidden window of the test's own, so the message is queued on this thread
+            // Arrange: a hidden window of the test's own on this thread
             [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
             [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
