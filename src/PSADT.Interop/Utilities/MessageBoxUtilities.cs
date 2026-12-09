@@ -21,8 +21,11 @@ namespace PSADT.Interop.Utilities
         /// <param name="uType">The contents and behaviour of the box.</param>
         /// <param name="dwTimeout">How many milliseconds to wait for an answer, or zero to wait for ever.</param>
         /// <returns>The button chosen, or <see cref="MESSAGEBOX_RESULT.IDTIMEOUT"/> if time ran out first.</returns>
-        /// <exception cref="ArgumentException">Thrown if a timed box would be shown away from this thread.</exception>
-        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the box can't be shown, timed or ended.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="lpText"/> or <paramref name="lpCaption"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="lpText"/> or <paramref name="lpCaption"/> is blank, or a
+        /// timed box would be shown away from this thread.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the box can't be shown, timed or ended, or a more specific
+        /// exception for its error.</exception>
         internal static MESSAGEBOX_RESULT Show(string lpText, string lpCaption, MESSAGEBOX_STYLE uType, uint dwTimeout)
         {
             // Without a timeout there's nothing to end.
