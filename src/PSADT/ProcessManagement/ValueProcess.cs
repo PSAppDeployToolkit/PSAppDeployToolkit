@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
@@ -872,7 +873,7 @@ namespace PSADT.ProcessManagement
         /// <returns>The processes that were opened, leaving out any this caller may not query or that have gone, which the caller must dispose of.</returns>
         private static ValueProcess[] GetProcessesBySystemProcessInformation(IEnumerable<SystemProcessInformation> processInfos)
         {
-            // Selected rather than yielded, keeping CA2000 from misreading ownership.
+            // A function of its own keeps CA2000 from misreading ownership.
             static ValueProcess? GetProcess(SystemProcessInformation spi)
             {
                 try
@@ -888,7 +889,38 @@ namespace PSADT.ProcessManagement
                     return null;
                 }
             }
-            return [.. processInfos.Select(GetProcess).OfType<ValueProcess>()];
+
+            // A failure part way closes every process already opened.
+            List<ValueProcess> processes = [];
+            try
+            {
+                foreach (SystemProcessInformation processInfo in processInfos)
+                {
+                    ValueProcess? process = GetProcess(processInfo);
+                    try
+                    {
+                        if (process is not null)
+                        {
+                            processes.Add(process);
+                            process = null;
+                        }
+                    }
+                    finally
+                    {
+                        process?.Dispose();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                foreach (ValueProcess process in processes)
+                {
+                    process.Dispose();
+                }
+                ExceptionDispatchInfo.Capture(ex).Throw();
+                throw;
+            }
+            return [.. processes];
         }
 
         /// <summary>
