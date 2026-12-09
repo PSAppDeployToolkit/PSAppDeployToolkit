@@ -912,7 +912,7 @@ namespace PSADT.Invoke.Tests
                 }
             }
 
-            // It starts nothing until Windows PowerShell has loaded, by which time it is in the job.
+            // It is in the job before Windows PowerShell can start anything.
             using Process helper = Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start Windows PowerShell.");
             HelperProcessJob.Add(helper.SafeHandle);
             helper.ErrorDataReceived += AppendLine;
@@ -931,7 +931,7 @@ namespace PSADT.Invoke.Tests
             {
                 Assert.Fail($"[{arguments}] The helper did not run the launcher:{Environment.NewLine}{output}");
             }
-            // The first line is the exit code, or "TimedOut" and the process ID; the message box's caption and text follow.
+            // Line one holds the outcome, followed by the box's caption and text.
             string[] result = File.ReadAllLines(resultPath);
             string[] outcome = result[0].Split(' ');
             if (outcome[0].Equals("TimedOut", StringComparison.Ordinal))
@@ -1344,7 +1344,7 @@ namespace PSADT.Invoke.Tests
                                 throw new Win32Exception();
                             }
 
-                            // A desktop is made on the window station of the calling process, so switch to it just for that.
+                            // Switch window stations just while the desktop is created.
                             string desktopName = "PSADT.Invoke.Tests." + Guid.NewGuid().ToString("N");
                             IntPtr processWindowStation = GetProcessWindowStation();
                             if (!SetProcessWindowStation(windowStation))
@@ -1397,7 +1397,7 @@ namespace PSADT.Invoke.Tests
                                 output.Dispose();
                             }
 
-                            // Messages only reach a window from a thread on its desktop, so the message box is closed from one.
+                            // A thread on the box's desktop closes it.
                             string[] messageBox = new string[] { string.Empty, string.Empty };
                             Thread closer = new Thread(delegate () { CloseMessageBox(desktop, processInformation.hProcess, (uint)processInformation.dwProcessId, messageBox); });
                             closer.IsBackground = true;
@@ -1424,7 +1424,7 @@ namespace PSADT.Invoke.Tests
 
                         private static void CloseMessageBox(IntPtr desktop, IntPtr process, uint processId, string[] messageBox)
                         {
-                            // An exception here would end the helper without a result, so it is reported in the caption instead.
+                            // A failure is reported in the caption rather than thrown.
                             try
                             {
                                 if (!SetThreadDesktop(desktop))
@@ -1456,7 +1456,7 @@ namespace PSADT.Invoke.Tests
                                         GetDlgItemText(found, MessageBoxTextId, text, text.Capacity);
                                         messageBox[1] = text.ToString();
 
-                                        // The only button of an MB_OK box has the ID IDCANCEL, not IDOK, so close the box instead.
+                                        // Closing an MB_OK box answers it, whatever its button's ID.
                                         if (!PostMessage(found, WmClose, IntPtr.Zero, IntPtr.Zero))
                                         {
                                             throw new Win32Exception();
