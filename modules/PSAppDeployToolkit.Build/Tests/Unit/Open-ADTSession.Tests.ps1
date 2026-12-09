@@ -191,8 +191,7 @@ Describe 'Open-ADTSession' {
         }
 
         It 'Closes only the session it was opening when a PostOpen callback throws' {
-            # Only closing the last session exits, so a nested one failing would otherwise leave the caller
-            # carrying on in the session beneath it.
+            # A failing nested session must not leave the caller in the one beneath.
             $outer = Open-Probe -Splat @{ AppName = 'Outer' }
             function Test-FailingPostOpenCallback
             {
