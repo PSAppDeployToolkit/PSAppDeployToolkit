@@ -829,10 +829,10 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             uint processId = ProcessUtilities.GetServiceProcessId(service);
 
-            // Assert
+            // Assert: the event log service runs in svchost, unlike the System process
             Assert.True(processId > 0, "The event log service reported no process.");
             using Process host = Process.GetProcessById((int)processId);
-            Assert.False(string.IsNullOrWhiteSpace(host.ProcessName));
+            Assert.Equal("svchost", host.ProcessName, ignoreCase: true);
         }
 
         /// <summary>
