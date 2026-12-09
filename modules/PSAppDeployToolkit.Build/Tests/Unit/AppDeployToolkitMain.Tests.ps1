@@ -133,6 +133,34 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Execute-ProcessAsUser' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-ProcessAsUser') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+
+            # Like v4, a result comes back only under -PassThru.
+            Mock Start-ADTProcessAsUser { if ($PesterBoundParameters['PassThru']) { [PSADT.ProcessManagement.ProcessResult]::new(3) } }
+        }
+
+        It 'Hands back <Expected> as an Int32 for <Case> under -PassThru, as v3.10.2 did' -ForEach @(
+            @{ Case = 'a launch it waits on'; Wait = $true; Expected = 3 }
+            @{ Case = 'a launch it does not wait on'; Wait = $false; Expected = 0 }
+        ) {
+            # v4 hands back a result object, or a process handle without a wait.
+            $result = @(Execute-ProcessAsUser -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -Wait:$Wait -PassThru)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType ([System.Int32])
+            $result[0] | Should -Be $Expected
+            Should -Invoke Start-ADTProcessAsUser -Times 1 -Exactly -ParameterFilter { $PesterBoundParameters.ContainsKey('PassThru') -eq $Wait }
+        }
+
+        It 'Hands back nothing without -PassThru, as v3.10.2 did' {
+            @(Execute-ProcessAsUser -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -Wait).Count | Should -Be 0
+        }
+    }
+
     Context 'Show-InstallationRestartPrompt' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Show-InstallationRestartPrompt') }, $false).Extent.Text))

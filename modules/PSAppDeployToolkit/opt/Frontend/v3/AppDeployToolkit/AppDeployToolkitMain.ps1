@@ -4865,12 +4865,26 @@ function Execute-ProcessAsUser
         $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
 
+    # v3.10.2 handed back no process to track for a launch without a wait.
+    if ($PSBoundParameters.NoWait)
+    {
+        $null = $PSBoundParameters.Remove('PassThru')
+    }
+
     # Invoke underlying function.
     $output = try
     {
-        if (($res = Start-ADTProcessAsUser @PSBoundParameters) -and $PassThru)
+        # v3.10.2 passed back the exit code, or 0 without a wait.
+        $res = Start-ADTProcessAsUser @PSBoundParameters
+        if ($res)
         {
-            $res
+            $exitCode = $res.ExitCode
+            $res.Dispose()
+            $exitCode
+        }
+        elseif ($PassThru -and $PSBoundParameters.NoWait)
+        {
+            0
         }
     }
     catch
