@@ -530,10 +530,13 @@ namespace PSADT.Invoke.Tests
         /// Verifies that a relative script path, given with -File or on its own, is found from the launcher's directory
         /// rather than from the directory the launcher was started in.
         /// </summary>
+        /// <remarks>A path from the root, with no drive, counts as relative too.</remarks>
         /// <param name="arguments">The launcher's arguments, naming the script by its relative path.</param>
         [Theory]
         [InlineData("-File \"" + RelativeScriptPath + "\"")]
         [InlineData("\"" + RelativeScriptPath + "\"")]
+        [InlineData("-File \"\\" + RelativeScriptPath + "\"")]
+        [InlineData("\"\\" + RelativeScriptPath + "\"")]
         public static void Main_FindsARelativeScriptPathFromItsOwnDirectory(string arguments)
         {
             using TemporaryDirectory launcherDirectory = TemporaryDirectory.Create();

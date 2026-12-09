@@ -308,7 +308,7 @@ namespace PSADT.Invoke
                     throw new ArgumentException("The [-File] parameter was specified without a file path.", nameof(argv));
                 }
                 adtFrontendPath = argv[fileIndex + 1].Replace("\"", newValue: null);
-                if (!Path.IsPathRooted(adtFrontendPath))
+                if (!Path.IsPathFullyQualified(adtFrontendPath))
                 {
                     adtFrontendPath = Path.Join(currentPath, adtFrontendPath);
                 }
@@ -319,7 +319,7 @@ namespace PSADT.Invoke
             else if (argv.Count > 0 && (argv[0].EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) || argv[0].EndsWith(".ps1\"", StringComparison.OrdinalIgnoreCase)))
             {
                 adtFrontendPath = argv[0].Replace("\"", newValue: null);
-                if (!Path.IsPathRooted(adtFrontendPath))
+                if (!Path.IsPathFullyQualified(adtFrontendPath))
                 {
                     adtFrontendPath = Path.Join(currentPath, adtFrontendPath);
                 }
