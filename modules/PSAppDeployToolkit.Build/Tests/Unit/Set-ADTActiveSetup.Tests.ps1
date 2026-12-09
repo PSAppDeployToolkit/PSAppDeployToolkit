@@ -85,6 +85,14 @@ Describe 'Set-ADTActiveSetup' {
             (Get-Item -LiteralPath $script:MachineKey).GetValue('Version').Substring(0, 9) | Should -BeIn $before, $after
         }
 
+        It 'Stamps a default version above the one already registered' {
+            # A stamp from a local time ahead of UTC can be later than the time now.
+            $null = New-Item -Path $script:MachineKey -Force
+            $null = New-ItemProperty -LiteralPath $script:MachineKey -Name Version -Value '9912,3123,5959' -PropertyType String -Force
+            Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -BeExactly '9912,3123,5960'
+        }
+
         It 'Registers a .cmd stub that cmd.exe runs when its path holds <Case>' -ForEach @(
             @{ Case = 'parentheses'; Folder = 'Paren(x86)' }
             @{ Case = 'an ampersand and spaces'; Folder = 'A & B' }

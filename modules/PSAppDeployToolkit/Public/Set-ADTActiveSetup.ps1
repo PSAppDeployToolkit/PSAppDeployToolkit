@@ -21,7 +21,7 @@ function Set-ADTActiveSetup
 
         - Creates registry entries in: `HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\$($adtSession.InstallName)`.
         - Creates StubPath value depending on the file extension of the `-StubExePath` parameter.
-        - Stamps a default Version of `yyMM,ddHH,mmss` from the time in UTC, to permit re-installs on the same day and still trigger Active Setup after Version increase.
+        - Stamps a default Version of `yyMM,ddHH,mmss` from the time in UTC, to permit re-installs on the same day and still trigger Active Setup after Version increase. A default that would not rise above the Version already registered takes that Version with its last part raised by one instead.
         - Copies/overwrites the StubPath file to `-StubExePath` destination path if file exists in 'Files' subdirectory of script directory.
         - Executes the StubPath file for the current user based on the value of the `-NoExecuteForCurrentUser` parameter (no need to logout/login to trigger Active Setup).
 
@@ -653,6 +653,20 @@ function Set-ADTActiveSetup
                         }
                         $StubPath = "`"$CUStubExePath`" $CUArguments"
                         break
+                    }
+                }
+
+                # A default stamp has to rise above the one already registered.
+                if (!$PSBoundParameters.ContainsKey('Version'))
+                {
+                    $registered = Get-ADTRegistryKey -LiteralPath $HKLMRegKey | Select-Object -ExpandProperty Version -ErrorAction Ignore
+                    $registeredVersion = $null
+                    if ($registered -and [System.Version]::TryParse(($registered -replace ',', '.'), [ref]$registeredVersion) -and ($registeredVersion -ge [System.Version]($Version -replace ',', '.')))
+                    {
+                        # Its last part goes up by one, keeping its width.
+                        $parts = $registered -split '[,.]'
+                        $parts[-1] = ([System.Int64]$parts[-1] + 1).ToString([System.Globalization.CultureInfo]::InvariantCulture).PadLeft($parts[-1].Length, '0')
+                        $Version = $parts -join ','
                     }
                 }
 
