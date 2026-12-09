@@ -2133,7 +2133,7 @@ namespace PSADT.Interop.Tests
             nint address = NativeMethods.ToAddress((void*)~(nuint)0);
 
             // Assert
-            Assert.Equal((nint)(-1), address);
+            Assert.Equal(-1, address);
         }
 
         /// <summary>
