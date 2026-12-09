@@ -306,48 +306,73 @@ Describe 'Start-ADTMsiProcess' {
         }
 
         It 'Prepares a <Action>' -ForEach @(
-            @{ Action = 'Uninstall' }
-            @{ Action = 'Repair' }
-            @{ Action = 'ActiveSetup' }
-            @{ Action = 'Patch' }
+            @{ Action = 'Uninstall'; Option = '/x'; Properties = @() }
+            @{ Action = 'Repair'; Option = '/i'; Properties = 'REINSTALL=ALL', 'REINSTALLMODE=omus' }
+            @{ Action = 'ActiveSetup'; Option = '/fups'; Properties = @() }
+            @{ Action = 'Patch'; Option = '/update'; Properties = 'REINSTALLMODE=ecmus', 'REINSTALL=ALL' }
         ) {
-            { Start-ADTMsiProcess -Action $Action -FilePath $script:Package -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $package = (Get-Item -LiteralPath $script:Package).FullName
+            Start-ADTMsiProcess -Action $Action -FilePath $script:Package -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList[0] -eq $Option) -and ($ArgumentList[1] -eq $package) }
+            foreach ($property in $Properties)
+            {
+                Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains $property }
+            }
         }
 
         It 'Prepares a repair in <RepairMode> mode' -ForEach @(
-            @{ RepairMode = 'Reinstall' }
-            @{ RepairMode = 'Repair' }
+            @{ RepairMode = 'Reinstall'; Option = '/i'; Properties = 'REINSTALL=ALL', 'REINSTALLMODE=omus' }
+            @{ RepairMode = 'Repair'; Option = '/f'; Properties = @() }
         ) {
             # Reinstall goes back through an install with REINSTALL set, where Repair uses msiexec's own
             # repair switch, so the two produce entirely different command lines.
-            { Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode $RepairMode -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode $RepairMode -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList[0] -eq $Option }
+            foreach ($property in $Properties)
+            {
+                Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains $property }
+            }
         }
 
         It 'Prepares a repair from source' {
-            { Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode Repair -RepairFromSource -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            Start-ADTMsiProcess -Action Repair -FilePath $script:Package -RepairMode Repair -RepairFromSource -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList[0] -eq '/fvomus' }
         }
 
         It 'Takes patches to apply' {
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             Set-Content -LiteralPath "$TestDrive\Dummy.msp" -Value 'not a patch'
-            { Start-ADTMsiProcess -Action Uninstall -FilePath $script:Package -Patches "$TestDrive\Dummy.msp" -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Start-ADTMsiProcess -Action Uninstall -FilePath $script:Package -Patches "$TestDrive\Dummy.msp" -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains "PATCH=`"$TestDrive\Dummy.msp`"" }
         }
 
         It 'Takes a relative patch alongside the package' {
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $package = Copy-TestPackage -Destination "$TestDrive\WithPatch.msi"
             Set-Content -LiteralPath "$TestDrive\Relative.msp" -Value 'not a patch'
-            { Start-ADTMsiProcess -Action Uninstall -FilePath $package -Patches 'Relative.msp' -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            $patch = Join-Path -Path (Get-Item -LiteralPath $package).DirectoryName -ChildPath 'Relative.msp'
+            Start-ADTMsiProcess -Action Uninstall -FilePath $package -Patches 'Relative.msp' -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -contains "PATCH=`"$patch`"" }
         }
 
         It 'Names the log after an application it was handed' {
             # Handed an installed application rather than a package, the name has to come off that object,
             # since there is no package file to read a product name out of.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $application = Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
             $application | Should -Not -BeNullOrEmpty
-            { $application | Start-ADTMsiProcess -Action Uninstall -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            $logName = "$($application.DisplayName -replace '\s+')_$($application.DisplayVersion)_Uninstall"
+            $application | Start-ADTMsiProcess -Action Uninstall -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "*\$logName*.log" }
         }
 
         It 'Prepares a removal by product code' {
-            { Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -WhatIf -ErrorAction Stop } | Should -Not -Throw
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList[0] -eq '/x') -and ($ArgumentList[1] -eq $script:ProductCode) }
         }
 
         It 'Judges each piped package on its own' {
