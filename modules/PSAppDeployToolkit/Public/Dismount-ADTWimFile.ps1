@@ -16,10 +16,10 @@ function Dismount-ADTWimFile
         A dismount that fails is logged and the function goes on to the next image, whatever `-ErrorAction` says, so the caller doesn't stop for it.
 
     .PARAMETER ImagePath
-        The path to the WIM file.
+        The path to the WIM file. A relative path is taken from PowerShell's current location.
 
     .PARAMETER Path
-        The path to the WIM mount point.
+        The path to the WIM mount point. A relative path is taken from PowerShell's current location.
 
     .INPUTS
         None

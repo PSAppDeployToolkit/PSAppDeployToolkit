@@ -172,6 +172,62 @@ Describe 'Mount-ADTWimFile' {
             $expected = [System.IO.Path]::GetFullPath("$listing\Listed")
             Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $Path -eq $expected }
         }
+
+        It 'Takes a relative -ImagePath from PowerShell''s location, as Dismount-ADTWimFile does' {
+            # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+            $location = (New-Item -Path "$TestDrive\ImageBase" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$location\Relative.wim" -Value 'not an image'
+            Push-Location -LiteralPath $location
+            try
+            {
+                Mount-ADTWimFile -ImagePath '.\Relative.wim' -Path "$TestDrive\ImageBaseMount" -Index 1 -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            $expected = [System.IO.Path]::GetFullPath("$location\Relative.wim")
+            Should -Invoke -ModuleName PSAppDeployToolkit Get-WindowsImage -Times 1 -Exactly -ParameterFilter { $ImagePath -eq $expected }
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $ImagePath -eq $expected }
+        }
+
+        It 'Takes an -ImagePath from Get-ChildItem where it is, wherever PowerShell is' {
+            # Windows PowerShell's listed items give only their name as text.
+            $listing = (New-Item -Path "$TestDrive\ImageListing" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$listing\Listed.wim" -Value 'not an image'
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                Mount-ADTWimFile -ImagePath (Get-ChildItem -LiteralPath $listing) -Path "$TestDrive\ImageListingMount" -Index 1 -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            $expected = [System.IO.Path]::GetFullPath("$listing\Listed.wim")
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $ImagePath -eq $expected }
+        }
+
+        It 'Hands an active session the full path of a relative -ImagePath' {
+            # The session dismounts it at close, when PowerShell may stand elsewhere.
+            $script:WhereSession = [pscustomobject]@{ Handed = [System.Collections.Generic.List[System.IO.FileInfo]]::new() }
+            $script:WhereSession | Add-Member -MemberType ScriptMethod -Name AddMountedWimFile -Value { $this.Handed.Add($args[0]) }
+            Mock -ModuleName PSAppDeployToolkit Test-ADTSessionActive { $true }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTSession { $script:WhereSession }
+            $location = (New-Item -Path "$TestDrive\SessionBase" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$location\Session.wim" -Value 'not an image'
+            Push-Location -LiteralPath $location
+            try
+            {
+                Mount-ADTWimFile -ImagePath 'Session.wim' -Path "$TestDrive\SessionBaseMount" -Index 1 -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            $script:WhereSession.Handed.Count | Should -Be 1
+            $script:WhereSession.Handed[0].ToString() | Should -BeExactly ([System.IO.Path]::GetFullPath("$location\Session.wim"))
+        }
     }
 
     Context 'Handing back its result' {

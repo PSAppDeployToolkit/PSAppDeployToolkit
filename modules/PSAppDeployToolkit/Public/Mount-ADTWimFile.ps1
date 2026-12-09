@@ -14,10 +14,10 @@ function Mount-ADTWimFile
         The `Mount-ADTWimFile` function mounts a WIM file to a specified directory. The function supports mounting by image index or image name. It also provides options to forcefully remove existing directories and return the mounted image details.
 
     .PARAMETER ImagePath
-        Path to the WIM file to be mounted.
+        Path to the WIM file to be mounted. A relative path is taken from PowerShell's current location.
 
     .PARAMETER Path
-        Directory where the WIM file will be mounted. The directory either must not exist, or must be empty and not have a pre-existing WIM mounted. A reparse point is refused.
+        Directory where the WIM file will be mounted. A relative path is taken from PowerShell's current location. The directory either must not exist, or must be empty and not have a pre-existing WIM mounted. A reparse point is refused.
 
         Site the mount path under a directory that standard users cannot write to. A user who can create the mount point ahead of the deployment decides where the mount actually lands, and a location off `C:\` inherits Modify for all authenticated users by default.
 
@@ -91,12 +91,14 @@ function Mount-ADTWimFile
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName ImagePath -ProvidedValue $_ -ExceptionMessage 'The specified input is null.'))
                 }
-                $_.Refresh()
-                if (!$_.Exists)
+
+                # A relative path is taken from PowerShell's location, like the begin block's.
+                $fullPath = Resolve-ADTFileSystemInfoPath -InputObject $_
+                if (![System.IO.File]::Exists($fullPath))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName ImagePath -ProvidedValue $_ -ExceptionMessage 'The specified image path cannot be found.'))
                 }
-                if ([System.Uri]::new($_.FullName).IsUnc -or [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($_.FullName)).DriveType.Equals([System.IO.DriveType]::Network))
+                if ([System.Uri]::new($fullPath).IsUnc -or [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($fullPath)).DriveType.Equals([System.IO.DriveType]::Network))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName ImagePath -ProvidedValue $_ -ExceptionMessage 'The specified image path cannot be a network share.'))
                 }
@@ -152,7 +154,9 @@ function Mount-ADTWimFile
         # Attempt to get specified WIM image before initialising.
         $null = try
         {
-            $PSBoundParameters.ImagePath = $PSBoundParameters.ImagePath.FullName
+            # Take a relative image path from PowerShell's location, not the process's.
+            $ImagePath = Resolve-ADTFileSystemInfoPath -InputObject $ImagePath
+            $PSBoundParameters.ImagePath = $ImagePath.FullName
             $PSBoundParameters.Remove('PassThru')
             $PSBoundParameters.Remove('Force')
             $PSBoundParameters.Remove('Path')
