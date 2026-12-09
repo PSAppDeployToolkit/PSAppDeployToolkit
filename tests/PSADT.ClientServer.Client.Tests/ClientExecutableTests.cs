@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using PSADT.ClientServer.Client.Tests.TestHelpers;
@@ -747,6 +748,42 @@ namespace PSADT.ClientServer.Client.Tests
         #endregion Type initialisation
 
         #region Main and the standalone dispatch, reached by running the executable
+
+        /// <summary>
+        /// Confirms the client given no arguments shows its help under its title and version when its version has no "+"
+        /// and source revision, as a build made outside git has, then reports it was given none.
+        /// </summary>
+        /// <remarks>A copy of the compatible client is rewritten without the revision, beside copies of the assemblies it
+        /// loads. It runs on a desktop of its own, where nothing is ever shown.</remarks>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public void Client_ShowsItsHelpForAVersionWithoutASourceRevision()
+        {
+            // Arrange: a copy whose version is zero-padded to the same length
+            string informationalVersion = Subject.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? throw new InvalidOperationException("The client has no informational version.");
+            string[] versionParts = informationalVersion.Split('+');
+            Assert.SkipUnless(versionParts.Length > 1, "Requires a client built with a source revision to take away.");
+            FileInfo client = ClientServerUtilities.ClientCompatiblePath;
+            byte[] image = File.ReadAllBytes(client.FullName);
+            byte[] original = Encoding.UTF8.GetBytes(informationalVersion);
+            int offset = image.AsSpan().IndexOf(original);
+            Assert.True(offset >= 0 && image.AsSpan(offset + 1).IndexOf(original) < 0, $"The informational version [{informationalVersion}] should appear once in [{client.FullName}].");
+            Encoding.UTF8.GetBytes(versionParts[0].PadLeft(informationalVersion.Length, '0')).CopyTo(image, offset);
+            using TempDirectory temp = new();
+            foreach (FileInfo assembly in client.Directory.EnumerateFiles("*.dll"))
+            {
+                _ = assembly.CopyTo(Path.Join(temp.Directory.FullName, assembly.Name));
+            }
+            _ = new FileInfo($"{client.FullName}.config").CopyTo(Path.Join(temp.Directory.FullName, $"{client.Name}.config"));
+            string copy = Path.Join(temp.Directory.FullName, client.Name);
+            File.WriteAllBytes(copy, image);
+
+            // Act
+            (uint exitCode, string? caption) = DialogBoxCloser.Run(copy);
+
+            // Assert
+            Assert.Equal($"{Subject.Assembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title} {new Version(versionParts[0])}", caption);
+            Assert.Equal(ClientExitCode.NoArguments, (ClientExitCode)exitCode);
+        }
 
         /// <summary>
         /// Confirms arguments that name no operation are reported as an invalid mode.
