@@ -500,7 +500,7 @@ namespace PSADT.FileSystem
             // Internal helper to wait for a query thread, terminating it if it hasn't answered in time.
             static uint WaitForQueryThread(SafeWaitHandle hThread)
             {
-                // Terminate the thread if it's taking longer than our timeout (the query has hung), then wait for it to have gone; otherwise just get the exit code.
+                // A thread still running after half a second is terminated and waited out.
                 if (NativeMethods.WaitForSingleObject(hThread, 500) is not WAIT_EVENT.WAIT_OBJECT_0)
                 {
                     _ = NativeMethods.NtTerminateThread(hThread, NTSTATUS.STATUS_TIMEOUT);
