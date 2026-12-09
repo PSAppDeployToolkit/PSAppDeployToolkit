@@ -261,7 +261,7 @@ Describe 'Set-ADTShortcut' {
             (Get-ADTShortcut -LiteralPath $script:PipedPath -ErrorAction Stop).Description | Should -BeExactly 'After'
         }
 
-        # Handing the shortcut over only says which one, as -LiteralPath does, so it is no more a change than that is.
+        # Handing the shortcut over only names it, changing nothing.
         It 'Should validate that at least one property is modified for one given as -InputObject' {
             $info = Get-ADTShortcut -LiteralPath $script:PipedPath -ErrorAction Stop
             { Set-ADTShortcut -InputObject $info -ErrorAction Stop } | Should -Throw -ExceptionType ([System.InvalidOperationException]) -ErrorId 'FunctionCalledWithInsufficientParameters,Set-ADTShortcut'

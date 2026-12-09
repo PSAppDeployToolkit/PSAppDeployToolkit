@@ -162,7 +162,7 @@ function Set-ADTShortcut
 
     begin
     {
-        # Naming the shortcut changes nothing, however it is named, and neither do the common parameters, -Force or -PassThru.
+        # Count the changes asked for, leaving out names and switches.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
         $boundCount = @($PSBoundParameters.Keys.GetEnumerator() | & { process { if (!$Script:PowerShellCommonParameters.Contains($_) -and ($_ -notin 'LiteralPath', 'InputObject', 'Force', 'PassThru')) { return $_ } } }).Count
         if ($boundCount -eq 0)
