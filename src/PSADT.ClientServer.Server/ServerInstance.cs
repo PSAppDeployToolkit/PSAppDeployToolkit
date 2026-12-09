@@ -847,7 +847,7 @@ namespace PSADT.ClientServer
             }
             catch (EndOfStreamException ex)
             {
-                // The client has closed its end, so how it exited says why.
+                // The client closed its end, and how it exited says why.
                 throw new ServerException("An error occurred while reading from the input stream.", ex, _clientProcess!);
             }
             catch (Exception ex)
