@@ -734,7 +734,7 @@ namespace PSADT.ClientServer
             {
                 if (arg.Equals("/ShowModalDialog", StringComparison.Ordinal))
                 {
-                    // Start what a block intercepted once its arguments are gone, as only a reboot since it was set takes them.
+                    // Start what a block intercepted once its arguments are gone.
                     if (IsLapsedBlockExecution(argv))
                     {
                         return await StartInterceptedCommandAsync().ConfigureAwait(false);
