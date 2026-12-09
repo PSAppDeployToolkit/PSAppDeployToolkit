@@ -430,22 +430,20 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty
             Remove-Item -LiteralPath $script:TestFont.FilePath -Force -ErrorAction Stop
             $script:TestFont.FilePath | Should -Not -Exist
-
-            # This should not throw even if the file is already gone
-            { Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop } | Should -Not -Throw
-            (Test-FontRemoved -FileName $script:TestFont.FileName -RegistryName $script:TestFont.RegistryName).RegistryRemoved | Should -BeTrue
-
-            # Nothing is left loaded for a second removal to take.
-            $failure = $null
             try
             {
-                [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath)
+                # This should not throw even if the file is already gone
+                { Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop } | Should -Not -Throw
+                (Test-FontRemoved -FileName $script:TestFont.FileName -RegistryName $script:TestFont.RegistryName).RegistryRemoved | Should -BeTrue
             }
-            catch [System.ComponentModel.Win32Exception]
+            finally
             {
-                $failure = $_
+                # Windows can't unload a font without its file.
+                Copy-Item -LiteralPath $script:TestFont.SourcePath -Destination $script:TestFont.FilePath
             }
-            $failure | Should -Not -BeNullOrEmpty -Because 'the font should no longer be loaded'
+
+            # The load outlived its file and can go now.
+            { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Not -Throw
         }
 
         It 'Unregisters a font whose file is gone, given its registration' {
