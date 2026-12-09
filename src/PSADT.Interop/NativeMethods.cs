@@ -365,8 +365,7 @@ namespace PSADT.Interop
         /// <param name="dwLogonFlags">Flags that control the logon behavior of the process. These flags determine how the process is created and
         /// logged on.</param>
         /// <param name="lpApplicationName">The name of the application to execute. Cannot be null, empty or white space.</param>
-        /// <param name="lpCommandLine">The command line to be executed, including the application name if <paramref name="lpApplicationName"/> is
-        /// null.</param>
+        /// <param name="lpCommandLine">The command line to be executed. The program to run is <paramref name="lpApplicationName"/>.</param>
         /// <param name="dwCreationFlags">Flags that control the creation of the process, such as whether it is created in a suspended state.</param>
         /// <param name="lpEnvironment">A handle to the environment block for the new process, or null for an environment Windows creates from
         /// the profile of the token's user.</param>
@@ -1458,13 +1457,14 @@ namespace PSADT.Interop
         /// <param name="pszMainInstruction">The main instruction text displayed prominently in the task dialog. Cannot be null, empty or white space.</param>
         /// <param name="pszContent">The additional content text displayed in the task dialog. Cannot be null, empty or white space.</param>
         /// <param name="dwCommonButtons">A combination of <see cref="TASKDIALOG_COMMON_BUTTON_FLAGS"/> values that specify the common buttons to display in the task dialog.</param>
-        /// <param name="pszIcon">The resource identifier or name of the icon to display in the task dialog. This can be <see langword="null"/> if no icon is needed.</param>
+        /// <param name="pszIcon">The resource identifier or name of the icon to display in the task dialog. Cannot be null.</param>
         /// <returns>A <see cref="MESSAGEBOX_RESULT"/> value indicating the result of the task dialog operation.</returns>
         internal static MESSAGEBOX_RESULT TaskDialog(string pszWindowTitle, string pszMainInstruction, string pszContent, TASKDIALOG_COMMON_BUTTON_FLAGS dwCommonButtons, TASKDIALOG_ICON pszIcon)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(pszWindowTitle);
             ArgumentException.ThrowIfNullOrWhiteSpace(pszMainInstruction);
             ArgumentException.ThrowIfNullOrWhiteSpace(pszContent);
+            ArgumentNullException.ThrowIfNull(pszIcon);
             unsafe
             {
                 fixed (char* pszWindowTitleLocal = pszWindowTitle, pszMainInstructionLocal = pszMainInstruction, pszContentLocal = pszContent)
@@ -1684,15 +1684,15 @@ namespace PSADT.Interop
         /// <remarks>This method wraps the native CreateIoCompletionPort Windows API. If the operation
         /// fails, a Win32 exception is thrown. The returned handle should be closed when no longer needed to avoid
         /// resource leaks.</remarks>
-        /// <param name="FileHandle">The file handle to associate with the I/O completion port. Can be a file, socket, or device handle. If null,
-        /// a new completion port is created.</param>
+        /// <param name="FileHandle">The file handle to associate with the I/O completion port. Can be a file, socket, or device handle, or
+        /// INVALID_HANDLE_VALUE to create a port with nothing associated.</param>
         /// <param name="ExistingCompletionPort">An existing I/O completion port handle to associate with the file handle, or null to create a new completion
         /// port.</param>
         /// <param name="CompletionKey">A value to be returned through the completion port with each I/O completion packet for the specified file
         /// handle. Used to identify the source of the I/O operation.</param>
         /// <param name="NumberOfConcurrentThreads">The maximum number of threads that the operating system can allow to concurrently process I/O completion
-        /// packets for the port. Must be greater than zero when creating a new port; ignored when associating with an
-        /// existing port.</param>
+        /// packets for the port, or zero for as many as there are processors. Ignored when associating with an existing
+        /// port.</param>
         /// <returns>A SafeFileHandle representing the I/O completion port. The handle is valid and must be released by the
         /// caller.</returns>
         private static SafeFileHandle CreateIoCompletionPort(SafeFileHandle FileHandle, SafeFileHandle? ExistingCompletionPort, nuint CompletionKey, uint NumberOfConcurrentThreads)
@@ -1714,8 +1714,8 @@ namespace PSADT.Interop
         /// <remarks>Use this method to initialize an I/O completion port with a specified concurrency
         /// level. The number of concurrent threads should be chosen based on the application's workload and concurrency
         /// requirements.</remarks>
-        /// <param name="NumberOfConcurrentThreads">The maximum number of threads that can simultaneously process I/O completion packets for the port. Must be
-        /// greater than zero to enable parallel processing.</param>
+        /// <param name="NumberOfConcurrentThreads">The maximum number of threads that can simultaneously process I/O completion packets for the port, or
+        /// zero for as many as there are processors.</param>
         /// <returns>A SafeFileHandle that represents the newly created I/O completion port. This handle can be used in
         /// subsequent asynchronous I/O operations.</returns>
         internal static SafeFileHandle CreateIoCompletionPort(uint NumberOfConcurrentThreads)

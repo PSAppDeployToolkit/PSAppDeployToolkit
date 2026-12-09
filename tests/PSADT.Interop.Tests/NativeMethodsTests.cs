@@ -30,6 +30,7 @@ using Windows.Win32.System.Services;
 using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
 using Windows.Win32.System.WindowsProgramming;
+using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 using Xunit;
@@ -1807,6 +1808,16 @@ namespace PSADT.Interop.Tests
 
             // Act & Assert
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => NativeMethods.TerminateProcess(invalid, 1));
+        }
+
+        /// <summary>
+        /// Verifies that a task dialog without an icon is refused before anything is shown.
+        /// </summary>
+        [Fact]
+        public void TaskDialog_RefusesANullIcon()
+        {
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(static () => NativeMethods.TaskDialog(nameof(TaskDialog_RefusesANullIcon), nameof(NativeMethodsTests), "content", TASKDIALOG_COMMON_BUTTON_FLAGS.TDCBF_OK_BUTTON, null!));
         }
 
         /// <summary>
