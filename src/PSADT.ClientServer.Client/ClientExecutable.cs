@@ -1257,8 +1257,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Opens the machine's volatile client/server key, where an application block keeps its arguments, in the 64-bit view.
         /// </summary>
-        /// <remarks>The module stores the arguments in that view whatever its host's bitness, so a block a 32-bit deployment
-        /// set is found too.</remarks>
+        /// <remarks>The module stores the arguments in that view whatever its host's bitness.</remarks>
         /// <returns>The key, or <see langword="null"/> if it isn't there.</returns>
         private static RegistryKey? OpenMachineDataKey()
         {
