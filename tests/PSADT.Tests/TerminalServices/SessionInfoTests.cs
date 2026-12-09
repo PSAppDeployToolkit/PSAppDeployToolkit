@@ -330,8 +330,7 @@ namespace PSADT.Tests.TerminalServices
                 DateTime after = DateTime.UtcNow;
 
                 // Assert: input may arrive throughout, so each is bounded by the reads either side
-                Assert.NotNull(behind);
-                Assert.NotNull(ahead);
+                Assert.SkipWhen(behind is null || ahead is null, NoInteractiveUserSkipReason);
                 Assert.SkipWhen(behind.IsConsoleSession, "The console's own session is given its idle time by GetLastInputInfo.");
                 Assert.InRange(Assert.NotNull(behind.IdleTime), before - lastInput, after - firstInput);
                 Assert.InRange(Assert.NotNull(ahead.IdleTime), before - lastInput, after - firstInput);
