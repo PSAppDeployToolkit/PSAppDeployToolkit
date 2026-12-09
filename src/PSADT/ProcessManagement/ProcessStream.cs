@@ -61,7 +61,7 @@ namespace PSADT.ProcessManagement
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NOT_FOUND)
             {
-                // Nothing was waiting, so the thread is between operations.
+                // The thread is between operations with nothing to cancel.
             }
             catch (ObjectDisposedException)
             {

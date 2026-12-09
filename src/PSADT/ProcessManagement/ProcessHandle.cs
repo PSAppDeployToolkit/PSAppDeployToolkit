@@ -241,8 +241,8 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This field holds a <see cref="System.Threading.Tasks.Task{TResult}"/> that, when awaited, provides the
         /// result of a process. The task is read-only and should be awaited to retrieve the <see
-        /// cref="ProcessResult"/>. Once the process has ended, its output is read until its pipes close or its timeout fires,
-        /// as something it started can hold them open, and the result holds what was read with the process's own exit code.</remarks>
+        /// cref="ProcessResult"/>. Once the process has ended, its output is read until its pipes close or its timeout fires.
+        /// The result holds what was read with the process's own exit code.</remarks>
         public System.Threading.Tasks.Task<ProcessResult> Task { get; }
 
         /// <summary>
