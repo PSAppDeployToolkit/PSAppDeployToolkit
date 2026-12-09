@@ -35,6 +35,24 @@ namespace PSADT.Interop.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a timed box Windows would show on another desktop is refused.
+        /// </summary>
+        /// <remarks>A blank text stops a broken guard from showing anything.</remarks>
+        /// <param name="uType">The flag that sends the box elsewhere.</param>
+        [Theory]
+        [InlineData((uint)MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION)]
+        [InlineData((uint)MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION_NT3X)]
+        [InlineData((uint)MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY)]
+        public void Show_RefusesToTimeABoxShownOnAnotherDesktop(uint uType)
+        {
+            // Act
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => MessageBoxUtilities.Show(" ", nameof(MessageBoxUtilitiesTests), (MESSAGEBOX_STYLE)uType, 1000));
+
+            // Assert
+            Assert.Equal("uType", exception.ParamName);
+        }
+
+        /// <summary>
         /// Verifies that an answer given before the timeout is reported as given.
         /// </summary>
         /// <remarks>The one button of a box with only OK has the identifier IDCANCEL.</remarks>

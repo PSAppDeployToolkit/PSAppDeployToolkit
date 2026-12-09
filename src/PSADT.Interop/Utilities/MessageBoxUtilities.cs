@@ -21,6 +21,7 @@ namespace PSADT.Interop.Utilities
         /// <param name="uType">The contents and behaviour of the box.</param>
         /// <param name="dwTimeout">How many milliseconds to wait for an answer, or zero to wait for ever.</param>
         /// <returns>The button chosen, or <see cref="MESSAGEBOX_RESULT.IDTIMEOUT"/> if time ran out first.</returns>
+        /// <exception cref="ArgumentException">Thrown if a timed box would be shown away from this thread.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the box can't be shown, timed or ended.</exception>
         internal static MESSAGEBOX_RESULT Show(string lpText, string lpCaption, MESSAGEBOX_STYLE uType, uint dwTimeout)
         {
@@ -28,6 +29,12 @@ namespace PSADT.Interop.Utilities
             if (dwTimeout is 0)
             {
                 return NativeMethods.MessageBoxTimeout(lpText, lpCaption, uType, 0);
+            }
+
+            // A box shown on another desktop is out of the hook's reach.
+            if ((uType & MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION) == MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION || (uType & MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION_NT3X) == MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION_NT3X || (uType & MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY) == MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY)
+            {
+                throw new ArgumentException("A timed box can't be shown on another desktop.", nameof(uType));
             }
 
             // No exception may leave a callback that Windows makes.
