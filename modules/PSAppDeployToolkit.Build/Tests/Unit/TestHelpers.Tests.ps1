@@ -83,4 +83,99 @@ Describe 'PSAppDeployToolkit.TestHelpers' {
             Should -Invoke -ModuleName PSAppDeployToolkit.TestHelpers Close-ADTSession -Times 10 -Exactly
         }
     }
+
+    Context 'Taking turns over a lock' {
+        BeforeAll {
+            # Takes, holds and abandons locks on threads of their own.
+            if (!('PSADT.Pester.TestLockProbe' -as [System.Type]))
+            {
+                Add-Type -TypeDefinition @'
+using System.Threading;
+
+namespace PSADT.Pester
+{
+    public static class TestLockProbe
+    {
+        public static void Abandon(string name)
+        {
+            Thread thread = new Thread(() => new Mutex(true, name));
+            thread.Start();
+            thread.Join();
+        }
+
+        public static ManualResetEvent Hold(string name)
+        {
+            ManualResetEvent release = new ManualResetEvent(false);
+            using (ManualResetEvent taken = new ManualResetEvent(false))
+            {
+                Thread thread = new Thread(() => { using (Mutex mutex = new Mutex(true, name)) { taken.Set(); release.WaitOne(); mutex.ReleaseMutex(); } });
+                thread.IsBackground = true;
+                thread.Start();
+                taken.WaitOne();
+            }
+            return release;
+        }
+
+        public static bool CanTake(string name)
+        {
+            bool taken = false;
+            Thread thread = new Thread(() =>
+            {
+                using (Mutex mutex = new Mutex(false, name))
+                {
+                    try
+                    {
+                        taken = mutex.WaitOne(1000);
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        taken = true;
+                    }
+                    if (taken)
+                    {
+                        mutex.ReleaseMutex();
+                    }
+                }
+            });
+            thread.Start();
+            thread.Join();
+            return taken;
+        }
+    }
+}
+'@
+            }
+        }
+
+        BeforeEach {
+            $script:LockName = "Global\PSADT.Tests.Lock.$([System.Guid]::NewGuid().ToString('N'))"
+        }
+
+        It 'Takes a lock and lets another run have it once given back' {
+            $lock = Enter-ADTTestLock -Name $script:LockName
+            [PSADT.Pester.TestLockProbe]::CanTake($script:LockName) | Should -BeFalse
+            Exit-ADTTestLock -Lock $lock
+            [PSADT.Pester.TestLockProbe]::CanTake($script:LockName) | Should -BeTrue
+        }
+
+        It 'Takes a lock a killed run left held' {
+            [PSADT.Pester.TestLockProbe]::Abandon($script:LockName)
+            $lock = Enter-ADTTestLock -Name $script:LockName
+            [PSADT.Pester.TestLockProbe]::CanTake($script:LockName) | Should -BeFalse
+            Exit-ADTTestLock -Lock $lock
+        }
+
+        It 'Gives up once its time is up, naming the lock' {
+            $release = [PSADT.Pester.TestLockProbe]::Hold($script:LockName)
+            try
+            {
+                { Enter-ADTTestLock -Name $script:LockName -Timeout ([System.TimeSpan]::FromMilliseconds(100)) } | Should -Throw -ExceptionType ([System.TimeoutException]) -ExpectedMessage "*$script:LockName*"
+            }
+            finally
+            {
+                $null = $release.Set()
+                $release.Dispose()
+            }
+        }
+    }
 }

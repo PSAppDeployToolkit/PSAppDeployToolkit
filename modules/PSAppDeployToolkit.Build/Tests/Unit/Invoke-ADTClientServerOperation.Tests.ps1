@@ -78,8 +78,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             $others = [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0"
 
             # Runs at once take turns over these names.
-            $lock = [System.Threading.Mutex]::new($false, 'Global\PSADT.Tests.OperationReports')
-            $null = $lock.WaitOne()
+            $lock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.OperationReports'
             try
             {
                 # Only the reports made here are written and removed again.
@@ -136,8 +135,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             }
             finally
             {
-                $lock.ReleaseMutex()
-                $lock.Dispose()
+                Exit-ADTTestLock -Lock $lock
             }
         }
 
@@ -149,8 +147,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             $others = [PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty, "$([PSADT.Foundation.ClientServerUtilities]::OperationSuccessRegistryProperty)_2000-01-01T00:00:00.0000000Z_0"
 
             # Runs at once take turns over these names.
-            $lock = [System.Threading.Mutex]::new($false, 'Global\PSADT.Tests.OperationReports')
-            $null = $lock.WaitOne()
+            $lock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.OperationReports'
             try
             {
                 $parent = [Microsoft.Win32.Registry]::Users.CreateSubKey("$($user.SID.Value)\$([PSADT.Foundation.ClientServerUtilities]::UserRegistryPath -replace '^HKEY_CURRENT_USER\\')")
@@ -183,8 +180,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             }
             finally
             {
-                $lock.ReleaseMutex()
-                $lock.Dispose()
+                Exit-ADTTestLock -Lock $lock
             }
         }
     }

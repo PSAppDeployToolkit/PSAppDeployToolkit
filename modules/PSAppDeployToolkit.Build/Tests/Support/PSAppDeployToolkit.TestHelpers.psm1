@@ -1069,6 +1069,141 @@ function Add-ADTTestHelperProcess
 
 #-----------------------------------------------------------------------------
 #
+# MARK: Enter-ADTTestLock
+#
+#-----------------------------------------------------------------------------
+
+function Enter-ADTTestLock
+{
+    <#
+    .SYNOPSIS
+        Waits for a lock that test runs going at once take turns over, and takes it.
+
+    .DESCRIPTION
+        The `Enter-ADTTestLock` function takes the named mutex that runs going at once use to keep off something they share, such as the machine's fonts or the client/server operation reports.
+
+        A lock that a killed run left held is taken as it stands. A run that holds it past the timeout fails this one with a message naming the lock.
+
+        Give the lock back with `Exit-ADTTestLock` from the same thread, as a mutex belongs to the thread that took it.
+
+    .PARAMETER Name
+        The lock's name, starting with `Global\` so that runs in other sessions take turns too.
+
+    .PARAMETER Timeout
+        How long to wait for another run to let the lock go. The default is five minutes.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        System.Threading.Mutex
+
+        The taken lock, for `Exit-ADTTestLock`.
+
+    .EXAMPLE
+        $lock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.Fonts'
+
+        Waits for the font lock and takes it.
+    #>
+
+    [CmdletBinding()]
+    [OutputType([System.Threading.Mutex])]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [System.String]$Name,
+
+        [Parameter(Mandatory = $false)]
+        [System.TimeSpan]$Timeout = [System.TimeSpan]::FromMinutes(5)
+    )
+
+    $lock = [System.Threading.Mutex]::new($false, $Name)
+    $taken = $false
+    try
+    {
+        try
+        {
+            $taken = $lock.WaitOne($Timeout)
+        }
+        catch [System.Threading.AbandonedMutexException]
+        {
+            # A run that was killed left it held, and it is now this one's.
+            $taken = $true
+        }
+        if (!$taken)
+        {
+            throw [System.TimeoutException]::new("Another test run held the lock [$Name] for more than $Timeout.")
+        }
+        return $lock
+    }
+    finally
+    {
+        if (!$taken)
+        {
+            $lock.Dispose()
+        }
+    }
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: Exit-ADTTestLock
+#
+#-----------------------------------------------------------------------------
+
+function Exit-ADTTestLock
+{
+    <#
+    .SYNOPSIS
+        Gives back a lock taken with `Enter-ADTTestLock`.
+
+    .DESCRIPTION
+        The `Exit-ADTTestLock` function lets the lock go for the next run and disposes of it. Call it from the thread that took the lock.
+
+    .PARAMETER Lock
+        The lock `Enter-ADTTestLock` returned.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Exit-ADTTestLock -Lock $lock
+
+        Lets the lock go for the next run.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNull()]
+        [System.Threading.Mutex]$Lock
+    )
+
+    try
+    {
+        $Lock.ReleaseMutex()
+    }
+    finally
+    {
+        $Lock.Dispose()
+    }
+}
+
+
+#-----------------------------------------------------------------------------
+#
 # MARK: Add-ADTTestNativeType
 #
 #-----------------------------------------------------------------------------
@@ -1322,4 +1457,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock
