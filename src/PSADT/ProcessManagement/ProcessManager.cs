@@ -359,9 +359,9 @@ namespace PSADT.ProcessManagement
                         // No username was specified and we weren't asked to de-elevate, so we're just creating the process as this current user as-is.
                         if (launchInfo.RunAsInvoker || handlesToInherit.Count > 0)
                         {
-                            (STARTUPINFOEXW startupInfoEx, SafeProcThreadAttributeListHandle hAttributeList) = CreateStartupInfoEx(in startupInfo, handlesToInherit, forceBreakaway: false, launchInfo.RunAsInvoker || launchInfo.UIAccess, out SafePinnedGCHandle? pinnedHandles);
+                            (STARTUPINFOEXW startupInfoEx, SafeProcThreadAttributeListHandle hAttributeList) = CreateStartupInfoEx(in startupInfo, handlesToInherit, forceBreakaway: false, launchInfo.RunAsInvoker || launchInfo.UIAccess, out SafePinnedGCHandle pinnedValues);
                             using (hAttributeList)
-                            using (pinnedHandles)
+                            using (pinnedValues)
                             {
                                 _ = NativeMethods.CreateProcess(launchInfo.ApplicationName, ref commandSpan, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: true, creationFlags | PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT, lpEnvironment: null, launchInfo.WorkingDirectory?.FullName, in startupInfoEx, out pi);
                             }
@@ -557,16 +557,17 @@ namespace PSADT.ProcessManagement
             /// </summary>
             /// <remarks>This method allocates and initializes a STARTUPINFOEX structure with the specified
             /// attributes. The attribute list can include handle inheritance lists and extended process creation flags.
-            /// The caller is responsible for disposing of the returned attribute list handle.</remarks>
+            /// The caller is responsible for disposing of the returned attribute list handle and the pinned values.</remarks>
             /// <param name="startupInfo">The base STARTUPINFOW structure to extend.</param>
             /// <param name="handlesToInherit">An array of handles that the child process should inherit.</param>
             /// <param name="forceBreakaway">If true, adds the EXTENDED_PROCESS_CREATION_FLAG_FORCE_BREAKAWAY attribute.</param>
             /// <param name="runAsInvoker">If true, adds the EXTENDED_PROCESS_CREATION_FLAG_FORCELUA attribute.</param>
-            /// <param name="pinnedHandles">When this method returns, contains the pinned GC handle for the handles array, or null if no handles were specified.</param>
+            /// <param name="pinnedValues">When this method returns, contains the pinned handles and extended flags the attributes point at.
+            /// Dispose of it once the process is created.</param>
             /// <returns>A tuple containing the STARTUPINFOEXW structure and the SafeProcThreadAttributeListHandle.</returns>
             /// <exception cref="InvalidOperationException">Thrown if no attributes are specified or if an error occurs during attribute list creation or updating.</exception>
             [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
-            private static (STARTUPINFOEXW, SafeProcThreadAttributeListHandle) CreateStartupInfoEx(in STARTUPINFOW startupInfo, List<nint> handlesToInherit, bool forceBreakaway, bool runAsInvoker, out SafePinnedGCHandle? pinnedHandles)
+            private static (STARTUPINFOEXW, SafeProcThreadAttributeListHandle) CreateStartupInfoEx(in STARTUPINFOW startupInfo, List<nint> handlesToInherit, bool forceBreakaway, bool runAsInvoker, out SafePinnedGCHandle pinnedValues)
             {
                 // Calculate the number of attributes needed.
                 bool hasHandleInheritance = handlesToInherit.Count > 0;
@@ -590,34 +591,40 @@ namespace PSADT.ProcessManagement
                 SafeProcThreadAttributeListHandle hAttributeList = SafeProcThreadAttributeListHandle.Alloc(attributeCount);
                 try
                 {
-                    // Add handle list attribute if handles are specified.
-                    pinnedHandles = hasHandleInheritance ? SafePinnedGCHandle.Alloc([.. handlesToInherit]) : null;
+                    // Windows reads what the attributes point at until the list is gone.
+                    bool hasExtendedFlags = forceBreakaway || runAsInvoker;
+                    nint[] values = new nint[handlesToInherit.Count + (hasExtendedFlags ? 1 : 0)];
+                    handlesToInherit.CopyTo(values);
+                    pinnedValues = SafePinnedGCHandle.Alloc(values);
                     try
                     {
                         // Add the handle list attribute if handles to inherit were specified.
-                        if (pinnedHandles is not null)
+                        nint valuesPtr = pinnedValues.DangerousGetHandle();
+                        if (hasHandleInheritance)
                         {
                             // The handle list needs to be passed as a pointer to an array of handles.
-                            nint handlesPtr = pinnedHandles.DangerousGetHandle();
                             int handleListSize = handlesToInherit.Count * IntPtr.Size;
                             unsafe
                             {
-                                _ = hAttributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, new(NativeMethods.ToPointer(handlesPtr), handleListSize));
+                                _ = hAttributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, new(NativeMethods.ToPointer(valuesPtr), handleListSize));
                             }
                         }
 
                         // Add extended flags attribute if force breakaway is requested.
-                        EXTENDED_PROCESS_CREATION_FLAG extendedFlags = runAsInvoker ? EXTENDED_PROCESS_CREATION_FLAG.EXTENDED_PROCESS_CREATION_FLAG_FORCELUA : 0;
-                        if (forceBreakaway)
+                        if (hasExtendedFlags)
                         {
-                            PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTcbPrivilege);
-                            extendedFlags |= EXTENDED_PROCESS_CREATION_FLAG.EXTENDED_PROCESS_CREATION_FLAG_FORCE_BREAKAWAY;
-                        }
-                        if (extendedFlags != 0)
-                        {
+                            EXTENDED_PROCESS_CREATION_FLAG extendedFlags = runAsInvoker ? EXTENDED_PROCESS_CREATION_FLAG.EXTENDED_PROCESS_CREATION_FLAG_FORCELUA : 0;
+                            if (forceBreakaway)
+                            {
+                                PrivilegeManager.EnablePrivilegeIfDisabled(SE_PRIVILEGE.SeTcbPrivilege);
+                                extendedFlags |= EXTENDED_PROCESS_CREATION_FLAG.EXTENDED_PROCESS_CREATION_FLAG_FORCE_BREAKAWAY;
+                            }
+
+                            // The flags fill the first four bytes of the last slot.
+                            values[^1] = (nint)(uint)extendedFlags;
                             unsafe
                             {
-                                _ = hAttributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_EXTENDED_FLAGS, MemoryMarshal.AsBytes(new ReadOnlySpan<int>(&extendedFlags, 1)));
+                                _ = hAttributeList.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_EXTENDED_FLAGS, new((byte*)NativeMethods.ToPointer(valuesPtr) + (handlesToInherit.Count * IntPtr.Size), sizeof(uint)));
                             }
                         }
 
@@ -629,7 +636,7 @@ namespace PSADT.ProcessManagement
                     }
                     catch (Exception ex)
                     {
-                        using (pinnedHandles)
+                        using (pinnedValues)
                         {
                             ExceptionDispatchInfo.Capture(ex).Throw();
                             throw;
@@ -807,9 +814,9 @@ namespace PSADT.ProcessManagement
                     if (forceBreakaway || runAsInvoker || handlesToInherit.Count > 0)
                     {
                         // Create the extended startup info with the necessary attributes.
-                        (STARTUPINFOEXW startupInfoEx, SafeProcThreadAttributeListHandle hAttributeList) = CreateStartupInfoEx(in startupInfo, handlesToInherit, forceBreakaway, runAsInvoker, out SafePinnedGCHandle? pinnedHandles);
+                        (STARTUPINFOEXW startupInfoEx, SafeProcThreadAttributeListHandle hAttributeList) = CreateStartupInfoEx(in startupInfo, handlesToInherit, forceBreakaway, runAsInvoker, out SafePinnedGCHandle pinnedValues);
                         using (hAttributeList)
-                        using (pinnedHandles)
+                        using (pinnedValues)
                         {
                             return NativeMethods.CreateProcessAsUser(hPrimaryToken, filePath, ref commandLine, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: true, creationFlags | PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT, lpEnvironment, workingDirectory, in startupInfoEx, out pi);
                         }

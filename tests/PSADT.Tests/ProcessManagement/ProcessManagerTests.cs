@@ -78,6 +78,22 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a launch run with its creator's own token starts, with its output captured as well.
+        /// </summary>
+        /// <remarks>The extended flags and the inherited handles then share one attribute list.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task LaunchAsync_RunsAsTheInvokerWithItsOutputCapturedAsync()
+        {
+            // Act
+            using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", "echo out& exit 7"], createNoWindow: true, runAsInvoker: true)).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(7, result.ExitCode);
+            Assert.Equal(["out"], result.StdOut);
+        }
+
+        /// <summary>
         /// Verifies that what a process writes to its error stream is captured separately from its
         /// output, since a caller decides whether something went wrong by looking at them apart.
         /// </summary>
