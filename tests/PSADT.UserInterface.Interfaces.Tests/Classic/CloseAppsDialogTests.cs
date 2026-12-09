@@ -609,7 +609,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             await using CloseAppsDialogState state = SomethingRunning();
             using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
 
-            // Act: loaded as the first showing would, then closed so nothing it hooked outlives the test
+            // Act: loaded like a first showing, then closed to unhook everything
             object[] listed = DialogHost.Run(() =>
             {
                 ListBox list = FormControls.Find<ListBox>(dialog, "listBoxCloseProcesses");
