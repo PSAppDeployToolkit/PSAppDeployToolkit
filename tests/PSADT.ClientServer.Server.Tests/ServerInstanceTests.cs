@@ -336,7 +336,7 @@ namespace PSADT.ClientServer.Server.Tests
             ServerException exception = await Assert.ThrowsAsync<ServerException>(async () => await instance.GetEnvironmentVariableAsync(new string('x', 17 * 1024 * 1024)).ConfigureAwait(true)).ConfigureAwait(true);
 
             // Assert: refused before writing, and the client still answers
-            Assert.IsType<ArgumentException>(exception.InnerException);
+            _ = Assert.IsType<ArgumentException>(exception.InnerException);
             Assert.Null(exception.ClientProcess);
             Assert.False(await instance.ProgressDialogOpenAsync().ConfigureAwait(true));
         }
