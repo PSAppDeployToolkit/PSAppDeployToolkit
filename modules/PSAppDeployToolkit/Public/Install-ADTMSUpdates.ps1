@@ -75,7 +75,10 @@ function Install-ADTMSUpdates
     {
         # Initialize function.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-        if (!($updates = if ($pathIsDirectory = [System.IO.Directory]::Exists($LiteralPath)) { Get-ChildItem -LiteralPath $LiteralPath -Filter *.msu -Recurse -ErrorAction Ignore } else { Get-Item -LiteralPath $LiteralPath }))
+
+        # A relative path is taken from PowerShell's location, as its validation took it.
+        $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LiteralPath)
+        if (!($updates = if ($pathIsDirectory = [System.IO.Directory]::Exists($fullPath)) { Get-ChildItem -LiteralPath $fullPath -Filter *.msu -Recurse -ErrorAction Ignore } else { Get-Item -LiteralPath $fullPath }))
         {
             $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName LiteralPath -ProvidedValue $LiteralPath -ExceptionMessage 'The specified path contains no updates.'))
         }
@@ -86,7 +89,7 @@ function Install-ADTMSUpdates
         # Get all hotfixes and install if required.
         if ($pathIsDirectory)
         {
-            Write-ADTLogEntry -Message "Recursively installing all Microsoft Updates in directory [$LiteralPath]."
+            Write-ADTLogEntry -Message "Recursively installing all Microsoft Updates in directory [$fullPath]."
         }
         else
         {

@@ -57,6 +57,20 @@ Describe 'Install-ADTMSUpdates' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $FilePath -eq $wusa -and "$ArgumentList" -eq "`"$script:update`" /quiet /norestart" }
         }
 
+        It 'Takes a relative folder from PowerShell''s location' {
+            # The folder used to be looked for in the process's directory, then handed over as one update.
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                Install-ADTMSUpdates -LiteralPath '.\Updates With Spaces' -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { "$ArgumentList" -eq "`"$script:update`" /quiet /norestart" }
+        }
+
         It 'Counts an update already installed or not applicable as success' {
             Install-ADTMSUpdates -LiteralPath $script:update -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $SuccessExitCodes -contains 0 -and $SuccessExitCodes -contains 0x240006 -and $SuccessExitCodes -contains -2145124329 }
