@@ -403,6 +403,32 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             # This should not throw even if the file is already gone
             { Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop } | Should -Not -Throw
         }
+
+        It 'Unloads a font whose file is gone, given its registration' {
+            [System.IO.File]::Delete($script:TestFont.FilePath)
+            Remove-ADTFont -Name $script:TestFont.RegistryName -ErrorAction Stop
+
+            # Nothing is left loaded for a second removal to take.
+            $failure = $null
+            try
+            {
+                [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath)
+            }
+            catch [System.ComponentModel.Win32Exception]
+            {
+                $failure = $_
+            }
+            $failure | Should -Not -BeNullOrEmpty -Because 'the font should no longer be loaded'
+        }
+
+        It 'Removes a registration whose file was never there' {
+            # Never loaded either, so there is no resource to remove.
+            $fileName = "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
+            $registryName = 'PSADT Test Font Missing (TrueType)'
+            $null = New-ItemProperty -LiteralPath $script:FontRegKey -Name $registryName -Value $fileName -PropertyType String -Force
+            { Remove-ADTFont -Name $fileName -ErrorAction Stop } | Should -Not -Throw
+            (Get-Item -LiteralPath $script:FontRegKey).GetValue($registryName) | Should -BeNullOrEmpty
+        }
     }
 
     Context 'Sequence Verification' {

@@ -79,6 +79,15 @@ function Remove-ADTFont
                         # Get the file name from the registry.
                         $displayName = $regData.PSObject.Properties | & { process { if ($_.Name -eq $item) { return $_.Name } } } | Select-Object -First 1
                         $fileName = $regData.PSObject.Properties | & { process { if ($_.Name -eq $displayName) { return $_.Value } } } | Select-Object -First 1
+                        if (!$displayName)
+                        {
+                            # A file name whose file is gone still names its registration.
+                            $displayName = $regData.PSObject.Properties | & { process { if ($_.Value -eq $item) { return $_.Name } } } | Select-Object -First 1
+                            if ($displayName)
+                            {
+                                $fileName = $item
+                            }
+                        }
                     }
                     else
                     {
@@ -95,10 +104,27 @@ function Remove-ADTFont
                     }
 
                     # Remove font resource, delete registry value and remove remaining file.
-                    if ($fileName -and (Test-Path -LiteralPath ($fontFilePath = Join-Path -Path $fontsDir -ChildPath $fileName) -PathType Leaf))
+                    if ($fileName)
                     {
-                        [PSADT.Utilities.FontUtilities]::RemoveFont(($fontFilePath = Join-Path -Path $fontsDir -ChildPath $fileName))
-                        Remove-Item -LiteralPath $fontFilePath -Force
+                        $fontFilePath = Join-Path -Path $fontsDir -ChildPath $fileName
+                        if (Test-Path -LiteralPath $fontFilePath -PathType Leaf)
+                        {
+                            [PSADT.Utilities.FontUtilities]::RemoveFont($fontFilePath)
+                            Remove-Item -LiteralPath $fontFilePath -Force
+                        }
+                        else
+                        {
+                            # A font stays loaded after its file goes, until removed by name.
+                            try
+                            {
+                                [PSADT.Utilities.FontUtilities]::RemoveFont($fontFilePath)
+                            }
+                            catch [System.ComponentModel.Win32Exception]
+                            {
+                                # One that was never loaded has nothing to remove.
+                                $null = $_
+                            }
+                        }
                     }
                     if ($displayName)
                     {
