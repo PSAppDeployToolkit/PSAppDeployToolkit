@@ -279,7 +279,9 @@ Describe 'Start-ADTProcess' {
         It 'Waits for the installer mutex when asked' {
             # Two installers at once is what the mutex exists to prevent, so a caller running one has to
             # be able to queue behind whatever else is going.
+            Mock -ModuleName PSAppDeployToolkit Test-ADTMutexAvailability { $true }
             { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -ErrorAction Stop } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Test-ADTMutexAvailability -Times 1 -Exactly -ParameterFilter { $MutexName -eq 'Global\_MSIExecute' }
         }
 
         It 'Runs without capturing the streams when asked' {
