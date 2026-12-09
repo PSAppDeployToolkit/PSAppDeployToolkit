@@ -332,13 +332,14 @@ namespace PSADT.ProcessManagement
 
         /// <summary>
         /// Initializes a new instance of the RunningProcessInfo class with the specified process, description, file
-        /// name, argument list, and optional username.
+        /// name and argument list.
         /// </summary>
         /// <param name="process">The Process object representing the running process. Cannot be null.</param>
         /// <param name="description">A descriptive string for the process. Cannot be null or empty.</param>
         /// <param name="fileName">The file name of the executable associated with the process. Cannot be null or empty.</param>
         /// <param name="argumentList">A collection of arguments passed to the process. Any null or whitespace-only arguments are ignored.</param>
-        /// <exception cref="ArgumentNullException">Thrown if process is null, or if description or fileName is null or empty.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if description or fileName is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if description or fileName is empty or white space.</exception>
         private RunningProcessInfo(ValueProcess process, string description, string fileName, IEnumerable<string> argumentList)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(description);

@@ -22,8 +22,8 @@ using Windows.Win32.System.Threading;
 namespace PSADT.ProcessManagement
 {
     /// <summary>
-    /// Represents a handle to a process, encapsulating the process, its module information, launch details, command
-    /// line, and associated asynchronous task.
+    /// Represents a handle to a process, encapsulating the process, its launch details, command line, and associated
+    /// asynchronous task.
     /// </summary>
     /// <remarks>This class provides a structured way to manage and interact with a process, offering access
     /// to its core components and the ability to handle its asynchronous operations.</remarks>
@@ -225,9 +225,8 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Represents the process associated with the current operation.
         /// </summary>
-        /// <remarks>This field provides access to the underlying <see cref="System.Diagnostics.Process"/>
-        /// instance. It is read-only and should be used to retrieve information about the process or to perform
-        /// operations on it.</remarks>
+        /// <remarks>This property provides access to the underlying <see cref="ValueProcess"/>. It is read-only and
+        /// should be used to retrieve information about the process or to perform operations on it.</remarks>
         public ValueProcess Process { get; }
 
         /// <summary>
@@ -243,7 +242,7 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Represents an asynchronous operation that returns a <see cref="ProcessResult"/>.
         /// </summary>
-        /// <remarks>This field holds a <see cref="System.Threading.Tasks.Task{TResult}"/> that, when awaited, provides the
+        /// <remarks>This property holds a <see cref="System.Threading.Tasks.Task{TResult}"/> that, when awaited, provides the
         /// result of a process. The task is read-only and should be awaited to retrieve the <see
         /// cref="ProcessResult"/>. Once the process has ended, its output is read until its pipes close or its timeout fires.
         /// The result holds what was read with the process's own exit code.</remarks>

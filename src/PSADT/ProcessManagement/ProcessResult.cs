@@ -14,7 +14,7 @@ namespace PSADT.ProcessManagement
     public sealed class ProcessResult(int ExitCode) : IDisposable
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessResult"/> struct.
+        /// Initializes a new instance of the <see cref="ProcessResult"/> class.
         /// </summary>
         /// <param name="process">The process that was executed.</param>
         /// <param name="launchInfo">The launch information of the process.</param>
@@ -29,7 +29,7 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessResult"/> struct.
+        /// Initializes a new instance of the <see cref="ProcessResult"/> class.
         /// </summary>
         /// <param name="launchInfo">The launch information of the process.</param>
         /// <param name="commandLine">The command line used to launch the process.</param>
@@ -45,7 +45,7 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessResult"/> struct.
+        /// Initializes a new instance of the <see cref="ProcessResult"/> class.
         /// </summary>
         /// <param name="exitCode">The exit code of the process.</param>
         /// <param name="stdOut">The standard output of the process.</param>

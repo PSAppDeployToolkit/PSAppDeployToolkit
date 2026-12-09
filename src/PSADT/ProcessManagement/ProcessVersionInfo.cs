@@ -422,9 +422,9 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Returns a partial list of properties in the System.Diagnostics.ProcessVersionInfo and their values.
+        /// Returns a partial list of this version information's properties and their values.
         /// </summary>
-        /// <remarks>The formatting of this methood 1:1 matches System.Diagnostics.FileVersionInfo.</remarks>
+        /// <remarks>The formatting of this method 1:1 matches System.Diagnostics.FileVersionInfo.</remarks>
         public override string ToString()
         {
             StringBuilder stringBuilder = new(128);

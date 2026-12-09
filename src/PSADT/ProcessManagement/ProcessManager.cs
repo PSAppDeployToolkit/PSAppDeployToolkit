@@ -52,6 +52,12 @@ namespace PSADT.ProcessManagement
         /// null if the launch was a pure shell action that created no process, such as a document handed to a running
         /// application. A launch that fails throws rather than returning null.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="launchInfo"/> is null.</exception>
+        /// <exception cref="FileNotFoundException">Thrown if the file to launch isn't there.</exception>
+        /// <exception cref="NotSupportedException">Thrown if no route can get the user's token, or the shell is asked for something it can't do.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if the process can't be started with the token asked for, or the shell's launch goes
+        /// wrong.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't start the process, or a more specific exception for its
+        /// error.</exception>
         public static ProcessHandle? LaunchAsync(ProcessLaunchInfo launchInfo)
         {
             // Use the shell for any verb, and for anything we needn't capture.

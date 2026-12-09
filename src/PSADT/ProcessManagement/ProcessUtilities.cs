@@ -255,7 +255,9 @@ namespace PSADT.ProcessManagement
         /// appropriate permissions.</remarks>
         /// <param name="processId">The unique identifier of the process whose image file name is to be retrieved. Must refer to a running
         /// process.</param>
-        /// <returns>A string containing the full path to the executable file of the specified process.</returns>
+        /// <returns>The executable file of the specified process.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="processId"/> is zero.</exception>
+        /// <exception cref="AggregateException">Thrown if every way of reading the image name fails, with each failure inside.</exception>
         public static FileInfo GetProcessImageName(uint processId)
         {
             ArgumentOutOfRangeException.ThrowIfZero(processId);
@@ -268,13 +270,11 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This method attempts several approaches to obtain the process image name, including
         /// kernel and user-mode APIs, to ensure compatibility with different Windows versions and process
-        /// architectures. The returned path may be in NT device format or DOS drive letter format, depending on which
-        /// method succeeds. Callers should be prepared to handle either format.</remarks>
+        /// architectures. Whichever succeeds, its path is translated to a Win32 path.</remarks>
         /// <param name="processId">The identifier of the process whose image file name is to be retrieved.</param>
         /// <param name="ntPathLookupTable">A read-only dictionary used to translate NT device paths to DOS drive letter paths, if applicable. Can be
         /// empty if no translation is required.</param>
-        /// <returns>A string containing the full path to the process's executable image. The path format may vary depending on
-        /// the method used and system configuration.</returns>
+        /// <returns>The executable file of the process, by its Win32 path.</returns>
         /// <exception cref="AggregateException">Thrown if all available methods for retrieving the process image name fail. The exception contains details
         /// of each failure encountered during the retrieval attempts.</exception>
         internal static FileInfo GetProcessImageName(uint processId, ReadOnlyDictionary<string, string>? ntPathLookupTable)
@@ -423,8 +423,9 @@ namespace PSADT.ProcessManagement
         /// Retrieves the full path of the executable file for the specified process.
         /// </summary>
         /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
-        /// <returns>A string containing the full path to the executable file of the process.</returns>
-        /// <exception cref="InvalidProgramException">Thrown if the process image name cannot be retrieved or the result is null or empty.</exception>
+        /// <returns>The executable file of the process.</returns>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the process image name cannot be retrieved.</exception>
+        /// <exception cref="InvalidProgramException">Thrown if the result is empty.</exception>
         private static FileInfo QueryFullProcessImageName(SafeProcessHandle hProcess)
         {
             Span<char> buffer = stackalloc char[1024];
@@ -445,7 +446,7 @@ namespace PSADT.ProcessManagement
         /// rights to query information about the process.</param>
         /// <param name="ntPathLookupTable">A read-only dictionary used to translate NT device paths to Win32 file system paths. The method uses this
         /// table to convert the native NT path returned by the system to a standard Win32 path.</param>
-        /// <returns>A string containing the full Win32 file system path of the process's executable image.</returns>
+        /// <returns>The executable file of the process, by its Win32 path.</returns>
         /// <exception cref="InvalidProgramException">Thrown if the underlying system call does not return a valid image file name.</exception>
         private static FileInfo GetProcessImageFileName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
@@ -461,8 +462,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="hProcess">A handle to the process whose image file name is to be retrieved. The handle must have the required access
         /// rights to query information about the process.</param>
-        /// <returns>A string containing the Win32 path of the process's executable image, or null if the path cannot be
-        /// determined.</returns>
+        /// <returns>The executable file of the process, by its Win32 path.</returns>
         private static FileInfo QueryProcessImageFileNameWin32(SafeProcessHandle hProcess)
         {
             return new(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileNameWin32));
@@ -478,7 +478,7 @@ namespace PSADT.ProcessManagement
         /// rights to query process information.</param>
         /// <param name="ntPathLookupTable">A read-only dictionary used to map NT device paths to Win32 file system paths. This table is applied to
         /// translate the native path format returned by the system.</param>
-        /// <returns>A string containing the full Win32 path to the executable image of the specified process.</returns>
+        /// <returns>The executable file of the specified process, by its Win32 path.</returns>
         private static FileInfo QueryProcessImageFileName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
             return new(TranslateNtPathToWin32Path(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileName), ntPathLookupTable));
