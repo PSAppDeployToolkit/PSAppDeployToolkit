@@ -88,7 +88,7 @@ namespace PSADT.Tests.ProcessManagement
                 // Act
                 IReadOnlyList<SystemProcessInformation> entries = SystemProcessInformation.Get();
 
-                // Assert: processes come and go between the two, so only the overlap is asserted on
+                // Assert: only on the processes both lists hold
                 HashSet<uint> reported = [.. entries.Select(static entry => entry.ProcessId)];
                 uint[] common = [.. framework.Select(static process => (uint)process.Id).Where(reported.Contains)];
                 Assert.True(common.Length > 10, $"Only {common.Length} processes were common to both.");
