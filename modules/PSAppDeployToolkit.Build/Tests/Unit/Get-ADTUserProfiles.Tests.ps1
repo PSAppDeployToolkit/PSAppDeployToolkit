@@ -52,8 +52,8 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Includes the default user unless asked not to' {
-            # The default profile is what a first logon is seeded from, so callers copying files into every profile want it, and callers acting on real
-            # people do not. Matched on the null SID it is given rather than its name, as real accounts such as defaultuser0 also contain "Default".
+            # The Default profile seeds first logons, and some callers want it.
+            # Matched on its null SID, not a name real accounts can share.
             $isDefault = { process { if ($_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) -and $_.NTAccount.Value.Equals('Default', [System.StringComparison]::Ordinal)) { return $_ } } }
             @($script:Profiles | & $isDefault).Count | Should -Be 1
             @(Get-ADTUserProfiles -ExcludeDefaultUser -ErrorAction Stop | & $isDefault).Count | Should -Be 0
