@@ -130,7 +130,7 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
     # Swept before as well as after: a run that fails part way would otherwise leave its fonts installed
     # for good, which is how orphans accumulated in the Fonts directory over earlier sessions.
     BeforeAll {
-        # Runs at once take turns over the fonts, which register under shared names.
+        # Runs at once take turns over fonts registered under shared names.
         $script:FontLock = $null
         $script:FontLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.Fonts'
         Remove-OrphanedTestFont
