@@ -66,8 +66,7 @@ Describe 'Get-ADTShortcut' {
         }
 
         It 'Should fail with the reason the shortcut could not be read, and log which shortcut it was' {
-            # Zeros where a shell link's header should be. The log message used to read a variable that is never set,
-            # which under the module's strict mode threw in place of this failure.
+            # Zeros where a shell link's header should be.
             $path = "$TestDrive\Corrupt.lnk"
             [System.IO.File]::WriteAllBytes($path, [System.Byte[]]::new(64))
             { Get-ADTShortcut -LiteralPath $path -ErrorAction Stop } | Should -Throw -ErrorId 'COMException,Get-ADTShortcut'
