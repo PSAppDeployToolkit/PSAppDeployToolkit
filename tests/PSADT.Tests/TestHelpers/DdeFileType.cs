@@ -6,8 +6,7 @@ namespace PSADT.Tests.TestHelpers
 {
     /// <summary>
     /// A file type registered for the current user whose verb runs through a DDE command, so a DDE launch can be
-    /// recognised on any machine. Nothing is ever launched with it; the command it names is only there to make the
-    /// registration complete.
+    /// recognised on any machine. Its command does nothing but exit.
     /// </summary>
     public sealed class DdeFileType : IDisposable
     {
