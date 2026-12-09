@@ -794,52 +794,6 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that an account outside the caller's own groups can be made the owner of a file.
-        /// </summary>
-        /// <remarks>
-        /// Windows refuses such an owner unless the restore privilege is enabled. The test disables it first, so the
-        /// method has to enable it itself.
-        /// </remarks>
-        [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
-        public void SetOwner_MakesAnotherAccountTheOwnerOfAFile()
-        {
-            // Arrange: LocalService, which is never one of the caller's own groups
-            using TempDirectory temp = new();
-            FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
-            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
-            DisableRestorePrivilege();
-
-            // Act
-            FileSystemUtilities.SetOwner(file, localService);
-
-            // Assert
-            Assert.Equal(localService, FileSystemUtilities.GetAccessControl(file, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
-        }
-
-        /// <summary>
-        /// Verifies that an account outside the caller's own groups can be made the owner of a directory.
-        /// </summary>
-        /// <remarks>
-        /// Windows refuses such an owner unless the restore privilege is enabled. The test disables it first, so the
-        /// method has to enable it itself.
-        /// </remarks>
-        [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
-        public void SetOwner_MakesAnotherAccountTheOwnerOfADirectory()
-        {
-            // Arrange: LocalService, which is never one of the caller's own groups
-            using TempDirectory temp = new();
-            DirectoryInfo directory = temp.CreateSubdirectory("owner");
-            SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
-            DisableRestorePrivilege();
-
-            // Act
-            FileSystemUtilities.SetOwner(directory, localService);
-
-            // Assert
-            Assert.Equal(localService, FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
-        }
-
-        /// <summary>
         /// Verifies that a null argument is refused by both owner overloads.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
@@ -1104,6 +1058,63 @@ namespace PSADT.Tests.FileSystem
             {
                 ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Tests that disable a privilege on this process's own token, kept from running beside the rest.
+        /// </summary>
+        /// <remarks>
+        /// The token is the whole test host's. A test reading its privileges while one of these disables the restore
+        /// privilege would see it change between two reads.
+        /// </remarks>
+        [Collection(ProcessTokenCollection.Name)]
+        public sealed class WithARestorePrivilegeDisabled
+        {
+            /// <summary>
+            /// Verifies that an account outside the caller's own groups can be made the owner of a file.
+            /// </summary>
+            /// <remarks>
+            /// Windows refuses such an owner unless the restore privilege is enabled. The test disables it first, so the
+            /// method has to enable it itself.
+            /// </remarks>
+            [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
+            public void SetOwner_MakesAnotherAccountTheOwnerOfAFile()
+            {
+                // Arrange: LocalService, which is never one of the caller's own groups
+                using TempDirectory temp = new();
+                FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
+                SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
+                DisableRestorePrivilege();
+
+                // Act
+                FileSystemUtilities.SetOwner(file, localService);
+
+                // Assert
+                Assert.Equal(localService, FileSystemUtilities.GetAccessControl(file, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
+            }
+
+            /// <summary>
+            /// Verifies that an account outside the caller's own groups can be made the owner of a directory.
+            /// </summary>
+            /// <remarks>
+            /// Windows refuses such an owner unless the restore privilege is enabled. The test disables it first, so the
+            /// method has to enable it itself.
+            /// </remarks>
+            [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
+            public void SetOwner_MakesAnotherAccountTheOwnerOfADirectory()
+            {
+                // Arrange: LocalService, which is never one of the caller's own groups
+                using TempDirectory temp = new();
+                DirectoryInfo directory = temp.CreateSubdirectory("owner");
+                SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
+                DisableRestorePrivilege();
+
+                // Act
+                FileSystemUtilities.SetOwner(directory, localService);
+
+                // Assert
+                Assert.Equal(localService, FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
             }
         }
     }
