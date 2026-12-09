@@ -458,8 +458,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void WaitForInputIdle_ReportsAFailureWithNoReasonAsSuch()
         {
-            // Arrange: a process that has exited, and an error left over from before, which only the .NET Framework's marshalling
-            // would otherwise pass on
+            // Arrange: an exited process and a leftover error
             using Process? child = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "cmd.exe"), "/d /c exit 7") { UseShellExecute = false, CreateNoWindow = true });
             Assert.NotNull(child);
             Assert.True(child.WaitForExit(30_000));

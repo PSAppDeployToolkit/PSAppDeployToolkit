@@ -2759,7 +2759,7 @@ namespace PSADT.Interop
         /// exited.</exception>
         internal static WAIT_EVENT WaitForInputIdle(SafeProcessHandle hProcess, uint dwMilliseconds)
         {
-            // Microsoft documents no error for this, so CsWin32 declares none; Windows sets one (measured), and it alone tells a process with no graphical interface from another failure.
+            // Windows sets an error here that Microsoft doesn't document.
             [DllImport("user32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern uint WaitForInputIdle(SafeProcessHandle hProcess, uint dwMilliseconds);
             ArgumentException.ThrowIfNullOrInvalid(hProcess);

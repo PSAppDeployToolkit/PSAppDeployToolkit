@@ -460,7 +460,7 @@ namespace PSADT.ProcessManagement
             }
             catch (Win32Exception ex) when (HasBegunExiting())
             {
-                // Windows fails the wait without saying why once the process is exiting, as it can be since the check above.
+                // Windows fails the wait silently for a process exiting since the check.
                 throw new InvalidOperationException("The process has exited, so the requested information is not available.", ex);
             }
 
