@@ -240,7 +240,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                // Ended without raising, as one already on its way out refuses it, and that would replace a failed assertion.
+                // Ended without raising, keeping any failed assertion in view.
                 _ = PInvoke.TerminateProcess(child.SafeHandle, 1);
                 _ = child.WaitForExit(30_000);
             }

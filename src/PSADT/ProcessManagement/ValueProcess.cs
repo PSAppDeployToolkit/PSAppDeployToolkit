@@ -885,7 +885,7 @@ namespace PSADT.ProcessManagement
         /// <returns>The processes that were opened, leaving out any this caller may not query or that have gone, which the caller must dispose of.</returns>
         private static ValueProcess[] GetProcessesBySystemProcessInformation(IEnumerable<SystemProcessInformation> processInfos)
         {
-            // Selected rather than yielded, as CA2000 reports whatever a local iterator yields as never disposed.
+            // Selected rather than yielded, keeping CA2000 from misreading ownership.
             static ValueProcess? GetProcess(SystemProcessInformation spi)
             {
                 try
