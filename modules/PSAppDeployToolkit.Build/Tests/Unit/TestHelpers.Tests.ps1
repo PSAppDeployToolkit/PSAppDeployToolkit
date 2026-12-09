@@ -20,4 +20,53 @@ Describe 'PSAppDeployToolkit.TestHelpers' {
             $script:BuildModuleNames | Should -Not -BeNullOrEmpty
         }
     }
+
+    Context 'Removing the test application entries' {
+        BeforeAll {
+            # Other runs' entries are written by hand, under the names their runs would give them.
+            $script:UninstallRoot = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+        }
+
+        It 'Removes an entry this run wrote' {
+            $key = "$script:UninstallRoot\$(New-ADTTestApplicationName)"
+            $null = New-Item -Path $key -Force
+            Remove-ADTTestApplicationEntries
+            Test-Path -LiteralPath $key | Should -BeFalse
+        }
+
+        It 'Removes an entry from a run whose process has gone' {
+            # This process with a start time it never had stands for a reused identifier.
+            $key = "$script:UninstallRoot\ADTTestApplication_$($PID)_1_$([System.Guid]::NewGuid().ToString('N'))"
+            $null = New-Item -Path $key -Force
+            Remove-ADTTestApplicationEntries
+            Test-Path -LiteralPath $key | Should -BeFalse
+        }
+
+        It 'Leaves an entry from a run still going, until that run ends' {
+            # A suspended process stands in for the other run.
+            $writer = Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\PING.EXE" -ArgumentList '-n 1 127.0.0.1'
+            try
+            {
+                $process = Get-Process -Id $writer.Id
+                try
+                {
+                    $startTime = $process.StartTime.ToFileTimeUtc()
+                }
+                finally
+                {
+                    $process.Dispose()
+                }
+                $key = "$script:UninstallRoot\$('ADTTestApplication_{0}_{1:x}_{2}' -f $writer.Id, $startTime, [System.Guid]::NewGuid().ToString('N'))"
+                $null = New-Item -Path $key -Force
+                Remove-ADTTestApplicationEntries
+                Test-Path -LiteralPath $key | Should -BeTrue
+            }
+            finally
+            {
+                $writer.Dispose()
+            }
+            Remove-ADTTestApplicationEntries
+            Test-Path -LiteralPath $key | Should -BeFalse
+        }
+    }
 }
