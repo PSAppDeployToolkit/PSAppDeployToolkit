@@ -40,7 +40,7 @@ Describe 'New-ADTZipFile' {
         }
 
         It 'Writes the archive it was asked for' {
-            # Failing to give the archive its folder's permissions is only logged, as an error, whatever -ErrorAction says.
+            # A failure copying the folder's permissions is only logged.
             New-ADTZipFile -LiteralPath $script:Source -DestinationPath $script:Destination -ErrorAction Stop
             Test-Path -LiteralPath $script:Destination -PathType Leaf | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly

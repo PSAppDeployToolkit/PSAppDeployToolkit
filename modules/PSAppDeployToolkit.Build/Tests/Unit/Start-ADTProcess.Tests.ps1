@@ -194,7 +194,7 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Writes a timeout without stopping with -TimeoutAction Continue' {
-            # Written as this command's own error, as the handler writes one, whatever the caller's error action.
+            # Written as this command's own error, whatever the caller's error action.
             $stream = Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction Continue -ErrorAction Stop 2>&1
             $records = @($stream | & { process { if ($_ -is [System.Management.Automation.ErrorRecord]) { return $_ } } })
             $records.Count | Should -Be 1
