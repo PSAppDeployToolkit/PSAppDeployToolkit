@@ -20,10 +20,10 @@ namespace PSADT.UserInterface.Interfaces.Tests
     /// are what stops a second progress dialog being created over the first, and what turns "update the
     /// dialog nobody opened" into a clear error rather than a null reference somewhere further in.
     /// <para>
-    /// Only the checks are covered. Everything that would actually put something on screen is left
-    /// alone: a modal dialog blocks on a message loop until a user answers it, and the tray icon writes
-    /// the application's identity into the registry and drops an icon file in the temporary directory,
-    /// which these tests are not permitted to do.
+    /// Only the checks are covered, plus a close-apps request that returns before showing its dialog.
+    /// Everything that would actually put something on screen is left alone: a modal dialog blocks on a
+    /// message loop until a user answers it, and the tray icon writes the application's identity into the
+    /// registry and drops an icon file in the temporary directory, which these tests are not permitted to do.
     /// </para>
     /// <para>
     /// The manager starts itself the moment any member is named, so the constructor starts it through
