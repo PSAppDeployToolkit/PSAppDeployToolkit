@@ -25,8 +25,8 @@ Describe 'Invoke-ADTClientServerOperation' {
         }
 
         It 'Uses the instance already open, not a caller''s variable of the same name' {
-            # The open instance is stood in for, answering with a value of its own. The caller's variable is one a lookup up
-            # the scope chain would otherwise find.
+            # A stand-in open instance answers with a value of its own.
+            # The caller's variable is one a scope-chain lookup would find.
             Mock -ModuleName PSAppDeployToolkit Test-ADTClientServerActive { $true }
 
             # The user is looked up here, out of the mock's reach.
