@@ -1,4 +1,6 @@
 ﻿using System;
+using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using Xunit;
 
@@ -29,6 +31,9 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <param name="name">The lock's name, as the Pester tests give it.</param>
         /// <returns>The taken lock, which lets it go when disposed.</returns>
         /// <exception cref="TimeoutException">Thrown if another run held the lock for more than five minutes.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if another account made the lock and keeps this one out.</exception>
+        /// <exception cref="IOException">Thrown if Windows can't make or open the lock.</exception>
+        /// <exception cref="WaitHandleCannotBeOpenedException">Thrown if something other than a mutex has the lock's name.</exception>
         internal static CrossRunLock Take(string name)
         {
             CrossRunLock? taken = new(name);
@@ -36,6 +41,10 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             {
                 taken.holder.Start();
                 taken.ready.Wait(TestContext.Current.CancellationToken);
+                if (taken.failure is not null)
+                {
+                    ExceptionDispatchInfo.Capture(taken.failure).Throw();
+                }
                 if (!taken.held)
                 {
                     throw new TimeoutException($"Another test run held the lock [{name}] for more than five minutes.");
@@ -66,22 +75,36 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// </summary>
         private void Hold()
         {
-            using Mutex mutex = new(initiallyOwned: false, name);
+            // Take raises a failure to open the lock on the test's own thread.
+            Mutex mutex;
             try
             {
-                held = mutex.WaitOne(TimeSpan.FromMinutes(5));
+                mutex = new(initiallyOwned: false, name);
             }
-            catch (AbandonedMutexException)
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException)
             {
-                // A run that was killed left it held, and it is now this one's.
-                held = true;
+                failure = ex;
+                ready.Set();
+                return;
             }
-            ready.Set();
-            if (held)
+            using (mutex)
             {
-                // A cancelled wait would leave the lock held.
-                release.Wait(CancellationToken.None);
-                mutex.ReleaseMutex();
+                try
+                {
+                    held = mutex.WaitOne(TimeSpan.FromMinutes(5));
+                }
+                catch (AbandonedMutexException)
+                {
+                    // A run that was killed left it held, and it is now this one's.
+                    held = true;
+                }
+                ready.Set();
+                if (held)
+                {
+                    // A cancelled wait would leave the lock held.
+                    release.Wait(CancellationToken.None);
+                    mutex.ReleaseMutex();
+                }
             }
         }
 
@@ -109,5 +132,10 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// Whether the thread took the lock, read once <see cref="ready"/> is set.
         /// </summary>
         private bool held;
+
+        /// <summary>
+        /// The failure to make or open the lock, read once <see cref="ready"/> is set.
+        /// </summary>
+        private Exception? failure;
     }
 }

@@ -57,6 +57,21 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Verifies that a failure to open the lock reaches the caller rather than ending the host.
+        /// </summary>
+        /// <remarks>An event already holding the name keeps a mutex from being made.</remarks>
+        [Fact]
+        public void Take_RaisesAFailureToOpenTheLock()
+        {
+            // Arrange
+            string name = NewLockName();
+            using EventWaitHandle squatter = new(initialState: false, EventResetMode.ManualReset, name);
+
+            // Act & Assert
+            _ = Assert.Throws<WaitHandleCannotBeOpenedException>(() => { using CrossRunLock taken = CrossRunLock.Take(name); });
+        }
+
+        /// <summary>
         /// Determines whether another thread can take the named lock within a second.
         /// </summary>
         /// <param name="name">The lock's name.</param>
