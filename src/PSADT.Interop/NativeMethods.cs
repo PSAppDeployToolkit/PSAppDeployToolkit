@@ -70,10 +70,7 @@ namespace PSADT.Interop
         internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_OPEN_CREATE_OPTIONS ulOptions, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey);
-            if (lpSubKey is not null)
-            {
-                ArgumentException.ThrowIfNullOrWhiteSpace(lpSubKey);
-            }
+            ArgumentException.ThrowIfNullOrWhiteSpace(lpSubKey);
             WIN32_ERROR res = PInvoke.RegOpenKeyEx(hKey, lpSubKey, (uint)ulOptions, samDesired, out phkResult).ThrowOnFailure();
             InvalidOperationException.ThrowIfNullOrInvalid(phkResult, "The returned registry key handle from 'RegOpenKeyEx()' is invalid.");
             return res;
@@ -85,8 +82,7 @@ namespace PSADT.Interop
         /// <param name="hKey">A handle to an open registry key that serves as the root for the subkey to be opened. This handle must be
         /// valid and have appropriate access rights.</param>
         /// <param name="lpSubKey">The name of the registry subkey to be opened. This value is relative to the key specified by <paramref
-        /// name="hKey"/>. If <see langword="null"/>, the function opens the key identified by <paramref name="hKey"/>
-        /// itself.</param>
+        /// name="hKey"/>. Cannot be null, empty or white space.</param>
         /// <param name="samDesired">A bitmask specifying the requested access rights to the key. This determines the operations that can be
         /// performed on the opened key.</param>
         /// <param name="phkResult">When this method returns, contains a handle to the opened registry key if the operation succeeds; otherwise,

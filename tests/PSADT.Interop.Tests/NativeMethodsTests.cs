@@ -1541,6 +1541,21 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a null subkey is refused before the call.
+        /// </summary>
+        /// <remarks>Windows hands back a predefined key's own handle for one, which the result would then own.</remarks>
+        [Fact]
+        public void RegOpenKeyEx_RefusesANullSubKey()
+        {
+            // Arrange
+            // For a predefined key the framework hands out a non-owning wrapper, so closing it closes nothing.
+            using SafeRegistryHandle root = Registry.LocalMachine.Handle;
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => NativeMethods.RegOpenKeyEx(root, null, REG_SAM_FLAGS.KEY_READ, out _));
+        }
+
+        /// <summary>
         /// Verifies that a subkey name is read back whole, with a length that matches it, by opening the
         /// subkey it names.
         /// </summary>
