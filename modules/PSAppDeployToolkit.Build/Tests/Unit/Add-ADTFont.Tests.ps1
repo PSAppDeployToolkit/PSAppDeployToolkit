@@ -72,7 +72,7 @@ BeforeAll {
             Write-Warning "Error removing font via Remove-ADTFont: $_"
         }
 
-        # Unload every load the font still has, file or no file.
+        # Unload every load the font still has. A font without its file stays loaded.
         $fontPath = Join-Path $script:FontsDir $FontFileName
         $loaded = $true
         while ($loaded)
