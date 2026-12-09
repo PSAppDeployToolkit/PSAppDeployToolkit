@@ -148,8 +148,7 @@ Describe 'Set-ADTActiveSetup' {
 
     Context 'Purging a registration' {
         BeforeAll {
-            # The caller's own profile alone, whose hive is loaded by definition. Any other user's would be
-            # mounted from their NTUSER.DAT, which is refused unelevated and must not happen elevated.
+            # The caller's own profile alone, whose hive is always loaded.
             Mock -ModuleName PSAppDeployToolkit Get-ADTUserProfiles {
                 $sid = Get-ADTCallerSid
                 return [PSADT.AccountManagement.UserProfileInfo]::new($sid.Translate([System.Security.Principal.NTAccount]), $sid, [System.IO.DirectoryInfo]::new($env:USERPROFILE))
@@ -183,8 +182,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Does not object when there is nothing registered' {
-            # Deployments purge a registration a previous version may never have created. A failure for one
-            # user is only logged, so the log is the only place it would show.
+            # Purging a registration that never existed logs no error.
             { Set-ADTActiveSetup -Key $script:Key -PurgeActiveSetupKey -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
