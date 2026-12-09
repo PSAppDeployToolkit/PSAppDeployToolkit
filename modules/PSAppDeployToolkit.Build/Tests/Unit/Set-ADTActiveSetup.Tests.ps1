@@ -198,8 +198,7 @@ Describe 'Set-ADTActiveSetup' {
 
     Context 'Running the stub for the current user' {
         BeforeEach {
-            # The stub is never run: starting it is stood in for, and answers as a stub that succeeded would, handing
-            # back its result only where -PassThru asks for one, as Start-ADTProcess does.
+            # A stand-in for starting the stub, answering like a successful run.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { if ($PesterBoundParameters['PassThru']) { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) } }
         }
 
@@ -246,8 +245,7 @@ Describe 'Set-ADTActiveSetup' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             $failure = { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'

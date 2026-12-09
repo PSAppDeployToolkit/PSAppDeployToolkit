@@ -735,7 +735,7 @@ function Set-ADTActiveSetup
                     Set-ADTActiveSetupRegistryEntry @sasreParams -RegPath $HKCURegKey
                 }
 
-                # Return the process result, which there is only where -PassThru asked for one.
+                # Return the process result, present only under -PassThru.
                 if ($processResult)
                 {
                     $processResult
