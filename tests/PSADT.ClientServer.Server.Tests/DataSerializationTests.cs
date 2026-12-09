@@ -332,7 +332,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// <remarks>
         /// A client writes plain text to its standard error as well, and anything it did not put there
         /// itself - a loader failure, a runtime message - lands in the same place. All of it has to be read
-        /// past without the search giving up.
+        /// past without the search giving up. A blank line decodes to no bytes at all.
         /// </remarks>
         [Fact]
         public void DeserializeExceptionFromStdErr_StepsOverEverythingElse()
@@ -343,6 +343,8 @@ namespace PSADT.ClientServer.Server.Tests
                 "a line of plain text",
                 "!!! not base64 !!!",
                 Convert.ToBase64String([1, 2, 3, 4]),
+                string.Empty,
+                "   ",
             ], interleaved: null);
 
             // Act
