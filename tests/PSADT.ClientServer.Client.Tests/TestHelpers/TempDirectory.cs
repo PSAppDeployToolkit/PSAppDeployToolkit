@@ -95,7 +95,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// </summary>
         public void Dispose()
         {
-            // Each junction goes on its own first, as a recursive delete refuses one.
+            // Each junction is deleted on its own before the recursive delete.
             foreach (string junction in junctions)
             {
                 try

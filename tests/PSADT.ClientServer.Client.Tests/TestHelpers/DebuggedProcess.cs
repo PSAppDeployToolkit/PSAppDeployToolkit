@@ -25,7 +25,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <returns>Its exit code.</returns>
         public static Task<int> RunAsync(string executable, string arguments)
         {
-            // Debug events go only to the thread that started the debuggee, so the run is given a thread of its own.
+            // Only the thread starting the debuggee gets its events.
             return Task.Factory.StartNew(() => DebugUntilExit(executable, arguments), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
 
@@ -75,7 +75,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     uint continueStatus = DBG_CONTINUE;
                     if (eventCode is CREATE_PROCESS_DEBUG_EVENT or LOAD_DLL_DEBUG_EVENT)
                     {
-                        // Each brings a handle to its image's file, which is the debugger's to close.
+                        // The debugger closes the image file handle each one brings.
                         new SafeFileHandle(MemoryMarshal.Read<nint>(debugEvent.AsSpan(union)), ownsHandle: true).Dispose();
                     }
                     else if (eventCode is EXCEPTION_DEBUG_EVENT)
@@ -104,7 +104,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             }
             finally
             {
-                // Not checked, as one that has exited refuses to be ended. The debug object this thread was given goes too.
+                // The result is ignored, and the thread's debug object goes too.
                 _ = PInvoke.TerminateProcess(process, 1);
                 nint debugObject = DbgUiGetThreadDebugObject();
                 DbgUiSetThreadDebugObject(0);

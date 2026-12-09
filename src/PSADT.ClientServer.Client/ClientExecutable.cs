@@ -1374,7 +1374,7 @@ namespace PSADT.ClientServer
                     return false;
                 }
 
-                // Read as the launcher's paths are, which expands a short name.
+                // Read like the launcher's paths, expanding any short name.
                 string callingProcessPath = new FileInfo(entryAssembly.Location).FullName;
                 return callingProcessPath.Equals(ClientServerUtilities.ClientLauncherDefaultPath.FullName, StringComparison.OrdinalIgnoreCase)
                     || callingProcessPath.Equals(ClientServerUtilities.ClientLauncherCompatiblePath.FullName, StringComparison.OrdinalIgnoreCase);

@@ -826,7 +826,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
         public async Task Launcher_FailsFastWhenStartedThroughAJunction()
         {
-            // Arrange: named as the module names the directory, which is how the executables are found from it
+            // Arrange: named as the module names the directory
             using TempDirectory temp = new();
             string junction = temp.CreateJunction("net472", AppContext.BaseDirectory);
 
