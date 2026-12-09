@@ -113,13 +113,13 @@ namespace PSADT.ProcessManagement
                                     {
                                         if (launchInfo.NoTerminateOnTimeout)
                                         {
-                                            // Closing a job that ends the children ends the process too, so the process is given the job.
+                                            // The process holds the job, ending its children when it ends.
                                             if (launchInfo.KillChildProcessesWithParent)
                                             {
                                                 using SafeProcessHandle currentProcess = NativeMethods.GetCurrentProcess();
                                                 try
                                                 {
-                                                    // No access, as the copy only keeps the job open until the process ends.
+                                                    // A copy without access only keeps the job open.
                                                     _ = NativeMethods.DuplicateHandle(currentProcess, jobObject, Process.SafeHandle, out SafeFileHandle processJob, default, bInheritHandle: false, default);
                                                     using (processJob)
                                                     {
@@ -129,7 +129,7 @@ namespace PSADT.ProcessManagement
                                                 }
                                                 catch (UnauthorizedAccessException) when (Process.HasExited)
                                                 {
-                                                    // The process has just ended, so closing the job ends its children as it would have.
+                                                    // The process has just ended, and closing the job ends its children.
                                                 }
                                             }
                                             break;
