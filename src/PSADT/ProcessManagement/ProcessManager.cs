@@ -99,7 +99,7 @@ namespace PSADT.ProcessManagement
                     }
                 }
 
-                // The handle owns the process once made, which nulling it out records; until then, a failure ends it and disposes of it here.
+                // Until the handle owns it, a failure ends the process here.
                 process = ValueProcess.GetProcessByIdAndHandle(dwProcessId, hProcess);
                 ProcessHandle handle = new(launchInfo, process, commandLine, callerPrivileges, stdOutErrHandles, stdInHandle, () =>
                 {
@@ -163,7 +163,7 @@ namespace PSADT.ProcessManagement
                 return null;
             }
 
-            // Finalise the process creation, ending the process if it can't be handed back. The handle owns it once made, which nulling it out records.
+            // Finalise the process creation, ending the process if it can't be handed back.
             ValueProcess? process = null;
             try
             {

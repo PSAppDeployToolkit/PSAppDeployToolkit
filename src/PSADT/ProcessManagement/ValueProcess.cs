@@ -992,7 +992,7 @@ namespace PSADT.ProcessManagement
             _ = ReflectionCache.SetProcessHandleMethod.Invoke(this, [hProcess]);
             ReflectionCache.DisposedField.SetValue(this, value: true);
 
-            // A copy without any rights, which pins the identifier however the handle above is closed.
+            // A copy without any rights that pins the identifier.
             using (SafeProcessHandle hCurrentProcess = NativeMethods.GetCurrentProcess())
             {
                 _ = NativeMethods.DuplicateHandle(hCurrentProcess, hProcess, hCurrentProcess, out IdentifierPin, 0, bInheritHandle: false, 0);
