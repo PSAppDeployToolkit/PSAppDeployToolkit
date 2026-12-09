@@ -1421,10 +1421,10 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <remarks>Its message is the original's full text, which names its type and holds its stack.</remarks>
         /// <param name="exception">The exception the serializer refused.</param>
-        /// <returns>The stand-in.</returns>
-        private static InvalidOperationException GetStandInException(Exception exception)
+        /// <returns>The stand-in, typed as <see cref="Exception"/> so the serializer records its own type.</returns>
+        private static Exception GetStandInException(Exception exception)
         {
-            return new(exception.ToString());
+            return new InvalidOperationException(exception.ToString());
         }
 
         /// <summary>
