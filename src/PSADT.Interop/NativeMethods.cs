@@ -1605,11 +1605,13 @@ namespace PSADT.Interop
         /// <param name="lpAppName">The name of the section containing the key. Cannot be null.</param>
         /// <param name="lpKeyName">The name of the key whose value is to be retrieved. If null, all key names in the specified section are
         /// returned.</param>
-        /// <param name="lpDefault">The default string to return if the key is not found. If null, an empty string is used as the default.</param>
+        /// <param name="lpDefault">The text Windows copies into the buffer for a missing key. This method throws for a missing key
+        /// instead.</param>
         /// <param name="lpReturnedString">A buffer that receives the retrieved string. The buffer must be large enough to hold the result, including
         /// the terminating null character.</param>
         /// <param name="lpFileName">The full path to the initialization file. Cannot be null.</param>
         /// <returns>The number of characters copied to the buffer, not including the terminating null character.</returns>
+        /// <exception cref="FileNotFoundException">Thrown if the file, the section or the key doesn't exist.</exception>
         internal static uint GetPrivateProfileString(string lpAppName, string? lpKeyName, string? lpDefault, Span<char> lpReturnedString, string lpFileName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpAppName);
