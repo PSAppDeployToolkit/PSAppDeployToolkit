@@ -500,12 +500,12 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
                 return Task.CompletedTask;
             });
 
-            // Act: raised from another thread while the dialog's thread is busy, which then closes the dialog.
+            // Act: raised from another thread while the dialog's thread is busy
             Task raised;
             bool returnedWhileBusy;
             try
             {
-                // The work itself ends first only if the dialog's thread never started it, which awaiting it then raises.
+                // Awaiting the work raises if the dialog's thread never started it.
                 Task started = await Task.WhenAny(busy.Task, closed);
                 await started;
                 raised = Task.Run(() => ProcessesToCloseChanges.RaiseNothingLeft(dialog), TestContext.Current.CancellationToken);
