@@ -1789,7 +1789,8 @@ namespace PSAppDeployToolkit.Tests.Foundation
 
             // Arrange: the history already full, aged so their order is not in doubt.
             string archiveDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
-            string[] existing = [$"{session.InstallName}_{session.DeploymentType}_older.zip", $"{session.InstallName}_{session.DeploymentType}_newer.zip"];
+            string prefix = FieldOf<string>(session, "ArchiveNamePrefix");
+            string[] existing = [$"{prefix}_2020-01-01T000000.zip", $"{prefix}_2020-01-02T000000.zip"];
             for (int index = 0; index < existing.Length; index++)
             {
                 string path = Path.Join(archiveDirectory, existing[index]);
@@ -1835,10 +1836,11 @@ namespace PSAppDeployToolkit.Tests.Foundation
 
             // Arrange: a full history, and a folder named as the new archive will be
             string archiveDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
-            string existing = Path.Join(archiveDirectory, $"{session.InstallName}_{session.DeploymentType}_older.zip");
+            string prefix = FieldOf<string>(session, "ArchiveNamePrefix");
+            string existing = Path.Join(archiveDirectory, $"{prefix}_2020-01-01T000000.zip");
             File.WriteAllText(existing, "older");
             string timestamp = session.CurrentDateTime.ToString("O", CultureInfo.InvariantCulture).Split('.')[0].Replace(":", newValue: null, StringComparison.Ordinal);
-            _ = Directory.CreateDirectory(Path.Join(archiveDirectory, $"{session.InstallName}_{session.DeploymentType}_{timestamp}.zip"));
+            _ = Directory.CreateDirectory(Path.Join(archiveDirectory, $"{prefix}_{timestamp}.zip"));
 
             // Act
             try
