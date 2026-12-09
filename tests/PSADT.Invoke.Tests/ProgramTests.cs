@@ -854,7 +854,7 @@ namespace PSADT.Invoke.Tests
             using SafeProcessHandle hProcess = new(pi.hProcess, ownsHandle: true);
             using SafeWaitHandle hThread = new(pi.hThread, ownsHandle: true);
 
-            // It starts nothing until its runtime has loaded, by which time it is in the job.
+            // It is in the job before its runtime can start anything.
             HelperProcessJob.Add(hProcess);
             if (NativeMethods.WaitForSingleObject(hProcess, ProcessTimeoutMilliseconds) is not WAIT_EVENT.WAIT_OBJECT_0)
             {
