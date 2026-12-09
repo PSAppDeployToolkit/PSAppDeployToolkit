@@ -46,10 +46,11 @@ Describe 'Update-ADTDesktop' {
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 1 -Exactly -ParameterFilter { $RefreshDesktopAndEnvironmentVariables -and ($null -ne $User) }
         }
 
-        It 'Can be called repeatedly' {
+        It 'Can be called repeatedly' -Skip:(!$script:UserSignedIn) {
             # Deployments call it after each installer that changes file associations, so it has to stay
             # a request rather than accumulating anything.
             { 1..3 | ForEach-Object { Update-ADTDesktop -ErrorAction Stop } } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 3 -Exactly -ParameterFilter { $RefreshDesktopAndEnvironmentVariables }
         }
     }
 
