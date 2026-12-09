@@ -89,7 +89,7 @@ Describe 'Get-ADTRegistryKey' {
         }
 
         It 'Hands back each key once when its first read fails part way' {
-            # The read is retried once for a race with a writer, and a first read that fails after some keys gives none.
+            # A read failing part way hands back none of its keys.
             $wild = (New-Item -Path "$TestRegistry\Wild" -ItemType Directory -Force).PSPath
             foreach ($name in 'A', 'B')
             {
