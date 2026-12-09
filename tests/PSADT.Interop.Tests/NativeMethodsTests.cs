@@ -2799,8 +2799,8 @@ namespace PSADT.Interop.Tests
         /// <summary>
         /// Verifies that a string sent without waiting reaches the window it was sent to.
         /// </summary>
-        /// <remarks>A window of the calling thread handles it before the call returns. Windows carries a string this way for
-        /// a setting change.</remarks>
+        /// <remarks>A window of the calling thread handles it before the call returns. Sent to one window, a system message
+        /// can't carry a string.</remarks>
         [Fact]
         public void SendNotifyMessage_PassesAStringToItsWindow()
         {
@@ -2814,16 +2814,17 @@ namespace PSADT.Interop.Tests
             static extern nint CallWindowProcW(nint lpPrevWndFunc, nint hWnd, uint Msg, nuint wParam, nint lParam);
             const uint WS_POPUP = 0x80000000;
             const int GWLP_WNDPROC = -4;
+            const uint WM_APP = 0x8000;
             Assert.SkipUnless(Environment.Is64BitProcess, "Requires a 64-bit process, as only 64-bit Windows exports SetWindowLongPtrW.");
 
-            // Arrange: a window whose procedure keeps the string a setting change names
+            // Arrange: a window whose procedure keeps the string a message of its own points to
             IntPtr window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             Assert.NotEqual(IntPtr.Zero, window);
             nint original = 0;
             string? received = null;
             WindowProcedure procedure = (hWnd, msg, wParam, lParam) =>
             {
-                if (msg != (uint)WINDOW_MESSAGE.WM_SETTINGCHANGE)
+                if (msg != WM_APP + 1)
                 {
                     return CallWindowProcW(original, hWnd, msg, wParam, lParam);
                 }
@@ -2836,7 +2837,7 @@ namespace PSADT.Interop.Tests
                 Assert.NotEqual(0, original);
 
                 // Act
-                BOOL res = NativeMethods.SendNotifyMessage((HWND)window, WINDOW_MESSAGE.WM_SETTINGCHANGE, lParam: nameof(SendNotifyMessage_PassesAStringToItsWindow));
+                BOOL res = NativeMethods.SendNotifyMessage((HWND)window, (WINDOW_MESSAGE)(WM_APP + 1), lParam: nameof(SendNotifyMessage_PassesAStringToItsWindow));
 
                 // Assert
                 Assert.True(res);
