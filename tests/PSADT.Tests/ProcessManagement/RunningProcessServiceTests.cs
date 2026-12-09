@@ -2,10 +2,11 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 using PSADT.Collections;
 using PSADT.ProcessManagement;
+using PSADT.Tests.TestHelpers;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -84,15 +85,20 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task ProcessesToClose_ReportsOneEntryPerImageAsync()
         {
-            // Arrange
-            using Process current = Process.GetCurrentProcess();
-            RunningProcessService service = NewService(current.ProcessName);
+            // Arrange: two suspended copies of PING from one image, under a name nothing else runs as
+            using TempDirectory directory = new();
+            string name = $"ADTTestOnly{Guid.NewGuid():N}";
+            string image = directory.GetPath($"{name}.exe");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess first = SuspendedProcess.Start(image);
+            using SuspendedProcess second = SuspendedProcess.Start(image);
+            RunningProcessService service = NewService(name);
 
             // Act & Assert
             try
             {
-                IReadOnlyList<ProcessToClose> toClose = service.ProcessesToClose;
-                Assert.Equal(toClose.Count, toClose.Select(static info => info.Path.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+                ProcessToClose toClose = Assert.Single(service.ProcessesToClose);
+                Assert.Equal(image, toClose.Path.FullName, StringComparer.OrdinalIgnoreCase);
             }
             finally
             {
