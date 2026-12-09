@@ -498,7 +498,7 @@ namespace PSADT.Security
                         byte[] tokenBuf = new byte[sizeof(long)];
                         if (await ReadWithinTimeoutAsync(tokenBuf.AsMemory(0, 1)).ConfigureAwait(false) is 0)
                         {
-                            throw new InvalidProgramException("The token broker pipe closed before reading the token size indicator byte.");
+                            throw new EndOfStreamException("The token broker pipe closed before reading the token size indicator byte.");
                         }
                         int tokenSizeIndicator = tokenBuf[0];
                         if (tokenSizeIndicator is not 4 and not 8)
@@ -515,7 +515,7 @@ namespace PSADT.Security
                             int read = await ReadWithinTimeoutAsync(tokenBuf.AsMemory(tokenBufReadLength, tokenSizeIndicator - tokenBufReadLength)).ConfigureAwait(false);
                             if (read is 0)
                             {
-                                throw new InvalidProgramException("The token broker pipe closed before reading the token payload.");
+                                throw new EndOfStreamException("The token broker pipe closed before reading the token payload.");
                             }
                             tokenBufReadLength += read;
                         }
