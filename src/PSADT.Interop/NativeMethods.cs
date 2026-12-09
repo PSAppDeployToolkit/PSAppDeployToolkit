@@ -694,14 +694,17 @@ namespace PSADT.Interop
         /// <param name="SecurityInfo">A bitmask of <see cref="OBJECT_SECURITY_INFORMATION"/> values that specify the type of security information
         /// to set (e.g., owner, group, DACL, or SACL).</param>
         /// <param name="psidOwner">An optional <see cref="SafeHandle"/> representing the new owner SID to set. Pass <see langword="null"/> to leave
-        /// the owner unchanged.</param>
+        /// the owner unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with
+        /// ERROR_INVALID_PARAMETER.</param>
         /// <param name="psidGroup">An optional <see cref="SafeHandle"/> representing the new group SID to set. Pass <see langword="null"/> to leave
-        /// the group unchanged.</param>
+        /// the group unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with
+        /// ERROR_INVALID_PARAMETER.</param>
         /// <param name="pDacl">An optional <see cref="LocalFreeSafeHandle"/> representing the new discretionary access control list (DACL)
         /// to set. Pass <see langword="null"/> to leave the DACL unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it
         /// does, <see langword="null"/> sets a null DACL that grants everyone full access.</param>
         /// <param name="pSacl">An optional <see cref="LocalFreeSafeHandle"/> representing the new system access control list (SACL) to set.
-        /// Pass <see langword="null"/> to leave the SACL unchanged.</param>
+        /// Pass <see langword="null"/> to leave the SACL unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does,
+        /// <see langword="null"/> removes the SACL.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation succeeds.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="handle"/> is null.</exception>
@@ -849,9 +852,9 @@ namespace PSADT.Interop
         /// Sets the security information of a specified object, such as a file, directory, or registry key.
         /// </summary>
         /// <remarks>This method modifies the security descriptor of the specified object. The caller must
-        /// ensure that the provided handles are valid and properly initialized. If any of the optional parameters are
-        /// provided, their corresponding security descriptor components will be updated; otherwise, those components
-        /// will remain unchanged. The caller is responsible for managing the lifetime of the provided handles and
+        /// ensure that the provided handles are valid and properly initialized. Each component <paramref name="SecurityInfo"/>
+        /// names is set from its parameter, a null one included, and the others are left unchanged. The caller is responsible
+        /// for managing the lifetime of the provided handles and
         /// ensuring they are released appropriately.</remarks>
         /// <param name="pObjectName">The name of the object whose security information is being set. This cannot be <see langword="null"/>.</param>
         /// <param name="ObjectType">The type of the object, such as a file, directory, or registry key. This determines how the object name is
@@ -859,14 +862,17 @@ namespace PSADT.Interop
         /// <param name="SecurityInfo">A combination of flags that specify the components of the security descriptor to set. For example, owner,
         /// group, DACL, or SACL.</param>
         /// <param name="psidOwner">An optional handle to the security identifier (SID) for the object's owner. Pass <see langword="null"/> to
-        /// leave the owner unchanged.</param>
+        /// leave the owner unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with
+        /// ERROR_INVALID_PARAMETER.</param>
         /// <param name="psidGroup">An optional handle to the SID for the object's primary group. Pass <see langword="null"/> to leave the group
-        /// unchanged.</param>
+        /// unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with
+        /// ERROR_INVALID_PARAMETER.</param>
         /// <param name="pDacl">An optional handle to the discretionary access control list (DACL) for the object. Pass <see
         /// langword="null"/> to leave the DACL unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, <see
         /// langword="null"/> sets a null DACL that grants everyone full access.</param>
         /// <param name="pSacl">An optional handle to the system access control list (SACL) for the object. Pass <see langword="null"/> to
-        /// leave the SACL unchanged.</param>
+        /// leave the SACL unchanged where <paramref name="SecurityInfo"/> doesn't name it. Where it does, <see langword="null"/> removes
+        /// the SACL.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
         /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the operation succeeds.</returns>
         /// <exception cref="ObjectDisposedException">Thrown if a handle given has already been closed.</exception>
@@ -933,15 +939,19 @@ namespace PSADT.Interop
         /// Sets the security information of a specified object using stack-allocated or array-backed ACL buffers.
         /// </summary>
         /// <remarks>This overload allows passing stack-allocated or array-backed ACL buffers directly.
-        /// The method handles pinning internally. Pass an empty span to leave the corresponding ACL unchanged.</remarks>
+        /// The method handles pinning internally. An empty span leaves its ACL unchanged only where <paramref name="SecurityInfo"/>
+        /// doesn't name it.</remarks>
         /// <param name="pObjectName">The name of the object whose security information is being set.</param>
         /// <param name="ObjectType">The type of the object, such as a file, directory, or registry key.</param>
         /// <param name="SecurityInfo">A combination of flags that specify the components of the security descriptor to set.</param>
-        /// <param name="psidOwner">An optional pointer to the owner SID. Pass <see langword="default"/> to leave unchanged.</param>
-        /// <param name="psidGroup">An optional pointer to the group SID. Pass <see langword="default"/> to leave unchanged.</param>
+        /// <param name="psidOwner">An optional pointer to the owner SID. Pass <see langword="default"/> to leave it unchanged where <paramref
+        /// name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses <see langword="default"/> with ERROR_INVALID_PARAMETER.</param>
+        /// <param name="psidGroup">An optional pointer to the group SID. Pass <see langword="default"/> to leave it unchanged where <paramref
+        /// name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses <see langword="default"/> with ERROR_INVALID_PARAMETER.</param>
         /// <param name="pDacl">A span representing the DACL buffer. Pass an empty span to leave it unchanged where <paramref
         /// name="SecurityInfo"/> doesn't name it. Where it does, an empty span sets a null DACL that grants everyone full access.</param>
-        /// <param name="pSacl">A span representing the SACL buffer. Pass an empty span to leave unchanged.</param>
+        /// <param name="pSacl">A span representing the SACL buffer. Pass an empty span to leave it unchanged where <paramref
+        /// name="SecurityInfo"/> doesn't name it. Where it does, an empty span removes the SACL.</param>
         /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation.</returns>
         internal static WIN32_ERROR SetNamedSecurityInfo(string pObjectName, SE_OBJECT_TYPE ObjectType, OBJECT_SECURITY_INFORMATION SecurityInfo, PSID psidOwner, PSID psidGroup, Span<byte> pDacl, Span<byte> pSacl)
         {
@@ -968,11 +978,14 @@ namespace PSADT.Interop
         /// <param name="ObjectType">The type of the object, such as a file, registry key, or service. This determines how the object is treated
         /// during the operation.</param>
         /// <param name="SecurityInfo">Specifies the security information to reset, such as owner, group, DACL, or SACL.</param>
-        /// <param name="pOwner">An optional handle to the new owner SID. If null, the owner is not changed.</param>
-        /// <param name="pGroup">An optional handle to the new group SID. If null, the group is not changed.</param>
+        /// <param name="pOwner">An optional handle to the new owner SID. If null, the owner is not changed where <paramref
+        /// name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with ERROR_INVALID_SID.</param>
+        /// <param name="pGroup">An optional handle to the new group SID. If null, the group is not changed where <paramref
+        /// name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with ERROR_INVALID_SID.</param>
         /// <param name="pDacl">An optional handle to the new discretionary access control list (DACL). If null, the DACL is not changed
         /// where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with ERROR_INVALID_ACL.</param>
-        /// <param name="pSacl">An optional handle to the new system access control list (SACL). If null, the SACL is not changed.</param>
+        /// <param name="pSacl">An optional handle to the new system access control list (SACL). If null, the SACL is not changed
+        /// where <paramref name="SecurityInfo"/> doesn't name it. Where it does, Windows refuses null with ERROR_INVALID_ACL.</param>
         /// <param name="KeepExplicit">A value indicating whether explicit access control entries (ACEs) in the DACL or SACL should be preserved.
         /// Specify <see langword="true"/> to keep explicit ACEs; otherwise, <see langword="false"/>.</param>
         /// <param name="fnProgress">A callback function that is invoked to report progress during the operation. This can be used to monitor or
