@@ -85,7 +85,7 @@ Describe 'Test-ADTMutexAvailability' {
             }
         }
         It 'Should return $false and name the MSI installation holding the installer mutex' {
-            # Held on another thread, as above, so that this one finds the installer's mutex taken.
+            # Held on another thread, leaving the installer's mutex taken for this one.
             $mutexAcquired = [System.Threading.ManualResetEventSlim]::new($false)
             $cts = [System.Threading.CancellationTokenSource]::new()
             $ps = [System.Management.Automation.PowerShell]::Create()
