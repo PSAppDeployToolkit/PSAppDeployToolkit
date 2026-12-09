@@ -221,8 +221,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <remarks>
         /// Cancellation is watched for through the job object, which is only set up when the launch was
         /// asked to account for child processes - so that is asked for here. The process launched starts a
-        /// ping that runs for two minutes, so a launch that ends well inside that is one whose cancellation
-        /// reached the ping as well.
+        /// ping that runs for two minutes. The test finds the ping first and checks it ends.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -241,15 +240,27 @@ namespace PSADT.Tests.ProcessManagement
             ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
             Assert.NotNull(handle);
             int processId = handle.Process.Id;
-            Stopwatch stopwatch = Stopwatch.StartNew();
-            await cancellation.CancelAsync().ConfigureAwait(true);
-            using ProcessResult result = await handle.Task.ConfigureAwait(true);
-            TimeSpan elapsed = stopwatch.Elapsed;
+            using Process ping = await FindChildAsync(processId, "PING").ConfigureAwait(true);
+            try
+            {
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                await cancellation.CancelAsync().ConfigureAwait(true);
+                using ProcessResult result = await handle.Task.ConfigureAwait(true);
+                TimeSpan elapsed = stopwatch.Elapsed;
 
-            // Assert
-            Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
-            Assert.True(handle.Process.WaitForExit(0), $"Process {processId.ToString(CultureInfo.InvariantCulture)} was left running after being cancelled.");
-            Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end after being cancelled, so something it started outlived the cancellation.");
+                // Assert
+                Assert.Equal(ProcessManager.TimeoutExitCode, result.ExitCode);
+                Assert.True(handle.Process.WaitForExit(0), $"Process {processId.ToString(CultureInfo.InvariantCulture)} was left running after being cancelled.");
+                Assert.True(ping.WaitForExit(10000), "The ping outlived the cancellation of the launch it belonged to.");
+                Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end after being cancelled.");
+            }
+            finally
+            {
+                if (!ping.WaitForExit(0))
+                {
+                    ping.Kill();
+                }
+            }
         }
 
         /// <summary>
