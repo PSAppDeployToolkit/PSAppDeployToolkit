@@ -247,7 +247,7 @@ namespace PSADT.Tests.WindowManagement
                 using Process current = Process.GetCurrentProcess();
                 HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
 
-                // Act & Assert: found by this process's name, and not by that of the kernel's, which is always running
+                // Act & Assert: found by this process's name, not the kernel's
                 Assert.Equal((nint)main, Assert.Single(WindowInfo.Get(parentProcessFilter: [current.ProcessName])).WindowHandle);
                 Assert.Empty(WindowInfo.Get(parentProcessFilter: ["System"]));
             });
@@ -266,7 +266,7 @@ namespace PSADT.Tests.WindowManagement
                 using Process current = Process.GetCurrentProcess();
                 HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
 
-                // Act & Assert: found by this process's identifier, and not by that of the kernel's, which is always running
+                // Act & Assert: found by this process's identifier, not the kernel's
                 Assert.Equal((nint)main, Assert.Single(WindowInfo.Get(parentProcessIdFilter: [(uint)current.Id])).WindowHandle);
                 Assert.Empty(WindowInfo.Get(parentProcessIdFilter: [4]));
             });
