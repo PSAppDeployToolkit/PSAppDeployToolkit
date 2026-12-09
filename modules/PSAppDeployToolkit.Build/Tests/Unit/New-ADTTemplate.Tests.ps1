@@ -593,7 +593,8 @@ Describe 'New-ADTTemplate' {
                 $hereStrings = @($tokens | Where-Object { $_.Kind -eq [System.Management.Automation.Language.TokenKind]::HereStringLiteral })
                 $hereStrings.Count | Should -Be 1
                 $hereStrings[0].Value -replace "`r`n", "`n" | Should -BeExactly "`tTabbed line`n  Spaced line"
-                $hereStrings[0].Extent.StartScriptPosition.Line | Should -BeExactly "        `$text = @'"
+                # A position's line keeps its line break.
+                $hereStrings[0].Extent.StartScriptPosition.Line.TrimEnd() | Should -BeExactly "        `$text = @'"
             }
         }
 
