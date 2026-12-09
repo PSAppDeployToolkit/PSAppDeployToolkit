@@ -73,13 +73,13 @@ Describe 'Set-ADTEnvironmentVariable' {
             # alone. It takes other entries in the list to see them disappear.
             $list = "first$([System.IO.Path]::PathSeparator)second$([System.IO.Path]::PathSeparator)third"
             [System.Environment]::SetEnvironmentVariable($script:Variable, $list)
-            Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'third' -Target Process -Append
+            Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'third' -Target Process -Append -ErrorAction Stop
             [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeExactly $list
         }
 
         It 'Appends an entry that only occurs inside a longer one' {
             [System.Environment]::SetEnvironmentVariable($script:Variable, "C:\Windows$([System.IO.Path]::PathSeparator)C:\Tools\bin64")
-            Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'C:\Tools\bin' -Target Process -Append
+            Set-ADTEnvironmentVariable -Variable $script:Variable -Value 'C:\Tools\bin' -Target Process -Append -ErrorAction Stop
             [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeExactly "C:\Windows$([System.IO.Path]::PathSeparator)C:\Tools\bin64$([System.IO.Path]::PathSeparator)C:\Tools\bin"
         }
 

@@ -31,7 +31,7 @@ Describe 'Invoke-ADTRegSvr32' {
         It 'Refuses an unsupported extension' {
             $library = "$TestDrive\Library.txt"
             Set-Content -LiteralPath $library -Value 'not a library'
-            { Invoke-ADTRegSvr32 -FilePath $library -Action Register } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Invoke-ADTRegSvr32 -FilePath $library -Action Register -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
     }
 

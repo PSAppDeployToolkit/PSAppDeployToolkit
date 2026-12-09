@@ -56,7 +56,7 @@ Describe 'Get-ADTUserProfiles' {
             # people do not. Matched on the null SID it is given rather than its name, as real accounts such as defaultuser0 also contain "Default".
             $isDefault = { process { if ($_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) -and $_.NTAccount.Value.Equals('Default', [System.StringComparison]::Ordinal)) { return $_ } } }
             @($script:Profiles | & $isDefault).Count | Should -Be 1
-            @(Get-ADTUserProfiles -ExcludeDefaultUser | & $isDefault).Count | Should -Be 0
+            @(Get-ADTUserProfiles -ExcludeDefaultUser -ErrorAction Stop | & $isDefault).Count | Should -Be 0
         }
 
         It 'Leaves the system profiles out unless asked for them' {

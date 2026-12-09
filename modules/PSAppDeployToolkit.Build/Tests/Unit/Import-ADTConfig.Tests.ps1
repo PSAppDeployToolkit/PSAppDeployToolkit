@@ -99,7 +99,7 @@ Describe 'Import-ADTConfig' {
             $null = New-Item -Path $dir -ItemType Directory -Force
             Set-Content -LiteralPath "$dir\config.psd1" -Value '@{ UI = @{ FluentAccentColorExact = $true } }'
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Dir = $dir } {
-                (Import-ADTConfig -Environment (Get-ADTEnvironmentTable) -BaseDirectory $Dir).UI.FluentAccentColorExact | Should -BeTrue
+                (Import-ADTConfig -Environment (Get-ADTEnvironmentTable -ErrorAction Stop) -BaseDirectory $Dir -ErrorAction Stop).UI.FluentAccentColorExact | Should -BeTrue
             }
         }
 

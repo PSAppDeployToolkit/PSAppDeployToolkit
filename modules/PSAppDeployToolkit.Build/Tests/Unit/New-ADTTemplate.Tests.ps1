@@ -394,7 +394,7 @@ Describe 'New-ADTTemplate' {
             $msi = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new()
             $msi.Add('InstallParams', 'First')
             $msi.Add('INSTALLPARAMS', 'Second')
-            { New-ADTTemplate -Destination $TestDrive -Force -Config @{ MSI = $msi } } | Should -Throw -ErrorId 'ConfigKeyDuplicate*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Config @{ MSI = $msi } -ErrorAction Stop } | Should -Throw -ErrorId 'ConfigKeyDuplicate*'
         }
     }
 
@@ -460,36 +460,36 @@ Describe 'New-ADTTemplate' {
             @{ Value = 'fr\..\..' }
             @{ Value = 'x' }
         ) {
-            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ $Value = @{ BalloonTip = @{ Start = @{ Install = 'x' } } } } } | Should -Throw -ErrorId 'StringsLanguageInvalid*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ $Value = @{ BalloonTip = @{ Start = @{ Install = 'x' } } } } -ErrorAction Stop } | Should -Throw -ErrorId 'StringsLanguageInvalid*'
         }
 
         It 'Throws StringsKeyDuplicate when a new language is specified more than once with differing case' {
             $strings = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new()
             $strings.Add('zz', @{ BalloonTip = @{ Start = @{ Install = 'First' } } })
             $strings.Add('ZZ', @{ BalloonTip = @{ Start = @{ Install = 'Second' } } })
-            { New-ADTTemplate -Destination $TestDrive -Force -Strings $strings } | Should -Throw -ErrorId 'StringsKeyDuplicate*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Strings $strings -ErrorAction Stop } | Should -Throw -ErrorId 'StringsKeyDuplicate*'
         }
 
         It 'Throws StringsKeyDuplicate when a language is specified more than once with differing case' {
             $strings = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new()
             $strings.Add('en', @{ BalloonTip = @{ Start = @{ Install = 'First' } } })
             $strings.Add('EN', @{ BalloonTip = @{ Start = @{ Install = 'Second' } } })
-            { New-ADTTemplate -Destination $TestDrive -Force -Strings $strings } | Should -Throw -ErrorId 'StringsKeyDuplicate*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Strings $strings -ErrorAction Stop } | Should -Throw -ErrorId 'StringsKeyDuplicate*'
         }
 
         It 'Throws StringsKeyDuplicate when a key is specified more than once with differing case' {
             $start = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new()
             $start.Add('Install', 'First')
             $start.Add('install', 'Second')
-            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ fr = @{ BalloonTip = @{ Start = $start } } } } | Should -Throw -ErrorId 'StringsKeyDuplicate*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ fr = @{ BalloonTip = @{ Start = $start } } } -ErrorAction Stop } | Should -Throw -ErrorId 'StringsKeyDuplicate*'
         }
 
         It 'Throws StringsKeyTypeMismatch when providing hashtable for scalar key' {
-            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ en = @{ BalloonTip = @{ Start = @{ Install = @{ Nested = 'bad' } } } } } } | Should -Throw -ErrorId 'StringsKeyTypeMismatch*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ en = @{ BalloonTip = @{ Start = @{ Install = @{ Nested = 'bad' } } } } } -ErrorAction Stop } | Should -Throw -ErrorId 'StringsKeyTypeMismatch*'
         }
 
         It 'Throws StringsLanguageValueInvalid when a language value is not a dictionary' {
-            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ en = 'bad' } } | Should -Throw -ErrorId 'StringsLanguageValueInvalid*'
+            { New-ADTTemplate -Destination $TestDrive -Force -Strings @{ en = 'bad' } -ErrorAction Stop } | Should -Throw -ErrorId 'StringsLanguageValueInvalid*'
         }
     }
 

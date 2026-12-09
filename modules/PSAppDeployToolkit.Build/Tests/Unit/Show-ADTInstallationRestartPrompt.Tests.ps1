@@ -79,12 +79,12 @@ Describe 'Show-ADTInstallationRestartPrompt' {
         ) {
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
-            Show-ADTInstallationRestartPrompt -Force @Splat
+            Show-ADTInstallationRestartPrompt -Force @Splat -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter { $ShowModalDialog -and ($Options.CustomMessageText -ceq $Expected) } -Times 1 -Exactly
         }
 
         It 'Forwards the exact Fluent accent option to the restart dialog' {
-            $config = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTConfig }
+            $config = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTConfig -ErrorAction Stop }
             $originalExact = $config.UI.FluentAccentColorExact
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
@@ -92,7 +92,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
             try
             {
                 $config.UI.FluentAccentColorExact = $true
-                Show-ADTInstallationRestartPrompt -Force
+                Show-ADTInstallationRestartPrompt -Force -ErrorAction Stop
 
                 Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -ParameterFilter {
                     $ShowModalDialog -and ($DialogType -eq 'RestartDialog') -and $Options.FluentAccentColorExact

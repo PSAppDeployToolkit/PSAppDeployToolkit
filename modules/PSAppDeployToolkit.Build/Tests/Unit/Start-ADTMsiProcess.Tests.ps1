@@ -185,7 +185,7 @@ Describe 'Start-ADTMsiProcess' {
             # handing msiexec an empty path.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $package = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\NoWait.msi" -NewProductCode)).FullName
-            Start-ADTMsiProcess -Action Install -FilePath $package -NoWait -NoDesktopRefresh
+            Start-ADTMsiProcess -Action Install -FilePath $package -NoWait -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $NoWait -and ($ArgumentList -contains $package) }
         }
 
