@@ -65,8 +65,7 @@ namespace PSADT.Interop
         /// performed on the opened key.</param>
         /// <param name="phkResult">When this method returns, contains a SafeRegistryHandle representing the opened registry key. If the
         /// operation fails, this value is set to an invalid handle.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns WIN32_ERROR.ERROR_SUCCESS if the key is
-        /// opened successfully; otherwise, an error code is returned.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_OPEN_CREATE_OPTIONS ulOptions, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey);
@@ -87,9 +86,7 @@ namespace PSADT.Interop
         /// performed on the opened key.</param>
         /// <param name="phkResult">When this method returns, contains a handle to the opened registry key if the operation succeeds; otherwise,
         /// contains an invalid handle.</param>
-        /// <returns>A <see cref="WIN32_ERROR"/> value indicating the result of the operation. Returns <see
-        /// cref="WIN32_ERROR.ERROR_SUCCESS"/> if the key is opened successfully; otherwise, returns a nonzero error
-        /// code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             return RegOpenKeyEx(hKey, lpSubKey, REG_OPEN_CREATE_OPTIONS.REG_OPTION_RESERVED, samDesired, out phkResult);
@@ -116,8 +113,7 @@ namespace PSADT.Interop
         /// values.</param>
         /// <param name="lpcbSecurityDescriptor">When this method returns, contains the size, in bytes, of the key's security descriptor.</param>
         /// <param name="lpftLastWriteTime">When this method returns, contains the last write time of the key as a FILETIME structure.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the call succeeds;
-        /// otherwise, an error code is returned.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR RegQueryInfoKey(SafeRegistryHandle hKey, Span<char> lpClass, out uint lpcchClass, out uint lpcSubKeys, out uint lpcbMaxSubKeyLen, out uint lpcbMaxClassLen, out uint lpcValues, out uint lpcbMaxValueNameLen, out uint lpcbMaxValueLen, out uint lpcbSecurityDescriptor, out System.Runtime.InteropServices.ComTypes.FILETIME lpftLastWriteTime)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey); lpcchClass = (uint)lpClass.Length;
@@ -140,8 +136,7 @@ namespace PSADT.Interop
         /// <param name="lpcchClass">When this method returns, contains the number of characters stored in lpClass, not including the
         /// terminating null character.</param>
         /// <param name="lpftLastWriteTime">When this method returns, contains the last write time of the subkey as a FILETIME structure.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the call succeeds;
-        /// otherwise, an error code is returned.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR RegEnumKeyEx(SafeHandle hKey, uint dwIndex, Span<char> lpName, out uint lpcchName, Span<char> lpClass, out uint lpcchClass, out System.Runtime.InteropServices.ComTypes.FILETIME lpftLastWriteTime)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey); lpcchName = (uint)lpName.Length; lpcchClass = (uint)lpClass.Length;
@@ -679,8 +674,7 @@ namespace PSADT.Interop
         /// permissions for a trustee.</param>
         /// <param name="NewAcl">When this method returns, contains a handle to the newly created ACL. The caller is responsible for
         /// releasing this handle when it is no longer needed.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns WIN32_ERROR.ERROR_SUCCESS if the ACL was
-        /// created successfully; otherwise, returns an error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR SetEntriesInAcl(ReadOnlySpan<EXPLICIT_ACCESS_W> pListOfExplicitEntries, out LocalFreeSafeHandle NewAcl)
         {
             return SetEntriesInAcl(pListOfExplicitEntries, OldAcl: null, out NewAcl).ThrowOnFailure();
@@ -2909,8 +2903,7 @@ namespace PSADT.Interop
         /// <param name="hDatabase">A handle to the open Windows Installer database. Cannot be null, closed or invalid.</param>
         /// <param name="phSummaryInfo">When this method returns, contains a handle to the summary information stream. This handle must be closed
         /// with the appropriate method when no longer needed.</param>
-        /// <returns>A value of the WIN32_ERROR enumeration that indicates the result of the operation. Returns
-        /// WIN32_ERROR.SUCCESS if the operation succeeds; otherwise, returns an error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiGetSummaryInformation(MsiCloseHandleSafeHandle hDatabase, out MsiCloseHandleSafeHandle phSummaryInfo)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); MSIHANDLE phSummaryInfoLocal = default;
@@ -2937,8 +2930,7 @@ namespace PSADT.Interop
         /// this buffer is not modified.</param>
         /// <param name="pcchValueBuf">When this method returns, contains the number of characters written to szValueBuf, or the size the string
         /// needs when szValueBuf is empty.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the property was
-        /// retrieved successfully; otherwise, returns an error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiSummaryInfoGetProperty(MsiCloseHandleSafeHandle hSummaryInfo, MSI_PROPERTY_ID uiProperty, out VARENUM puiDataType, out int piValue, out System.Runtime.InteropServices.ComTypes.FILETIME pftValue, Span<char> szValueBuf, out uint pcchValueBuf)
         {
             ArgumentException.ThrowIfNullOrInvalid(hSummaryInfo); pcchValueBuf = (uint)szValueBuf.Length;
@@ -3211,8 +3203,7 @@ namespace PSADT.Interop
         /// <param name="StackSize">The initial size, in bytes, of the stack for the new thread. If zero, the default stack size for the
         /// executable is used.</param>
         /// <param name="MaximumStackSize">The maximum size, in bytes, of the stack for the new thread. If zero, the default maximum is used.</param>
-        /// <returns>An NTSTATUS code indicating the result of the operation. STATUS_SUCCESS indicates success; otherwise, the
-        /// code specifies the error.</returns>
+        /// <returns>STATUS_SUCCESS. A failure throws instead.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="ProcessHandle"/> or <paramref name="StartRoutine"/> is null.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if <paramref name="ProcessHandle"/> or <paramref name="StartRoutine"/> is closed.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="ProcessHandle"/> or <paramref name="StartRoutine"/> is invalid.</exception>
@@ -3276,8 +3267,7 @@ namespace PSADT.Interop
         /// when it is necessary to forcibly terminate a thread.</remarks>
         /// <param name="ThreadHandle">A handle to the thread to be terminated. The handle must be valid and not closed.</param>
         /// <param name="ExitStatus">The exit status code to assign to the thread being terminated.</param>
-        /// <returns>An NTSTATUS value indicating the result of the operation. Returns STATUS_SUCCESS if the thread was
-        /// terminated successfully; otherwise, returns an error code.</returns>
+        /// <returns>STATUS_SUCCESS, or the given exit status if Windows answers with it. Other results throw instead.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="ThreadHandle"/> is null.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if <paramref name="ThreadHandle"/> is closed.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="ThreadHandle"/> is invalid.</exception>
@@ -3299,8 +3289,7 @@ namespace PSADT.Interop
         /// created with CREATE_SUSPENDED by someone else, since only a process handle comes back from them.</remarks>
         /// <param name="ProcessHandle">A handle to the process to resume. The handle must have the PROCESS_SUSPEND_RESUME access right and
         /// must not be closed.</param>
-        /// <returns>An NTSTATUS value indicating the result of the operation. Returns STATUS_SUCCESS if the process was
-        /// resumed; otherwise, returns an error code.</returns>
+        /// <returns>STATUS_SUCCESS. A failure throws instead.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="ProcessHandle"/> is null.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if <paramref name="ProcessHandle"/> is closed.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="ProcessHandle"/> is invalid.</exception>
@@ -3465,8 +3454,7 @@ namespace PSADT.Interop
         /// windows to ensure consistent behavior.</remarks>
         /// <param name="AppID">The AppUserModelID to assign to the current process. This value is used by Windows to group windows and
         /// taskbar buttons. Cannot be null.</param>
-        /// <returns>An HRESULT indicating the success or failure of the operation. A value of 0 indicates success; any other
-        /// value indicates an error.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT SetCurrentProcessExplicitAppUserModelID(string AppID)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(AppID);
@@ -3483,7 +3471,7 @@ namespace PSADT.Interop
         /// to display notifications to the user.</remarks>
         /// <param name="pquns">When this method returns, contains a value from the QUERY_USER_NOTIFICATION_STATE enumeration that specifies
         /// the user's current notification state.</param>
-        /// <returns>An HRESULT value indicating the success or failure of the operation.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT SHQueryUserNotificationState(out Windows.Win32.UI.Shell.QUERY_USER_NOTIFICATION_STATE pquns)
         {
             HRESULT res = PInvoke.SHQueryUserNotificationState(out pquns);
@@ -3527,7 +3515,7 @@ namespace PSADT.Interop
         /// <param name="uFlags">A combination of flags that specify which information about the stock icon to retrieve.</param>
         /// <param name="psii">When this method returns, contains a structure that receives the requested stock icon information.
         /// If an icon was requested, dispose of this structure when finished to release the icon handle.</param>
-        /// <returns>An HRESULT value indicating the success or failure of the operation.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT SHGetStockIconInfo(SHSTOCKICONID siid, SHGSI_FLAGS uFlags, out SHSTOCKICONINFO psii)
         {
             [DllImport("shell32.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -3588,7 +3576,7 @@ namespace PSADT.Interop
         /// <param name="iImageList">The size of the image list to retrieve. This value specifies which system image list is returned.</param>
         /// <param name="ppvObj">When this method returns, contains the interface pointer to the retrieved image list. This parameter is
         /// passed uninitialized.</param>
-        /// <returns>An HRESULT value indicating the success or failure of the operation.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         internal static HRESULT SHGetImageList(SHIL_SIZE iImageList, out IImageList ppvObj)
         {
             HRESULT res = PInvoke.SHGetImageList((int)iImageList, out ppvObj);
@@ -4299,8 +4287,7 @@ namespace PSADT.Interop
         /// <param name="pgActionID">A reference to a GUID that specifies the action to be performed during the trust verification.</param>
         /// <param name="pWVTData">A pointer to a structure containing additional data required for the trust verification. The structure and
         /// its contents depend on the action specified by the action identifier.</param>
-        /// <returns>An integer value indicating the result of the trust verification. A value of 0 indicates that the
-        /// verification succeeded.</returns>
+        /// <returns>S_OK for a trusted object. Any other result throws instead.</returns>
         internal static HRESULT WinVerifyTrust(in Guid pgActionID, in WINTRUST_DATA pWVTData)
         {
             unsafe
@@ -4380,8 +4367,7 @@ namespace PSADT.Interop
         /// null or empty.</param>
         /// <param name="iErrorConditions">A combination of MSITRANSFORM_ERROR flags that specify which error conditions should be considered when
         /// applying the transform. The default is MSITRANSFORM_ERROR_NONE.</param>
-        /// <returns>A WIN32_ERROR code that indicates the result of the operation. A value of ERROR_SUCCESS indicates success;
-        /// otherwise, the error code represents the failure reason.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiDatabaseApplyTransform(MsiCloseHandleSafeHandle hDatabase, string szTransformFile, MSITRANSFORM_ERROR iErrorConditions = MSITRANSFORM_ERROR.MSITRANSFORM_ERROR_NONE)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase);
@@ -4453,8 +4439,7 @@ namespace PSADT.Interop
         /// <param name="pcchValueBuf">On entry, specifies the size of the buffer in characters. On exit, receives the length of the retrieved
         /// string, not including the terminating null character. Zero is a value rather than a failure: a field holding
         /// an empty string, or holding nothing at all, reports that length.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns ERROR_SUCCESS if the string is retrieved
-        /// successfully; otherwise, returns an error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiRecordGetString(MsiCloseHandleSafeHandle hRecord, uint iField, [Optional] Span<char> szValueBuf, out uint pcchValueBuf)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord); pcchValueBuf = (uint)szValueBuf.Length;
@@ -4470,8 +4455,7 @@ namespace PSADT.Interop
         /// <param name="iField">The zero-based index of the field within the record to set. Must be within the bounds of the record's
         /// fields.</param>
         /// <param name="iValue">The integer value to assign to the specified field. This value replaces any existing value in that field.</param>
-        /// <returns>A WIN32_ERROR code that indicates the result of the operation. Zero indicates success; otherwise, an error
-        /// code is returned.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiRecordSetInteger(MsiCloseHandleSafeHandle hRecord, uint iField, int iValue)
         {
             ArgumentException.ThrowIfNullOrInvalid(hRecord);
@@ -4507,8 +4491,7 @@ namespace PSADT.Interop
         /// closed.</param>
         /// <param name="hRecord">A handle to the record containing the data to be processed by the view. The record must be properly
         /// initialized and contain the required fields for execution.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Zero indicates success; a non-zero value
-        /// indicates an error.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiViewExecute(MsiCloseHandleSafeHandle hView, MsiCloseHandleSafeHandle? hRecord = null)
         {
             ArgumentException.ThrowIfNullOrInvalid(hView);
@@ -4530,8 +4513,7 @@ namespace PSADT.Interop
         /// permissions.</param>
         /// <param name="phRecord">When this method returns, contains a handle to the fetched record. The caller is responsible for releasing
         /// this handle when it is no longer needed.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Zero indicates success; a nonzero value
-        /// indicates an error or that no more records are available.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiViewFetch(MsiCloseHandleSafeHandle hView, out MsiCloseHandleSafeHandle phRecord)
         {
             ArgumentException.ThrowIfNullOrInvalid(hView); MSIHANDLE phRecordLocal = default;
@@ -4553,8 +4535,7 @@ namespace PSADT.Interop
         /// delete.</param>
         /// <param name="hRecord">A handle to the record containing the data for the modification. The record must be properly initialized and
         /// contain the required fields for the specified modification mode.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the modification operation. Zero indicates success; a non-zero
-        /// value indicates an error.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiViewModify(MsiCloseHandleSafeHandle hView, MSIMODIFY eModifyMode, MsiCloseHandleSafeHandle hRecord)
         {
             ArgumentException.ThrowIfNullOrInvalid(hView); ArgumentException.ThrowIfNullOrInvalid(hRecord);
@@ -4567,8 +4548,7 @@ namespace PSADT.Interop
         /// <remarks>Throws an exception if the commit operation fails. Ensure that the database handle is
         /// properly initialized and writable before calling this method.</remarks>
         /// <param name="hDatabase">A handle to the database to be committed. The handle must be valid and opened in a writable state.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the commit operation. Returns zero if the operation succeeds;
-        /// otherwise, returns an error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiDatabaseCommit(MsiCloseHandleSafeHandle hDatabase)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase);
@@ -4588,8 +4568,7 @@ namespace PSADT.Interop
         /// <param name="hDatabaseReference">A handle to the reference database used as the baseline for comparison. Must be valid and opened with
         /// appropriate permissions.</param>
         /// <param name="szTransformFile">The file path where the generated transform will be saved. The path must be valid and writable.</param>
-        /// <returns>A WIN32_ERROR value indicating the result of the operation. Returns zero if successful; otherwise, returns a
-        /// nonzero error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiDatabaseGenerateTransform(MsiCloseHandleSafeHandle hDatabase, MsiCloseHandleSafeHandle hDatabaseReference, string szTransformFile)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); ArgumentException.ThrowIfNullOrInvalid(hDatabaseReference);
@@ -4610,8 +4589,7 @@ namespace PSADT.Interop
         /// which errors are reported.</param>
         /// <param name="iValidation">Indicates the validation checks to perform on the transform file. Controls the level and type of validation
         /// applied.</param>
-        /// <returns>A WIN32_ERROR code that indicates the result of the operation. Returns zero if successful; otherwise,
-        /// returns an error code.</returns>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiCreateTransformSummaryInfo(MsiCloseHandleSafeHandle hDatabase, MsiCloseHandleSafeHandle hDatabaseReference, string szTransformFile, MSITRANSFORM_ERROR iErrorConditions, MSITRANSFORM_VALIDATE iValidation)
         {
             ArgumentException.ThrowIfNullOrInvalid(hDatabase); ArgumentException.ThrowIfNullOrInvalid(hDatabaseReference);
@@ -4859,8 +4837,7 @@ namespace PSADT.Interop
         /// sized to hold the result.</param>
         /// <param name="RequiredBytes">When the method returns, contains the required length, in bytes, for the destination string to store
         /// the expanded result.</param>
-        /// <returns>An NTSTATUS code indicating the outcome of the operation. STATUS_SUCCESS indicates successful expansion;
-        /// other codes indicate errors or special conditions.</returns>
+        /// <returns>STATUS_SUCCESS, or STATUS_BUFFER_TOO_SMALL for an empty buffer that asks the size. Other failures throw instead.</returns>
         internal static NTSTATUS RtlExpandEnvironmentStrings_U(SafeEnvironmentBlockHandle Environment, in UNICODE_STRING SourceString, ref UNICODE_STRING DestinationString, out uint RequiredBytes)
         {
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -4952,7 +4929,7 @@ namespace PSADT.Interop
         /// <param name="fCreate">How an existing file is treated, together with <paramref name="grfMode"/>.</param>
         /// <param name="pstmTemplate">A pointer to an existing stream object to be used as a template.</param>
         /// <param name="ppstm">When this method returns, contains the interface pointer to the stream object.</param>
-        /// <returns>An HRESULT value indicating the success or failure of the operation.</returns>
+        /// <returns>S_OK. Any other result throws instead.</returns>
         /// <exception cref="FileNotFoundException">Thrown if <paramref name="pszFile"/> names no existing file.</exception>
         internal static HRESULT SHCreateStreamOnFileEx(string pszFile, STGM grfMode, FileAttributes dwAttributes, BOOL fCreate, [Optional] IStream? pstmTemplate, out IStream ppstm)
         {
