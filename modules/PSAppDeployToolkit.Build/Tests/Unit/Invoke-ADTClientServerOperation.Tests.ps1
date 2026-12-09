@@ -235,4 +235,34 @@ Describe 'Invoke-ADTClientServerOperation' {
             Test-ADTParameterSetSatisfied -Command (InModuleScope PSAppDeployToolkit { Get-Command Invoke-ADTClientServerOperation }) -Parameter SilentRestart, User, NoWait | Should -BeFalse
         }
     }
+
+    Context 'Reporting a client that failed without saying why' {
+        BeforeAll {
+            # The two failures built from the client's exit code, read from the file and run on their own.
+            $file = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($PSScriptRoot, '..', '..', '..', 'PSAppDeployToolkit', 'Private', 'Invoke-ADTClientServerOperation.ps1'))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'Builders', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+            $script:Builders = @([System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null).FindAll({ ($args[0] -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) -and ($args[0].Extent.Text -like '`[System.ApplicationException`]::new(*Exit Code:*') }, $true))
+        }
+
+        It 'Builds both failures' {
+            $script:Builders.Count | Should -Be 2
+        }
+
+        It 'Names exit code <ExitCode> only where the client''s error doesn''t: <Expected>' -ForEach @(
+            @{ ExitCode = -1073741819; Message = 'The client failed.'; Expected = $true }
+            @{ ExitCode = 70000; Message = 'The client failed.'; Expected = $true }
+            @{ ExitCode = 5; Message = 'The client failed.'; Expected = $true }
+            @{ ExitCode = 5; Message = 'The client failed with exit code 5.'; Expected = $false }
+        ) {
+            # PowerShell 7 bound the exit code to String.Contains(char), which one outside a char's range broke.
+            $clientServerProcessResult = [PSADT.ProcessManagement.ProcessResult]::new($ExitCode)
+            $record = [System.Management.Automation.ErrorRecord]::new([System.Exception]::new('The operation failed.', [System.Exception]::new($Message)), 'ClientFailure', [System.Management.Automation.ErrorCategory]::NotSpecified, $null)
+            foreach ($builder in $script:Builders)
+            {
+                $failure = $record | ForEach-Object ([System.Management.Automation.ScriptBlock]::Create($builder.Extent.Text))
+                $failure.Message.Contains("Exit Code: [$ExitCode].") | Should -Be $Expected
+            }
+            $clientServerProcessResult.Dispose()
+        }
+    }
 }
