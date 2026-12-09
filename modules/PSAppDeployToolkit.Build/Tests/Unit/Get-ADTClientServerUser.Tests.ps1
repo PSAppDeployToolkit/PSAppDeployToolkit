@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -25,13 +34,13 @@ Describe 'Get-ADTClientServerUser' {
             $script:User = Get-Probe
         }
 
-        It 'Returns the user the client process would run as' {
+        It 'Returns the user the client process would run as' -Skip:(!$script:UserSignedIn) {
             # Everything that shows UI or runs in the user's context resolves the target this way, so a null
             # here is what makes those functions bypass themselves.
             $script:User | Should -BeOfType ([PSADT.Foundation.RunAsActiveUser])
         }
 
-        It 'Agrees with Get-ADTLoggedOnUser about who that is' {
+        It 'Agrees with Get-ADTLoggedOnUser about who that is' -Skip:(!$script:UserSignedIn) {
             $wantedSid = $script:User.SID.Value
             $session = Get-ADTLoggedOnUser -ErrorAction Stop | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
             $session | Should -Not -BeNullOrEmpty
@@ -39,20 +48,20 @@ Describe 'Get-ADTClientServerUser' {
             $session.SessionId | Should -Be $script:User.SessionId
         }
 
-        It 'Splits the account into its domain and user parts' {
+        It 'Splits the account into its domain and user parts' -Skip:(!$script:UserSignedIn) {
             $script:User.NTAccount.Value | Should -BeExactly "$($script:User.DomainName)\$($script:User.UserName)"
         }
 
-        It 'Reports whether that user is a local administrator' {
+        It 'Reports whether that user is a local administrator' -Skip:(!$script:UserSignedIn) {
             $script:User.IsLocalAdmin | Should -BeOfType ([System.Boolean])
         }
 
-        It 'Resolves a named user' {
+        It 'Resolves a named user' -Skip:(!$script:UserSignedIn) {
             $named = Get-Probe -Splat @{ Username = $script:User.UserName; AllowAnyValidSession = $true }
             $named.SID.Value | Should -BeExactly $script:User.SID.Value
         }
 
-        It 'Resolves a named user given with their domain' {
+        It 'Resolves a named user given with their domain' -Skip:(!$script:UserSignedIn) {
             # Both forms turn up in configuration and on the command line, and each takes its own path
             # through the lookup.
             $named = Get-Probe -Splat @{ Username = $script:User.NTAccount.Value; AllowAnyValidSession = $true }

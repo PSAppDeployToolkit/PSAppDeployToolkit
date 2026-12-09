@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 }
@@ -41,7 +50,7 @@ Describe 'Get-ADTEnvironmentTable' {
             $script:Environment.envWinDir | Should -BeExactly $env:SystemRoot
         }
 
-        It 'Carries the logged-on user it will show UI to' {
+        It 'Carries the logged-on user it will show UI to' -Skip:(!$script:UserSignedIn) {
             # RunAsActiveUser is what every user-facing function keys off, so an initialised module with a
             # user logged on has to have found them.
             $script:Environment.RunAsActiveUser | Should -Not -BeNullOrEmpty

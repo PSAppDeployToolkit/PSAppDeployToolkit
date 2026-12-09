@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -49,7 +58,7 @@
 
 Describe 'Update-ADTProcessAsUserBoundParameters' {
     Context 'Functionality' {
-        It 'Adds the resolved user to the bound parameters' {
+        It 'Adds the resolved user to the bound parameters' -Skip:(!$script:UserSignedIn) {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe' }
             $probe.Result | Should -BeTrue
             $probe.BoundParameters['RunAsActiveUser'] | Should -Not -BeNullOrEmpty
@@ -69,7 +78,7 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
             $probe.BoundParameters['ArgumentList'] | Should -BeExactly '/c exit 0'
         }
 
-        It 'Resolves the named user when -Username is supplied' {
+        It 'Resolves the named user when -Username is supplied' -Skip:(!$script:UserSignedIn) {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe'; Username = $script:LoggedOnUserName }
             $probe.Result | Should -BeTrue
             $probe.BoundParameters['RunAsActiveUser'].UserName | Should -BeExactly $script:LoggedOnUserName
