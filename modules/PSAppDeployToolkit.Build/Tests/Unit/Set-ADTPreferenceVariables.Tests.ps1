@@ -32,8 +32,7 @@ Describe 'Set-ADTPreferenceVariables' {
             @{ Parameter = 'WarningAction'; Value = 'Ignore'; Variable = 'WarningPreference'; Expected = [System.Management.Automation.ActionPreference]::Ignore }
             @{ Parameter = 'InformationAction'; Value = 'Ignore'; Variable = 'InformationPreference'; Expected = [System.Management.Automation.ActionPreference]::Ignore }
         ) {
-            # The reason the function exists: a common parameter does not reach a callee on its own, so it is
-            # translated into the preference variable the callee will actually read.
+            # A common parameter reaches the callee as its preference variable.
             $splat = @{ Variable = $Variable; $Parameter = $Value }
             Get-ProbePreference @splat | Should -Be $Expected
         }
