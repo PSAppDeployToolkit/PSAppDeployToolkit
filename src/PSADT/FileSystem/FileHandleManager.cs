@@ -424,8 +424,7 @@ namespace PSADT.FileSystem
         /// <summary>
         /// Opens the process a snapshot entry describes, for duplicating handles out of it.
         /// </summary>
-        /// <remarks>The process is opened by its identifier, which Windows gives out again once the process holding it has
-        /// gone, so it is only kept where it started when the entry says it did.</remarks>
+        /// <remarks>The opened process is kept only if its start time matches the entry's.</remarks>
         /// <param name="processInfo">The snapshot entry describing the process.</param>
         /// <returns>A handle to the process, which the caller owns, or null where it has exited, will not be opened by this
         /// caller, or is a later process given the same identifier.</returns>
