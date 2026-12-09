@@ -119,8 +119,7 @@ Describe 'Get-ADTBoundParametersAndDefaultValues' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             function Get-DownstreamProbe
             {
                 [CmdletBinding()]
