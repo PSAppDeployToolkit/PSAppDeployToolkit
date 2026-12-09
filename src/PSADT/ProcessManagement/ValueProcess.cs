@@ -680,7 +680,7 @@ namespace PSADT.ProcessManagement
             }
             base.Dispose(disposing);
 
-            // Released last, so that the identifier stays pinned until the handle this was opened with has gone too.
+            // Released last, keeping the identifier pinned until the original handle has gone.
             if (disposing)
             {
                 IdentifierPin.Dispose();
@@ -944,7 +944,7 @@ namespace PSADT.ProcessManagement
         {
             if (StartTimeUtc != processInfo.CreateTimeUtc)
             {
-                // Not the process described, so what this holds of it is let go before refusing.
+                // Let go of what this holds before refusing the wrong process.
                 using (this)
                 {
                     throw new ArgumentException($"The process with ID [{processInfo.ProcessId.ToString(CultureInfo.InvariantCulture)}] has exited and a different process has started with that ID.", nameof(processInfo));

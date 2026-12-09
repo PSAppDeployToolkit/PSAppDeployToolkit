@@ -2728,8 +2728,7 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             opened.SafeHandle.Dispose();
 
-            // Assert: once the control's identifier has gone, this one's stays, well past the moment an exited process
-            // lingers for, and still opens as the same process
+            // Assert: once the control's identifier has gone, this one's still opens as the same process
             Assert.SkipUnless(SpinWait.SpinUntil(() => !CanOpen(control.Id), TimeSpan.FromSeconds(30)), "Something else held the exited control process throughout.");
             Assert.False(SpinWait.SpinUntil(() => !CanOpen(subject.Id), TimeSpan.FromSeconds(2)), "The identifier was let go while this was held.");
             using ValueProcess reopened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
