@@ -58,8 +58,7 @@ Describe 'Show-ADTInstallationPrompt' {
 
     Context 'In an interactive deployment' {
         BeforeEach {
-            # Whoever the prompt would be shown to. The client is stood in for, so nothing reaches them, and answers with
-            # the prompt's timeout, the one result it can be handed without a dialog.
+            # A stand-in client answers with the prompt's timeout result.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CustomDialogResult]::DefaultResult }
             Mock -ModuleName PSAppDeployToolkit Test-ADTClientServerActive { $false }
@@ -75,8 +74,7 @@ Describe 'Show-ADTInstallationPrompt' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             $failure = { Show-ADTInstallationPrompt -Message 'Pester' -Title 'Pester' -Subtitle 'Pester' -ButtonRightText 'OK' -NoExitOnTimeout -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
