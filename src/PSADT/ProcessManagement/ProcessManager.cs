@@ -315,7 +315,7 @@ namespace PSADT.ProcessManagement
                         _ = NativeMethods.CreateEnvironmentBlock(out SafeEnvironmentBlockHandle lpEnvironment, hPrimaryToken, launchInfo.InheritEnvironmentVariables);
                         using (lpEnvironment)
                         {
-                            // A copy without the loader variables is pinned for the launch, and its handle frees nothing.
+                            // Pin a copy without the loader variables, under a handle that frees nothing.
                             using SafePinnedGCHandle? pinnedEnvironment = launchInfo.RemoveClrLoaderVariables ? SafePinnedGCHandle.Alloc(RemoveClrLoaderVariables(lpEnvironment)) : null;
                             using SafeEnvironmentBlockHandle? strippedEnvironment = pinnedEnvironment is not null ? new(pinnedEnvironment.DangerousGetHandle(), ownsHandle: false) : null;
                             unsafe
