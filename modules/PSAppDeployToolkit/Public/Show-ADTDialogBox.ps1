@@ -47,7 +47,7 @@ function Show-ADTDialogBox
     .OUTPUTS
         PSADT.UserInterface.DialogResults.DialogBoxResult
 
-        Returns the text of the button that was clicked.
+        Returns the text of the button that was clicked, or `Timeout` if nobody answered in time.
 
     .EXAMPLE
         Show-ADTDialogBox -Title 'Installation Notice' -Text 'Installation will take approximately 30 minutes. Do you wish to proceed?' -Buttons 'OKCancel' -DefaultButton 'Second' -Icon 'Exclamation' -Timeout 600 -NotTopMost

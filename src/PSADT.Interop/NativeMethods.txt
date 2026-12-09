@@ -15,6 +15,7 @@ AuthzInitializeContextFromSid
 AuthzInitializeContextFromToken
 AuthzInitializeResourceManager
 BringWindowToTop
+CallNextHookEx
 CancelIoEx
 CloseHandle
 CLSID_InternetShortcut
@@ -35,6 +36,7 @@ DuplicateTokenEx
 DWriteCreateFactory
 E_NOINTERFACE
 EnableMenuItem
+EndDialog
 EnumWindows
 FACILITY_CODE
 FILE_RENAME_INFO
@@ -78,6 +80,7 @@ GetWindow
 GetWindowText
 GetWindowTextLength
 GlobalMemoryStatusEx
+HCBT_ACTIVATE
 HIWORD
 HKEY_CLASSES_ROOT
 HKEY_CURRENT_CONFIG
@@ -174,6 +177,7 @@ JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT
 JOBOBJECT_ASSOCIATE_COMPLETION_PORT
 JOBOBJECT_BASIC_LIMIT_INFORMATION
 JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+KillTimer
 LINK_STATUS_BROKEN
 LINK_STATUS_RESOLVED
 LoadLibraryEx
@@ -461,7 +465,9 @@ SetProcessAffinityMask
 SetProcessPriorityBoost
 SetProcessWorkingSetSizeEx
 SetSecurityInfo
+SetTimer
 SetTokenInformation
+SetWindowsHookEx
 SHChangeNotify
 SHCreateStreamOnFileEx
 SHELL_LINK_DATA_FLAGS

@@ -14,6 +14,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop.Exceptions;
 using PSADT.Interop.SafeHandles;
+using PSADT.Interop.Tests.TestHelpers;
 using Windows.Wdk.System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -3123,10 +3124,77 @@ namespace PSADT.Interop.Tests
         {
             // Act
             MESSAGEBOX_RESULT res = default;
-            RunOnOwnDesktop(() => res = NativeMethods.MessageBoxTimeout(nameof(MessageBoxTimeout_ClosesItselfOnceItsTimeoutPasses), nameof(NativeMethodsTests), MESSAGEBOX_STYLE.MB_OKCANCEL, 1));
+            OwnDesktop.Run(() => res = NativeMethods.MessageBoxTimeout(nameof(MessageBoxTimeout_ClosesItselfOnceItsTimeoutPasses), nameof(NativeMethodsTests), MESSAGEBOX_STYLE.MB_OKCANCEL, 1));
 
             // Assert
             Assert.Equal(MESSAGEBOX_RESULT.IDTIMEOUT, res);
+        }
+
+        /// <summary>
+        /// Verifies that a hook sees its thread's events until it is disposed of.
+        /// </summary>
+        [Fact]
+        public void SetWindowsHookEx_WatchesTheThreadUntilDisposedOf()
+        {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int DestroyWindow(IntPtr hWnd);
+            const uint WS_POPUP = 0x80000000;
+            const int HCBT_CREATEWND = 3;
+            OwnDesktop.Run(static () =>
+            {
+                // Arrange
+                int created = 0;
+                HOOKPROC onHook = (code, wParam, lParam) =>
+                {
+                    if (code == HCBT_CREATEWND)
+                    {
+                        created++;
+                    }
+                    return PInvoke.CallNextHookEx(default(HHOOK), code, wParam, lParam);
+                };
+
+                // Act
+                using (NativeMethods.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_CBT, onHook, PInvoke.GetCurrentThreadId()))
+                {
+                    _ = DestroyWindow(CreateWindowExW(0, "STATIC", nameof(SetWindowsHookEx_WatchesTheThreadUntilDisposedOf), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero));
+                }
+                int seenWhileHooked = created;
+                _ = DestroyWindow(CreateWindowExW(0, "STATIC", nameof(SetWindowsHookEx_WatchesTheThreadUntilDisposedOf), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero));
+                GC.KeepAlive(onHook);
+
+                // Assert
+                Assert.NotEqual(0, seenWhileHooked);
+                Assert.Equal(seenWhileHooked, created);
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a hook on every thread is refused without a module.
+        /// </summary>
+        [Fact]
+        public void SetWindowsHookEx_RefusesAHookOnEveryThread()
+        {
+            // Act
+            Win32Exception exception = Assert.Throws<Win32Exception>(static () => { using UnhookWindowsHookExSafeHandle hook = NativeMethods.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_CBT, static (code, wParam, lParam) => PInvoke.CallNextHookEx(default(HHOOK), code, wParam, lParam), 0); });
+
+            // Assert
+            Assert.Equal((int)WIN32_ERROR.ERROR_HOOK_NEEDS_HMOD, exception.NativeErrorCode);
+        }
+
+        /// <summary>
+        /// Verifies that a hook without a procedure is refused before Windows sees it.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void SetWindowsHookEx_RefusesANullProcedure()
+        {
+            // Act
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(static () => { using UnhookWindowsHookExSafeHandle hook = NativeMethods.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_CBT, null!, PInvoke.GetCurrentThreadId()); });
+
+            // Assert
+            Assert.Equal("lpfn", exception.ParamName);
         }
 
         /// <summary>
@@ -3143,7 +3211,7 @@ namespace PSADT.Interop.Tests
             [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern IntPtr GetActiveWindow();
             const uint WS_POPUP = 0x80000000;
-            RunOnOwnDesktop(static () =>
+            OwnDesktop.Run(static () =>
             {
                 // Arrange: a window on a desktop where none is active
                 IntPtr window = CreateWindowExW(0, "STATIC", nameof(SetActiveWindow_ReportsNoPreviousWindowWithoutRaising), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
@@ -3180,7 +3248,7 @@ namespace PSADT.Interop.Tests
             [DllImport("user32.dll", EntryPoint = "SetFocus", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern IntPtr ClearFocus(IntPtr hWnd);
             const uint WS_POPUP = 0x80000000;
-            RunOnOwnDesktop(static () =>
+            OwnDesktop.Run(static () =>
             {
                 // Arrange: an active window whose focus has been taken away
                 IntPtr window = CreateWindowExW(0, "STATIC", nameof(SetFocus_ReportsNoPreviousFocusWithoutRaising), WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
@@ -3308,42 +3376,6 @@ namespace PSADT.Interop.Tests
         /// <returns>The message's result.</returns>
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         private delegate nint WindowProcedure(nint hWnd, uint msg, nuint wParam, nint lParam);
-
-        /// <summary>
-        /// Runs an action on a thread attached to a desktop of this test's own, where no other window lives.
-        /// </summary>
-        /// <remarks>A thread with windows can't change desktops, so the action gets a thread of its own.</remarks>
-        /// <param name="action">The action to run, which may make windows there.</param>
-        private static void RunOnOwnDesktop(Action action)
-        {
-            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern IntPtr CreateDesktopW(string lpszDesktop, IntPtr lpszDevice, IntPtr pDevmode, uint dwFlags, uint dwDesiredAccess, IntPtr lpsa);
-            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern int CloseDesktop(IntPtr hDesktop);
-            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            static extern int SetThreadDesktop(IntPtr hDesktop);
-            const uint GENERIC_ALL = 0x10000000;
-            IntPtr desktop = CreateDesktopW($"PSADT.Interop.Tests.{Guid.NewGuid():N}", IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
-            Assert.NotEqual(IntPtr.Zero, desktop);
-            try
-            {
-                Exception? failure = null;
-                Thread thread = new(() => failure = SetThreadDesktop(desktop) is not 0 ? Record.Exception(action) : new InvalidOperationException("The thread could not join the test's desktop."))
-                {
-                    IsBackground = true,
-                };
-                thread.Start();
-                Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "The thread was still running after thirty seconds.");
-                if (failure is not null)
-                {
-                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-                }
-            }
-            finally
-            {
-                _ = CloseDesktop(desktop);
-            }
-        }
 
         /// <summary>
         /// Makes an impersonation token from this process's own, with its privileges disabled and a low integrity level.

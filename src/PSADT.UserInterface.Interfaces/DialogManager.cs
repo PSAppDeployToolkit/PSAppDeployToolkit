@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using PSADT.AccountManagement;
 using PSADT.Foundation;
 using PSADT.Interop;
+using PSADT.Interop.Utilities;
 using PSADT.ProcessManagement;
 using PSADT.UserInterface.DialogOptions;
 using PSADT.UserInterface.DialogResults;
@@ -628,13 +629,14 @@ namespace PSADT.UserInterface.Interfaces
         /// <param name="Prompt">The text to display in the message box.</param>
         /// <param name="Options">A MESSAGEBOX_RESULT value that specifies the buttons and icons to display in the message box.</param>
         /// <param name="Timeout">An optional <see cref="TimeSpan"/> value that specifies the duration after which the message box will automatically close. If not specified, the message box will remain open until the user interacts with it.</param>
-        /// <returns>A MESSAGEBOX_RESULT value that indicates which button the user clicked in the message box.</returns>
+        /// <returns>A MESSAGEBOX_RESULT value that indicates which button the user clicked in the message box, or IDTIMEOUT if
+        /// nobody answered in time.</returns>
         internal static Task<MESSAGEBOX_RESULT> ShowDialogBoxAsync(string Title, string Prompt, MESSAGEBOX_STYLE Options, uint Timeout = 0)
         {
             return InvokeDialogActionAsync(() =>
             {
                 ClientServerUtilities.SetOperationSuccessFlag();
-                return NativeMethods.MessageBoxTimeout(Prompt, Title, Options, Timeout);
+                return MessageBoxUtilities.Show(Prompt, Title, Options, Timeout);
             });
         }
 

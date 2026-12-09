@@ -4213,6 +4213,23 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Installs a hook procedure that watches a thread for events of the given kind.
+        /// </summary>
+        /// <remarks>Without a module the hook can watch only one thread. Keep the procedure alive until the hook is
+        /// removed.</remarks>
+        /// <param name="idHook">The kind of hook to install.</param>
+        /// <param name="lpfn">The procedure Windows calls for each event.</param>
+        /// <param name="dwThreadId">The thread to watch.</param>
+        /// <returns>The hook. Disposing of it removes the hook.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="lpfn"/> is null.</exception>
+        internal static UnhookWindowsHookExSafeHandle SetWindowsHookEx(WINDOWS_HOOK_ID idHook, HOOKPROC lpfn, uint dwThreadId)
+        {
+            ArgumentNullException.ThrowIfNull(lpfn);
+            UnhookWindowsHookExSafeHandle res = PInvoke.SetWindowsHookEx(idHook, lpfn, hmod: null, dwThreadId);
+            return res.IsInvalid ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
         /// Sets the specified window as the foreground window.
         /// </summary>
         /// <param name="hWnd">A handle to the window to be set as the foreground window.</param>
