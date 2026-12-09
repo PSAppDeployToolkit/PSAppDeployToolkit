@@ -229,7 +229,7 @@ namespace PSADT.Foundation
         /// <remarks>This method sets the value in the volatile <see cref="UserDataRegistryPath"/> key to signal that a
         /// no-wait operation has completed successfully. It is intended for internal use and should not be called
         /// directly by external code. The value set is the one <see cref="OperationSuccessFlagName"/> names. Only a client started
-        /// for a no-wait operation is given a name, so any other process, the module's own included, sets nothing.</remarks>
+        /// for a no-wait operation is given a name. Any other process sets nothing, the module's own included.</remarks>
         internal static void SetOperationSuccessFlag()
         {
             if (OperationSuccessFlagName is string operationSuccessFlagName)
@@ -352,9 +352,8 @@ namespace PSADT.Foundation
         internal static readonly bool ClientServerOnNetworkPath;
 
         /// <summary>
-        /// The name of the value, beneath <see cref="UserDataRegistryPath"/>, that the server is watching for this client's no-wait
-        /// operation to start, as its command line gives it, or <see langword="null"/> when it gives none, as when the server is
-        /// waiting for the operation to finish instead.
+        /// The name of the value, beneath <see cref="UserDataRegistryPath"/>, that the server watches for this client's no-wait
+        /// operation to start. It is <see langword="null"/> where this client's command line names none.
         /// </summary>
         internal static readonly string? OperationSuccessFlagName;
 
