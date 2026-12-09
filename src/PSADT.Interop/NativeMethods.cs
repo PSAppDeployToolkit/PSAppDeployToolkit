@@ -853,8 +853,8 @@ namespace PSADT.Interop
         /// </summary>
         /// <remarks>This method modifies the security descriptor of the specified object. The caller must
         /// ensure that the provided handles are valid and properly initialized. Each component <paramref name="SecurityInfo"/>
-        /// names is set from its parameter, a null one included, and the others are left unchanged. The caller is responsible
-        /// for managing the lifetime of the provided handles and
+        /// names is set from its parameter, even a null one. The others are left unchanged. The caller is responsible for
+        /// managing the lifetime of the provided handles and
         /// ensuring they are released appropriately.</remarks>
         /// <param name="pObjectName">The name of the object whose security information is being set. This cannot be <see langword="null"/>.</param>
         /// <param name="ObjectType">The type of the object, such as a file, directory, or registry key. This determines how the object name is
