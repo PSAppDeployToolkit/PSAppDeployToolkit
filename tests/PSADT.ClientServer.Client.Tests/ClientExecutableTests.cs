@@ -1054,6 +1054,72 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a console program the launcher relaunches writes to its creator's output.
+        /// </summary>
+        /// <remarks>The launcher is windowed and has no console of its own. Skipped while a block is in place on this
+        /// machine.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public async Task Launcher_GivesARelaunchedConsoleProgramItsCreatorsOutput()
+        {
+            // Arrange
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using TempDirectory temp = new();
+            string creator = ConsoleCreator.Build(temp);
+
+            // Act
+            string output = await ConsoleCreator.RunAsync(creator, "cmd /d /c \"echo PSADTRelaunched& exit 7\"").ConfigureAwait(true);
+
+            // Assert
+            Assert.Contains("PSADTRelaunched", output, StringComparison.Ordinal);
+            Assert.EndsWith("exit=7", output.TrimEnd(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Confirms the key reaches a relaunched program, and the launcher reports its exit code.
+        /// </summary>
+        /// <remarks>The program exits with 9 when the key reaches it, and with 10 otherwise. Skipped while a block is in place
+        /// on this machine.</remarks>
+        /// <param name="key">The key sent to the console.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        [InlineData(ConsoleSpecialKey.ControlC)]
+        [InlineData(ConsoleSpecialKey.ControlBreak)]
+        public async Task Launcher_LeavesTheKeyToTheRelaunchedProgramAndReportsItsExitCode(ConsoleSpecialKey key)
+        {
+            // Arrange
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using TempDirectory temp = new();
+            string creator = ConsoleCreator.Build(temp);
+
+            // Act
+            string output = await ConsoleCreator.RunAsync(creator, $"\"{creator}\" program", key).ConfigureAwait(true);
+
+            // Assert
+            Assert.EndsWith("exit=9", output.TrimEnd(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Confirms the launcher still relaunches for a creator with no console to share.
+        /// </summary>
+        /// <remarks>Skipped while a block is in place on this machine.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
+        public async Task Launcher_RelaunchesForACreatorWithNoConsole()
+        {
+            // Arrange
+            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using TempDirectory temp = new();
+            string creator = ConsoleCreator.Build(temp);
+
+            // Act
+            string output = await ConsoleCreator.RunAsync(creator, "cmd /d /c exit 7", hasConsole: false).ConfigureAwait(true);
+
+            // Assert
+            Assert.EndsWith("exit=7", output.TrimEnd(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Confirms a block whose arguments are still in the volatile key reads them as the dialog's rather than taking itself
         /// as lapsed, so what it intercepted is not started.
         /// </summary>

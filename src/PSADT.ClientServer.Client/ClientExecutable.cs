@@ -31,6 +31,7 @@ using PSADT.WindowsRuntime.UI.Shell;
 using PSAppDeployToolkit.Foundation;
 using PSAppDeployToolkit.Logging;
 using Windows.UI.Notifications;
+using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
 
@@ -1017,7 +1018,8 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Starts the command an Image File Execution Options block intercepted, past the block, and waits for it to exit.
         /// </summary>
-        /// <remarks>The command line is started exactly as its creator gave it, and Windows finds the program it names.</remarks>
+        /// <remarks>The command line is started exactly as its creator gave it, and Windows finds the program it names. The command
+        /// shares its creator's console, and Ctrl+C and Ctrl+Break are left to it.</remarks>
         /// <returns>The intercepted command's exit code.</returns>
         /// <exception cref="ClientException">Thrown if the block intercepted no command, or one naming no program.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the intercepted command can't be started, or a more specific exception for
@@ -1030,8 +1032,46 @@ namespace PSADT.ClientServer
             {
                 throw new ClientException($"The intercepted command [{commandLine}] names no program to start.", ClientExitCode.InvalidArguments);
             }
-            using ProcessResult result = await (ProcessManager.LaunchAsync(new(program, workingDirectory: Environment.CurrentDirectory, bypassIfeo: true, commandLine: commandLine)) ?? throw new InvalidOperationException("Failed to launch the process.")).ConfigureAwait(false);
-            return result.ExitCode;
+
+            // The client outlasts a Ctrl+C or Ctrl+Break to report the command's exit code.
+            _ = TryAttachToCreatorConsole();
+            Console.CancelKeyPress += IgnoreCancelKeyPress;
+            try
+            {
+                using ProcessResult result = await (ProcessManager.LaunchAsync(new(program, workingDirectory: Environment.CurrentDirectory, bypassIfeo: true, commandLine: commandLine)) ?? throw new InvalidOperationException("Failed to launch the process.")).ConfigureAwait(false);
+                return result.ExitCode;
+            }
+            finally
+            {
+                Console.CancelKeyPress -= IgnoreCancelKeyPress;
+            }
+        }
+
+        /// <summary>
+        /// Attaches a client with no console to its creator's console.
+        /// </summary>
+        /// <returns><see langword="true"/> if the client attached; otherwise, <see langword="false"/>.</returns>
+        private static bool TryAttachToCreatorConsole()
+        {
+            try
+            {
+                return NativeMethods.AttachConsole(PInvoke.ATTACH_PARENT_PROCESS);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A console variant has its creator's console already.
+                return false;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_INVALID_HANDLE)
+            {
+                // The creator has no console to share.
+                return false;
+            }
+            catch (ArgumentException)
+            {
+                // The creator has exited.
+                return false;
+            }
         }
 
         /// <summary>
@@ -1393,6 +1433,11 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <remarks>The module writes them into every block's debugger value, so they never vary.</remarks>
         private static readonly string[] BlockExecutionArguments = ["/ShowModalDialog", "-BlockExecution", "True"];
+
+        /// <summary>
+        /// Keeps the client running through a Ctrl+C or Ctrl+Break meant for a relaunched command.
+        /// </summary>
+        private static readonly ConsoleCancelEventHandler IgnoreCancelKeyPress = static (sender, e) => e.Cancel = true;
 
         /// <summary>
         /// Owns the current close applications dialog state for the client-server command loop.

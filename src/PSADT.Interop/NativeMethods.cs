@@ -2088,6 +2088,18 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Attaches the calling process to the console of another process.
+        /// </summary>
+        /// <param name="dwProcessId">The process whose console to attach to, or ATTACH_PARENT_PROCESS for the parent's.</param>
+        /// <returns>true if the calling process is now attached; otherwise, false.</returns>
+        internal static BOOL AttachConsole(uint dwProcessId)
+        {
+            ArgumentOutOfRangeException.ThrowIfZero(dwProcessId);
+            BOOL res = PInvoke.AttachConsole(dwProcessId);
+            return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+        }
+
+        /// <summary>
         /// Retrieves the process identifier (PID) for the specified process handle.
         /// </summary>
         /// <param name="Process">A safe handle to the process whose identifier is to be retrieved. The handle must have the

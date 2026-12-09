@@ -4,6 +4,8 @@ AppxBundleFactory
 AppxFactory
 AssignProcessToJobObject
 AssocQueryString
+ATTACH_PARENT_PROCESS
+AttachConsole
 AUTHZ_COMPUTE_PRIVILEGES
 AUTHZ_REQUIRE_S4U_LOGON
 AUTHZ_RESOURCE_MANAGER_FLAGS

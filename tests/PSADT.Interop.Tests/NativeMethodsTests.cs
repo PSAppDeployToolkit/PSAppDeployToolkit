@@ -1806,6 +1806,27 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that attaching to process ID zero is refused before the call.
+        /// </summary>
+        [Fact]
+        public void AttachConsole_RefusesProcessIdZero()
+        {
+            // Act & Assert
+            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => NativeMethods.AttachConsole(0));
+        }
+
+        /// <summary>
+        /// Verifies that attaching this process to its own console is raised as a failure.
+        /// </summary>
+        /// <remarks>Windows refuses it whether or not this process has a console.</remarks>
+        [Fact]
+        public void AttachConsole_RaisesAFailureForThisProcessItself()
+        {
+            // Act & Assert
+            _ = Assert.ThrowsAny<Exception>(static () => NativeMethods.AttachConsole(PInvoke.GetCurrentProcessId()));
+        }
+
+        /// <summary>
         /// Verifies that a process handle without the right to resume the process is refused with the access
         /// denial the wrapper has to translate, which is also what keeps the call from touching this process.
         /// </summary>
