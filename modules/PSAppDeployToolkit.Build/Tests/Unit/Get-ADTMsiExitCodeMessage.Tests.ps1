@@ -49,8 +49,7 @@ Describe 'Get-ADTMsiExitCodeMessage' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             $failure = { Get-ADTMsiExitCodeMessage -MsiExitCode 1603 -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
