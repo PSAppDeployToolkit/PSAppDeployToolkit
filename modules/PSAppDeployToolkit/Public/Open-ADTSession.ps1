@@ -482,8 +482,7 @@ function Open-ADTSession
             }
             catch [System.Management.Automation.MethodInvocationException]
             {
-                # A parent that refuses this caller or is exiting, is isolated or points its command line out of reach (ERROR_PARTIAL_COPY),
-                # or points it where nothing can read (ERROR_NOACCESS, raised as a BadImageFormatException) has no /32 to find.
+                # A parent whose command line can't be read has no /32 to find.
                 $exception = $_.Exception.InnerException
                 if (!(($exception -is [System.UnauthorizedAccessException]) -or (($exception -is [System.ComponentModel.Win32Exception]) -and $exception.NativeErrorCode.Equals(299)) -or (($exception -is [System.BadImageFormatException]) -and ($exception.InnerException -is [System.ComponentModel.Win32Exception]) -and $exception.InnerException.NativeErrorCode.Equals(998))))
                 {
