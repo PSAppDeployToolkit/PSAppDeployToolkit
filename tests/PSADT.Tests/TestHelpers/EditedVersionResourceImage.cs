@@ -43,7 +43,7 @@ namespace PSADT.Tests.TestHelpers
             int sectionTable = optionalHeader + header.SizeOfOptionalHeader;
             int root = FindFileOffset(image, sectionTable, header.NumberOfSections, resourceRva);
 
-            // RT_VERSION's entry, its first name's, that name's first language's, then the data's and its block.
+            // Walk from RT_VERSION's entry down to the data and its block.
             int typeEntry = FindVersionTypeEntry(image, root);
             int names = root + (int)(At<IMAGE_RESOURCE_DIRECTORY_ENTRY>(image, typeEntry).Anonymous2.OffsetToData & ~PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY);
             int nameEntry = names + Unsafe.SizeOf<IMAGE_RESOURCE_DIRECTORY>();
@@ -103,7 +103,7 @@ namespace PSADT.Tests.TestHelpers
                     }
                 case VersionResourceEdit.BlockReachesPastItsData:
                     {
-                        // The data entry's size can include padding past the block, so the lengths grow to four bytes past that.
+                        // The lengths grow to four bytes past the data entry's padded size.
                         ushort growth = (ushort)(At<IMAGE_RESOURCE_DATA_ENTRY>(image, root + (int)dataOffset).Size + 4 - At<ushort>(image, block));
                         At<ushort>(image, FindVersionBlockChild(image, block, "VarFileInfo")) += growth;
                         At<ushort>(image, block) += growth;

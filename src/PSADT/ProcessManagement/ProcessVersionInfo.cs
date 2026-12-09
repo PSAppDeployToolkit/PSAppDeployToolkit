@@ -286,8 +286,8 @@ namespace PSADT.ProcessManagement
                 throw new BadImageFormatException($"Invalid data entry size: {dataEntry.Size} at address 0x{(long)dataEntryAddress:X}");
             }
 
-            // VerQueryValue reads a few bytes past where a block ends, so the data is followed by zeroed room, as GetFileVersionInfo
-            // leaves, and a block that says it ends beyond its data is refused.
+            // Zeroed room follows the data for VerQueryValue to read past.
+            // A block claiming to end beyond the data is refused.
             const uint slack = 8;
             byte[] buffer = new byte[dataEntry.Size + slack];
             _ = NativeMethods.ReadProcessMemory(hProcess, unchecked(baseAddress + (int)dataEntry.OffsetToData), buffer.AsSpan(0, (int)dataEntry.Size), out _);
