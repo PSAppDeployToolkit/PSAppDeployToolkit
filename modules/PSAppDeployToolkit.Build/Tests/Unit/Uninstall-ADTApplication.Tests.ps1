@@ -99,8 +99,7 @@ Describe 'Uninstall-ADTApplication' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for the application's own, whether rethrown
-            # relabelled or, by default, passed over as non-terminating with the next application removed regardless.
+            # The output leaves the function outside its catches.
             $names = (New-ADTTestApplicationName), (New-ADTTestApplicationName)
             foreach ($name in $names)
             {
