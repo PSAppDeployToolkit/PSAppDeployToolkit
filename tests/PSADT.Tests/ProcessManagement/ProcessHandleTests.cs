@@ -277,7 +277,7 @@ namespace PSADT.Tests.ProcessManagement
             ProcessHandle handle;
             using (ExitingProcess subject = ExitingProcess.StartRunning())
             {
-                ProcessLaunchInfo launchInfo = new(ExitingProcess.ImagePath, waitForChildProcesses: true, killChildProcessesWithParent: true, noTerminateOnTimeout: true, cancellationToken: cancellation.Token);
+                ProcessLaunchInfo launchInfo = new(ExitingProcess.ImagePath, waitForChildProcesses: true, killChildProcessesWithParent: true, cancellationToken: cancellation.Token, noTerminateOnTimeout: true);
                 ValueProcess? process = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE | PROCESS_ACCESS_RIGHTS.PROCESS_SET_QUOTA | (canHandOver ? PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE : 0));
                 try
                 {
