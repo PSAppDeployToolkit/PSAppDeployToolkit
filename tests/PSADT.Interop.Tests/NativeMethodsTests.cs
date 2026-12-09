@@ -2842,11 +2842,11 @@ namespace PSADT.Interop.Tests
             try
             {
                 // Act
-                LRESULT res = NativeMethods.SendMessage((HWND)window, WINDOW_MESSAGE.WM_SETTEXT, null, nameof(SendMessage_PassesAStringToItsWindow));
+                LRESULT res = NativeMethods.SendMessage((HWND)window, WINDOW_MESSAGE.WM_SETTEXT, wParam: null, nameof(SendMessage_PassesAStringToItsWindow));
 
                 // Assert
                 Span<char> text = stackalloc char[64];
-                Assert.Equal((nint)1, res.Value);
+                Assert.Equal(1, res.Value);
                 Assert.Equal(nameof(SendMessage_PassesAStringToItsWindow), text[..NativeMethods.GetWindowText((HWND)window, text)].ToString());
             }
             finally
