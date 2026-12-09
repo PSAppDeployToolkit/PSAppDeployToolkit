@@ -69,4 +69,18 @@ Describe 'PSAppDeployToolkit.TestHelpers' {
             Test-Path -LiteralPath $key | Should -BeFalse
         }
     }
+
+    Context 'Closing the sessions a test left open' {
+        BeforeAll {
+            Import-ADTModuleUnderTest
+        }
+
+        It 'Gives up after ten closes that leave a session open' {
+            # Stands in for a close that never takes its session off the stack.
+            Mock -ModuleName PSAppDeployToolkit.TestHelpers Test-ADTSessionActive { $true }
+            Mock -ModuleName PSAppDeployToolkit.TestHelpers Close-ADTSession { }
+            { Close-ADTTestSessions } | Should -Throw -ExpectedMessage 'Sessions were still open after ten closes.'
+            Should -Invoke -ModuleName PSAppDeployToolkit.TestHelpers Close-ADTSession -Times 10 -Exactly
+        }
+    }
 }
