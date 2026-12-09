@@ -33,7 +33,7 @@ namespace PSADT.ClientServer
     /// </para>
     /// <para>
     /// A message's nonce is the direction it travels in and its number in that direction. Both ends count rather than
-    /// send it, so a message replayed, out of turn, or sent back the way it came fails its tag as an altered one does.
+    /// send it. A message replayed, out of turn or sent back the way it came fails its tag like an altered one.
     /// </para>
     /// <para>
     /// Instances must complete the key exchange via <see cref="PerformKeyExchangeBlocking"/>
@@ -41,7 +41,7 @@ namespace PSADT.ClientServer
     /// </para>
     /// <para>
     /// This class is not thread-safe; callers should ensure appropriate synchronization if used concurrently. Writes
-    /// in particular go one at a time, in the order they are to be read, as each is numbered when it is encrypted.
+    /// go one at a time, in the order they are to be read.
     /// Dispose the instance when finished to securely erase sensitive key material.
     /// </para>
     /// </remarks>
@@ -139,7 +139,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Writes encrypted data to the stream, as one frame that carries its own length prefix.
         /// </summary>
-        /// <remarks>Calls are made one at a time, as each frame is numbered when it is encrypted and must be read in that order.</remarks>
+        /// <remarks>Calls are made one at a time, in the order the frames are to be read.</remarks>
         /// <param name="stream">The output stream.</param>
         /// <param name="plaintext">The plaintext bytes to encrypt and write, all of them encrypted before this returns. Left as
         /// they were found; whoever built them overwrites them once this returns.</param>
@@ -624,7 +624,7 @@ namespace PSADT.ClientServer
         /// </summary>
         /// <remarks>
         /// The 12 bytes (96 bits) AES-GCM is designed around: four for the direction a message travels in and eight
-        /// for its number in that direction, so no two messages under one key share a nonce.
+        /// for its number in that direction. No two messages under one key share a nonce.
         /// </remarks>
         private const int NonceSize = 12;
 
