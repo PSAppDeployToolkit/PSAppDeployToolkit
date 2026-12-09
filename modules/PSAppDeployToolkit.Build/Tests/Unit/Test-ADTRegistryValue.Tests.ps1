@@ -40,6 +40,23 @@ Describe 'Test-ADTRegistryValue' {
             $result[0] | Should -BeOfType ([System.Boolean])
             $result[0] | Should -Be $Expected
         }
+
+        It 'Closes the key it reads when the value <Case>' -ForEach @(
+            @{ Case = 'exists'; ValueName = 'Probe'; Expected = $true }
+            @{ Case = 'does not exist'; ValueName = 'DoesNotExist'; Expected = $false }
+        ) {
+            # A stand-in records its own release in place of a registry key.
+            $opened = [System.Collections.Generic.List[System.Object]]::new()
+            Mock -ModuleName PSAppDeployToolkit Get-Item {
+                $key = [pscustomobject]@{ Property = @('Probe'); Disposed = $false }
+                $key | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed = $true }
+                $opened.Add($key)
+                $key
+            }.GetNewClosure()
+            Test-ADTRegistryValue -Key $TestRegistry -Name $ValueName -ErrorAction Stop | Should -Be $Expected
+            $opened.Count | Should -Be 1
+            $opened[0].Disposed | Should -BeTrue
+        }
     }
 
     Context 'Values it has to find or not find' {

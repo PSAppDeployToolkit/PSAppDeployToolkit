@@ -101,7 +101,19 @@ function Test-ADTRegistryValue
                 }
 
                 # Test whether value exists or not.
-                if ((Get-Item -LiteralPath $Key -ErrorAction Ignore | Select-Object -ExpandProperty Property -ErrorAction Ignore) -contains $Name)
+                $valueExists = $false
+                if ($registryKey = Get-Item -LiteralPath $Key -ErrorAction Ignore)
+                {
+                    try
+                    {
+                        $valueExists = $registryKey.Property -contains $Name
+                    }
+                    finally
+                    {
+                        $registryKey.Dispose()
+                    }
+                }
+                if ($valueExists)
                 {
                     Write-ADTLogEntry -Message "Registry key value [$Key] [$Name] does exist."
                     $true
