@@ -5,9 +5,8 @@
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    # A probe that fails a set number of times before succeeding, writing -Partial first when given it, as a command
-    # failing part way would. Handed over as a CommandInfo because the module resolves its own commands through a
-    # table captured at import, which a mock never reaches.
+    # A probe that fails a set number of times, then succeeds.
+    # A CommandInfo reaches it, where a mock of the name would not.
     $script:ProbeAttempts = 0
     function Test-ADTRetryProbe
     {
@@ -91,7 +90,7 @@ Describe 'Invoke-ADTCommandWithRetries' {
         }
 
         It 'Lets the failure of a downstream command through as itself, without running the command again' {
-            # Written out once the retries are behind it, so a downstream failure is neither retried nor taken for the command's own.
+            # Written out after the retries, keeping a downstream failure its own.
             $script:Ran = 0
             $failure = { Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])

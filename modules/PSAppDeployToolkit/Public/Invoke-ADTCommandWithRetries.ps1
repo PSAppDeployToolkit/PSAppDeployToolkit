@@ -153,7 +153,8 @@ function Invoke-ADTCommandWithRetries
                     [System.Diagnostics.Stopwatch]::StartNew()
                 }
 
-                # Perform the request, and retry it as per the configured values. Each attempt is collected whole, so a failed one hands back nothing.
+                # Perform the request, retrying as configured.
+                # Each attempt is collected whole, and a failed one hands back nothing.
                 $i = 0; while ($true)
                 {
                     try
@@ -194,7 +195,7 @@ function Invoke-ADTCommandWithRetries
                     }
                 }
 
-                # Hand back the result, which is written out once the catches below are behind it.
+                # Hand back the result, written out after the catches below.
                 $result
             }
             catch
