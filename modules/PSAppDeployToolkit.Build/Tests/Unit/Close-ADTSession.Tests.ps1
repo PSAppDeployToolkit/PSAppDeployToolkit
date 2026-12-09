@@ -134,13 +134,14 @@ Describe 'Close-ADTSession' {
             $script:CallbackRan | Should -BeTrue
         }
 
-        It 'Takes nothing the <Hookpoint> callbacks write for a failure' -ForEach @(
+        It 'Takes nothing the <Hookpoint> callbacks write for a failure' -Skip:(!$Host.Name.Equals('ConsoleHost')) -ForEach @(
             @{ Hookpoint = 'PreClose' }
             @{ Hookpoint = 'OnFinish' }
             @{ Hookpoint = 'PostClose' }
         ) {
             # A callback's output alone must not count as a failure.
             # The exit routine is stood in for, showing what it is told.
+            # Only the console host forces the exit for a failure, so only it can show one.
             $script:CallbackRan = $false
             function Test-ChattyCloseCallback
             {
