@@ -28,10 +28,16 @@ namespace PSADT.ClientServer.Client.Tests
     /// answers an empty argument list with a modal dialog and answers a failure in a launcher with
     /// <c language="csharp">Environment.FailFast</c>.
     /// <para>
-    /// Nothing here changes machine state. Where a switch would, only the guards that reject bad
+    /// Little here changes machine state. Where a switch would, only the guards that reject bad
     /// arguments before it acts are exercised, which for <c language="text">/SilentRestart</c> means the options are
-    /// never given content that reads. Closing applications is the exception: it is reached through a client spoken
+    /// never given content that reads. Closing applications is an exception: it is reached through a client spoken
     /// to as the server would, on a desktop of its own, and only ever pointed at processes started for it.
+    /// </para>
+    /// <para>
+    /// The four tests that read a block's arguments are the others. Elevated, they write the arguments under the
+    /// machine's volatile client/server key, making its stable parent key if it isn't there, and take the arguments
+    /// away again. <c language="csharp">Client_ReportsAShellExecuteLaunchNowhereWhenGivenNoName</c> also clears the user's
+    /// success flag under the name every operation once shared.
     /// </para>
     /// </remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "RCS1046:Add suffix 'Async' to asynchronous method name", Justification = "Test names describe the scenario under test; the async suffix would obscure them.")]
