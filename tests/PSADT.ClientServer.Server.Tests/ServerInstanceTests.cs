@@ -188,9 +188,9 @@ namespace PSADT.ClientServer.Server.Tests
         /// Verifies that a disposed instance refuses everything rather than writing to pipes it has closed.
         /// </summary>
         /// <remarks>
-        /// The five below are not a sample. The check appears in exactly six places - opening, updating a
+        /// The five below are not a sample. The check appears in exactly seven places - opening, updating a
         /// progress dialog, asking after the log reader, and each of the two methods every command is sent
-        /// through - and one of the six is only reachable behind another. So a command with no payload and
+        /// through - and two of the seven are only reachable behind another. So a command with no payload and
         /// a command with one stand for every other command there is, because that is the whole of how they
         /// reach the pipe.
         /// </remarks>
