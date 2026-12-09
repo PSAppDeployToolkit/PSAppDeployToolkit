@@ -67,7 +67,7 @@ namespace PSADT.ProcessManagement
         /// will be empty.</returns>
         internal static IEnumerable<ValueProcess> GetParentProcesses()
         {
-            // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
+            // Yield through, holding the handle open for the whole walk.
             using ValueProcess process = ValueProcess.GetCurrentProcess();
             foreach (ValueProcess parentProcess in process.GetParents())
             {
