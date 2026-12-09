@@ -171,7 +171,7 @@ function Set-ADTServiceStartMode
                         Write-ADTLogEntry -Message "The startup mode for the service [$($service.ServiceName)] with display name [$($service.DisplayName)] is already set to [$($service.StartType)]."
                         if ($PassThru)
                         {
-                            # Captured like the rest, and handed on outside the catches once the continue below abandons the capture.
+                            # Handed on outside the catches like the rest, despite the continue below.
                             $service
                         }
                         continue

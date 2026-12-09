@@ -144,7 +144,7 @@ Describe 'Set-ADTServiceStartMode' {
         }
 
         It 'Passes over a service whose checks before sc.exe fail, as it does one sc.exe refuses' {
-            # Checking the mode and asking whether to go ahead are part of each service's work, so they fail that service alone.
+            # A failure checking one service fails that service alone.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { throw 'A logging failure.' } -ParameterFilter { $Message -like 'Setting service*' }
             { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop } | Should -Not -Throw
