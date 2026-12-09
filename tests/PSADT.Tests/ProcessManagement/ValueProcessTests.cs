@@ -2101,8 +2101,8 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             FileInfo translated = current.GetFilePath(new(moved));
 
-            // Assert: the same path, under the letter the table gave its drive. A short name in it is only expanded back on
-            // the drive that has it, as the expansion reads the file.
+            // Assert: the same path, under the letter the table gave its drive.
+            // A short name in it only expands back on the real drive.
             Assert.Equal(unused, translated.FullName[..2], ignoreCase: true);
             Assert.Equal(path, new FileInfo(drive + translated.FullName[2..]).FullName, ignoreCase: true);
         }

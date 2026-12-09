@@ -136,7 +136,7 @@ namespace PSADT.ProcessManagement
                 }
                 catch (UnauthorizedAccessException ex) when (ex.InnerException is Win32Exception { InnerException: NtStatusException ntStatusException } && ntStatusException.NtStatus == NTSTATUS.STATUS_PROCESS_IS_TERMINATING)
                 {
-                    // It reads as running until it has finished exiting, but has no command line left once it has begun.
+                    // An exiting process still reads as running but has no command line left.
                     return null;
                 }
                 catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_PARTIAL_COPY)
@@ -146,7 +146,7 @@ namespace PSADT.ProcessManagement
                 }
                 catch (BadImageFormatException ex) when (ex.InnerException is Win32Exception { NativeErrorCode: (int)WIN32_ERROR.ERROR_NOACCESS })
                 {
-                    // Pointed somewhere nothing can read from, so it is described by its image alone.
+                    // Described by its image alone when pointed somewhere nothing can read.
                     commandLine = null;
                 }
 
