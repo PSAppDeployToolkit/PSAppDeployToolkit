@@ -2765,8 +2765,10 @@ namespace PSAppDeployToolkit.Tests.Foundation
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
-            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
-            session.InstallPhase = "Pre-Install";
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false)
+            {
+                InstallPhase = "Pre-Install",
+            };
 
             // Act
             session.WriteClientLogEntry("A client entry.", LogSeverity.Info, "Invoke-SomethingOnTheClient");
