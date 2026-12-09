@@ -3240,8 +3240,7 @@ namespace PSADT.Interop
         /// <param name="StackSize">The initial size, in bytes, of the stack for the new thread. If zero, the default stack size for the
         /// executable is used.</param>
         /// <param name="MaximumStackSize">The maximum size, in bytes, of the stack for the new thread. If zero, the default maximum is used.</param>
-        /// <returns>An NTSTATUS code indicating the result of the operation. STATUS_SUCCESS indicates success; otherwise, the
-        /// code specifies the error.</returns>
+        /// <returns>STATUS_SUCCESS. A failure throws instead.</returns>
         /// <exception cref="ArgumentNullException">Thrown if ProcessHandle is null, or if StartRoutine is null.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
         internal static NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, SafeProcessHandle ProcessHandle, FARPROC StartRoutine, nint? Argument = null, THREAD_CREATE_FLAGS CreateFlags = 0, nuint ZeroBits = 0, nuint StackSize = 0, nuint MaximumStackSize = 0)
