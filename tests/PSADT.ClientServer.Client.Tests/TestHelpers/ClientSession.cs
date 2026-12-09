@@ -114,7 +114,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
 
             try
             {
-                // Asked to close the way the server ends a session, without waiting on an answer from a client that may be stuck.
+                // Closed as the server would, without waiting on a stuck client.
                 if (client is not null)
                 {
                     if (logReader is not null && NativeMethods.WaitForSingleObject(client, 0) is WAIT_EVENT.WAIT_TIMEOUT)
@@ -125,18 +125,18 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                         }
                         catch (IOException)
                         {
-                            // The client went between the check and the write, breaking the pipe, which the wait below finds anyway.
+                            // The client left before the write, and the wait below sees that.
                         }
                     }
                     if (NativeMethods.WaitForSingleObject(client, 30_000) is WAIT_EVENT.WAIT_TIMEOUT)
                     {
-                        // Waited on, as ending a client that is already on its way out is refused rather than raised.
+                        // The result is ignored for a client that is already leaving.
                         _ = PInvoke.TerminateProcess(client, 1);
                         _ = NativeMethods.WaitForSingleObject(client, 30_000);
                     }
                 }
 
-                // The log is drained to its end, which comes once the client has gone.
+                // The log ends once the client has gone.
                 if (logReader is not null)
                 {
                     await logReader.ConfigureAwait(false);
@@ -175,7 +175,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             nint logHandle = log.ClientSafePipeHandle.DangerousGetHandle();
             try
             {
-                // Only these are inherited, as anything else this process has open for its own children could be.
+                // Only these handles are inherited by the client.
                 using SafePinnedGCHandle handles = SafePinnedGCHandle.Alloc([inputHandle, outputHandle, logHandle]);
                 using SafeProcThreadAttributeListHandle attributes = SafeProcThreadAttributeListHandle.Alloc(1);
                 _ = attributes.Update(PROC_THREAD_ATTRIBUTE.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles.AsReadOnlySpan<byte>());
@@ -257,7 +257,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             }
             if (client is not null)
             {
-                // Waited on, so that disposing of the session finds the client gone rather than writing to it.
+                // Disposal then finds the client gone rather than writing to it.
                 _ = PInvoke.TerminateProcess(client, 1);
                 _ = NativeMethods.WaitForSingleObject(client, 30_000);
             }

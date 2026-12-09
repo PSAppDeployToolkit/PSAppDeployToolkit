@@ -146,7 +146,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             }
             try
             {
-                // Not checked, as one the client has ended, or is still ending, refuses to be ended again.
+                // The result is ignored for a process the client already ended.
                 _ = PInvoke.TerminateProcess(Handle, 1);
                 _ = NativeMethods.WaitForSingleObject(Handle, 30_000);
             }
@@ -313,7 +313,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                             return Marshal.GetLastWin32Error();
                         }
 
-                        // The window closing another is kept above it, so a client working down the windows reaches it first.
+                        // The window closing another is kept on top to be reached first.
                         IntPtr window = CreateWindowExW(closeFirst != null ? WS_EX_TOPMOST : 0, "PSADT.Tests.Target", args[1], WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
                         if (window == IntPtr.Zero)
                         {
@@ -325,7 +325,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                         }
                         else if (args[3] == "Focused")
                         {
-                            // A child takes the focus on activation, so the window only gets it when given it.
+                            // A child takes the focus whenever the window is activated.
                             child = CreateWindowExW(0, "STATIC", null, WS_CHILD | WS_VISIBLE, 0, 0, 1, 1, window, IntPtr.Zero, instance, IntPtr.Zero);
                             if (child == IntPtr.Zero)
                             {
@@ -338,7 +338,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                             ready.Set();
                         }
 
-                        // The loop outlives the window, so the process is still there for the client to end.
+                        // The loop outlives the window, leaving a process for the client to end.
                         MSG message;
                         while (GetMessageW(out message, IntPtr.Zero, 0, 0) > 0)
                         {
@@ -349,7 +349,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     }
                     catch (Exception)
                     {
-                        // Never left unhandled, as that would put a debugger's prompt on the screen.
+                        // Handled here to keep a debugger's prompt off the screen.
                         return -2;
                     }
                 }
@@ -363,7 +363,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     }
                     if (msg == WM_SETFOCUS && child != IntPtr.Zero)
                     {
-                        // Disabled on being given the focus, as a window opening a modal dialog on being brought to the front is.
+                        // Disabled on taking the focus, like a window opening a modal dialog.
                         EnableWindow(hWnd, false);
                         return IntPtr.Zero;
                     }
@@ -374,7 +374,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                     }
                     if (msg == WM_CLOSE)
                     {
-                        // Close the other window first and wait for it to go, as a user closing it would.
+                        // Close the other window first and wait for it to go.
                         IntPtr other = closeFirst != null ? FindWindowW(null, closeFirst) : IntPtr.Zero;
                         if (other != IntPtr.Zero)
                         {

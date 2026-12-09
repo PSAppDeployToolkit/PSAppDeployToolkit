@@ -1361,7 +1361,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task PromptToCloseApps_EndsAProcessWithNoWindow()
         {
-            // Arrange: a process that never runs, so never has a window
+            // Arrange: a process that never runs and has no window
             using TempDirectory directory = new();
             string windowless = NewProcessName();
             using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(TargetProcess.Build(directory), directory, windowless));
@@ -1401,7 +1401,7 @@ namespace PSADT.ClientServer.Client.Tests
             // Act
             bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
 
-            // Assert: the first window closed, the second passed over as the user's doing, and every process then left without a window ended
+            // Assert: one window closed and one passed over, then all ended
             Assert.True(result);
             Assert.Equal(uint.MaxValue, firstProcess.WaitForExitCode());
             Assert.Equal(uint.MaxValue, secondProcess.WaitForExitCode());
