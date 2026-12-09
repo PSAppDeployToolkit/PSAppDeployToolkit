@@ -885,7 +885,7 @@ namespace PSADT.ClientServer
             }
             catch (SerializationException ex)
             {
-                // Refused as any other bad response is, so a caller meets one type whatever was wrong with it.
+                // Refused like any other bad response, with the one exception type.
                 throw new ServerException("The client process returned data that could not be deserialized.", ex);
             }
             finally
