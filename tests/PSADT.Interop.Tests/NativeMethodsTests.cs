@@ -1973,7 +1973,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void NtCreateThreadEx_StartsAThreadAtAnExportedFunction()
         {
-            // Arrange: GetFileType, which takes one argument as a thread routine does, asked about a file on disk
+            // Arrange: GetFileType as a thread routine, asked about a file on disk
             string directory = CreateScratchDirectory();
             try
             {

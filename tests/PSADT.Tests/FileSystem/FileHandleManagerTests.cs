@@ -582,7 +582,7 @@ namespace PSADT.Tests.FileSystem
                 }
                 Assert.True(IsIoPending(waiterThread), "The lock request was not pending within ten seconds.");
 
-                // Act: on a thread of its own, as a call asking on the caller's thread waits as long as the request does
+                // Act: on a thread of its own, away from the waiting request
                 naming = Task.Factory.StartNew(object? () => getHandleNtPath.Invoke(null, [file, currentProcess, (objectBuffer, startRoutineBuffer)]), TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
                 Task finished = await Task.WhenAny(naming, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);
 

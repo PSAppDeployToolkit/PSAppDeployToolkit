@@ -47,7 +47,7 @@ namespace PSADT.FileSystem
             using (FreeLibrarySafeHandle hKernel32Ptr = NativeMethods.LoadLibraryEx("kernel32.dll"))
             using (FreeLibrarySafeHandle hNtdllPtr = NativeMethods.LoadLibraryEx("ntdll.dll"))
             {
-                // Find GetFileType, which a thread starts at to ask a handle's type.
+                // Find GetFileType, the routine a thread runs to ask a handle's type.
                 GetFileTypeRoutine = NativeMethods.GetProcAddress(hKernel32Ptr, "GetFileType");
 
                 // Build the start routine stub to call NtQueryObject and exit the thread once done.
@@ -532,7 +532,7 @@ namespace PSADT.FileSystem
             bool handleAddRef = false; bool objectBufferAddRef = false;
             try
             {
-                // Only a file on disk is named, as nothing else is looked for.
+                // Only a file on disk is named.
                 handle.DangerousAddRef(ref handleAddRef);
                 _ = NativeMethods.NtCreateThreadEx(out SafeWaitHandle hTypeThread, THREAD_ACCESS_RIGHTS.THREAD_ALL_ACCESS, currentProcessHandle, GetFileTypeRoutine, handle.DangerousGetHandle(), THREAD_CREATE_FLAGS.THREAD_CREATE_FLAGS_SKIP_THREAD_ATTACH);
                 using (hTypeThread)

@@ -3265,7 +3265,7 @@ namespace PSADT.Interop
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There's no zero value for this enum.")]
         internal static NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, SafeProcessHandle ProcessHandle, FARPROC StartRoutine, nint? Argument = null, THREAD_CREATE_FLAGS CreateFlags = 0, nuint ZeroBits = 0, nuint StackSize = 0, nuint MaximumStackSize = 0)
         {
-            // ZeroBits and the two stack sizes are SIZE_T, so pointer-sized.
+            // ZeroBits and both stack sizes are pointer-sized SIZE_T values.
             [DllImport("ntdll.dll", SetLastError = false, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern NTSTATUS NtCreateThreadEx(out SafeWaitHandle ThreadHandle, THREAD_ACCESS_RIGHTS DesiredAccess, nint ObjectAttributes, SafeProcessHandle ProcessHandle, FARPROC StartRoutine, nint Argument, THREAD_CREATE_FLAGS CreateFlags, nuint ZeroBits, nuint StackSize, nuint MaximumStackSize, nint AttributeList);
             ArgumentException.ThrowIfNullOrInvalid(ProcessHandle);
