@@ -358,6 +358,16 @@ Describe 'AppDeployToolkitMain.ps1' {
             Should -Invoke Show-ADTInstallationWelcome -Times 1 -Exactly -ParameterFilter { @($Present | Where-Object { !$PesterBoundParameters.ContainsKey($_) }).Count -eq 0 -and @($Absent | Where-Object { $PesterBoundParameters.ContainsKey($_) }).Count -eq 0 }
         }
 
+        It 'Warns <Times> time(s) that -ForceCountdown has no effect for <Case>' -ForEach @(
+            @{ Case = 'a call without deferral'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; ForceCountdown = 60 }; Times = 1 }
+            @{ Case = 'a call with deferral'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; AllowDefer = $true; ForceCountdown = 60 }; Times = 0 }
+        ) {
+            # v3.10.2 showed this countdown without deferral, which v4 can't.
+            Mock Show-ADTInstallationWelcome { }
+            Show-InstallationWelcome @Arguments
+            Should -Invoke Write-ADTLogEntry -Times $Times -Exactly -ParameterFilter { ($Message -eq "The parameter '-ForceCountdown' no longer has any effect without deferral.") -and ($Severity -eq 'Warning') -and ($Source -eq 'Show-InstallationWelcome') }
+        }
+
         It 'Reads the deferral deadline <Deadline> in <Culture> as v3 did' -ForEach @(
             @{ Culture = 'en-GB'; Deadline = '25/08/2013 18:00:00' }
             @{ Culture = 'en-US'; Deadline = '08/25/2013 18:00:00' }

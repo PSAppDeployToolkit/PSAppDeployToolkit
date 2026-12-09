@@ -1505,6 +1505,11 @@ function Show-InstallationWelcome
         }
         if (!$defers)
         {
+            # v4 shows no forced countdown without deferral, unlike v3.10.2.
+            if ($PSBoundParameters.ContainsKey('ForceCountdown'))
+            {
+                Write-ADTLogEntry -Message "The parameter '-ForceCountdown' no longer has any effect without deferral." -Severity Warning -Source $MyInvocation.MyCommand.Name
+            }
             foreach ($name in 'ForceCountdown', 'DeferTimes', 'DeferDays', 'DeferDeadline')
             {
                 $null = $PSBoundParameters.Remove($name)
