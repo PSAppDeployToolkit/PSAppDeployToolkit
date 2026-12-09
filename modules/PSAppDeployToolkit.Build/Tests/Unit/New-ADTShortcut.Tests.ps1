@@ -140,8 +140,7 @@ Describe 'New-ADTShortcut' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is neither taken for its own nor met by removing the
-            # folder made for the shortcut, which only a failure to write the shortcut should undo.
+            # The output leaves the function outside its catches, keeping the folder.
             $target = "$TestDrive\MadeForMe$([System.Guid]::NewGuid().ToString('N'))\Link.lnk"
             $failure = { New-ADTShortcut -LiteralPath $target -TargetPath 'C:\Windows' -Force -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
