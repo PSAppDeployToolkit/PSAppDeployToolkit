@@ -861,7 +861,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Deserializes a decrypted response from the client by its marker, overwriting it once read.
         /// </summary>
-        /// <remarks>Separated from the read so that every marker can be asserted, since a real client only sends the two it knows.</remarks>
+        /// <remarks>Separated from the read, letting tests cover markers a real client never sends.</remarks>
         /// <typeparam name="T">The expected return type from the client.</typeparam>
         /// <param name="response">The decrypted response: a <see cref="ResponseMarker"/>, then the serialized result or exception.</param>
         /// <returns>The result from the client, deserialized to type <typeparamref name="T"/>.</returns>
