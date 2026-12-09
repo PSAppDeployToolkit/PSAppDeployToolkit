@@ -230,15 +230,26 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $result.RegistryRemoved | Should -BeTrue
         }
 
-        It 'Should remove font resource before deleting file (correct sequence)' {
-            # This test verifies the sequence: RemoveFont -> Registry -> Delete File
-            # The font should be removed from GDI before the file is deleted
-
+        It 'Unloads the font before deleting its file' {
+            # A stand-in for the deletion records whether the font was still loaded when its file went.
+            $stillLoaded = [System.Collections.Generic.List[System.Boolean]]::new()
+            Mock -ModuleName PSAppDeployToolkit Remove-Item {
+                try
+                {
+                    [PSADT.Utilities.FontUtilities]::RemoveFont($PesterBoundParameters.LiteralPath)
+                    $stillLoaded.Add($true)
+                }
+                catch [System.ComponentModel.Win32Exception]
+                {
+                    $stillLoaded.Add($false)
+                }
+                [System.IO.File]::Delete($PesterBoundParameters.LiteralPath)
+            }.GetNewClosure()
             $script:TestFont.FilePath | Should -Exist
 
             Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
 
-            # If sequence was correct, file should be gone and no errors
+            $stillLoaded.ToArray() | Should -Be @($false)
             $script:TestFont.FilePath | Should -Not -Exist
         }
 
@@ -371,7 +382,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             }
         }
 
-        It 'Should continue with -ErrorAction SilentlyContinue when a removal fails' {
+        It 'Removes the fonts named alongside one that is not installed' {
             $script:TestFonts = @()
             $script:TestFonts += $script:TestFont
             # Use Skip 1 to get a different source font with different internal title
@@ -379,8 +390,8 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
 
             $nonExistentFont = "NonExistent_$([guid]::NewGuid().ToString('N')).ttf"
 
-            # Mix of valid fonts and non-existent font
-            { Remove-ADTFont -Name @($script:TestFonts[0].FileName, $nonExistentFont, $script:TestFonts[1].FileName) -ErrorAction SilentlyContinue } | Should -Not -Throw
+            # A name that is not installed is passed over without an error.
+            { Remove-ADTFont -Name @($script:TestFonts[0].FileName, $nonExistentFont, $script:TestFonts[1].FileName) -ErrorAction Stop } | Should -Not -Throw
 
             # Valid fonts should be removed
             $script:TestFonts[0].FilePath | Should -Not -Exist
@@ -558,8 +569,8 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             }
         }
 
-        It 'Should execute removal in correct order: RemoveFont -> Registry -> File' {
-            # Verifies the font was unregistered, the registry entry removed, and the file deleted.
+        It 'Unloads, deletes and unregisters the font' {
+            # Verifies the font was unloaded, its file deleted, and the registry entry removed.
 
             $script:TestFont.FilePath | Should -Exist
             $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty
@@ -575,6 +586,9 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
                 $regKey.GetValue($_) -eq $script:TestFont.FileName
             }
             $matchingEntry | Should -BeNullOrEmpty
+
+            # Nothing is left loaded for a further removal to take.
+            { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Throw -ExceptionType ([System.ComponentModel.Win32Exception])
         }
     }
 }

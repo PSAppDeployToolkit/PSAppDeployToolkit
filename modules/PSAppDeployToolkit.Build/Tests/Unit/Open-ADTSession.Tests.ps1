@@ -79,7 +79,8 @@ Describe 'Open-ADTSession' {
         }
 
         It 'Runs in the deploy mode it was given' {
-            (Open-Probe -Splat @{ DeployMode = 'Silent' }).DeployMode | Should -Be ([PSAppDeployToolkit.Foundation.DeployMode]::Silent)
+            # Not the probe's default of Silent, so the mode is the one passed.
+            (Open-Probe -Splat @{ DeployMode = 'NonInteractive' }).DeployMode | Should -Be ([PSAppDeployToolkit.Foundation.DeployMode]::NonInteractive)
         }
 
         It 'Logs that the processes it was given are not running, with -NoProcessDetection <Given>' -Skip:([System.Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) -ForEach @(
@@ -127,7 +128,7 @@ Describe 'Open-ADTSession' {
             $session.AppName | Should -BeExactly 'ExtraValues'
         }
 
-        It 'Opens against a process of the other architecture when allowed to' {
+        It 'Opens against a process of the other architecture when allowed to' -Skip:(![System.Environment]::Is64BitOperatingSystem -or [System.Environment]::Is64BitProcess) {
             # Refused by default, because a 32-bit PowerShell on a 64-bit machine sees a different
             # registry and a different Program Files, which is rarely what a deployment wanted.
             { Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WowAllowed' -DeployMode Silent -AllowWowProcess -InformationAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
@@ -331,8 +332,13 @@ Describe 'Open-ADTSession' {
         It 'Falls back to the calling scope' {
             # A deployment script calls this without naming a session state, and the environment variables
             # have to land somewhere for the rest of the script to read them.
-            $session = Open-ADTSession -AppName 'NoSessionState' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
-            $session | Should -BeOfType ([PSAppDeployToolkit.Foundation.DeploymentSession])
+            # Opened from a function, whose scope starts with no environment variables.
+            function Test-OpenWithoutSessionState
+            {
+                $null = Open-ADTSession -AppName 'NoSessionState' -DeployMode Silent -InformationAction SilentlyContinue -ErrorAction Stop
+                return Get-Variable -Name 'envComputerName' -ValueOnly -ErrorAction Ignore
+            }
+            Test-OpenWithoutSessionState | Should -BeExactly (Get-ADTEnvironmentTable -ErrorAction Stop).envComputerName
         }
     }
 

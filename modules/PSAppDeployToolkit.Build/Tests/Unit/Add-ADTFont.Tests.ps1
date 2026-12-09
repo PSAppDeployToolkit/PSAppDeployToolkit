@@ -544,6 +544,9 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
                 $regKey.GetValue($_) -eq $script:InstalledFontFile
             }
             $regEntry | Should -Not -BeNullOrEmpty
+
+            # A removal succeeding shows the font was loaded.
+            { [PSADT.Utilities.FontUtilities]::RemoveFont($destPath) } | Should -Not -Throw
         }
 
         It 'Loads a font once, however often it is added' {

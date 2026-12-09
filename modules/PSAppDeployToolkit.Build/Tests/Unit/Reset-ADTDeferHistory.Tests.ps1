@@ -40,10 +40,14 @@ Describe 'Reset-ADTDeferHistory' {
 
         It 'Removes the registry key rather than blanking its values' {
             Set-ADTDeferHistory -DeferTimesRemaining 1 -DeferDeadline ([System.DateTime]::new(2030, 1, 1)) -InformationAction SilentlyContinue -ErrorAction Stop
-            Reset-ADTDeferHistory -InformationAction SilentlyContinue -ErrorAction Stop
 
-            $remaining = @(Get-ChildItem -LiteralPath $script:RegistryRoot -Recurse | & { process { if ($_.Property.Count) { return $_ } } })
-            $remaining.Count | Should -Be 0
+            # The history is kept in a key named for the deployment.
+            $installName = (Get-ADTSession).InstallName
+            $historyKey = @(Get-ChildItem -LiteralPath $script:RegistryRoot -Recurse | & { process { if ($_.PSChildName -eq $installName) { return $_.PSPath } } })
+            $historyKey.Count | Should -Be 1
+
+            Reset-ADTDeferHistory -InformationAction SilentlyContinue -ErrorAction Stop
+            Test-Path -LiteralPath $historyKey[0] | Should -BeFalse
         }
 
         It 'Says nothing when there is no history to clear' {
