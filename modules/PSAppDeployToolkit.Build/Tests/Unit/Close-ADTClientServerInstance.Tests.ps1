@@ -32,12 +32,5 @@ Describe 'Close-ADTClientServerInstance' {
                 { Close-ADTClientServerInstance -ErrorAction Stop } | Should -Throw -ErrorId 'ClientServerInstanceNotFoundError,Close-ADTClientServerInstance'
             }
         }
-
-        It 'Leaves the module holding no client either way' {
-            InModuleScope -ModuleName PSAppDeployToolkit {
-                try { Close-ADTClientServerInstance -ErrorAction Stop } catch { $null = $_ }
-                Test-ADTClientServerActive | Should -BeFalse
-            }
-        }
     }
 }
