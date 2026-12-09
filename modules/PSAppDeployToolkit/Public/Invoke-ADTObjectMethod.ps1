@@ -94,7 +94,7 @@ function Invoke-ADTObjectMethod
 
     process
     {
-        # The comma keeps what the method returns whole, so that writing it out below unrolls it just the once.
+        # The comma keeps the method's result whole through one unrolling.
         $output = try
         {
             switch ($PSCmdlet.ParameterSetName)
@@ -128,7 +128,7 @@ function Invoke-ADTObjectMethod
             $PSCmdlet.ThrowTerminatingError($_)
         }
 
-        # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself.
+        # Return the result after the catch to let downstream failures through.
         return $output
     }
 
