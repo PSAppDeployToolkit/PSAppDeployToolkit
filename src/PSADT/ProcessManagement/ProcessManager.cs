@@ -286,6 +286,12 @@ namespace PSADT.ProcessManagement
                         }
                     }
 
+                    // Input given to a windowed image goes through pipes as well.
+                    if (launchInfo.StandardInput.Count > 0)
+                    {
+                        startupInfo.dwFlags |= STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES;
+                    }
+
                     // Set up required stdio stuff if we're configured to capture these streams.
                     List<nint> handlesToInherit = [.. launchInfo.HandlesToInherit]; bool hasExternalHandles = handlesToInherit.Count > 0;
                     if ((startupInfo.dwFlags & STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES) is STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES)

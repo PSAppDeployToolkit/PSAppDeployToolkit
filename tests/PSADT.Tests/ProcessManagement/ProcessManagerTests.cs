@@ -154,6 +154,27 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that input given to a windowed program reaches it, and its output comes back.
+        /// </summary>
+        /// <remarks>Only a console program used to be given pipes, so a windowed one's input was dropped.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task LaunchAsync_WritesStandardInputToAWindowedProgramAsync()
+        {
+            // Arrange: a windowed program that echoes the first line it reads
+            using TempDirectory temp = new();
+            string echo = BuildWindowedEcho(temp);
+            ProcessLaunchInfo launchInfo = new(echo, standardInput: ["hello"], createNoWindow: true);
+
+            // Act
+            using ProcessResult result = await LaunchAsync(launchInfo).ConfigureAwait(true);
+
+            // Assert
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(["hello"], result.StdOut);
+        }
+
+        /// <summary>
         /// Verifies that a process is started in the working directory it was given, since a launch that
         /// ignored it would run an installer against the wrong folder.
         /// </summary>
@@ -1003,6 +1024,23 @@ namespace PSADT.Tests.ProcessManagement
             Type api = typeof(ProcessManager).GetNestedType("ShellExecuteExApi", BindingFlags.NonPublic) ?? throw new InvalidOperationException("The ShellExecuteExApi type was not found.");
             MethodInfo detector = api.GetMethod("HasDdeCommand", BindingFlags.Static | BindingFlags.NonPublic) ?? throw new InvalidOperationException("The HasDdeCommand method was not found.");
             return detector.Invoke(null, [launchInfo]) is bool result ? result : throw new InvalidOperationException("The HasDdeCommand method did not return a boolean.");
+        }
+
+        /// <summary>
+        /// Builds a windowed program that writes back the first line of its input, into the given directory.
+        /// </summary>
+        /// <remarks>Built by .NET Framework's own compiler, which either test host can run.</remarks>
+        /// <param name="directory">The directory to build it in.</param>
+        /// <returns>The path of the built program.</returns>
+        private static string BuildWindowedEcho(TempDirectory directory)
+        {
+            string source = directory.WriteFile("Echo.cs", "class Echo { static void Main() { System.Console.Out.WriteLine(System.Console.In.ReadLine()); } }");
+            string output = directory.GetPath("Echo.exe");
+            string compiler = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Microsoft.NET\Framework64\v4.0.30319\csc.exe");
+            using Process csc = Process.Start(new ProcessStartInfo(compiler, $"/nologo /target:winexe \"/out:{output}\" \"{source}\"") { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("The compiler did not start.");
+            Assert.True(csc.WaitForExit(60_000), "The compiler was still running after a minute.");
+            Assert.Equal(0, csc.ExitCode);
+            return output;
         }
 
         /// <summary>
