@@ -177,8 +177,7 @@ namespace PSADT.Utilities
         /// </summary>
         /// <param name="filepath">Path to the INI file</param>
         /// <param name="section">The section name</param>
-        /// <param name="content">INI content to write. Numbers and other values are written in the invariant culture, so they
-        /// read back the same under any culture.</param>
+        /// <param name="content">INI content to write. Numbers and other values are written in the invariant culture.</param>
         /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, or the content contains invalid
         /// keys or values.</exception>
         public static void WriteSection(string filepath, string section, IDictionary? content)
