@@ -161,8 +161,7 @@ Describe 'Show-ADTInstallationWelcome' {
             @{ Answer = 'Defer'; Preference = 'Stop' }
             @{ Answer = 'Defer'; Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating. Each answer is handed back from a place of its own.
+            # Each answer leaves the function outside its catches.
             $script:Found = New-RunningApp -Description 'Pester'
             $script:Checks.Enqueue($script:Found)
             $answer = [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::$Answer
@@ -193,8 +192,7 @@ Describe 'Show-ADTInstallationWelcome' {
 
     Context 'In an interactive deployment session' {
         BeforeAll {
-            # The session is stood in for along with the user and the dialog, so that what the function does to a session
-            # can be seen without opening one in a mode that would show anything.
+            # The session, user and dialog are stood in for, showing nothing.
             $script:User = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $true)
             $script:Session = [pscustomobject]@{ DeployAppScriptSessionState = $null; DeploymentType = [PSAppDeployToolkit.Foundation.DeploymentType]::Install; InstallTitle = 'Pester' }
             $script:Session | Add-Member -MemberType ScriptMethod -Name IsNonInteractive -Value { $false }

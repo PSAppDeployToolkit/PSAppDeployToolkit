@@ -1362,7 +1362,7 @@ function Show-ADTInstallationWelcome
                             # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                             if ($PassThru)
                             {
-                                # Captured like the rest, and handed on outside the catches once the return below abandons the capture.
+                                # Handed on outside the catches like the rest, despite the return below.
                                 $promptResult
                                 return
                             }
@@ -1399,7 +1399,7 @@ function Show-ADTInstallationWelcome
                             # Return the dialog result if we have it (non-silent) and the caller has asked for it.
                             if ($PassThru)
                             {
-                                # Captured like the rest, and handed on outside the catches once the return below abandons the capture.
+                                # Handed on outside the catches like the rest, despite the return below.
                                 $promptResult
                                 return
                             }
