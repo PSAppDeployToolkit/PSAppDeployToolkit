@@ -174,7 +174,7 @@ namespace PSADT.ProcessManagement
         /// <exception cref="UnauthorizedAccessException">Thrown if this caller may not open that process with those rights.</exception>
         internal static ValueProcess GetProcessBySystemProcessInformation(SystemProcessInformation processInfo, PROCESS_ACCESS_RIGHTS accessRights)
         {
-            // The constructor refuses a process that is not the one the entry describes; until it has the handle, closing it is this method's job.
+            // This method closes the handle until the constructor has taken it.
             SafeProcessHandle? hProcess = NativeMethods.OpenProcess(accessRights, bInheritHandle: false, processInfo.ProcessId);
             try
             {
