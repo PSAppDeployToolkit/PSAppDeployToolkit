@@ -668,7 +668,7 @@ namespace PSADT.ProcessManagement
             ObjectDisposedException.ThrowIf(ProcessDisposed, this);
             if (!PInvoke.TerminateProcess(SafeHandle, exitCode))
             {
-                // Refused alike for a process gone or on its way out, which is what was asked for, and for a handle that may not end one.
+                // Refused alike for a process already ending and a handle lacking the right.
                 WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
                 if (lastWin32Error is not WIN32_ERROR.ERROR_ACCESS_DENIED || !PInvoke.GetExitCodeProcess(SafeHandle, out uint lpExitCode) || (lpExitCode == (uint)NTSTATUS.STATUS_PENDING.Value && !HasExited))
                 {

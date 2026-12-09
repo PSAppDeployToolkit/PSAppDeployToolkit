@@ -212,7 +212,7 @@ namespace PSADT.Tests.ProcessManagement
             }
             finally
             {
-                // Not checked, as one the launch has ended refuses to be ended again.
+                // The result is ignored for a process the launch already ended.
                 _ = PInvoke.TerminateProcess(ping, 1);
             }
         }
@@ -246,7 +246,7 @@ namespace PSADT.Tests.ProcessManagement
                     process?.Dispose();
                 }
 
-                // Act: it ends by itself, unseen while it is held, and the launch times out before it is let go
+                // Act: it ends unseen while held, and the launch times out first
                 subject.End(7);
                 cancellation.Cancel();
             }
