@@ -273,7 +273,7 @@ namespace PSADT.Tests.WindowManagement
         [Fact]
         public void PostCloseMessage_FailsForAHandleThatNamesNoWindow()
         {
-            Assert.NotNull(Record.Exception(static () => WindowTools.PostCloseMessage(InvalidWindowHandle)));
+            Assert.Equal((int)WIN32_ERROR.ERROR_INVALID_WINDOW_HANDLE, Assert.Throws<System.ComponentModel.Win32Exception>(static () => WindowTools.PostCloseMessage(InvalidWindowHandle)).NativeErrorCode);
         }
 
         /// <summary>
