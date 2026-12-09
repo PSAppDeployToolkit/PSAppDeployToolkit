@@ -78,7 +78,7 @@ function Get-ADTObjectProperty
 
     process
     {
-        # The comma keeps what the property holds whole, so that writing it out below unrolls it just the once.
+        # The comma keeps the property's value whole through one unrolling.
         $output = try
         {
             try
