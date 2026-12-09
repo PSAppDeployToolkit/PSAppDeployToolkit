@@ -104,8 +104,8 @@ namespace PSADT.Foundation
         /// Launches the client process with the specified arguments and security context, handing it the operation's
         /// arguments on its standard input, and returns a handle to the created process.
         /// </summary>
-        /// <remarks>Only this process can write to the client's standard input, so the user can't change the arguments before
-        /// a client started above the user's own level reads them. The client is told on its command line to read them.</remarks>
+        /// <remarks>Only this process can write to the client's standard input, where the user can't change the arguments. The
+        /// client is told on its command line to read them.</remarks>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
         /// <param name="argumentsDictionary">The operation's arguments, as a serialized dictionary.</param>
         /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
@@ -313,7 +313,7 @@ namespace PSADT.Foundation
 
         /// <summary>
         /// Specifies the volatile registry key, beneath <see cref="UserRegistryPath"/>, that holds the client/server
-        /// success flags, so that anything left in it is discarded when the user logs off.
+        /// success flags. Windows discards anything left in it when the user logs off.
         /// </summary>
         public const string UserDataRegistryPath = $"{UserRegistryPath}\\{DataRegistryName}";
 

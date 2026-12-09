@@ -1077,8 +1077,8 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Converts an array of command-line arguments into a read-only dictionary of key-value pairs.
         /// </summary>
-        /// <remarks>Each switch is paired with its value as <see cref="ParseArguments"/> pairs them. A dictionary is then read in
-        /// their place: from standard input, when the <see cref="ClientServerUtilities.ArgumentsFromStandardInputSwitch"/> switch
+        /// <remarks>Each switch is paired with its value by <see cref="ParseArguments"/>. The dictionary is read from standard
+        /// input instead when the <see cref="ClientServerUtilities.ArgumentsFromStandardInputSwitch"/> switch
         /// says to, or else, when the BlockExecution switch says this is an application block's dialog, from the arguments the
         /// block keeps in the machine's volatile client/server key.</remarks>
         /// <param name="argv">An array of strings representing command-line arguments. Each key must be prefixed with a hyphen ('-') and
