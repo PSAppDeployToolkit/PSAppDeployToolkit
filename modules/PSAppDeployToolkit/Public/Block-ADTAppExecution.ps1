@@ -227,21 +227,13 @@ function Block-ADTAppExecution
                 {
                     return
                 }
-                try
-                {
-                    $nstParams = @{
-                        Principal = New-ScheduledTaskPrincipal -Id Author -UserId S-1-5-18
-                        Trigger = New-ScheduledTaskTrigger -AtStartup
-                        Action = New-ScheduledTaskAction -Execute (Get-ADTPowerShellProcessPath) -Argument "-NonInteractive -NoProfile -NoLogo -WindowStyle Hidden -EncodedCommand $(Out-ADTPowerShellEncodedCommand -Command "& {$((Get-ADTCommand -Name Unblock-ADTAppExecutionInternal).ScriptBlock)} -TaskName '$($taskName.Replace("'", "''"))'")"
-                        Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DontStopOnIdleEnd -ExecutionTimeLimit ([System.TimeSpan]::FromHours(1))
-                    }
-                    $null = New-ScheduledTask @nstParams | Register-ScheduledTask -TaskName $taskName
+                $nstParams = @{
+                    Principal = New-ScheduledTaskPrincipal -Id Author -UserId S-1-5-18
+                    Trigger = New-ScheduledTaskTrigger -AtStartup
+                    Action = New-ScheduledTaskAction -Execute (Get-ADTPowerShellProcessPath) -Argument "-NonInteractive -NoProfile -NoLogo -WindowStyle Hidden -EncodedCommand $(Out-ADTPowerShellEncodedCommand -Command "& {$((Get-ADTCommand -Name Unblock-ADTAppExecutionInternal).ScriptBlock)} -TaskName '$($taskName.Replace("'", "''"))'")"
+                    Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DontStopOnIdleEnd -ExecutionTimeLimit ([System.TimeSpan]::FromHours(1))
                 }
-                catch
-                {
-                    Write-ADTLogEntry -Message "Failed to create the scheduled task [$taskName]." -Severity Error
-                    return
-                }
+                $null = New-ScheduledTask @nstParams | Register-ScheduledTask -TaskName $taskName
 
                 # A wildcard name blocks each running process it matches, one IFEO key apiece.
                 $processNames = [System.Collections.Generic.HashSet[System.String]]::new([System.StringComparer]::OrdinalIgnoreCase)
