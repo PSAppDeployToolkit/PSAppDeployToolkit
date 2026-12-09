@@ -47,8 +47,8 @@ Describe 'New-ADTFolder' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating. A new folder, so that it is the one the function creates.
+            # The output leaves the function outside its catches.
+            # A new folder, made by the function itself.
             $failure = { New-ADTFolder -LiteralPath "$TestDrive\Downstream$Preference" -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
