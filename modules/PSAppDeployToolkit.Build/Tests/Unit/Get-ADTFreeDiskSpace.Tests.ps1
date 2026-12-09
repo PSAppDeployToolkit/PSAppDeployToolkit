@@ -32,8 +32,8 @@ Describe 'Get-ADTFreeDiskSpace' {
         }
 
         It 'Accepts a drive given as <Case>' -ForEach @(
-            @{ Case = 'a letter with a colon'; Value = 'C:' }
-            @{ Case = 'a root path'; Value = 'C:\' }
+            @{ Case = 'a letter with a colon'; Value = $env:SystemDrive }
+            @{ Case = 'a root path'; Value = "$env:SystemDrive\" }
         ) {
             Get-ADTFreeDiskSpace -Drive $Value -ErrorAction Stop | Should -BeGreaterThan 0
         }
@@ -41,7 +41,10 @@ Describe 'Get-ADTFreeDiskSpace' {
         It 'Rejects a drive that does not exist' {
             # The parameter's ValidateScript looks at TotalSize, so a letter with no volume behind it is
             # refused rather than reported as zero free space.
-            { Get-ADTFreeDiskSpace -Drive 'Q:' -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidDriveParameterValue,Get-ADTFreeDiskSpace'
+            # A letter no volume has, counting down from Z.
+            $used = [System.IO.DriveInfo]::GetDrives().Name | ForEach-Object { $_[0] }
+            $unused = ([System.Int32][System.Char]'Z')..([System.Int32][System.Char]'D') | ForEach-Object { [System.Char]$_ } | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+            { Get-ADTFreeDiskSpace -Drive "$($unused):" -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidDriveParameterValue,Get-ADTFreeDiskSpace'
         }
     }
 }
