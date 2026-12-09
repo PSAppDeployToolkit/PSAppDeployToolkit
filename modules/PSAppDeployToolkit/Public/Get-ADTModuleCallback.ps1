@@ -69,8 +69,8 @@ function Get-ADTModuleCallback
         [PSAppDeployToolkit.Foundation.CallbackType]$Hookpoint
     )
 
-    # Hand back the hookpoint's callbacks as one read-only list. It is wrapped twice, as the capture unrolls one
-    # wrapper and the return below the other; a comma on the return instead is misread by PSScriptAnalyzer.
+    # Hand back the hookpoint's callbacks as one read-only list.
+    # The capture and the return below each unroll one wrapper.
     $output = try
     {
         , , [System.Collections.Generic.IReadOnlyList[System.Management.Automation.CommandInfo]](Get-ADTModuleCallbacks).$Hookpoint.AsReadOnly()
@@ -80,7 +80,6 @@ function Get-ADTModuleCallback
         $PSCmdlet.ThrowTerminatingError($_)
     }
 
-    # Returned outside the catch above, so that a downstream command's failure reaches the caller as itself, and as
-    # plain output rather than through WriteObject, which would wrap it.
+    # Return the result after the catch to let downstream failures through.
     return $output
 }
