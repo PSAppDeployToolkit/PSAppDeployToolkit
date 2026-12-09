@@ -6,9 +6,8 @@ namespace PSADT.Security
     /// <summary>
     /// Captures the one or two Winlogon records that make up a single desktop logon.
     /// </summary>
-    /// <remarks>A UAC split-token administrator has two LSA records for one logon and nothing in either record
-    /// distinguishes them, so both are carried together and the kernel's token link is what proves a candidate
-    /// belongs to the pair.</remarks>
+    /// <remarks>A UAC split-token administrator has two LSA records for one logon, carried here together. The kernel's
+    /// token link proves a candidate belongs to the pair.</remarks>
     internal sealed record class ProcessTokenReference
     {
         /// <summary>

@@ -138,8 +138,8 @@ namespace PSADT.Security
         /// <summary>
         /// Finds the original interactive Winlogon logon belonging to the WTS owner, which may be a UAC split pair.
         /// </summary>
-        /// <remarks>A split-token administrator has two indistinguishable records for one logon, so both are kept; a
-        /// third record, or the same logon session twice, is evidence that cannot be reconciled and is refused.</remarks>
+        /// <remarks>Both records of a split-token administrator's logon are kept. A third record or a logon session seen twice
+        /// gives null.</remarks>
         /// <param name="session">The independently resolved session owner.</param>
         /// <param name="logons">The complete LSA enumeration.</param>
         /// <returns>The matching logon, or null for missing or ambiguous evidence.</returns>
@@ -185,7 +185,7 @@ namespace PSADT.Security
         /// <summary>
         /// Requires original-logon provenance and a primary token matching the requested capabilities.
         /// </summary>
-        /// <remarks>Nothing in the LSA records says the two halves of a split pair belong together, so a candidate must prove
+        /// <remarks>A candidate claiming to be half of a split pair must prove
         /// it by presenting the other half as its kernel-linked counterpart. A UIAccess token is accepted at high integrity as
         /// well as medium-plus, because Windows raises these processes to high while leaving the token unelevated.</remarks>
         /// <param name="session">The WTS owner reference.</param>
@@ -222,9 +222,8 @@ namespace PSADT.Security
         /// <summary>
         /// Determines whether a kernel-linked counterpart ties a candidate to the expected logon.
         /// </summary>
-        /// <remarks>The counterpart is read for its metadata only and is never the token handed back, so its token type is not
-        /// constrained. Without SeTcbPrivilege Windows returns a linked token as an identification-level impersonation token,
-        /// which metadata can be read from but which cannot be duplicated into anything usable.</remarks>
+        /// <remarks>Only the counterpart's metadata is read, whatever its token type. Without SeTcbPrivilege Windows gives it as
+        /// an identification-level impersonation token.</remarks>
         /// <param name="session">The WTS owner reference.</param>
         /// <param name="expected">The logon the counterpart must belong to.</param>
         /// <param name="token">The candidate metadata.</param>
