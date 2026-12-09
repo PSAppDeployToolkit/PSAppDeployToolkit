@@ -44,8 +44,8 @@ namespace PSADT.WindowsInstaller
         /// will be null if the table contains no matching rows.</remarks>
         /// <param name="szDatabasePath">The path to the MSI database file to query.</param>
         /// <param name="table">The name of the table within the MSI database from which to retrieve properties.</param>
-        /// <param name="keyColumn">The zero-based index of the column to use as the key in the resulting dictionary.</param>
-        /// <param name="valueColumn">The zero-based index of the column to use as the value in the resulting dictionary.</param>
+        /// <param name="keyColumn">The one-based number of the column to use as the key in the resulting dictionary.</param>
+        /// <param name="valueColumn">The one-based number of the column to use as the value in the resulting dictionary.</param>
         /// <param name="szTransformFiles">An optional collection of transform files to apply when opening the database. May be null if no transforms
         /// are required.</param>
         /// <param name="noClobber">Whether to refuse a key column that holds the same value on more than one row, rather than letting the
@@ -627,7 +627,7 @@ namespace PSADT.WindowsInstaller
         /// unexpected results.</remarks>
         /// <param name="hDatabase">A handle to the Windows Installer database from which the column name is to be resolved.</param>
         /// <param name="table">The name of the table containing the column whose name is to be retrieved. Cannot be null or empty.</param>
-        /// <param name="columnNumber">The zero-based index of the column within the specified table. Must be a valid column index.</param>
+        /// <param name="columnNumber">The one-based number of the column within the specified table, as the _Columns table numbers it.</param>
         /// <returns>The name of the column as a string if found; otherwise, null.</returns>
         private static string? ResolveColumnName(MsiCloseHandleSafeHandle hDatabase, string table, int columnNumber)
         {
