@@ -514,8 +514,7 @@ namespace PSADT.FileSystem
         /// <param name="path">The file or directory path for which to evaluate access rights.</param>
         /// <param name="sid">The security identifier (SID) of the user or group whose access rights are being evaluated.</param>
         /// <param name="desiredAccessMask">The desired access mask specifying the access rights to evaluate.</param>
-        /// <returns>A <see cref="FileSystemRights"/> value representing the effective access rights for the specified SID on the
-        /// given path.</returns>
+        /// <returns>The rights in <paramref name="desiredAccessMask"/> that the SID is granted on the path.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="sid"/> is null.</exception>
         /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> is a file that doesn't exist.</exception>
         /// <exception cref="DirectoryNotFoundException">Thrown if <paramref name="path"/> is a directory that doesn't exist.</exception>
@@ -538,8 +537,7 @@ namespace PSADT.FileSystem
         /// <param name="token">A valid security token representing the user or group for which to evaluate access rights. This cannot be
         /// null or invalid.</param>
         /// <param name="desiredAccessMask">The desired access rights to evaluate, specified as a combination of <see cref="FileSystemRights"/> flags.</param>
-        /// <returns>The effective access rights, represented as a <see cref="FileSystemRights"/> value, that the specified token
-        /// has for the given path.</returns>
+        /// <returns>The rights in <paramref name="desiredAccessMask"/> that the token is granted on the path.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="token"/> is null.</exception>
         /// <exception cref="ObjectDisposedException">Thrown if <paramref name="token"/> is closed.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="token"/> is invalid.</exception>
@@ -709,8 +707,7 @@ namespace PSADT.FileSystem
         /// <param name="desiredAccessMask">The desired access mask specifying the access rights to evaluate.</param>
         /// <param name="AuthzInitializeContext">A callback function used to initialize the AuthZ client context for access evaluation. This function is
         /// invoked with the provided token and resource manager.</param>
-        /// <returns>The effective access rights, represented as a <see cref="FileSystemRights"/> value, that the specified SID
-        /// has on the file or directory.</returns>
+        /// <returns>The rights in <paramref name="desiredAccessMask"/> that the token is granted on the file or directory.</returns>
         /// <exception cref="DirectoryNotFoundException">Thrown if the specified path refers to a directory that does not exist.</exception>
         /// <exception cref="FileNotFoundException">Thrown if the specified path refers to a file that does not exist.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
@@ -765,7 +762,7 @@ namespace PSADT.FileSystem
                     using (phAuthzClientContext)
                     {
                         // Prepare the access request and reply structures.
-                        AUTHZ_ACCESS_REQUEST req = new() { DesiredAccess = (uint)desiredAccessMask };
+                        AUTHZ_ACCESS_REQUEST req = new() { DesiredAccess = PInvoke.MAXIMUM_ALLOWED };
                         AUTHZ_ACCESS_REPLY reply = new() { ResultListLength = 1 };
                         uint grantedAccessMask, error;
                         unsafe
@@ -778,7 +775,8 @@ namespace PSADT.FileSystem
                         _ = NativeMethods.AuthzAccessCheck(phAuthzClientContext, in req, ppSecurityDescriptor, ref reply, out AuthzFreeHandleSafeHandle phAccessCheckResults);
                         using (phAccessCheckResults)
                         {
-                            return (FileSystemRights)grantedAccessMask;
+                            // Of all the rights granted, answer the ones asked about.
+                            return (FileSystemRights)grantedAccessMask & desiredAccessMask;
                         }
                     }
                 }

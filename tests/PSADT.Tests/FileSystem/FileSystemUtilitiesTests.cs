@@ -615,6 +615,28 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that an account granted part of what was asked about is answered with that part.
+        /// </summary>
+        [Fact]
+        public void GetEffectiveAccess_AnswersThePartOfTheMaskAnAccountIsGranted()
+        {
+            // Arrange: everyone may read the file, and nothing more
+            using TempDirectory temp = new();
+            FileInfo file = new(temp.WriteFile("partial.txt", "content"));
+            SecurityIdentifier everyone = new(WellKnownSidType.WorldSid, domainSid: null);
+            FileSecurity security = FileSystemUtilities.GetAccessControl(file, AccessControlSections.Access);
+            security.AddAccessRule(new FileSystemAccessRule(everyone, FileSystemRights.Read, AccessControlType.Allow));
+            FileSystemUtilities.SetAccessControl(file, security);
+
+            // Act
+            FileSystemRights granted = FileSystemUtilities.GetEffectiveAccess(file, everyone, FileSystemRights.Read | FileSystemRights.Write);
+
+            // Assert
+            Assert.Equal(FileSystemRights.Read, granted);
+            Assert.False(FileSystemUtilities.TestEffectiveAccess(file, everyone, FileSystemRights.Read | FileSystemRights.Write));
+        }
+
+        /// <summary>
         /// Verifies that a directory is answered as readily as a file, since the check takes the base type
         /// and the two are distinguished only when reporting that one is missing.
         /// </summary>
