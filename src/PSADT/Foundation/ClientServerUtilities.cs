@@ -63,7 +63,7 @@ namespace PSADT.Foundation
         /// <returns><see langword="true"/> if the path resides on a network location; otherwise, <see langword="false"/>.</returns>
         internal static bool GetPathIsNetworked(string path)
         {
-            // The extended-length and device UNC forms can only ever name a share, and their local counterparts reduce to a normal path.
+            // The prefixed UNC forms only ever name a share.
             const string extendedPrefix = @"\\?\";
             const string devicePrefix = @"\\.\";
             const string extendedUncPrefix = @"\\?\UNC\";
