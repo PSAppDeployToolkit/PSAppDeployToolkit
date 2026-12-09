@@ -376,8 +376,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// Handles a navigation request from a hyperlink by opening the specified URI in the default web browser.
         /// </summary>
         /// <remarks>This method uses the system's default handler to open the URI, ensuring the link is
-        /// launched in the user's preferred web browser. A link the shell can't open, such as one whose scheme nothing
-        /// handles, is left unopened rather than failing the dialog. The event is marked as handled to prevent further
+        /// launched in the user's preferred web browser. A link the shell can't open is left unopened rather than failing
+        /// the dialog. The event is marked as handled to prevent further
         /// processing by other handlers.</remarks>
         /// <param name="sender">The source of the event, typically the hyperlink that was clicked.</param>
         /// <param name="e">The event data containing information about the navigation request, including the target URI.</param>
