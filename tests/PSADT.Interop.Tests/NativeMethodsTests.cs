@@ -2799,7 +2799,8 @@ namespace PSADT.Interop.Tests
         /// <summary>
         /// Verifies that a string sent without waiting reaches the window it was sent to.
         /// </summary>
-        /// <remarks>A window of the calling thread handles it before the call returns.</remarks>
+        /// <remarks>A window of the calling thread handles it before the call returns. Windows carries a string this way for
+        /// a setting change.</remarks>
         [Fact]
         public void SendNotifyMessage_PassesAStringToItsWindow()
         {
@@ -2807,22 +2808,44 @@ namespace PSADT.Interop.Tests
             static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
             [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int DestroyWindow(IntPtr hWnd);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern nint SetWindowLongPtrW(nint hWnd, int nIndex, nint dwNewLong);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern nint CallWindowProcW(nint lpPrevWndFunc, nint hWnd, uint Msg, nuint wParam, nint lParam);
             const uint WS_POPUP = 0x80000000;
+            const int GWLP_WNDPROC = -4;
+            Assert.SkipUnless(Environment.Is64BitProcess, "Requires a 64-bit process, as only 64-bit Windows exports SetWindowLongPtrW.");
+
+            // Arrange: a window whose procedure keeps the string a setting change names
             IntPtr window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             Assert.NotEqual(IntPtr.Zero, window);
+            nint original = 0;
+            string? received = null;
+            WindowProcedure procedure = (hWnd, msg, wParam, lParam) =>
+            {
+                if (msg != (uint)WINDOW_MESSAGE.WM_SETTINGCHANGE)
+                {
+                    return CallWindowProcW(original, hWnd, msg, wParam, lParam);
+                }
+                received = Marshal.PtrToStringUni(lParam);
+                return 0;
+            };
             try
             {
+                original = SetWindowLongPtrW(window, GWLP_WNDPROC, Marshal.GetFunctionPointerForDelegate(procedure));
+                Assert.NotEqual(0, original);
+
                 // Act
-                BOOL res = NativeMethods.SendNotifyMessage((HWND)window, WINDOW_MESSAGE.WM_SETTEXT, lParam: nameof(SendNotifyMessage_PassesAStringToItsWindow));
+                BOOL res = NativeMethods.SendNotifyMessage((HWND)window, WINDOW_MESSAGE.WM_SETTINGCHANGE, lParam: nameof(SendNotifyMessage_PassesAStringToItsWindow));
 
                 // Assert
-                Span<char> text = stackalloc char[64];
                 Assert.True(res);
-                Assert.Equal(nameof(SendNotifyMessage_PassesAStringToItsWindow), text[..NativeMethods.GetWindowText((HWND)window, text)].ToString());
+                Assert.Equal(nameof(SendNotifyMessage_PassesAStringToItsWindow), received);
             }
             finally
             {
                 _ = DestroyWindow(window);
+                GC.KeepAlive(procedure);
             }
         }
 
