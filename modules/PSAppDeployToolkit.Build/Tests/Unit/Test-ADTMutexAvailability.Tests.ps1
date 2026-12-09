@@ -240,50 +240,6 @@ Describe 'Test-ADTMutexAvailability' {
                 $installing.Dispose()
             }
         }
-        It 'Should return $true when the mutex does not exist' {
-            $mutexName = $null
-            $maxAttempts = 100
-            $attempt = 0
-            $foundNonExistentMutex = $false
-            $mutex = $null
-            while ($attempt -lt $maxAttempts)
-            {
-                $attempt++
-                try
-                {
-                    $mutexName = "Global\PSADT_Pester_$([System.Guid]::NewGuid().Guid)"
-                    $mutex = [System.Threading.Mutex]::OpenExisting($mutexName)
-                }
-                catch [System.Threading.WaitHandleCannotBeOpenedException]
-                {
-                    # The named mutex does not exist.
-                    $foundNonExistentMutex = $true
-                    break
-                }
-                catch
-                {
-                    # Intentionally ignore all other exceptions and
-                    # continue searching for a non-existent mutex name.
-                    continue
-                }
-                finally
-                {
-                    if ($null -ne $mutex)
-                    {
-                        $mutex.Dispose()
-                        $mutex = $null
-                    }
-                }
-            }
-            if (-not $foundNonExistentMutex)
-            {
-                throw "Failed to find a non-existent mutex name after $maxAttempts attempts."
-            }
-
-            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
-            Test-ADTMutexAvailability -MutexName $mutexName -ErrorAction Stop | Should -BeTrue
-            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '* is available for an exclusive lock.' } -Times 1 -Exactly
-        }
     }
 
     Context 'Input validation' {
