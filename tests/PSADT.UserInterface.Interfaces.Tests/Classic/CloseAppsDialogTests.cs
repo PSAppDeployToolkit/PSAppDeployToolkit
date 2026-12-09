@@ -733,7 +733,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             await using CloseAppsDialogState state = NothingRunning();
             using CloseAppsDialog dialog = Build(table, state);
 
-            // Act: loaded as the first showing would, then closed so nothing it hooked outlives the test
+            // Act: loaded like a first showing, then closed to unhook everything
             DialogHost.Run(() =>
             {
                 NonPublic.Call(dialog, "Form_Load", dialog, EventArgs.Empty);
