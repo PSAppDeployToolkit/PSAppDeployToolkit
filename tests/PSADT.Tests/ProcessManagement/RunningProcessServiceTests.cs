@@ -15,8 +15,8 @@ namespace PSADT.Tests.ProcessManagement
     /// Tests the service that watches a set of process definitions and reports when what matches changes.
     /// </summary>
     /// <remarks>
-    /// The subject is always the test host, which is running throughout, so no process is started or
-    /// stopped to drive the tests. The service polls once a second; the test that needs a poll to happen
+    /// The subject is mostly the test host, which is running throughout. One test starts two suspended
+    /// copies of PING, which it ends again. The service polls once a second; the test that needs a poll to happen
     /// waits on the service's own event rather than sleeping for a fixed period, and fails rather than
     /// hanging if nothing arrives.
     /// </remarks>
