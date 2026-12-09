@@ -246,7 +246,7 @@ namespace PSADT.ProcessManagement
                 nint entryAddress = unchecked(entriesAddress + (i * entrySize));
                 _ = NativeMethods.ReadProcessMemory(hProcess, entryAddress, entryBuf, out _);
                 ref readonly IMAGE_RESOURCE_DIRECTORY_ENTRY entry = ref entryBuf.AsReadOnlyStructure<IMAGE_RESOURCE_DIRECTORY_ENTRY>();
-                // The whole of Name, as a named type's offset could end in the same word as RT_VERSION.
+                // The whole of Name is compared, not only its low word.
                 if (entry.Anonymous1.Name == (uint)RESOURCE_TYPE.RT_VERSION)
                 {
                     return ReadVersionResourceData(hProcess, resourceDirectoryAddress, baseAddress, entry.Anonymous2.OffsetToData);
@@ -269,7 +269,7 @@ namespace PSADT.ProcessManagement
         /// or its block is not a 32-bit one.</exception>
         private static byte[] ReadVersionResourceData(SafeProcessHandle hProcess, nint resourceDirectoryAddress, nint baseAddress, uint offsetToData)
         {
-            // The type's entry leads to its names, and the first name's to its languages, the first of which must be data.
+            // The first name's first language must be data.
             uint dataEntryOffset = ReadFirstEntryOffsetToData(hProcess, resourceDirectoryAddress, ReadFirstEntryOffsetToData(hProcess, resourceDirectoryAddress, offsetToData));
             if ((dataEntryOffset & PInvoke.IMAGE_RESOURCE_DATA_IS_DIRECTORY) != 0)
             {

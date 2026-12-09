@@ -370,7 +370,7 @@ namespace PSADT.Tests.ProcessManagement
             using TempDirectory directory = new();
             using LoadedProcess process = LoadedProcess.Start(EditedVersionResourceImage.Write(directory, edit));
 
-            // Act: on a task of its own, so that a walk that never ends fails this test rather than stalling the run
+            // Act: on a task of its own, bounding a walk that never ends
             Task<ProcessVersionInfo> reading = Task.Run(() => ProcessVersionInfo.GetVersionInfo(process.Id), TestContext.Current.CancellationToken);
             Task finished = await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ConfigureAwait(true);
             Assert.True(ReferenceEquals(finished, reading), "The version resource was still being read after thirty seconds.");
