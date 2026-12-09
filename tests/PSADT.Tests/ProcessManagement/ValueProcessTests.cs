@@ -303,7 +303,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetProcesses_IncludesThisProcess()
         {
-            // Arrange: without the privilege, with which every process is opened with every right, an unprotected lsass's included
+            // Arrange: without the debug privilege that opens every process fully
             using Process current = Process.GetCurrentProcess();
             using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
@@ -322,7 +322,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetProcesses_OpensEachProcessWithEveryRightItMay()
         {
-            // Arrange: without the privilege, with which every process is opened with every right, an unprotected lsass's included
+            // Arrange: without the debug privilege that opens every process fully
             using Process current = Process.GetCurrentProcess();
             using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
