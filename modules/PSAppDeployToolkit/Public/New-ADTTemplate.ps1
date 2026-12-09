@@ -369,11 +369,11 @@ function New-ADTTemplate
                 }
                 { $_ -is [System.Management.Automation.ScriptBlock] }
                 {
-                    $scriptBody = (ConvertTo-ADTScriptBody -ScriptBlock $_)
                     # Add extra indentation here for multi-line script blocks, since this output will be injected into a hash table value assignment that is already indented once.
+                    $scriptBody = (ConvertTo-ADTScriptBody -ScriptBlock $_ -Indent '        ')
                     if ($scriptBody -match '\n')
                     {
-                        return ('{' + [System.Environment]::NewLine + ($scriptBody -replace '(?m)^', '    ') + [System.Environment]::NewLine + '    }')
+                        return ('{' + [System.Environment]::NewLine + $scriptBody + [System.Environment]::NewLine + '    }')
                     }
                     else
                     {
@@ -416,7 +416,11 @@ function New-ADTTemplate
             (
                 [Parameter(Mandatory = $true)]
                 [ValidateNotNullOrEmpty()]
-                [System.Management.Automation.ScriptBlock[]]$ScriptBlock
+                [System.Management.Automation.ScriptBlock[]]$ScriptBlock,
+
+                [Parameter(Mandatory = $false)]
+                [ValidateNotNullOrEmpty()]
+                [System.String]$Indent = '    '
             )
 
             $scriptBodies = foreach ($sb in $ScriptBlock)
@@ -426,10 +430,45 @@ function New-ADTTemplate
                     continue
                 }
 
-                # Trim leading empty lines (but not whitespace to preserve indentation) and trailing whitespace, replace tabs with spaces, then split into lines to analyze indentation.
-                $lines = ([regex]::Replace($sb.ToString().TrimStart("`r", "`n").TrimEnd(), '(?m)^\t+', { param($m) '    ' * $m.Value.Length })).Split([System.String[]]("`r`n", "`n"), [System.StringSplitOptions]::None)
-                $minIndent = ($lines | Where-Object { $_ -match '\S' } | ForEach-Object { [regex]::Match($_, '^ *').Length } | Measure-Object -Minimum).Minimum
-                ($lines | ForEach-Object { if ([System.String]::IsNullOrWhiteSpace($_)) { $_ } elseif ($_.Length -ge $minIndent) { '    ' + $_.Substring($minIndent) } else { '    ' + $_ } }) -join [System.Environment]::NewLine
+                # Trim leading empty lines (but not whitespace to preserve indentation) and trailing whitespace, then split into lines to analyze indentation.
+                $text = $sb.ToString().TrimStart("`r", "`n").TrimEnd()
+                $lines = $text.Split([System.String[]]("`r`n", "`n"), [System.StringSplitOptions]::None)
+
+                # A here-string's body and terminator must stay exactly as written.
+                $tokens = $null
+                $null = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$null)
+                $verbatim = [System.Collections.Generic.HashSet[System.Int32]]::new()
+                foreach ($token in $tokens)
+                {
+                    if (($token.Kind -eq [System.Management.Automation.Language.TokenKind]::HereStringLiteral) -or ($token.Kind -eq [System.Management.Automation.Language.TokenKind]::HereStringExpandable))
+                    {
+                        for ($i = $token.Extent.StartLineNumber; $i -lt $token.Extent.EndLineNumber; $i++)
+                        {
+                            $null = $verbatim.Add($i)
+                        }
+                    }
+                }
+
+                # Replace the other lines' leading tabs, then measure their shared indentation.
+                for ($i = 0; $i -lt $lines.Length; $i++)
+                {
+                    if (!$verbatim.Contains($i))
+                    {
+                        $lines[$i] = [regex]::Replace($lines[$i], '^\t+', { param($m) '    ' * $m.Value.Length })
+                    }
+                }
+                $minIndent = (0..($lines.Length - 1) | Where-Object { !$verbatim.Contains($_) -and ($lines[$_] -match '\S') } | ForEach-Object { [regex]::Match($lines[$_], '^ *').Length } | Measure-Object -Minimum).Minimum
+                $(for ($i = 0; $i -lt $lines.Length; $i++)
+                    {
+                        if ($verbatim.Contains($i) -or [System.String]::IsNullOrWhiteSpace($lines[$i]))
+                        {
+                            $lines[$i]
+                        }
+                        else
+                        {
+                            $Indent + $lines[$i].Substring($minIndent)
+                        }
+                    }) -join [System.Environment]::NewLine
             }
             return ($scriptBodies -join ([System.Environment]::NewLine * 2))
         }
