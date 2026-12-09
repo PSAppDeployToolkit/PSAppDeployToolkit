@@ -2670,15 +2670,19 @@ function Execute-Process
     }
     $null = $PSBoundParameters.Remove('ContinueOnError')
     $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
-    if ($ExitOnProcessFailure)
+    # A launch nobody waits on has no exit code to judge.
+    if (!$NoWait)
     {
-        # Like v3.10.2, a failing exit code ends the deployment by default.
-        $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
-    }
-    else
-    {
-        # Otherwise v3.10.2 passed over a failing exit code.
-        $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        if ($ExitOnProcessFailure)
+        {
+            # Like v3.10.2, a failing exit code ends the deployment by default.
+            $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
+        }
+        else
+        {
+            # Otherwise v3.10.2 passed over a failing exit code.
+            $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        }
     }
 
     # Invoke function with amended parameters.
@@ -2822,15 +2826,19 @@ function Execute-MSI
     }
     $null = $PSBoundParameters.Remove('ContinueOnError')
     $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
-    if ($ExitOnProcessFailure)
+    # A launch nobody waits on has no exit code to judge.
+    if (!$NoWait)
     {
-        # Like v3.10.2, a failing exit code ends the deployment by default.
-        $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
-    }
-    else
-    {
-        # Otherwise v3.10.2 passed over a failing exit code.
-        $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        if ($ExitOnProcessFailure)
+        {
+            # Like v3.10.2, a failing exit code ends the deployment by default.
+            $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
+        }
+        else
+        {
+            # Otherwise v3.10.2 passed over a failing exit code.
+            $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        }
     }
 
     # Invoke function with amended parameters.

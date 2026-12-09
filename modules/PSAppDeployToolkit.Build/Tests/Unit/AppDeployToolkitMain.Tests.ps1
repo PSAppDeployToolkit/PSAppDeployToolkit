@@ -61,8 +61,9 @@ Describe 'AppDeployToolkitMain.ps1' {
 
     Context 'Execute-Process' {
         BeforeAll {
-            # Define Execute-Process alone to stand for every wrapper, with the Exit-Script it can end on.
+            # Define Execute-Process and Execute-MSI to stand for every wrapper, with the Exit-Script they can end on.
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-Process') }, $false).Extent.Text))
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-MSI') }, $false).Extent.Text))
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
 
             # Its deprecation warning reads a switch the front end defines.
@@ -70,6 +71,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             $script:noDepWarnings = $true
             Mock Write-ADTLogEntry { }
             Mock Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0) }
+            Mock Start-ADTMsiProcess { [PSADT.ProcessManagement.ProcessResult]::new(0) }
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ContinueOnError <ContinueOnError>' -ForEach @(
@@ -100,6 +102,16 @@ Describe 'AppDeployToolkitMain.ps1' {
             }
         }
 
+        It 'Starts a <Command> -NoWait launch without judging its exit code, under -ExitOnProcessFailure <ExitOnProcessFailure>' -ForEach @(
+            @{ Command = 'Execute-Process'; Path = 'cmd.exe'; Target = 'Start-ADTProcess'; ExitOnProcessFailure = $true }
+            @{ Command = 'Execute-Process'; Path = 'cmd.exe'; Target = 'Start-ADTProcess'; ExitOnProcessFailure = $false }
+            @{ Command = 'Execute-MSI'; Path = 'Package.msi'; Target = 'Start-ADTMsiProcess'; ExitOnProcessFailure = $true }
+            @{ Command = 'Execute-MSI'; Path = 'Package.msi'; Target = 'Start-ADTMsiProcess'; ExitOnProcessFailure = $false }
+        ) {
+            # No -NoWait parameter set takes -ExitOnProcessFailure.
+            & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -NoWait -ExitOnProcessFailure $ExitOnProcessFailure
+            Should -Invoke $Target -Times 1 -Exactly -ParameterFilter { $NoWait -and !$PesterBoundParameters.ContainsKey('ExitOnProcessFailure') -and !$PesterBoundParameters.ContainsKey('ErrorAction') }
+        }
         It 'Ends the deployment with 60002 for a process it could not run, with both switches set' {
             Mock Start-ADTProcess { throw [System.ComponentModel.Win32Exception]::new(2) }
             Mock Exit-Script { }
