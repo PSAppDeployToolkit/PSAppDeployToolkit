@@ -76,8 +76,7 @@ namespace PSADT.Invoke
         /// <summary>
         /// Retrieves the pseudo-handle for the current process, which has every access right to it.
         /// </summary>
-        /// <remarks>The pseudo-handle's value of -1 counts as invalid to <see cref="SafeHandle"/>, so disposing of the
-        /// returned handle never tries to close it.</remarks>
+        /// <remarks><see cref="SafeHandle"/> counts the pseudo-handle's -1 as invalid and never closes it.</remarks>
         /// <returns>The current process's pseudo-handle.</returns>
         internal static SafeProcessHandle GetCurrentProcess()
         {
