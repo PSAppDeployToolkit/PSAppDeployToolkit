@@ -254,14 +254,16 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Should skip unsupported file types with exception' {
-            $unsupportedFile = Join-Path $TestDrive 'test.txt'
+            # A name the sweep takes, in case a regression copies the file.
+            $unsupportedName = "PesterTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).txt"
+            $unsupportedFile = Join-Path $TestDrive $unsupportedName
             Set-Content -Path $unsupportedFile -Value 'not a font'
 
             # Should throw
             { Add-ADTFont -Path $unsupportedFile -ErrorAction Stop } | Should -Throw -ErrorId 'FontFileUnsupportedExtensionError,Add-ADTFont'
 
             # File should not be in Fonts directory
-            Join-Path $script:FontsDir 'test.txt' | Should -Not -Exist
+            Join-Path $script:FontsDir $unsupportedName | Should -Not -Exist
         }
     }
 
@@ -313,9 +315,11 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Copy-Item $font (Join-Path $script:TestFontDir $fontName)
             $script:InstalledFontFiles += $fontName
 
-            # Create non-font files
-            Set-Content -Path (Join-Path $script:TestFontDir 'readme.txt') -Value 'test'
-            Set-Content -Path (Join-Path $script:TestFontDir 'config.xml') -Value '<config/>'
+            # Create non-font files, under names the sweep takes in case a regression copies them
+            $readmeName = "MixedTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).txt"
+            $configName = "MixedTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).xml"
+            Set-Content -Path (Join-Path $script:TestFontDir $readmeName) -Value 'test'
+            Set-Content -Path (Join-Path $script:TestFontDir $configName) -Value '<config/>'
 
             Add-ADTFont -Path $script:TestFontDir -ErrorAction Stop
 
@@ -323,8 +327,8 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             Join-Path $script:FontsDir $fontName | Should -Exist
 
             # Non-fonts should not be installed
-            Join-Path $script:FontsDir 'readme.txt' | Should -Not -Exist
-            Join-Path $script:FontsDir 'config.xml' | Should -Not -Exist
+            Join-Path $script:FontsDir $readmeName | Should -Not -Exist
+            Join-Path $script:FontsDir $configName | Should -Not -Exist
         }
 
         It 'Should handle empty directory without error' {
