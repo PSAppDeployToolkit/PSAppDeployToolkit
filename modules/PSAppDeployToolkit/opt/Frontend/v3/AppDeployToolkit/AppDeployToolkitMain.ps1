@@ -143,6 +143,9 @@ function Write-Log
             $null = $PSBoundParameters.Remove('LogType')
         }
 
+        # v3.10.2 passed back the messages, which the end block writes itself.
+        $null = $PSBoundParameters.Remove('PassThru')
+
         # Set up collector for piped in messages.
         $messages = [System.Collections.Generic.List[System.String]]::new()
     }
@@ -166,7 +169,7 @@ function Write-Log
         # Process provided messages if we have any.
         if ($messages.Count)
         {
-            $output = try
+            $null = try
             {
                 $PSBoundParameters.Message = $messages
                 Write-ADTLogEntry @PSBoundParameters
@@ -179,8 +182,11 @@ function Write-Log
                 }
             }
 
-            # Write the result after the catch to let downstream failures through.
-            $output
+            # Write the messages after the catch to let downstream failures through.
+            if ($PassThru)
+            {
+                $messages
+            }
         }
     }
 }

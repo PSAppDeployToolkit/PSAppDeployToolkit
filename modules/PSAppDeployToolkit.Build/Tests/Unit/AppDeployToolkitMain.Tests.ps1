@@ -200,6 +200,14 @@ Describe 'AppDeployToolkitMain.ps1' {
             'Copied 1 file.', 'Done.', 'Copied 1 file.' | Write-Log -LogFileDirectory "$TestDrive\V3Repeats" -LogFileName 'repeats.log'
             ([regex]::Matches([System.IO.File]::ReadAllText("$TestDrive\V3Repeats\repeats.log"), 'Copied 1 file\.')).Count | Should -Be 2
         }
+
+        It 'Hands back the messages under -PassThru, and nothing without it, as v3.10.2 did' {
+            # v4's -PassThru hands back log entries instead.
+            $result = @('First.', 'Second.' | Write-Log -LogFileDirectory "$TestDrive\V3PassThru" -LogFileName 'passthru.log' -PassThru)
+            $result | Should -BeOfType ([System.String])
+            $result | Should -BeExactly 'First.', 'Second.'
+            @('Third.' | Write-Log -LogFileDirectory "$TestDrive\V3PassThru" -LogFileName 'passthru.log').Count | Should -Be 0
+        }
     }
 
     Context 'Get-PEFileArchitecture' {
