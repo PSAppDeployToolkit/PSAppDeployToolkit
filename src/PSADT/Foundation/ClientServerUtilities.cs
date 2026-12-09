@@ -56,21 +56,26 @@ namespace PSADT.Foundation
         /// Determines whether the specified path resides on a network location.
         /// </summary>
         /// <remarks>A share is visible only in the shape of the path, and a mapped drive only in the drive behind it, so both
-        /// are asked. Neither question understands an extended-length path, which is therefore reduced to the path it extends
-        /// before either is put; anything left that they still refuse names no drive and cannot be a mapped one, so it is
+        /// are asked. Neither question understands an extended-length or device path, which is therefore reduced to the path it
+        /// names before either is put; anything left that they still refuse names no drive and cannot be a mapped one, so it is
         /// reported as local rather than allowed to fault this type's initialisation.</remarks>
         /// <param name="path">The fully qualified path to test.</param>
         /// <returns><see langword="true"/> if the path resides on a network location; otherwise, <see langword="false"/>.</returns>
         internal static bool GetPathIsNetworked(string path)
         {
-            // The extended-length UNC form can only ever name a share, and its local counterpart reduces to a normal path.
+            // The extended-length and device UNC forms can only ever name a share, and their local counterparts reduce to a normal path.
             const string extendedPrefix = @"\\?\";
+            const string devicePrefix = @"\\.\";
             const string extendedUncPrefix = @"\\?\UNC\";
-            if (path.StartsWith(extendedUncPrefix, StringComparison.OrdinalIgnoreCase))
+            const string deviceUncPrefix = @"\\.\UNC\";
+            if (path.StartsWith(extendedUncPrefix, StringComparison.OrdinalIgnoreCase) || path.StartsWith(deviceUncPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
-            string testPath = path.StartsWith(extendedPrefix, StringComparison.Ordinal) ? path[extendedPrefix.Length..] : path;
+
+            // Both prefixes are four characters long.
+            bool prefixed = path.StartsWith(extendedPrefix, StringComparison.Ordinal) || path.StartsWith(devicePrefix, StringComparison.Ordinal);
+            string testPath = prefixed ? path[extendedPrefix.Length..] : path;
             try
             {
                 return new Uri(testPath).IsUnc || (Path.GetPathRoot(testPath) is string pathRoot && !string.IsNullOrWhiteSpace(pathRoot) && new DriveInfo(pathRoot).DriveType is DriveType.Network);

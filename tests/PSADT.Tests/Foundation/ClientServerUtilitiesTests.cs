@@ -184,6 +184,25 @@ namespace PSADT.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a share named through the device namespace is recognised as a network location.
+        /// </summary>
+        /// <remarks>Neither question can parse it as spelled, and refusing defaults to local.</remarks>
+        [Fact]
+        public void GetPathIsNetworked_IsTrueForADeviceShare()
+        {
+            Assert.True(ClientServerUtilities.GetPathIsNetworked(@"\\.\UNC\server\share\dir"), "A device namespace share was reported as a local path.");
+        }
+
+        /// <summary>
+        /// Verifies that a local path named through the device namespace is reported as local.
+        /// </summary>
+        [Fact]
+        public void GetPathIsNetworked_IsFalseForADeviceLocalPath()
+        {
+            Assert.False(ClientServerUtilities.GetPathIsNetworked(@"\\.\C:\Windows"), "A device namespace local path was reported as a network path.");
+        }
+
+        /// <summary>
         /// Verifies that a launch handing the client its arguments on standard input refuses blank arguments, before
         /// starting anything, rather than starting a client that would fail to read them.
         /// </summary>
