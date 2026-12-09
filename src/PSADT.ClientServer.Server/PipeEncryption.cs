@@ -174,7 +174,7 @@ namespace PSADT.ClientServer
         /// <exception cref="InvalidDataException">Thrown if the prefix is not a positive length within the size allowed.</exception>
         private int ReadLengthPrefixBlocking(Stream stream)
         {
-            // The prefix is read into the one buffer kept for it, as a stream has one reader at a time.
+            // The prefix is read into the one buffer kept for it.
             ReadExactlyBlocking(stream, _lengthPrefix, _lengthPrefix.Length, "Unexpected end of stream while reading length prefix.");
             return ValidateLengthPrefix(_lengthPrefix);
         }
