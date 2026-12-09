@@ -978,8 +978,7 @@ namespace PSADT.Invoke.Tests
                 }
             }
 
-            // The helper waits for the ID to come round again, then for the launcher, each for up to the timeout. It starts
-            // nothing until Windows PowerShell has loaded, by which time it is in the job.
+            // It is in the job before Windows PowerShell can start anything.
             using Process helper = Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start Windows PowerShell.");
             HelperProcessJob.Add(helper.SafeHandle);
             helper.ErrorDataReceived += AppendLine;
@@ -999,7 +998,7 @@ namespace PSADT.Invoke.Tests
                 Assert.Fail($"The helper did not run the launcher:{Environment.NewLine}{output}");
             }
 
-            // The result is the exit code, "NotReused", or "TimedOut" and the process ID.
+            // The result is an exit code, "NotReused" or "TimedOut" with an ID.
             string[] outcome = File.ReadAllText(resultPath).Trim().Split(' ');
             if (outcome[0].Equals("TimedOut", StringComparison.Ordinal))
             {
@@ -1575,7 +1574,7 @@ namespace PSADT.Invoke.Tests
 
                         public static string Run(string invokerPath, string powerShellCorePath, uint timeoutMilliseconds)
                         {
-                            // The parent only has to exist while the launcher is created, so it never runs either.
+                            // The parent need only exist while the launcher is created.
                             PROCESS_INFORMATION parent = Start(Path.Combine(Environment.SystemDirectory, "rundll32.exe"), null, IntPtr.Zero);
                             PROCESS_INFORMATION invoker;
                             try
@@ -1629,7 +1628,7 @@ namespace PSADT.Invoke.Tests
                             }
                         }
 
-                        // Windows gives an ID out again only after many others, so start processes until one has it.
+                        // Start processes until one gets the ID back.
                         private static bool TryStartWithId(string path, int processId, uint timeoutMilliseconds, out PROCESS_INFORMATION process)
                         {
                             Stopwatch stopwatch = Stopwatch.StartNew();
@@ -1668,7 +1667,7 @@ namespace PSADT.Invoke.Tests
                                     }
                                     startupInfo.lpAttributeList = attributeList;
 
-                                    // The list points at the parent's handle rather than copying it, so the handle gets memory of its own.
+                                    // The list points at this memory rather than copying the handle.
                                     parentValue = Marshal.AllocHGlobal(IntPtr.Size);
                                     Marshal.WriteIntPtr(parentValue, parent);
                                     if (!UpdateProcThreadAttribute(attributeList, 0, ProcThreadAttributeParentProcess, parentValue, new IntPtr(IntPtr.Size), IntPtr.Zero, IntPtr.Zero))
