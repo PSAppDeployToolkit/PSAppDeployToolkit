@@ -181,7 +181,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
         /// <remarks>This method ensures that base class initialization is performed, subscribes to
         /// process change notifications, and starts the countdown timer if it is available and not already running. It
         /// is intended to be called automatically when the form is loaded. A change the service raised before then is
-        /// caught up on here, as the service only raises one once.</remarks>
+        /// caught up on here.</remarks>
         /// <param name="sender">The source of the event, typically the form or control that triggered the load event.</param>
         /// <param name="e">An EventArgs instance containing the event data associated with the load event.</param>
         private protected override void Form_Load(object? sender, EventArgs e)

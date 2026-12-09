@@ -336,8 +336,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// </summary>
         /// <remarks>This method ensures that the running process service is properly initialized and
         /// subscribes to process change notifications when the dialog is loaded. A change the service raised before then
-        /// is caught up on here, as the service only raises one once. It is intended to be called as part of the dialog's
-        /// loading sequence and should not be invoked directly.</remarks>
+        /// is caught up on here. It is intended to be called as part of the dialog's loading sequence and should not be
+        /// invoked directly.</remarks>
         /// <param name="sender">The source of the Loaded event, typically the FluentDialog instance being initialized.</param>
         /// <param name="e">The event data associated with the Loaded event.</param>
         private protected override void FluentDialog_Loaded(object? sender, RoutedEventArgs e)
