@@ -412,8 +412,7 @@ namespace PSADT.ProcessManagement
         /// <returns>A string containing the version information if found and not empty; otherwise, <see langword="null"/>.</returns>
         private static string? GetFileVersionString(byte[] versionResource, string codepage, string name, ref bool success)
         {
-            // Read to the terminator, as a string's length can count bytes, or more than it holds, and trim what FileVersionInfo
-            // leaves padded. The zeroed room after the data ends any string.
+            // Read to the terminator and trim the padding FileVersionInfo leaves.
             if (TryFindVersionValue(versionResource, $@"\StringFileInfo\{codepage}\{name}", out int offset, out _) && MemoryMarshal.Cast<byte, char>(versionResource.AsSpan(offset)).ToStringUni() is string result)
             {
                 success = true;

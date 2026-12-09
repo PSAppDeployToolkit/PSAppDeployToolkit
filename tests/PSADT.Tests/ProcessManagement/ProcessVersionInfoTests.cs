@@ -80,8 +80,7 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo((uint)current.Id);
 
-            // Assert: the strings, trimmed as this type trims them, and blank as null, since FileVersionInfo reports a field
-            // the resource does not carry as an empty string for some builds and null for others, where this type reports null.
+            // Assert: the strings, trimmed and with blanks read as null
             static string? Trimmed(string? value)
             {
                 return value?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
@@ -111,7 +110,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Equal(Trimmed(expected.PrivateBuild), actual.PrivateBuild);
             Assert.Equal(Trimmed(expected.SpecialBuild), actual.SpecialBuild);
 
-            // Assert: the language, which VerLanguageName names rather than the resource, so is left as named
+            // Assert: the language, as VerLanguageName names it
             Assert.Equal(!string.IsNullOrWhiteSpace(expected.Language) ? expected.Language : null, actual.Language);
 
             // Assert: the flags
