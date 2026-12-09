@@ -168,6 +168,7 @@ namespace PSADT.Tests.Collections
         /// </summary>
         /// <param name="items">The elements to copy.</param>
         /// <returns>The list, which owns the elements.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the copying constructor is gone.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "Production makes no list this way, so the constructor is private and reached by reflection.")]
         private static DisposableList<Spy> Copy(IEnumerable<Spy> items)
         {
