@@ -58,9 +58,8 @@ function Private:Unblock-ADTAppExecutionInternal
         }
     }
 
-    # Remove the arguments the block's dialog read, which would otherwise stay until a reboot. The module stores them in the machine's
-    # 64-bit view whatever its bitness, under its ClientServerUtilities.MachineDataRegistryPath, written out as the startup task runs
-    # this without the toolkit's types.
+    # Remove the arguments the block's dialog read.
+    # They sit in the machine's 64-bit view, written out for the startup task.
     $blockExecRegSubKey = 'SOFTWARE\PSAppDeployToolkit\ClientServerData'
     $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
     try

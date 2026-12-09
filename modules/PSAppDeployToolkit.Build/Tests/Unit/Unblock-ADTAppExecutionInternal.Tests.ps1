@@ -85,8 +85,8 @@ Describe 'Unblock-ADTAppExecutionInternal' {
     }
 
     Context "Arguments the block's dialog reads" -Skip:(!$script:NothingBlocked) {
-        # The old stable value is driven through mocked registry cmdlets, as the real ones would be the machine's own keys. The
-        # paths are built from the module's constants, so the ones the function writes out cannot drift from where they're kept.
+        # Mocked registry cmdlets stand in for the machine's own keys.
+        # The paths come from the module's constants.
         BeforeEach {
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $Path }
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $LiteralPath }

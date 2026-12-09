@@ -201,7 +201,7 @@ function Block-ADTAppExecution
                     $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
                     try
                     {
-                        # The parent is made first, as made in the same call it would be volatile too and refuse the stable keys others keep there.
+                        # The stable parent is made first, apart from the volatile key.
                         $machineKey.CreateSubKey(([PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\')).Dispose()
                         $blockExecRegKey = $machineKey.CreateSubKey(($blockExecRegPath -replace '^HKEY_LOCAL_MACHINE\\'), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
                         try
