@@ -117,7 +117,7 @@ namespace PSADT.Tests.TestHelpers
                     }
                 case VersionResourceEdit.StringClaimsPastTheData:
                     {
-                        // The block and the data end where the strings do, which must be where ProductVersion does.
+                        // The block and the data end with ProductVersion, the last string.
                         int strings = FindVersionBlockChild(image, block, "StringFileInfo");
                         int productVersion = FindString(image, block, "ProductVersion");
                         int end = productVersion + At<ushort>(image, productVersion);
@@ -219,7 +219,7 @@ namespace PSADT.Tests.TestHelpers
         /// <exception cref="InvalidOperationException">Thrown if the block has no such child.</exception>
         private static int FindVersionBlockChild(byte[] image, int block, string key)
         {
-            // The children follow the block's value, which a string counts in characters, and each is aligned to a DWORD.
+            // The children follow the block's value, each aligned to a DWORD.
             int end = block + At<ushort>(image, block);
             int child = block + Align(FindVersionBlockValue(image, block) - block + (At<ushort>(image, block + sizeof(ushort)) * (At<ushort>(image, block + (2 * sizeof(ushort))) is 1 ? sizeof(char) : 1)));
             while (child < end && At<ushort>(image, child) is ushort length and not 0)
