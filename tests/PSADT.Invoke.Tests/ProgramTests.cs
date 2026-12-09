@@ -370,7 +370,7 @@ namespace PSADT.Invoke.Tests
         [Fact(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
         public static void Main_WritesHelpInDebugModeForAVersionWithoutASourceRevision()
         {
-            // A launcher built without one has none to take away, and the plain /? tests cover it.
+            // A launcher built without a source revision is covered by the plain /? tests.
             Assert.SkipUnless((typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.IndexOf('+') ?? -1) >= 0, "Requires a launcher built with a source revision to take away.");
             using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
             string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
