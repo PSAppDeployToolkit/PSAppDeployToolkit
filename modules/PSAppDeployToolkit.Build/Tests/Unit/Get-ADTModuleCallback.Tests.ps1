@@ -27,8 +27,11 @@ Describe 'Get-ADTModuleCallback' {
             }
         }
 
-        It 'Returns nothing for <Hookpoint> when none are registered' -ForEach $script:Hookpoints {
-            @(Get-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop).Count | Should -Be 0
+        It 'Returns one empty collection for <Hookpoint> when none are registered' -ForEach $script:Hookpoints {
+            $callbacks = @(Get-ADTModuleCallback -Hookpoint $Hookpoint -ErrorAction Stop)
+            $callbacks.Count | Should -Be 1
+            $callbacks[0] -is [System.Collections.ObjectModel.ReadOnlyCollection[System.Management.Automation.CommandInfo]] | Should -BeTrue
+            $callbacks[0].Count | Should -Be 0
         }
 
         It 'Returns what was registered' {
