@@ -327,7 +327,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void IsTokenRestricted_ReportsATokenWithoutRestrictingSidsWithoutRaising()
         {
-            // Arrange: this process's own token, which restricts nothing
+            // Arrange: this process's own unrestricted token
             using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
             _ = NativeMethods.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, out SafeAccessTokenHandle token);
 
@@ -1258,7 +1258,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void SetNamedSecurityInfo_RefusesAnInvalidHandle()
         {
-            // Arrange: a file of the test's own, which a call let through could only change
+            // Arrange: a file of the test's own
             string directory = CreateScratchDirectory();
             try
             {
@@ -1285,7 +1285,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void TreeResetNamedSecurityInfo_RefusesAnInvalidHandle()
         {
-            // Arrange: a directory of the test's own, which a call let through could only change
+            // Arrange: a directory of the test's own
             string directory = CreateScratchDirectory();
             try
             {
