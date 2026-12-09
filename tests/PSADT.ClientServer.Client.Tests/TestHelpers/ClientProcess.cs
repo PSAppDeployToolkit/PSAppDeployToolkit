@@ -152,8 +152,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                 CreateNoWindow = true,
             }) ?? throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"Failed to start [{executable.FullName}]."));
 
-            // Both streams are drained before the wait so a client writing more than a pipe buffer
-            // holds cannot block on a write nobody is reading.
+            // Draining both streams first keeps a large write from blocking.
             Task<string> standardOutput = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
             Task<string> standardError = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
             if (!await Task.Run(() => process.WaitForExit((int)Timeout.TotalMilliseconds), TestContext.Current.CancellationToken).ConfigureAwait(false))

@@ -2063,7 +2063,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void CreateProcess_FindsTheProgramFromTheCommandLineWhenGivenNoApplicationName()
         {
-            // Arrange: a command prompt named bare, which exits at once with a code of its own
+            // Arrange: a bare-named command prompt exiting at once with its own code
             Span<char> commandLine = "cmd /d /c exit 23\0".ToCharArray();
             STARTUPINFOW startupInfo = new() { cb = (uint)Unsafe.SizeOf<STARTUPINFOW>() };
 
