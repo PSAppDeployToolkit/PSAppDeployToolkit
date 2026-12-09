@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using PSADT.AccountManagement;
+using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
 using PSADT.TerminalServices;
 using PSADT.Tests.TestHelpers;
@@ -27,9 +28,17 @@ namespace PSADT.Tests.TerminalServices
     /// Enumerating every session is covered, but only for an unelevated caller: none of that machinery is
     /// reachable without administrative rights, so the enumeration is a plain read.
     /// </para>
+    /// <para>
+    /// The tests of the caller's own session skip where another account owns it.
+    /// </para>
     /// </remarks>
     public sealed class SessionInfoTests
     {
+        /// <summary>
+        /// Whether describing the caller's own session would broker a token through a scheduled task.
+        /// </summary>
+        public static bool CallerSessionNeedsBroker { get; } = GetCallerSessionNeedsBroker();
+
         /// <summary>
         /// Verifies that the session the caller sits in is described, and describes whoever is signed into it.
         /// </summary>
@@ -38,7 +47,7 @@ namespace PSADT.Tests.TerminalServices
         /// be checked against the session's account rather than assumed from the process identity.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_DescribesTheCallersOwnSessionAsync()
         {
             // Arrange
@@ -71,7 +80,7 @@ namespace PSADT.Tests.TerminalServices
         /// qualified name, since a client is launched with them separately.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_SplitsTheAccountNameAsync()
         {
             // Arrange
@@ -87,7 +96,7 @@ namespace PSADT.Tests.TerminalServices
         /// them to decide whether there is anybody to prompt.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_ReportsConsistentSessionStateAsync()
         {
             // Arrange
@@ -114,7 +123,7 @@ namespace PSADT.Tests.TerminalServices
         /// whether to defer based on how long somebody has been idle.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_ReportsPlausibleTimesAsync()
         {
             // Arrange
@@ -138,7 +147,7 @@ namespace PSADT.Tests.TerminalServices
         /// the services window station is not treated as a user's.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_IdentifiesTheConsoleAndServiceSessionsAsync()
         {
             // Arrange
@@ -162,7 +171,7 @@ namespace PSADT.Tests.TerminalServices
         /// reached remotely at the same time, and one reached remotely has a protocol to say so.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_DescribesHowTheSessionIsReachedAsync()
         {
             // Arrange
@@ -234,7 +243,7 @@ namespace PSADT.Tests.TerminalServices
         /// Verifies that the description of the session carries over into a user to run as unchanged.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task ToRunAsActiveUser_CarriesOverTheSessionAsync()
         {
             // Arrange
@@ -256,7 +265,7 @@ namespace PSADT.Tests.TerminalServices
         /// where it ends up.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task ToString_NamesTheUserAndSessionAsync()
         {
             // Arrange
@@ -275,7 +284,7 @@ namespace PSADT.Tests.TerminalServices
         /// framework knows the caller as, so nothing is lost translating between the two forms.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact]
+        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
         public async Task GetAsync_IdentityRoundTripsThroughTheAccountNameAsync()
         {
             // Arrange
@@ -291,6 +300,46 @@ namespace PSADT.Tests.TerminalServices
         /// </summary>
         /// <remarks>A session with no interactive user is not described at all, which is covered separately.</remarks>
         private const string NoInteractiveUserSkipReason = "Requires the caller's session to have an interactive user to describe.";
+
+        /// <summary>
+        /// The reason a test of the caller's own session is skipped where describing it would broker a token.
+        /// </summary>
+        private const string BrokerSkipReason = "Describing a session another account owns as an administrator brokers a token through a scheduled task, which changes the machine.";
+
+        /// <summary>
+        /// Works out whether describing the caller's own session would broker a token.
+        /// </summary>
+        /// <returns><see langword="true"/> for an administrator other than SYSTEM in a session another account owns.</returns>
+        private static bool GetCallerSessionNeedsBroker()
+        {
+            // Only an administrator other than SYSTEM brokers for another account.
+            if (!AccountUtilities.CallerIsAdmin || AccountUtilities.CallerIsLocalSystem)
+            {
+                return false;
+            }
+
+            // A session nobody is signed into isn't described at all.
+            string? userName = ReadCallerSessionString(WTS_INFO_CLASS.WTSUserName);
+            if (string.IsNullOrWhiteSpace(userName))
+            {
+                return false;
+            }
+            return new NTAccount(ReadCallerSessionString(WTS_INFO_CLASS.WTSDomainName) ?? string.Empty, userName) != AccountUtilities.CallerUsername;
+        }
+
+        /// <summary>
+        /// Reads a piece of text Windows records for the caller's own session.
+        /// </summary>
+        /// <param name="infoClass">The piece of text to read.</param>
+        /// <returns>The text, or <see langword="null"/> where there is none.</returns>
+        private static string? ReadCallerSessionString(WTS_INFO_CLASS infoClass)
+        {
+            _ = NativeMethods.WTSQuerySessionInformation(AccountUtilities.CallerSessionId, infoClass, out SafeWtsHandle buffer);
+            using (buffer)
+            {
+                return buffer.ReadNullTerminatedString();
+            }
+        }
 
         /// <summary>
         /// Tests that a session's idle time is measured between instants rather than between local times, which a change of
@@ -313,7 +362,7 @@ namespace PSADT.Tests.TerminalServices
             /// <c language="csharp">DateTime.FromFileTime</c> takes the moved one, so arithmetic on the two is hours out under one
             /// zone or the other.</remarks>
             /// <returns>A task that represents the asynchronous test.</returns>
-            [Fact]
+            [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker), SkipType = typeof(SessionInfoTests))]
             public async Task GetAsync_MeasuresIdleTimeWhateverTheLocalZoneAsync()
             {
                 // Arrange
