@@ -835,7 +835,7 @@ namespace PSADT.ClientServer
         /// <typeparam name="T">The expected return type from the client.</typeparam>
         /// <returns>The result from the client, deserialized to type <typeparamref name="T"/>.</returns>
         /// <exception cref="ServerException">Thrown when the response cannot be read or deserialized, or the client returns an error or no data.
-        /// The client's process is on it only where its stream has ended, as a failure on a stream still open leaves it running.</exception>
+        /// The exception carries the client's process only where its stream has ended.</exception>
         private async ValueTask<T> ReadResponseAsync<T>()
         {
             // Read and decrypt the client's response, on a thread of its own as the wait lasts as long as the client takes to answer.
