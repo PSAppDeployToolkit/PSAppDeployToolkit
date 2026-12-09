@@ -241,7 +241,7 @@ function Block-ADTAppExecution
                     return
                 }
 
-                # An IFEO key names one image, so a wildcard name blocks the running processes it matches.
+                # A wildcard name blocks each running process it matches, one IFEO key apiece.
                 $processNames = [System.Collections.Generic.HashSet[System.String]]::new([System.StringComparer]::OrdinalIgnoreCase)
                 foreach ($definition in $Processes)
                 {
