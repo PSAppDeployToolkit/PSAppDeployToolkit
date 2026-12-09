@@ -1009,18 +1009,6 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Disables the restore privilege in this process's token, so only the code under test can enable it.
-        /// </summary>
-        private static void DisableRestorePrivilege()
-        {
-            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
-            _ = NativeMethods.LookupPrivilegeValue(SE_PRIVILEGE.SeRestorePrivilege, out LUID luid);
-            TOKEN_PRIVILEGES privileges = new() { PrivilegeCount = 1, Privileges = new() { e0 = new() { Luid = luid } } };
-            _ = NativeMethods.AdjustTokenPrivileges(token, in privileges);
-            Assert.DoesNotContain(SE_PRIVILEGE.SeRestorePrivilege, PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED));
-        }
-
-        /// <summary>
         /// Writes a file of exactly the given length.
         /// </summary>
         /// <param name="path">Where to write it.</param>
@@ -1117,6 +1105,18 @@ namespace PSADT.Tests.FileSystem
 
                 // Assert
                 Assert.Equal(localService, FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
+            }
+
+            /// <summary>
+            /// Disables the restore privilege in this process's token, so only the code under test can enable it.
+            /// </summary>
+            private static void DisableRestorePrivilege()
+            {
+                using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_ADJUST_PRIVILEGES);
+                _ = NativeMethods.LookupPrivilegeValue(SE_PRIVILEGE.SeRestorePrivilege, out LUID luid);
+                TOKEN_PRIVILEGES privileges = new() { PrivilegeCount = 1, Privileges = new() { e0 = new() { Luid = luid } } };
+                _ = NativeMethods.AdjustTokenPrivileges(token, in privileges);
+                Assert.DoesNotContain(SE_PRIVILEGE.SeRestorePrivilege, PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED));
             }
         }
     }
