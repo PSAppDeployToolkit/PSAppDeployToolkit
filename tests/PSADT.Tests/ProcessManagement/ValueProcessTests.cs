@@ -2533,7 +2533,7 @@ namespace PSADT.Tests.ProcessManagement
             Assert.True(opened.Equals(current));
             Assert.False(current.Equals(opened));
 
-            // ... and the hashes can agree only by chance, since a plain process hashes by reference
+            // ... and a plain process hashes by reference
             Assert.Equal(RuntimeHelpers.GetHashCode(current), current.GetHashCode());
         }
 
