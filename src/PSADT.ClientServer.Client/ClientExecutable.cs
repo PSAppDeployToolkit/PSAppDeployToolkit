@@ -429,7 +429,7 @@ namespace PSADT.ClientServer
                                                     // Start gracefully closing each open window.
                                                     foreach (WindowInfo window in windows)
                                                     {
-                                                        // Take the process from the list just read, which holds a real handle to it.
+                                                        // Take the process from the list just read, with its real handle.
                                                         if (runningProcesses.FirstOrDefault(rp => rp.Process.Id == window.ParentProcessId)?.Process is not ValueProcess process)
                                                         {
                                                             continue;

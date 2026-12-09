@@ -75,8 +75,8 @@ function Get-ADTRunningProcesses
         Write-ADTLogEntry -Message "The following processes are running: ['$([System.String]::Join("', '", ($runningProcesses.Process.ProcessName | Select-ADTUniqueObject)))']."
         while ($handedDown -lt $runningProcesses.Count)
         {
-            # Counted before it is written, so that one a downstream command took before stopping the pipeline is left with it.
-            # Written as plain output, as WriteObject would wrap a downstream command's failure in a MethodInvocationException.
+            # Counting first leaves anything a downstream command took to that command.
+            # Plain output lets a downstream failure through unwrapped.
             $runningProcesses[$handedDown++]
         }
     }

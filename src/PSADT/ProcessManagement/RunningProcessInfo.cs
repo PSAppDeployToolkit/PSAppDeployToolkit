@@ -317,7 +317,7 @@ namespace PSADT.ProcessManagement
                 return null;
             }
 
-            // Sorted in place, the identifier settling ties so the order never rests on the sort being stable.
+            // Sorted in place, with the identifier settling any ties.
             runningProcesses.Sort(static (x, y) =>
             {
                 int result = StringComparer.OrdinalIgnoreCase.Compare(x.Description, y.Description);
@@ -354,7 +354,7 @@ namespace PSADT.ProcessManagement
             }
             catch (UnauthorizedAccessException)
             {
-                // A process can let this caller end it yet refuse it its token, as some sandboxed Electron processes do.
+                // Some sandboxed processes allow ending but refuse their token.
                 SID = null;
             }
         }

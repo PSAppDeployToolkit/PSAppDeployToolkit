@@ -940,7 +940,7 @@ function Show-ADTInstallationWelcome
                 [System.Management.Automation.ActionPreference]$InformationAction
             )
 
-            # Every caller assigns our result over its $runningApps, so close the processes it holds from last time.
+            # Let go of the processes found last time before looking again.
             if ($runningApps)
             {
                 $runningApps.Dispose()

@@ -133,8 +133,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         private ProcessSnapshot GetLiveProcessSnapshot()
         {
-            // Only the values taken from them are kept. The processes themselves are let go here, so that a
-            // snapshot sitting between polls holds no handle, and no process identifier stays pinned by one.
+            // Only their values are kept, leaving no handle open between polls.
             using DisposableList<RunningProcessInfo>? runningProcesses = RunningProcessInfo.Get(_processDefinitions);
             IReadOnlyList<ProcessToClose> processesToClose = runningProcesses is not null ? GetProcessesToClose(runningProcesses) : [];
             return new(processesToClose, [.. processesToClose.Select(static p => p.Description)]);

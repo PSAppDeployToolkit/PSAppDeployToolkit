@@ -8,29 +8,18 @@ namespace PSADT.Collections
     /// A read-only list that owns the elements it holds and disposes of every one of them when it is disposed of.
     /// </summary>
     /// <remarks>
-    /// Exists so that a method handing back disposable results can say so in its return type. A plain
-    /// <see cref="IReadOnlyList{T}"/> of them says nothing about who closes what, which leaves each caller to guess
-    /// and leaves the elements to a finalizer when one guesses wrong. Returning this instead gives the caller
-    /// something to bind a <c language="csharp">using</c> to, and makes the ownership part of the signature rather
-    /// than part of the documentation.
+    /// Returning one puts the elements' ownership in a method's signature.
     /// <para>
-    /// Built on <see cref="ReadOnlyCollection{T}"/> rather than on <see cref="IReadOnlyList{T}"/> alone so that it
-    /// reads as every other read-only list does. PowerShell decides whether a collection is empty by asking it as an
-    /// <see cref="System.Collections.IList"/>, and takes anything that is not one for a single object: a list that
-    /// implemented only <see cref="IReadOnlyList{T}"/> would be true in an <c language="powershell">if</c> while
-    /// holding nothing, which is how a caller asking whether anything is running gets told that something is.
+    /// Deriving from <see cref="ReadOnlyCollection{T}"/> makes PowerShell treat an empty one as false.
     /// </para>
     /// <para>
-    /// Reading from it once it has been disposed of is not refused here. What it hands back is disposed of, and the
-    /// elements are left to say so themselves, which they can do far more precisely than this could: the caller is
-    /// told which operation it was that needed what had been closed.
+    /// Reading one after its disposal is left to its elements to refuse.
     /// </para>
     /// <para>
-    /// Every element is disposed of even if one of them throws, because stopping at the first would leak the rest.
-    /// What was thrown is collected and raised together once they have all been tried, so nothing is swallowed.
+    /// Every element is disposed of even if one throws, and every failure is raised together.
     /// </para>
     /// </remarks>
-    /// <typeparam name="T">The type of the elements, which this disposes of.</typeparam>
+    /// <typeparam name="T">The type of the elements this disposes of.</typeparam>
     public sealed class DisposableList<T> : ReadOnlyCollection<T>, IDisposable where T : IDisposable
     {
         /// <summary>

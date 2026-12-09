@@ -14,7 +14,7 @@ BeforeAll {
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    # Nothing here may end a real process. This notes any stand-in whose process is stopped after it was disposed.
+    # Records any stand-in stopped after it was disposed of.
     $script:Found = $null
     Mock -ModuleName PSAppDeployToolkit Stop-Process {
         foreach ($runningApp in $script:Found)
@@ -26,8 +26,7 @@ BeforeAll {
         }
     }
 
-    # A stand-in for what Get-ADTRunningProcesses returns, noting when it is disposed. Its process is never
-    # started, so a stop that missed the mock above would still end nothing.
+    # A never-started stand-in for a running app that notes its disposal.
     function New-RunningApp
     {
         param
@@ -49,9 +48,7 @@ AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Show-ADTInstallationWelcome' {
-    # Nothing here may put a dialog on screen or close what the machine has open. Past the silent path
-    # against processes that cannot be running, the processes found and the user's answer are stood in
-    # for; the dialog itself is left to the user interface effort.
+    # Stand-ins keep dialogs off screen and the machine's apps open.
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WelcomeSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
@@ -98,8 +95,7 @@ Describe 'Show-ADTInstallationWelcome' {
 
     Context 'In an interactive deployment' {
         BeforeAll {
-            # Whoever the prompt would be shown to. The dialog is stood in for, so it never reaches them, and
-            # they are an administrator so that every process found is theirs to close, whoever runs this.
+            # The prompt's user, an administrator who may close every process found.
             $script:User = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $true)
         }
 
@@ -114,8 +110,7 @@ Describe 'Show-ADTInstallationWelcome' {
         }
 
         It 'Closes every set of processes it found by the time it returns' {
-            # Found before the prompt, again once the user chose to close them, gone after that, and one
-            # left over that the user could not close.
+            # What each check finds, ending with one app the user couldn't close.
             $script:Found = 1..5 | & { process { New-RunningApp -Description "Pester $_" } }
             $script:Checks.Enqueue($script:Found[0..1])
             $script:Checks.Enqueue($script:Found[2..3])
