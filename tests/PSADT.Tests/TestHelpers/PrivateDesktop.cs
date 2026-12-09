@@ -74,7 +74,7 @@ namespace PSADT.Tests.TestHelpers
                     threads[index].Start();
                 }
 
-                // In the background and waited on for a time, so an action that hangs fails its test rather than holding the host open.
+                // Waited on for a time, failing a hung action's test rather than the host.
                 foreach (Thread thread in threads)
                 {
                     if (!thread.Join(TimeSpan.FromSeconds(30)))

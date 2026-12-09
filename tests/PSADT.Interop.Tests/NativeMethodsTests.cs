@@ -2665,7 +2665,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void EnumWindows_StopsWhenTheCallbackAsksWithoutRaising()
         {
-            // Arrange: a hidden window of the test's own, so there is at least one to enumerate
+            // Arrange: a hidden window of the test's own to enumerate
             [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
             [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -2701,7 +2701,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void EnumWindows_ReportsAnEmptyDesktopWithoutRaising()
         {
-            // Arrange: a desktop of the test's own, which nothing has made a window on
+            // Arrange: a desktop of the test's own with no windows
             [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern IntPtr CreateDesktopW(string lpszDesktop, IntPtr lpszDevice, IntPtr pDevmode, uint dwFlags, uint dwDesiredAccess, IntPtr lpsa);
             [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -2713,7 +2713,7 @@ namespace PSADT.Interop.Tests
             Assert.NotEqual(IntPtr.Zero, desktop);
             try
             {
-                // Act: on a thread of its own, since a thread with windows cannot change desktops
+                // Act: on a windowless thread of its own, free to change desktops
                 bool attached = false;
                 int calls = 0;
                 BOOL res = true;
