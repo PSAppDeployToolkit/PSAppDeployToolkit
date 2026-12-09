@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -360,22 +361,43 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
-        /// Verifies that the options object is passed through to the same filtering, since it is the form
+        /// Verifies that each filter on the options object is passed through to the same filtering, since it is the form
         /// the module hands filters over in.
         /// </summary>
+        /// <remarks>Each filter is given a value that finds windows and one that finds none, so a filter dropped or swapped
+        /// on the way through either finds a window it shouldn't or misses one.</remarks>
         [Fact]
         public void Get_AppliesTheFiltersOnTheOptions()
         {
-            // Arrange
-            WindowInfoOptions options = new(
-                windowTitleRegex: "^PSADTNoSuchWindowTitleForTesting$",
-                windowHandleFilter: null,
-                parentProcessFilter: null,
-                parentProcessIdFilter: null,
-                parentProcessMainWindowHandleFilter: null);
+            PrivateDesktop.Run(static () =>
+            {
+                // Arrange: a main window and a window it owns, which sits above it
+                using Process current = Process.GetCurrentProcess();
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
+                HWND owned = PrivateDesktop.CreateWindow(main, visible: true, "PSADT owned window");
+                static nint[] Found(string? title = null, nint[]? handles = null, string[]? names = null, uint[]? ids = null, nint[]? mainWindows = null)
+                {
+                    WindowInfoOptions options = new(
+                        windowTitleRegex: title,
+                        windowHandleFilter: handles is not null ? new ReadOnlyCollection<nint>(handles) : null,
+                        parentProcessFilter: names is not null ? new ReadOnlyCollection<string>(names) : null,
+                        parentProcessIdFilter: ids is not null ? new ReadOnlyCollection<uint>(ids) : null,
+                        parentProcessMainWindowHandleFilter: mainWindows is not null ? new ReadOnlyCollection<nint>(mainWindows) : null);
+                    return [.. WindowInfo.Get(options).Select(static w => w.WindowHandle)];
+                }
 
-            // Act & Assert
-            Assert.Empty(WindowInfo.Get(options));
+                // Act & Assert: by title, handle, process name, process identifier and main window, each both ways
+                Assert.Equal<nint[]>([main], Found(title: "^PSADT main window$"));
+                Assert.Empty(Found(title: "^PSADTNoSuchWindowTitleForTesting$"));
+                Assert.Equal<nint[]>([owned], Found(handles: [owned]));
+                Assert.Empty(Found(handles: [(nint)1]));
+                Assert.Equal<nint[]>([owned, main], Found(names: [current.ProcessName]));
+                Assert.Empty(Found(names: ["System"]));
+                Assert.Equal<nint[]>([owned, main], Found(ids: [(uint)current.Id]));
+                Assert.Empty(Found(ids: [4]));
+                Assert.Equal<nint[]>([owned, main], Found(mainWindows: [main]));
+                Assert.Empty(Found(mainWindows: [owned]));
+            });
         }
 
         /// <summary>
