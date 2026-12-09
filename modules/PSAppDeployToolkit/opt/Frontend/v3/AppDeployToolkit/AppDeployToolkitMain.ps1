@@ -2026,7 +2026,16 @@ function Set-IniValue
 
     $output = try
     {
-        Set-ADTIniValue @PSBoundParameters
+        if ($null -eq $Value)
+        {
+            # v3.10.2 removed the key when given no value.
+            $null = $PSBoundParameters.Remove('Value')
+            Remove-ADTIniValue @PSBoundParameters
+        }
+        else
+        {
+            Set-ADTIniValue @PSBoundParameters
+        }
     }
     catch
     {

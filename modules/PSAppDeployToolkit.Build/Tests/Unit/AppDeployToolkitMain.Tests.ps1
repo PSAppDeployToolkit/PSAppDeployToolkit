@@ -277,6 +277,28 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Set-IniValue' {
+        BeforeAll {
+            # Defined alone, with the real INI functions behind it.
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Set-IniValue') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+        }
+
+        It 'Leaves the lines <Expected> for a value of <Case>, as v3.10.2 did' -ForEach @(
+            @{ Case = 'nothing'; Value = $null; Expected = '[Section]', 'Other=Kept' }
+            @{ Case = 'an empty string'; Value = ''; Expected = '[Section]', 'Key=', 'Other=Kept' }
+            @{ Case = 'text'; Value = 'New'; Expected = '[Section]', 'Key=New', 'Other=Kept' }
+        ) {
+            # A null value used to reach v4 as an empty string.
+            $path = [System.IO.Path]::Combine($TestDrive, 'SetIniValue.ini')
+            [System.IO.File]::WriteAllText($path, "[Section]`r`nKey=Value`r`nOther=Kept`r`n")
+            Set-IniValue -FilePath $path -Section 'Section' -Key 'Key' -Value $Value
+            [System.IO.File]::ReadAllLines($path) | Should -Be $Expected
+        }
+    }
+
     Context 'Set-RegistryKey' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Set-RegistryKey') }, $false).Extent.Text))
