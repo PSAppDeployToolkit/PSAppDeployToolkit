@@ -668,7 +668,7 @@ namespace PSADT.ClientServer
                                     throw new InvalidProgramException("The client process failed to close gracefully.");
                                 }
                             }
-                            catch (Exception ex) when (ex.Message is not null)
+                            catch (Exception ex) when (ex is ServerException or InvalidProgramException)
                             {
                                 // Failed to gracefully close the process, so cancel it.
                                 if (!_clientProcessCts.IsCancellationRequested)
