@@ -33,7 +33,7 @@ Describe 'Get-ADTWindowTitle' {
                 "Add-Type -AssemblyName System.Windows.Forms; `$ready = [System.Threading.EventWaitHandle]::OpenExisting('$readyName'); `$form = [System.Windows.Forms.Form]::new(); `$form.Text = '$script:SampleTitle'; `$form.add_Shown({ [System.Void]`$ready.Set() }); [System.Void]`$form.ShowDialog()"
             )
 
-            # The form never closes by itself, so it is ended once this PowerShell process has gone, should AfterAll never run.
+            # The form never closes itself, and the helper job ends it with this process.
             Add-ADTTestHelperProcess -Process $script:SampleProcess
 
             # Bounded, so a child that never shows its form fails the context.
