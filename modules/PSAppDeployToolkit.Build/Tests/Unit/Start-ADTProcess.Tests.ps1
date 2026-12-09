@@ -179,7 +179,8 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Follows -TimeoutAction ahead of the default error action' {
-            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue -ErrorAction Stop } | Should -Not -Throw
+            # The case under test binds no -ErrorAction.
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout ([System.TimeSpan]::FromSeconds(1)) -TimeoutAction SilentlyContinue } | Should -Not -Throw
         }
 
         It 'Follows -TimeoutAction ahead of an error action the caller passed' {
