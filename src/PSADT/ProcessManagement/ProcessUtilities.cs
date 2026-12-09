@@ -188,8 +188,8 @@ namespace PSADT.ProcessManagement
                 pebAddress = (nint)basicInformationBuffer.AsReadOnlyStructure<PROCESS_BASIC_INFORMATION>().PebBaseAddress;
             }
 
-            // The image base and the loader's data are the third and fourth pointers in, after the flags and Mutant. They are
-            // read by offset, as .NET Framework lays PEB_unmanaged out in an order of its own.
+            // The image base and loader data are the PEB's third and fourth pointers.
+            // They are read by offset, not through PEB_unmanaged.
             Span<byte> pebFields = stackalloc byte[2 * IntPtr.Size];
             _ = NativeMethods.ReadProcessMemory(hProcess, pebAddress + (2 * IntPtr.Size), pebFields, out _);
             loaderData = pebFields[IntPtr.Size..].AsReadOnlyStructure<nint>();
