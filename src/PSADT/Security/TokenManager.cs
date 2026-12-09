@@ -337,8 +337,8 @@ namespace PSADT.Security
         /// <exception cref="UnauthorizedAccessException">Thrown if the caller is the local system account, which uses WTS directly, or if the token
         /// broker can't reach the client/server assemblies.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the token broker's launcher isn't there, or the broker can't be run or doesn't
-        /// hand over a valid token, such as when an elevated token of type HighestMandatory can't be obtained; the failure is its inner
-        /// exception.</exception>
+        /// hand over a valid token, such as when an elevated token of type HighestMandatory can't be obtained. The broker doesn't send its
+        /// own failure back. The inner exception for one says only that the pipe closed.</exception>
         private static Task<SafeAccessTokenHandle> GetUserPrimaryTokenViaBrokerAsync(uint sessionId, ElevatedTokenType elevatedTokenType, bool uiAccess)
         {
             // Internal worker to abstract parameter validation away from the task.
