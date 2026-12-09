@@ -176,7 +176,7 @@ namespace PSADT.ProcessManagement
                     {
                         if (!launchInfo.NoTerminateOnTimeout)
                         {
-                            // As through a job object: ended with the timeout's exit code, unless it ended by itself first and keeps its own.
+                            // End it with the timeout's exit code like a job object, unless it ended first.
                             Process.Kill(timeoutExitCode);
                             await Process.WaitForExitAsync(default).ConfigureAwait(false);
                             exitCode = Process.ExitCode;
