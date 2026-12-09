@@ -11,7 +11,7 @@ function Test-ADTUserInFocusMode
         Tests whether the user is in focus mode.
 
     .DESCRIPTION
-        The `Test-ADTUserInFocusMode` function tests whether the user is in focus mode, returning `$true`/`$false`, or `$null` if the API is unavailable (older OS, etc).
+        The `Test-ADTUserInFocusMode` function tests whether the user is in focus mode, returning `$true`/`$false`, or nothing if the API is unavailable (older OS, etc).
 
     .INPUTS
         None
@@ -21,7 +21,7 @@ function Test-ADTUserInFocusMode
     .OUTPUTS
         None
 
-        Returns `$null` if there is no active user or the API is unavailable.
+        Returns nothing if there is no active user or the API is unavailable.
 
     .OUTPUTS
         System.Boolean
@@ -31,7 +31,7 @@ function Test-ADTUserInFocusMode
     .EXAMPLE
         Test-ADTUserInFocusMode
 
-        Returns whether the logged on user is in focus mode or not, or `$null` if the API is unavailable.
+        Returns whether the logged on user is in focus mode or not, or nothing if the API is unavailable.
 
     .NOTES
         An active ADT session is NOT required to use this function.

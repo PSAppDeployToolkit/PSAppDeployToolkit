@@ -31,7 +31,7 @@ function Test-ADTPowerPoint
     .NOTES
         An active ADT session is NOT required to use this function.
 
-        This function can only execute detection logic if the process is in interactive mode.
+        This function can only execute detection logic when a user is logged on.
 
         There is a possibility of a false positive if the PowerPoint filename starts with "PowerPoint Slide Show".
 

@@ -128,9 +128,17 @@ function Start-ADTMsiProcessAsUser
         If `-NoWait` is not specified, returns an object with ExitCode, StdOut, and StdErr output from the process. If `-NoWait` is specified, returns a task that can be awaited. Note that a failed execution will only return an object if either `-ErrorAction` is set to `SilentlyContinue`/`Ignore`, or if `-SuccessExitCodes` is used.
 
     .INPUTS
-        None
+        System.String
 
-        You cannot pipe objects to this function.
+        You can pipe the path to an MSI or MSP file to this function.
+
+        System.Guid
+
+        You can pipe a product code to this function.
+
+        PSADT.AppManagement.InstalledApplication
+
+        You can pipe an installed application, as `Get-ADTApplication` returns, to this function.
 
     .OUTPUTS
         None

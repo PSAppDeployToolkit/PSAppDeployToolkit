@@ -26,6 +26,8 @@ function Show-ADTInstallationPrompt
 
         Requires the Fluent dialog style, as `-RequestInput` does on its own. Under `DialogStyle = Classic` the dialog throws at runtime, since an input dialog is only implemented for Fluent.
 
+        Requires an active deployment session.
+
     .PARAMETER Message
         The message text to be displayed on the prompt.
 
@@ -129,7 +131,7 @@ function Show-ADTInstallationPrompt
         ```
 
     .NOTES
-        An active ADT session is NOT required to use this function.
+        An active ADT session is NOT required to use this function, except with `-SecureInput`.
 
         Tags: psadt<br />
         Website: https://psappdeploytoolkit.com<br />

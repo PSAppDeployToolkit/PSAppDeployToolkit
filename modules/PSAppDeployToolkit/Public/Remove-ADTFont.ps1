@@ -21,9 +21,9 @@ function Remove-ADTFont
         The name of the font file (e.g., 'arial.ttf') or the font name as it appears in the registry.
 
     .INPUTS
-        None
+        System.String[]
 
-        You cannot pipe objects to this function.
+        You can pipe font names, or objects with a `Name` property, to this function.
 
     .OUTPUTS
         None
