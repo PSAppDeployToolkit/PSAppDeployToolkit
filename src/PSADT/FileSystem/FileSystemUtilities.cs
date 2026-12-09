@@ -299,7 +299,7 @@ namespace PSADT.FileSystem
         /// optimize performance and minimize memory usage, especially for large directory structures. Reparse points
         /// (such as symbolic links, junctions, and mount points) are skipped to avoid cycles. The method does not
         /// support cancellation or progress reporting. Only the logical file sizes are included; directory sizes and
-        /// metadata are excluded.</remarks>
+        /// metadata are excluded. The walk counts directories past MAX_PATH in any host.</remarks>
         /// <param name="rootPath">The full path to the root directory whose contents will be scanned. Cannot be null, empty, or whitespace.
         /// The directory must exist.</param>
         /// <returns>The total logical size, in bytes, of all files within the specified directory and its subdirectories.</returns>
@@ -319,9 +319,20 @@ namespace PSADT.FileSystem
                 return path;
             }
 
+            // Internal helper giving a full path the extended-length form no host limits to MAX_PATH.
+            static string ToExtendedLengthPath(string path)
+            {
+                if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal))
+                {
+                    return path;
+                }
+                return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
+            }
+
             // Note: this is a breadth-first parallel enumeration. It is "fire and forget" in that it does not support cancellation, progress,
             // or partial results. It is optimized for speed and low memory usage on large directory trees with many files and subdirectories.
-            using BlockingCollection<string> queue = [(rootPath = TrimTrailingSeparators(Path.GetFullPath(rootPath))).ThrowIfDirectoryDoesNotExist()];
+            rootPath = TrimTrailingSeparators(Path.GetFullPath(rootPath)).ThrowIfDirectoryDoesNotExist();
+            using BlockingCollection<string> queue = [TrimTrailingSeparators(ToExtendedLengthPath(rootPath))];
             int workerCount = Math.Max(4, Math.Min(Environment.ProcessorCount * 2, 32));
             long totalBytes = 0; int pendingDirs = 1; int completed = 0;
             _ = Parallel.For(0, workerCount, __ =>

@@ -176,6 +176,24 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that the size walk counts a file in a directory past MAX_PATH.
+        /// </summary>
+        /// <remarks>A host that isn't long-path aware can't open that directory by its plain path.</remarks>
+        [Fact]
+        public void GetLogicalSizeBytes_CountsAFileInADirectoryPastMaxPath()
+        {
+            // Arrange: a file at the root and one in a directory over 300 characters long
+            using TempDirectory temp = new();
+            WriteFileOfSize(temp.GetPath("root.bin"), 1_000);
+            string deep = Path.Join(temp.FullName, string.Join("\\", Enumerable.Repeat(new string('d', 50), 5)));
+            _ = Directory.CreateDirectory(@"\\?\" + deep);
+            WriteFileOfSize(@"\\?\" + Path.Join(deep, "deep.bin"), 5_000);
+
+            // Act & Assert
+            Assert.Equal(6_000, FileSystemUtilities.GetLogicalSizeBytes(temp.FullName));
+        }
+
+        /// <summary>
         /// Verifies that the size walk does not follow a junction inside the tree, so what it points at is left
         /// out rather than counted as though it were beneath the directory.
         /// </summary>
