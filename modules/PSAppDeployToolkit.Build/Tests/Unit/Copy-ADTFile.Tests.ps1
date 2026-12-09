@@ -258,11 +258,13 @@ Describe 'Copy-ADTFile' -ForEach @(
                     # Flatten does not currently work in this scenario
                     #"$DestinationPath\test.txt" | Should -Exist
                     "$DestinationPath\Subfolder1" | Should -Not -Exist
+                    Set-ItResult -Pending -Because 'flattening from a wildcard source folder is a known issue'
                 }
                 elseif ($Recurse)
                 {
                     # Known issue - using a * in the path reverts to native file copy, but recursive copy of files only works with Robocopy currently
                     #"$DestinationPath\Subfolder1\test.txt" | Should -Exist
+                    Set-ItResult -Pending -Because 'recursing from a wildcard source folder is a known issue'
                 }
                 else
                 {
@@ -281,6 +283,7 @@ Describe 'Copy-ADTFile' -ForEach @(
                     #"$DestinationPath\test2.txt" | Should -Exist
                     #"$DestinationPath\test3.txt" | Should -Exist
                     "$DestinationPath\Subfolder1" | Should -Not -Exist
+                    Set-ItResult -Pending -Because 'flattening from a wildcard source folder is a known issue'
                 }
                 elseif ($Recurse)
                 {
@@ -288,6 +291,7 @@ Describe 'Copy-ADTFile' -ForEach @(
                     "$DestinationPath\test3.txt" | Should -Exist
                     # Known issue that recurse doesn't currently work in this scenario
                     #"$DestinationPath\Subfolder1\test1.txt" | Should -Exist
+                    Set-ItResult -Pending -Because 'recursing from a wildcard source folder is a known issue'
                 }
                 else
                 {
