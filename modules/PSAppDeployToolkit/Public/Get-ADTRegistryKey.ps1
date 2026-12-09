@@ -11,7 +11,7 @@ function Get-ADTRegistryKey
         Retrieves value names and value data for a specified registry key or optionally, a specific value.
 
     .DESCRIPTION
-        The `Get-ADTRegistryKey` function retrieves value names and value data for a specified registry key or optionally, a specific value. If the registry key does not exist or contain any values, the function will return `$null`.
+        The `Get-ADTRegistryKey` function retrieves value names and value data for a specified registry key or optionally, a specific value. If the registry key does not exist or contain any values, the function writes nothing.
 
         To test for the existence of a registry key path, use the built-in `Test-Path` cmdlet. To test for the existence of a registry key value, use the `Test-ADTRegistryValue` function.
 

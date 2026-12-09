@@ -13,11 +13,11 @@ function Block-ADTAppExecution
     .DESCRIPTION
         The `Block-ADTAppExecution` function is called when you pass the `-BlockExecution` parameter to the `Show-ADTInstallationWelcome` function. It does the following:
 
-        1) Makes a copy of this script in a temporary directory on the local machine.
-        2) Checks for an existing scheduled task from previous failed installation attempt where apps were blocked and if found, calls the `Unblock-ADTAppExecution` function to restore the original IFEO registry keys. This is to prevent the function from overriding the backup of the original IFEO options.
-        3) Creates a scheduled task to restore the IFEO registry key values in case the script is terminated uncleanly by calling `Unblock-ADTAppExecution` the local temporary copy of this module.
-        4) Modifies the "Image File Execution Options" registry key for the specified process(s) to call `Show-ADTInstallationPrompt` with the appropriate messaging via this module.
-        5) When the script is called with those parameters, it will display a custom message to the user to indicate that execution of the application has been blocked while the installation is in progress. The text of this message can be customized in the `strings.psd1` file.
+        1) Checks for an existing scheduled task from a previous failed installation attempt where apps were blocked and if found, calls the `Unblock-ADTAppExecution` function to remove that block first.
+        2) Stores the message to show in the machine's volatile client/server registry key, so the block ends at the next reboot.
+        3) Creates a scheduled task to remove the block at startup in case the script is terminated uncleanly. The task runs the toolkit's own unblocking code, encoded on its command line.
+        4) Sets the "Image File Execution Options" `Debugger` value for the specified process(s) to the client/server launcher. A `Debugger` value already there is replaced, and unblocking doesn't restore it.
+        5) When a blocked application is started, the launcher displays a custom message to the user to indicate that execution of the application has been blocked while the installation is in progress. The text of this message can be customized in the `strings.psd1` file.
 
     .PARAMETER Processes
         Name of the process or processes separated by commas. A name holding a wildcard blocks only the processes it matches that are running when the block is set, as Windows blocks a program by its exact name.

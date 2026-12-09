@@ -25,6 +25,7 @@ function Get-ADTDeferHistory
         - DeferTimesRemaining
         - DeferDeadline
         - DeferRunIntervalLastTime
+        - DeferRunInterval
 
         Otherwise, this function returns nothing.
 

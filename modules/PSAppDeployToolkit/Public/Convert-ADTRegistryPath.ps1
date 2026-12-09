@@ -13,10 +13,10 @@ function Convert-ADTRegistryPath
     .DESCRIPTION
         The `Convert-ADTRegistryPath` function converts the specified registry key path to a format that is compatible with built-in PowerShell cmdlets.
 
-        Converts registry key hives to their full paths. Example: HKLM is converted to "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE".
+        Converts registry key hives to their full paths. Example: HKLM:\SOFTWARE is converted to "Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE".
 
     .PARAMETER Key
-        Path to the registry key to convert (can be a registry hive or fully qualified path)
+        Path to the registry key to convert (can be a registry hive or fully qualified path). A short hive name needs a colon or backslash after it, as in `HKLM:` or `HKLM\SOFTWARE`.
 
     .PARAMETER Wow6432Node
         Specifies that the 32-bit registry view (WOW6432Node) should be used on a 64-bit system.
