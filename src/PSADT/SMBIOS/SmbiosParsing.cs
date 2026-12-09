@@ -168,7 +168,8 @@ namespace PSADT.SMBIOS
         /// Parses SMBIOS version information from the table header.
         /// </summary>
         /// <param name="buffer">The SMBIOS buffer to parse version information from.</param>
-        /// <returns>SMBIOS version information if available; otherwise null.</returns>
+        /// <returns>The SMBIOS version information.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if the buffer is shorter than the table's header.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification = "Only the tests call this, through reflection.")]
         private static SmbiosVersionInfo GetSmbiosVersion(ReadOnlySpan<byte> buffer = default)
         {

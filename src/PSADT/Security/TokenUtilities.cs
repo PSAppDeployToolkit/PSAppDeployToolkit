@@ -40,7 +40,8 @@ namespace PSADT.Security
         /// <remarks>The caller is responsible for ensuring that the provided token handle remains valid
         /// for the duration of the call. This method does not take ownership of the handle.</remarks>
         /// <param name="tokenHandle">A handle to the access token to evaluate. The handle must be valid and have appropriate access rights.</param>
-        /// <returns>true if the token represents a user who is a member of the Administrators group; otherwise, false.</returns>
+        /// <returns>true if the token holds the Administrators group enabled; otherwise, false. A filtered token holds it for deny
+        /// only and answers false.</returns>
         internal static bool IsTokenAdministrative(SafeAccessTokenHandle tokenHandle)
         {
             bool tokenHandleAddRef = false;

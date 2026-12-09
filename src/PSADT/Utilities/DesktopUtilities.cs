@@ -167,8 +167,7 @@ namespace PSADT.Utilities
         /// </summary>
         /// <remarks>This method retrieves the path to the user profiles directory using the Windows Shell
         /// API. Callers should handle the potential exception if the directory path cannot be determined.</remarks>
-        /// <returns>A string that represents the absolute path to the user profiles directory. The returned path is guaranteed
-        /// to be non-null and non-empty if the operation succeeds.</returns>
+        /// <returns>The user profiles directory.</returns>
         internal static DirectoryInfo GetUserProfilesDirectory()
         {
             _ = NativeMethods.SHGetKnownFolderPath(in PInvoke.FOLDERID_UserProfiles, KNOWN_FOLDER_FLAG.KF_FLAG_DEFAULT, hToken: null, out CoTaskMemFreePWSTRSafeHandle ppszPath);

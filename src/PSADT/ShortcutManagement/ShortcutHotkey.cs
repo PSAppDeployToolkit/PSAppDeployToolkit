@@ -316,10 +316,10 @@ namespace PSADT.ShortcutManagement
         /// key name.
         /// </summary>
         /// <remarks>The returned string includes the names of any modifier keys that are set, in the
-        /// order: Control, Shift, Alt. The key name is determined by the value of the KeyCode property. This format is
+        /// order: Control, Shift, Alt, Extended. The key name is determined by the value of the KeyCode property. This format is
         /// suitable for display in user interfaces or configuration dialogs where keyboard shortcuts are
         /// shown.</remarks>
-        /// <returns>A string describing the key combination, formatted with modifier keys (such as "Ctrl", "Shift", or "Alt")
+        /// <returns>A string describing the key combination, formatted with modifier keys (such as "Ctrl", "Shift", "Alt" or "Ext")
         /// followed by the key name.</returns>
         public override string ToString()
         {

@@ -35,6 +35,7 @@ namespace PSADT.SMBIOS
         /// </summary>
         /// <param name="buffer">The buffer containing the SMBIOS data.</param>
         /// <returns>The system information.</returns>
+        /// <exception cref="SmbiosTypeNotFoundException">Thrown if the SMBIOS data holds no system information.</exception>
         internal static SystemInformation Get(ReadOnlySpan<byte> buffer = default)
         {
             return SmbiosParsing.GetStructure(SmbiosType.SystemInformation, Parse, buffer);
