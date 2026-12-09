@@ -395,14 +395,14 @@ namespace PSADT.ProcessManagement
         public new async Task WaitForExitAsync(CancellationToken cancellationToken = default)
 #endif
         {
-            // One that has gone needs no wait, which also spares one that may not be waited on a refusal.
+            // A process that has gone needs no wait.
             if (HasExited)
             {
                 return;
             }
             ThrowIfCannotBeWaitedOn();
 
-            // Waited on directly rather than through Exited, which the base raises only once, so may already have spent.
+            // Waited on directly rather than through the Exited event.
             using ProcessWaitHandle waitHandle = new(SafeHandle);
             TaskCompletionSource<bool> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
             RegisteredWaitHandle registration = ThreadPool.RegisterWaitForSingleObject(waitHandle, (_, _) => exited.TrySetResult(true), state: null, Timeout.Infinite, executeOnlyOnce: true);
@@ -416,7 +416,7 @@ namespace PSADT.ProcessManagement
                 _ = registration.Unregister(waitObject: null);
             }
 
-            // Asked again once it has gone, which raises Exited before this completes, as the base's completes from it.
+            // Asked again once it has gone, raising Exited before this completes.
             _ = HasExited;
         }
 

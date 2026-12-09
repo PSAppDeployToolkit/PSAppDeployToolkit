@@ -1710,7 +1710,7 @@ namespace PSADT.Tests.ProcessManagement
             ValueProcess? opened = null;
             try
             {
-                // Arrange: a process on its way out, which the base, asked first, has already raised Exited for
+                // Arrange: an exiting process the base has already raised Exited for
                 Task waiting;
                 using (ExitingProcess subject = ExitingProcess.Start(7))
                 {
