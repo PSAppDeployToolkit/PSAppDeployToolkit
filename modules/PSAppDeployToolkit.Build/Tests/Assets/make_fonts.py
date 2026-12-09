@@ -1,4 +1,4 @@
-"""Builds the font tests' own fonts, whose names no installed font carries.
+﻿"""Builds the font tests' own fonts, whose names no installed font carries.
 
 The outlines are original: each font has three glyphs, .notdef, space and a plain box for 'A'. Each also has
 Windows Unicode names and every table GDI and DirectWrite need. The TrueType fonts draw the box with glyf
