@@ -82,6 +82,19 @@ Describe 'Open-ADTSession' {
             (Open-Probe -Splat @{ DeployMode = 'Silent' }).DeployMode | Should -Be ([PSAppDeployToolkit.Foundation.DeployMode]::Silent)
         }
 
+        It 'Logs that the processes it was given are not running, with -NoProcessDetection <Given>' -Skip:([System.Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) -ForEach @(
+            @{ Given = 'left out'; Splat = @{} }
+            @{ Given = 'given as $false'; Splat = @{ NoProcessDetection = $false } }
+        ) {
+            # Auto mode settles on Silent with nothing running, so no dialog is shown.
+            $name = "PSADTNotRunning$([System.Guid]::NewGuid().ToString('N'))"
+            $session = Open-Probe -Splat (@{ AppName = 'ClosureProbe'; DeployMode = 'Auto'; AppProcessesToClose = $name } + $Splat)
+            $log = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($session.LogPath.FullName, $session.LogName))
+            $log | Should -Match ([System.Text.RegularExpressions.Regex]::Escape("The processes ['$name'] were specified as requiring closure but none were running"))
+            $log | Should -Not -Match 'No processes were specified as requiring closure'
+            $session.DeployMode | Should -Be ([PSAppDeployToolkit.Foundation.DeployMode]::Silent)
+        }
+
         It 'Stacks a nested session on top rather than replacing it' {
             $outer = Open-Probe -Splat @{ AppName = 'Outer' }
             $inner = Open-Probe -Splat @{ AppName = 'Inner' }

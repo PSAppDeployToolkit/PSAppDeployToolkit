@@ -894,7 +894,7 @@ namespace PSAppDeployToolkit.Foundation
                     {
                         if (AppProcessesToClose.Count is 0 || RunningProcessInfo.Get(AppProcessesToClose) is not { Count: > 0 } runningProcesses)
                         {
-                            if (AppProcessesToClose.Count > 0 && !forceProcessDetection)
+                            if (AppProcessesToClose.Count > 0)
                             {
                                 WriteLogEntry($"The processes ['{string.Join("', '", AppProcessesToClose.Select(static p => p.Name))}'] were specified as requiring closure but none were running, changing deployment mode to [{DeployMode = DeployMode.Silent}].");
                             }
