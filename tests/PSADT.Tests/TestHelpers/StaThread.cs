@@ -30,6 +30,7 @@ namespace PSADT.Tests.TestHelpers
         /// Runs the given action on a single-threaded apartment and waits for it to finish.
         /// </summary>
         /// <param name="action">The action to run.</param>
+        /// <exception cref="TimeoutException">Thrown if the action doesn't finish within 30 seconds.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Everything the action can throw has to cross back to the calling thread, including assertion failures, so the catch is deliberately unfiltered and the exception is rethrown with its original stack trace.")]
         public static void Run(Action action)
         {
