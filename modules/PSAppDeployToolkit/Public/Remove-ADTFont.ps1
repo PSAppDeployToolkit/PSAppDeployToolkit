@@ -15,6 +15,8 @@ function Remove-ADTFont
 
         Every load of the font in the current session is removed, including one that outlived its file.
 
+        A font registered by its full path outside the Fonts directory is unloaded and unregistered, and its file is left where it is.
+
     .PARAMETER Name
         The name of the font file (e.g., 'arial.ttf') or the font name as it appears in the registry.
 
@@ -108,8 +110,17 @@ function Remove-ADTFont
                     # Remove font resource, delete registry value and remove remaining file.
                     if ($fileName)
                     {
+                        # A registration can name a font kept elsewhere by its full path.
+                        $fontFilePath = if ([PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($fileName))
+                        {
+                            $fileName
+                        }
+                        else
+                        {
+                            Join-Path -Path $fontsDir -ChildPath $fileName
+                        }
+
                         # Each load takes a removal of its own, file or no file.
-                        $fontFilePath = Join-Path -Path $fontsDir -ChildPath $fileName
                         $loaded = $true
                         while ($loaded)
                         {
@@ -123,7 +134,8 @@ function Remove-ADTFont
                                 $loaded = $false
                             }
                         }
-                        if (Test-Path -LiteralPath $fontFilePath -PathType Leaf)
+                        # Only a file in the Fonts folder is deleted with the font.
+                        if ($fontFilePath.StartsWith("$fontsDir\", [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $fontFilePath -PathType Leaf))
                         {
                             Remove-Item -LiteralPath $fontFilePath -Force
                         }
