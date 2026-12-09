@@ -201,7 +201,7 @@ namespace PSAppDeployToolkit.Logging
         /// <summary>
         /// Gets the session's default log file encoding.
         /// </summary>
-        /// <remarks>It writes text it can't encode, such as a lone surrogate, as the replacement character.</remarks>
+        /// <remarks>A lone surrogate or other text it can't encode becomes the replacement character.</remarks>
         internal static readonly UTF8Encoding LogEncoding = new(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: false);
 
         /// <summary>
