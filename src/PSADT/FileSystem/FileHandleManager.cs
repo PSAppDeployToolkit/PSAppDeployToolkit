@@ -370,7 +370,7 @@ namespace PSADT.FileSystem
         /// <param name="buffers">The buffers the handle's name is written to and the executable copy of the routine that asks the handle its name.</param>
         private static void CloseHandle(FileHandleInfo handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle, SafeVirtualAllocHandle) buffers)
         {
-            // This process's own handles are left alone, as closing one pulls it from under the code using it.
+            // This process's own handles are left alone.
             if (handle.HandleInfo.UniqueProcessId == AccountUtilities.CallerProcessId)
             {
                 return;
