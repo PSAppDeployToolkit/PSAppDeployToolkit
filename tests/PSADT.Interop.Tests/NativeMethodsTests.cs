@@ -2148,7 +2148,7 @@ namespace PSADT.Interop.Tests
             const Windows.Win32.System.Diagnostics.Debug.FORMAT_MESSAGE_OPTIONS flags = Windows.Win32.System.Diagnostics.Debug.FORMAT_MESSAGE_OPTIONS.FORMAT_MESSAGE_FROM_SYSTEM | Windows.Win32.System.Diagnostics.Debug.FORMAT_MESSAGE_OPTIONS.FORMAT_MESSAGE_IGNORE_INSERTS;
 
             // Act
-            uint length = NativeMethods.FormatMessage(flags, null, (uint)WIN32_ERROR.ERROR_ACCESS_DENIED, buffer, Arguments: -1);
+            uint length = NativeMethods.FormatMessage(flags, lpSource: null, (uint)WIN32_ERROR.ERROR_ACCESS_DENIED, buffer, Arguments: -1);
 
             // Assert
             Assert.NotEqual(0u, length);
