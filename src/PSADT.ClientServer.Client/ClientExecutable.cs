@@ -420,7 +420,18 @@ namespace PSADT.ClientServer
                                                             foreach (RunningProcessInfo runningProcess in runningProcesses)
                                                             {
                                                                 await closeAppsDialogState.LogAction($"Stopping process {runningProcess.Process.ProcessName}...", LogSeverity.Info).ConfigureAwait(false);
-                                                                runningProcess.Process.Kill(); await runningProcess.Process.WaitForExitAsync(default).ConfigureAwait(false);
+                                                                runningProcess.Process.Kill();
+
+                                                                // A killed process stuck in I/O it can't cancel may never go.
+                                                                using CancellationTokenSource stopWait = new(TimeSpan.FromSeconds(10));
+                                                                try
+                                                                {
+                                                                    await runningProcess.Process.WaitForExitAsync(stopWait.Token).ConfigureAwait(false);
+                                                                }
+                                                                catch (OperationCanceledException) when (stopWait.IsCancellationRequested)
+                                                                {
+                                                                    await closeAppsDialogState.LogAction($"Process {runningProcess.Process.ProcessName} had not stopped ten seconds after being killed.", LogSeverity.Warning).ConfigureAwait(false);
+                                                                }
                                                             }
                                                         }
                                                         break;
