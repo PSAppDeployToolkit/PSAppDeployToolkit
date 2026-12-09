@@ -2517,7 +2517,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void GetSystemMenu_LeavesTheMenuWithItsWindow()
         {
-            // Arrange: a hidden window of the test's own, which has a system menu because it has a caption
+            // Arrange: a hidden captioned window of the test's own, with a system menu
             [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
             [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
