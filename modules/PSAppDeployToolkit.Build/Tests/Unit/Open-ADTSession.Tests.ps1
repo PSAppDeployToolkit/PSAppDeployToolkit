@@ -399,7 +399,7 @@ exit $LASTEXITCODE
             $process = $null
             try
             {
-                # Put in the job before the parent goes on, so that it and the child end once this PowerShell process has gone.
+                # In the helper job before the parent goes on, with the child too.
                 $process = [System.Diagnostics.Process]::Start($startInfo)
                 Add-ADTTestHelperProcess -Process $process
                 $null = $ready.Set()
