@@ -260,6 +260,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a null argument among others goes out as empty quotes and parses back as empty.
+        /// </summary>
+        /// <param name="strict">Whether to use the strict escaping rules.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ArgumentListToCommandLine_QuotesANullArgumentAsEmpty(bool strict)
+        {
+            // Arrange
+            string[] arguments = ["a", null!, "b"];
+
+            // Act
+            string commandLine = CommandLineUtilities.ArgumentListToCommandLine(arguments, strict);
+
+            // Assert
+            string[] expected = ["a", string.Empty, "b"];
+            Assert.Equal("a \"\" b", commandLine);
+            Assert.Equal(expected, CommandLineUtilities.CommandLineToArgumentList(commandLine));
+        }
+
+        /// <summary>
         /// Tests round-trip parsing: parsing a command line and then recreating it should yield equivalent results.
         /// </summary>
         /// <param name="originalCommandLine">The original command line string to parse.</param>

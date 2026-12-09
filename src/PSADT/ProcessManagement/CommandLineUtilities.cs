@@ -71,7 +71,7 @@ namespace PSADT.ProcessManagement
             StringBuilder sb = new();
             foreach (string arg in argv)
             {
-                if (string.IsNullOrWhiteSpace(arg) && arg.Length > 0)
+                if (!string.IsNullOrEmpty(arg) && string.IsNullOrWhiteSpace(arg))
                 {
                     throw new ArgumentException("The specified enumerable contains whitespace arguments.", nameof(argv));
                 }
