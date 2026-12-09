@@ -1,4 +1,25 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    # Office registers where PowerPoint is, and the tests needing it running skip without it.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'PowerPointImage', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:PowerPointImage = $null
+    if ($appPath = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\POWERPNT.EXE'))
+    {
+        try
+        {
+            $image = ([System.String]$appPath.GetValue([System.String]::Empty)).Trim('"')
+            if ([System.IO.File]::Exists($image))
+            {
+                $script:PowerPointImage = $image
+            }
+        }
+        finally
+        {
+            $appPath.Dispose()
+        }
+    }
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -34,13 +55,11 @@ Describe 'Test-ADTPowerPoint' {
         }
     }
 
-    Context 'With PowerPoint running' {
+    Context 'With PowerPoint running' -Skip:(!$script:PowerPointImage) -ForEach @(@{ PowerPointImage = $script:PowerPointImage }) {
         BeforeAll {
-            # A copy of PING named for PowerPoint, created suspended so that it never runs or shows anything. The user, the
-            # window search and the notification state are stood in for, so that each check can be made to answer.
-            $script:PowerPointImage = "$TestDrive\POWERPNT.EXE"
-            Copy-Item -LiteralPath "$env:SystemRoot\System32\PING.EXE" -Destination $script:PowerPointImage
-            $script:PowerPoint = Start-ADTTestSuspendedProcess -FilePath $script:PowerPointImage
+            # The real PowerPoint, created suspended, never runs or shows anything.
+            # The user, window search and notification state are stood in for.
+            $script:PowerPoint = Start-ADTTestSuspendedProcess -FilePath $PowerPointImage
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
         }
 
