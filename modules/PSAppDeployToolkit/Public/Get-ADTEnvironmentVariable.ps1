@@ -27,7 +27,7 @@ function Get-ADTEnvironmentVariable
     .OUTPUTS
         System.String
 
-        This function returns the value of the specified environment variable.
+        This function returns the value of the specified environment variable, or nothing when it is not set.
 
     .EXAMPLE
         Get-ADTEnvironmentVariable -Variable Path
@@ -116,7 +116,10 @@ function Get-ADTEnvironmentVariable
         }
 
         # Write the result after the catches to let downstream failures through.
-        $output
+        if ($null -ne $output)
+        {
+            $output
+        }
     }
 
     end
