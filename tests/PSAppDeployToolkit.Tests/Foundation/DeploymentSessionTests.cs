@@ -3135,6 +3135,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// </summary>
             /// <remarks><see cref="DateTime.Now"/> keeps to the machine's own zone, so a measurement taken with it would be
             /// minutes or hours out.</remarks>
+            /// <exception cref="InvalidOperationException">Thrown if the session no longer keeps its start time in a backing field.</exception>
             [SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The start time is read-only, and setting its field is the one way to give it a time from the moved zone.")]
             [Fact]
             public void Close_ConvertsTheDeploymentsLocalStartToUniversalTime()
