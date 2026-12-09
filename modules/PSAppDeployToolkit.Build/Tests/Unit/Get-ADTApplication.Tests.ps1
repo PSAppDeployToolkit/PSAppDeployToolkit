@@ -10,7 +10,9 @@ Describe 'Get-ADTApplication' {
     Context 'Functionality' {
         BeforeAll {
             $script:Applications = @(Get-ADTApplication -ErrorAction Stop)
-            $script:Sample = $script:Applications | & { process { if (![System.String]::IsNullOrWhiteSpace($_.DisplayName)) { return $_ } } } | Select-Object -First 1
+
+            # Two modes match by -like and need a name without wildcards.
+            $script:Sample = $script:Applications | & { process { if (![System.String]::IsNullOrWhiteSpace($_.DisplayName) -and ![System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($_.DisplayName)) { return $_ } } } | Select-Object -First 1
         }
 
         It 'Finds the applications installed on this machine' {
