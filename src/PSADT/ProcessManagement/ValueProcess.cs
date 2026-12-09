@@ -27,25 +27,12 @@ using Windows.Win32.System.WindowsProgramming;
 namespace PSADT.ProcessManagement
 {
     /// <summary>
-    /// A process that holds its own handle, opened with every right the caller may have over it or with the rights it
-    /// asked for, and that compares by which process it is rather than by which object it is.
+    /// A process holding its own handle, comparing by which process it is rather than which object.
     /// </summary>
     /// <remarks>
-    /// A <see cref="Process"/> obtained by identifier holds no handle, which leaves two problems. Windows hands a
-    /// process identifier back out as soon as the process holding it has gone, so acting on one later is acting on
-    /// whichever process holds it by then; and <see cref="Process.Kill()"/> uses a handle it already holds without
-    /// asking whether that handle may do so, so a process opened without the right to end it cannot be ended. Opening
-    /// here answers both: a handle of its own pins the identifier for as long as this is held, however the one it was
-    /// opened with is closed, and it is opened with every right its caller may have over it, unless the caller names the
-    /// rights it wants.
+    /// Its handle pins the identifier and carries every right the caller may have, unless the caller names the rights.
     /// <para>
-    /// Equality is by the identifier and the creation time read when it was opened, which together are what identify
-    /// a process. Both are kept, so two of these compare the same before and after either is disposed of, where every
-    /// member inherited from <see cref="Process"/> stops answering once it has been. Being equal does not make two of
-    /// these interchangeable: they are separate handles, opened with possibly different rights and disposed of
-    /// separately. The operators are defined so they cannot quietly disagree with <see cref="Equals(ValueProcess)"/>,
-    /// though as with any value equality on a reference type they compare references where the compiler sees only the
-    /// base type.
+    /// Equality is by identifier and creation time, both kept past disposal.
     /// </para>
     /// </remarks>
     public sealed class ValueProcess : Process, IEquatable<ValueProcess>
