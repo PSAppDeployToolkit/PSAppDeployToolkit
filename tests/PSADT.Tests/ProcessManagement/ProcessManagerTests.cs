@@ -86,7 +86,7 @@ namespace PSADT.Tests.ProcessManagement
         public async Task LaunchAsync_RunsAsTheInvokerWithItsOutputCapturedAsync()
         {
             // Act
-            using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", "echo out& exit 7"], createNoWindow: true, runAsInvoker: true)).ConfigureAwait(true);
+            using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", "echo out& exit 7"], runAsInvoker: true, createNoWindow: true)).ConfigureAwait(true);
 
             // Assert
             Assert.Equal(7, result.ExitCode);
