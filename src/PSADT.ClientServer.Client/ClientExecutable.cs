@@ -1159,8 +1159,8 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Gets the arguments the client was given for itself, which end where any command an Image File Execution Options
-        /// block intercepted begins.
+        /// Gets the arguments the client was given for itself, up to any command an Image File Execution Options block
+        /// intercepted.
         /// </summary>
         /// <param name="argv">The arguments the client was given.</param>
         /// <returns>A block's own arguments when they come first and more follow; otherwise, all of them.</returns>
