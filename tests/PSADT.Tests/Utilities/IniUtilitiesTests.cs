@@ -115,7 +115,7 @@ namespace PSADT.Tests.Utilities
         [Fact]
         public void GetSectionKeyValue_ReturnsTheLongestValueItsBufferHolds()
         {
-            // Arrange: 4,094 characters, which leaves two of the 4,096-character buffer free
+            // Arrange: 4,094 characters, two short of the 4,096-character buffer
             using TempDirectory temp = new();
             string value = new('x', 4094);
             string path = temp.WriteFile("long.ini", $"[Section]\r\nKey={value}\r\n");

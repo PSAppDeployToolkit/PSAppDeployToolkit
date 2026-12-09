@@ -1480,7 +1480,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void GetPrivateProfileString_RaisesKeyNamesTooManyForTheBuffer()
         {
-            // Arrange: two names, which take fourteen characters with their terminators
+            // Arrange: two names taking fourteen characters with their terminators
             string directory = CreateScratchDirectory();
             try
             {
