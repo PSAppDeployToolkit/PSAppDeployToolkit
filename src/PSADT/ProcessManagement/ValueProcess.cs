@@ -560,7 +560,7 @@ namespace PSADT.ProcessManagement
             }
             catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
             {
-                // A process that will not say which one it is, is not this one as far as anything here can tell.
+                // A process that won't say which one it is counts as a different one.
                 return false;
                 throw;
             }

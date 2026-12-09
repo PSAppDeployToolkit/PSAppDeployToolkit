@@ -89,10 +89,10 @@ namespace PSADT.ProcessManagement
         /// will be empty.</returns>
         internal static IEnumerable<ValueProcess> GetParentProcesses(uint processId)
         {
-            // Checked out here, so that a bad identifier is refused when asked for and not when enumerated.
+            // Check the identifier now rather than once enumeration starts.
             static IEnumerable<ValueProcess> GetParentProcessesImpl(uint processId)
             {
-                // Yield through so the handle is held open for the duration of the walk, not disposed before it starts.
+                // Yield through, holding the handle open for the whole walk.
                 using ValueProcess process = ValueProcess.GetProcessById(processId);
                 foreach (ValueProcess parentProcess in process.GetParents())
                 {
