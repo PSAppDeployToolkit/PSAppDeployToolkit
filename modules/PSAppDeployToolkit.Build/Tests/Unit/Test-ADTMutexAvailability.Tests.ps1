@@ -172,9 +172,8 @@ Describe 'Test-ADTMutexAvailability' {
                 Set-ItResult -Skipped -Because 'another installation is already in progress'
             }
 
-            # A copy of the test package that nothing else shares a product or upgrade code with, whose installation waits on
-            # a signal of its own once Windows Installer holds the mutex, before anything is written. Ending that wait fails the
-            # installation, which rolls back and leaves nothing behind.
+            # A unique copy of the test package that waits on a signal mid-install.
+            # Ending the wait fails the install and rolls it back.
             $signal = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
             $package = "$TestDrive\HoldsTheInstallerMutex.msi"
             Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi" -Destination $package -Force
@@ -208,7 +207,7 @@ Describe 'Test-ADTMutexAvailability' {
                 $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
             }
 
-            # Installed quietly, in the job that ends it along with this process, and waited on until the custom action runs.
+            # Installed quietly in the helper job, waited on until the custom action runs.
             $installing = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i', "`"$package`"", '/qn' -PassThru
             Add-ADTTestHelperProcess -Process $installing
             $holding = $null
