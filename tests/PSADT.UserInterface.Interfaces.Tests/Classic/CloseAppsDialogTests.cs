@@ -578,7 +578,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             object change = ListingWhatIsRunning(state);
             holdEntries = true;
 
-            // Act: two updates listing the test host, the second while the first's log is held, and then both released
+            // Act: a second update while the first's log is held, then both released
             DialogHost.Run(() =>
             {
                 NonPublic.Call(dialog, "UpdateProcessesToClose", change);
