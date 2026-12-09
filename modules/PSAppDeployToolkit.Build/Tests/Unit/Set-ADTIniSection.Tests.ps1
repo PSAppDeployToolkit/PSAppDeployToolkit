@@ -102,7 +102,17 @@ MyKey2=MyValue2
                 'BoolKey' = $true
                 'NullKey' = $null
             }
-            Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection -ErrorAction Stop
+            # A comma-decimal culture shows a number written in the current culture.
+            $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('de-DE')
+                Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content $IniSection -ErrorAction Stop
+            }
+            finally
+            {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $current
+            }
             $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nStringKey=StringValue\r\nEmptyKey=\r\nIntKey=123\r\nDoubleKey=1\.23\r\nBoolKey=True\r\nNullKey=\r\n'
         }
         It 'Writes a value that came from cmdlet output, <Case>' -ForEach @(
