@@ -108,7 +108,8 @@ Describe 'Get-ADTDefaultStringTable' {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Parameter = $Parameter } {
                 # Splatted from a variable: a hashtable written inline is one positional argument.
                 $splat = @{ $Parameter = $null }
-                { Get-ADTDefaultStringTable @splat -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTDefaultStringTable' -ExpectedMessage "Cannot validate argument on parameter '$Parameter'.*"
+                $thrown = { Get-ADTDefaultStringTable @splat -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-ADTDefaultStringTable' -PassThru
+                $thrown.Exception.ParameterName | Should -BeExactly $Parameter
             }
         }
     }
