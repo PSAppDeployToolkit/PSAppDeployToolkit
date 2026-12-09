@@ -479,8 +479,7 @@ namespace PSADT.Tests.FileSystem
                 }
                 Assert.True(IsIoPending(waiterThread), "The lock request was not pending within ten seconds.");
 
-                // Act: the thread is found and held while it waits, and checked the moment the call returns. On a thread of its
-                // own, as the pool may not get to it within the query's half second while this thread waits on the call.
+                // Act: the thread is found and held while it waits, on a thread of its own
                 CancellationToken cancellationToken = TestContext.Current.CancellationToken;
                 TaskCompletionSource<(SafeWaitHandle? Thread, bool HeldInTime)> found = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 Task holding = Task.Factory.StartNew(() => HoldQueryThread(startRoutineBuffer.DangerousGetHandle(), found, cancellationToken), cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
