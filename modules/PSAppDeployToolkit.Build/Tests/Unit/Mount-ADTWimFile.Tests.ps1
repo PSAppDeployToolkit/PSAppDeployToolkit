@@ -112,8 +112,7 @@ Describe 'Mount-ADTWimFile' {
         }
 
         It 'Empties it with -Force, taking a junction in it as a link and leaving what it points at' {
-            # A read-only file and a subfolder go too, and the junction is the kind of thing a standard user can leave in a
-            # folder they can write to.
+            # A read-only file, a subfolder and a junction go too.
             $mountPath = (New-Item -Path "$TestDrive\NotEmptyForced" -ItemType Directory -Force).FullName
             Set-Content -LiteralPath "$mountPath\Leftover.txt" -Value 'x'
             Set-Content -LiteralPath "$mountPath\ReadOnly.txt" -Value 'x'
