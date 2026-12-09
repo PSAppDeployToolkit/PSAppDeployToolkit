@@ -195,8 +195,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
 
     Context 'Outside a deployment session' {
         BeforeEach {
-            # The prompt is waited for here, so its answer comes back. The client is stood in for, so nothing reaches the
-            # user, and answers as though they had cancelled.
+            # A stand-in client answers the awaited prompt as though cancelled.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.RestartDialogResult]::Cancel }
         }
@@ -211,8 +210,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # Written outside the function's catches, so the failure is not taken for its own, whether rethrown relabelled
-            # or, by default, passed over as non-terminating.
+            # The output leaves the function outside its catches.
             $failure = { Show-ADTInstallationRestartPrompt -Title 'Pester' -Subtitle 'Pester' -AllowCancel -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
