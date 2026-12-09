@@ -1,4 +1,5 @@
-﻿using Windows.Win32.Foundation;
+﻿using PSADT.Interop;
+using Windows.Win32.Foundation;
 
 /// <summary>
 /// Provides extension methods for working with PWSTR values.
@@ -26,13 +27,14 @@ internal static class PWSTRExtensions
     /// <summary>
     /// Converts a PWSTR value to a platform-specific pointer type.
     /// </summary>
+    /// <remarks>It keeps the bits of an x86 pointer above 2 GB.</remarks>
     /// <param name="pwstr">The PWSTR value to convert to an IntPtr.</param>
     /// <returns>A nint (IntPtr) representing the pointer value of the specified PWSTR.</returns>
     internal static nint ToIntPtr(this PWSTR pwstr)
     {
         unsafe
         {
-            return (nint)pwstr.Value;
+            return NativeMethods.ToAddress(pwstr.Value);
         }
     }
 }

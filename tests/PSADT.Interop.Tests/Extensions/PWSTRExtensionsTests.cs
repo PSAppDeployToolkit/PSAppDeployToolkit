@@ -49,5 +49,22 @@ namespace PSADT.Interop.Tests.Extensions
                 }
             }
         }
+
+        /// <summary>
+        /// Verifies that the highest pointer keeps its bits rather than overflowing.
+        /// </summary>
+        /// <remarks>An x86 pointer above 2 GB is too big for a native integer.</remarks>
+        [Fact]
+        public void ToIntPtr_KeepsTheBitsOfAHighPointer()
+        {
+            unsafe
+            {
+                // Act
+                nint address = ((PWSTR)(char*)~(nuint)0).ToIntPtr();
+
+                // Assert
+                Assert.Equal(-1, address);
+            }
+        }
     }
 }
