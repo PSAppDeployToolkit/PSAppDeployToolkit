@@ -2037,7 +2037,7 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void NtTerminateThread_RaisesAFailureForAHandleThatIsNotAThread()
         {
-            // Arrange: an event, which the call refuses without ending anything
+            // Arrange: an event the call refuses without ending anything
             using EventWaitHandle notAThread = new(initialState: false, EventResetMode.ManualReset);
 
             // Act & Assert
