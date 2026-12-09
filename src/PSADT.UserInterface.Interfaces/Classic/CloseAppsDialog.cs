@@ -154,7 +154,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
                 {
                     countdownTimer.Interval = 1000;
                     countdownStopwatch = state.CountdownStopwatch;
-                    labelCountdownMessage.Text = listBoxCloseProcesses.Items.Count > 0 ? forcedCountdown ? countdownDefer : countdownClose : countdownDefer;
+                    labelCountdownMessage.Text = listBoxCloseProcesses.Items.Count > 0 ? GetCountdownMessageForApps() : countdownDefer;
                 }
                 else
                 {
@@ -370,7 +370,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
                 object[] runningApps = [.. e.ProcessesToClose.Select(static p => p.Description)];
                 toolTipButtonContinue.SetToolTip(buttonContinue, buttonContinueToolTipText);
                 listBoxCloseProcesses.Items.AddRange(runningApps);
-                labelCountdownMessage.Text = forcedCountdown ? countdownDefer : countdownClose;
+                labelCountdownMessage.Text = GetCountdownMessageForApps();
                 flowLayoutPanelCloseApps.Visible = true;
                 buttonCloseProcesses.Enabled = true;
                 buttonCloseProcesses.Visible = true;
@@ -403,6 +403,16 @@ namespace PSADT.UserInterface.Interfaces.Classic
                     buttonContinue.PerformClick();
                 }
             }
+        }
+
+        /// <summary>
+        /// Gets the countdown message for when applications are listed, worded for how the countdown ends.
+        /// </summary>
+        /// <remarks>It ends in a deferral when forced, or with Close hidden while a deferral is left.</remarks>
+        /// <returns>The deferral message for a countdown that ends in one, otherwise the closing message.</returns>
+        private string? GetCountdownMessageForApps()
+        {
+            return forcedCountdown || (hideCloseButton && buttonDefer.Enabled) ? countdownDefer : countdownClose;
         }
 
         /// <summary>

@@ -360,6 +360,72 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
+        /// Verifies that a countdown with Close hidden says it will defer while a deferral is left.
+        /// </summary>
+        /// <remarks>Time running out then defers, so the wording follows that outcome.</remarks>
+        [Fact]
+        public async Task Constructor_SaysItIsCountingDownToDeferWithCloseHiddenWhileADeferralIsLeft()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["CountdownDuration"] = TimeSpan.FromMinutes(5);
+            table["HideCloseButton"] = true;
+            table["DeferralsRemaining"] = 3u;
+
+            // Act
+            await using CloseAppsDialogState state = SomethingRunning();
+            using CloseAppsDialog dialog = Build(table, state);
+
+            // Assert
+            Assert.Equal("counting down to defer (Install)", FormControls.Find<Label>(dialog, "labelCountdownMessage").Text);
+        }
+
+        /// <summary>
+        /// Verifies that a countdown with Close hidden says it will close the applications when no deferral is left.
+        /// </summary>
+        [Fact]
+        public async Task Constructor_SaysItIsCountingDownToCloseWithCloseHiddenAndNoDeferralLeft()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["CountdownDuration"] = TimeSpan.FromMinutes(5);
+            table["HideCloseButton"] = true;
+
+            // Act
+            await using CloseAppsDialogState state = SomethingRunning();
+            using CloseAppsDialog dialog = Build(table, state);
+
+            // Assert
+            Assert.Equal("counting down to close (Install)", FormControls.Find<Label>(dialog, "labelCountdownMessage").Text);
+        }
+
+        /// <summary>
+        /// Verifies that an update listing applications keeps the deferral wording with Close hidden while a deferral is left.
+        /// </summary>
+        [Fact]
+        public async Task ProcessesToCloseChanged_KeepsTheDeferralWordingWithCloseHiddenWhileADeferralIsLeft()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["CountdownDuration"] = TimeSpan.FromMinutes(5);
+            table["HideCloseButton"] = true;
+            table["DeferralsRemaining"] = 3u;
+            await using CloseAppsDialogState state = SomethingRunning();
+            using CloseAppsDialog dialog = Build(table, state);
+            object change = ListingWhatIsRunning(state);
+
+            // Act
+            string label = DialogHost.Run(() =>
+            {
+                NonPublic.Call(dialog, "UpdateProcessesToClose", change);
+                return FormControls.Find<Label>(dialog, "labelCountdownMessage").Text;
+            });
+
+            // Assert
+            Assert.Equal("counting down to defer (Install)", label);
+        }
+
+        /// <summary>
         /// Verifies that an update listing applications keeps a forced countdown's wording.
         /// </summary>
         /// <remarks>

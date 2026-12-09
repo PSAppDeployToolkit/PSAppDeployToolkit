@@ -25,6 +25,8 @@ function Show-ADTInstallationWelcome
     .PARAMETER HideCloseButton
         Specifies that the 'Close Processes' button be hidden/disabled to force users to manually close down their running processes.
 
+        If a countdown runs out while processes are still listed, the deployment is deferred when a deferral is left, and the processes are closed otherwise.
+
     .PARAMETER AllowDefer
         Enables an optional defer button to allow the user to defer the deployment.
 
@@ -38,7 +40,7 @@ function Show-ADTInstallationWelcome
         Option to provide a countdown until the specified applications are automatically closed. This only takes effect if deferral is not allowed or has expired. Accepts TimeSpan objects, but also interprets numerical values as seconds.
 
     .PARAMETER ForceCloseProcessesCountdown
-        Option to provide a countdown until the specified applications are automatically closed regardless of whether deferral is allowed. Accepts TimeSpan objects, but also interprets numerical values as seconds.
+        Option to provide a countdown until the specified applications are automatically closed regardless of whether deferral is allowed. With `-HideCloseButton`, the deployment is deferred instead while a deferral is left. Accepts TimeSpan objects, but also interprets numerical values as seconds.
 
     .PARAMETER ForceCountdown
         Specify a countdown to display before automatically proceeding with the deployment when a deferral is enabled. Accepts TimeSpan objects, but also interprets numerical values as seconds.
