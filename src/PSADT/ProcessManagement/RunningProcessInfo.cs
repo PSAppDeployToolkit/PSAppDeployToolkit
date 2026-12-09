@@ -101,7 +101,7 @@ namespace PSADT.ProcessManagement
                     return null;
                 }
 
-                // Cache and return the path, of which there is none until the process has loaded its image.
+                // Return the path, caching it once the process has loaded its image.
                 if (loaderPath is not null)
                 {
                     processLoaderPathMap.Add(valueProcess, loaderPath);

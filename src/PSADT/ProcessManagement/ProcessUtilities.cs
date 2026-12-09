@@ -150,7 +150,7 @@ namespace PSADT.ProcessManagement
             }
             HMODULE hModule = (HMODULE)imageBase;
 
-            // Read into the most the loader's name for it can hold, so it is never cut short.
+            // Size the buffer for the longest name the loader can hold.
             const int fileNameLength = (ushort.MaxValue + 1) / sizeof(char);
             char[] fileNameBuffer = ArrayPool<char>.Shared.Rent(fileNameLength);
             try
@@ -160,7 +160,7 @@ namespace PSADT.ProcessManagement
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_INVALID_HANDLE)
             {
-                // For some tens of microseconds after it starts, the loader's data is there but does not list the image yet.
+                // For tens of microseconds after start, the loader's data omits the image.
                 return null;
             }
             finally
