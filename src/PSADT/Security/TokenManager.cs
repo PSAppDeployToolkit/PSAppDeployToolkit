@@ -260,9 +260,9 @@ namespace PSADT.Security
             {
                 return GetLinkedPrimaryToken(tokenHandle, uiAccess);
             }
-            catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NO_SUCH_LOGON_SESSION)
+            catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NO_SUCH_LOGON_SESSION or (int)WIN32_ERROR.ERROR_BAD_IMPERSONATION_LEVEL)
             {
-                // A token that isn't split has no linked token.
+                // There's no linked token, or none this caller can make primary.
                 return GetPrimaryToken(tokenHandle, uiAccess);
             }
         }
