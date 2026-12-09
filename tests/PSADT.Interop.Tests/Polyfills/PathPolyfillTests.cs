@@ -120,10 +120,10 @@ namespace PSADT.Interop.Tests.Polyfills
         /// </summary>
         /// <remarks>
         /// The polyfill's drive-letter check is written as (uint)((value | 0x20) - 'a') &lt;= 'z' - 'a',
-        /// which relies on that subtraction wrapping when the character sorts below 'a'. It is not wrapped
-        /// in unchecked, so under this repository's CheckForOverflowUnderflow setting the conversion throws.
-        /// Reachable from production code: CommandLineUtilities parses "-D=&lt;path&gt;" arguments and hands
-        /// the remainder to the span overload, so "-D=1:\dir" throws where it should return false.
+        /// which relies on that subtraction wrapping when the character sorts below 'a'. Under this repository's
+        /// CheckForOverflowUnderflow setting the conversion throws unless the polyfill wraps it in unchecked.
+        /// Reachable from production code: CommandLineUtilities hands the path in a "-D=&lt;path&gt;" argument
+        /// to the span overload through FileSystemUtilities. A polyfill without unchecked throws there for "-D=1:\dir".
         /// </remarks>
         /// <param name="path">The drive-shaped path whose drive letter is not a letter.</param>
         [Theory]
