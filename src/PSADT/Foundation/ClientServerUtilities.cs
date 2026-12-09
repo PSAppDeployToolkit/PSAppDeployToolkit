@@ -189,7 +189,7 @@ namespace PSADT.Foundation
             bool denyUserTermination = true; bool runAsInvoker = false;
             if (runAsActiveUser?.Equals(AccountUtilities.CallerRunAsActiveUser) is not false)
             {
-                // Only a launcher call has built the launcher's path, so the check never builds it.
+                // The check never builds the launcher's path itself.
                 bool cannotUseToken = !AccountUtilities.CallerIsAdmin || !AccountUtilities.CallerIsLoggedOnUser;
                 if (cannotUseToken && ClientLauncherAutoPathValue.IsValueCreated && filePath == ClientLauncherAutoPath && elevatedTokenType?.Equals(ElevatedTokenType.None) is not false)
                 {
