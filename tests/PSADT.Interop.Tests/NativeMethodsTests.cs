@@ -2254,6 +2254,26 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a posted packet's overlapped value comes back as given, and as zero when none is given.
+        /// </summary>
+        [Fact]
+        public void PostQueuedCompletionStatus_HandsBackTheOverlappedValueAsGiven()
+        {
+            // Arrange
+            using SafeFileHandle port = NativeMethods.CreateIoCompletionPort(1);
+
+            // Act
+            _ = NativeMethods.PostQueuedCompletionStatus(port, 1, 2);
+            _ = NativeMethods.GetQueuedCompletionStatus(port, out uint firstCode, out nuint firstKey, out nuint firstOverlapped, 0);
+            _ = NativeMethods.PostQueuedCompletionStatus(port, 3, 4, 0x1234);
+            _ = NativeMethods.GetQueuedCompletionStatus(port, out uint secondCode, out nuint secondKey, out nuint secondOverlapped, 0);
+
+            // Assert
+            Assert.Equal((1u, (nuint)2, (nuint)0), (firstCode, firstKey, firstOverlapped));
+            Assert.Equal((3u, (nuint)4, (nuint)0x1234), (secondCode, secondKey, secondOverlapped));
+        }
+
+        /// <summary>
         /// Verifies that the image of the running process is sized and then read with the two-call pattern, the sizing
         /// call's length mismatch coming back as a result because it says it is sizing, and that the name read is the
         /// native path the process reports through another API.

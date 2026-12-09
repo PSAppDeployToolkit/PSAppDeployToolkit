@@ -2659,19 +2659,15 @@ namespace PSADT.Interop
         /// and can be used by the consumer to determine the amount of data transferred.</param>
         /// <param name="dwCompletionKey">A value to be associated with the completion packet. This value is returned when the completion packet is
         /// dequeued and can be used to identify the source or context of the completion.</param>
-        /// <param name="lpOverlapped">A reference to a NativeOverlapped structure to be associated with the completion packet, or the default
-        /// value if no overlapped structure is required.</param>
+        /// <param name="lpOverlapped">The value handed back as the packet's overlapped pointer, or zero for none.</param>
         /// <returns>true if the operation succeeds; otherwise, false.</returns>
-        internal static BOOL PostQueuedCompletionStatus(SafeFileHandle CompletionPort, uint dwNumberOfBytesTransferred, nuint dwCompletionKey, in NativeOverlapped lpOverlapped = default)
+        internal static BOOL PostQueuedCompletionStatus(SafeFileHandle CompletionPort, uint dwNumberOfBytesTransferred, nuint dwCompletionKey, nuint lpOverlapped = 0)
         {
             ArgumentException.ThrowIfNullOrInvalid(CompletionPort);
             unsafe
             {
-                fixed (NativeOverlapped* pOverlapped = &lpOverlapped)
-                {
-                    BOOL res = PInvoke.PostQueuedCompletionStatus(CompletionPort, dwNumberOfBytesTransferred, dwCompletionKey, pOverlapped);
-                    return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
-                }
+                BOOL res = PInvoke.PostQueuedCompletionStatus(CompletionPort, dwNumberOfBytesTransferred, dwCompletionKey, (NativeOverlapped*)lpOverlapped);
+                return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
             }
         }
 
