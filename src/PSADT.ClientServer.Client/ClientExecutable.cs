@@ -152,9 +152,8 @@ namespace PSADT.ClientServer
         /// file's binding redirects do.
         /// </summary>
         /// <remarks>
-        /// A process started by an 8.3 name is given that name as its image path, and .NET Framework looks for the
-        /// configuration file under it, so such a start reads no binding redirects. Only a later version from the same signer
-        /// is offered, so the binding that failed is never asked for again.
+        /// A process started by an 8.3 name reads no binding redirects on .NET Framework. Only a later version from the
+        /// same signer is offered.
         /// </remarks>
         /// <param name="applicationDirectory">The directory this binary was loaded from.</param>
         /// <param name="args">The binding that failed.</param>
