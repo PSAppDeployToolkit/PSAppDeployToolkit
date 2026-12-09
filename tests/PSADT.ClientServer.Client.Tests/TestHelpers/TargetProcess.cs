@@ -38,7 +38,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             Never = 0,
 
             /// <summary>
-            /// From the start, so the window cannot be brought to the front.
+            /// From the start, like a window showing a modal dialog.
             /// </summary>
             Started = 1,
 
@@ -86,13 +86,14 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <param name="closeFirst">The title of a window to close before closing this one, if any.</param>
         /// <param name="disabled">When the window is disabled.</param>
         /// <param name="staysOpen">Whether the window stays open when asked to close, as one asking whether to save first does.</param>
+        /// <param name="dropsFocus">Whether the window drops the focus whenever it gets it.</param>
         /// <returns>The started process.</returns>
         /// <exception cref="TimeoutException">Thrown if the window was not shown in time.</exception>
-        internal static TargetProcess StartWindowed(string imagePath, string desktop, string title, string? closeFirst = null, DisabledWhen disabled = DisabledWhen.Never, bool staysOpen = false)
+        internal static TargetProcess StartWindowed(string imagePath, string desktop, string title, string? closeFirst = null, DisabledWhen disabled = DisabledWhen.Never, bool staysOpen = false, bool dropsFocus = false)
         {
             string readyName = $@"Local\PSADT.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             using EventWaitHandle ready = new(initialState: false, EventResetMode.ManualReset, readyName);
-            TargetProcess process = Start(imagePath, string.Create(CultureInfo.InvariantCulture, $"{readyName} {title} {closeFirst ?? "-"} {disabled} {(staysOpen ? "StaysOpen" : "Closes")}"), desktop, PROCESS_CREATION_FLAGS.CREATE_DEFAULT_ERROR_MODE);
+            TargetProcess process = Start(imagePath, string.Create(CultureInfo.InvariantCulture, $"{readyName} {title} {closeFirst ?? "-"} {disabled} {(staysOpen ? "StaysOpen" : "Closes")} {(dropsFocus ? "DropsFocus" : "KeepsFocus")}"), desktop, PROCESS_CREATION_FLAGS.CREATE_DEFAULT_ERROR_MODE);
             if (!ready.WaitOne(TimeSpan.FromSeconds(30)))
             {
                 process.Dispose();
@@ -292,6 +293,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                 private static readonly WindowProcedure Procedure = Handle;
                 private static string closeFirst;
                 private static bool staysOpen;
+                private static bool dropsFocus;
                 private static IntPtr child;
 
                 [STAThread]
@@ -303,6 +305,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                         ImmDisableIME(0);
                         closeFirst = args[2] == "-" ? null : args[2];
                         staysOpen = args[4] == "StaysOpen";
+                        dropsFocus = args[5] == "DropsFocus";
                         IntPtr instance = Marshal.GetHINSTANCE(typeof(Program).Module);
                         WNDCLASSW windowClass = new WNDCLASSW();
                         windowClass.lpfnWndProc = Procedure;
@@ -356,6 +359,12 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
 
                 private static IntPtr Handle(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
                 {
+                    if (msg == WM_SETFOCUS && dropsFocus)
+                    {
+                        // The window never keeps the focus.
+                        SetFocus(IntPtr.Zero);
+                        return IntPtr.Zero;
+                    }
                     if (msg == WM_ACTIVATE && child != IntPtr.Zero && (wParam.ToInt64() & 0xFFFF) != WA_INACTIVE)
                     {
                         SetFocus(child);

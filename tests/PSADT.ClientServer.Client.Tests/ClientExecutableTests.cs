@@ -1415,10 +1415,39 @@ namespace PSADT.ClientServer.Client.Tests
         /// Confirms a window that cannot be brought to the front is reported, and keeps a process left without a window
         /// from being ended.
         /// </summary>
-        /// <remarks>Disabled from the start, as a window showing a modal dialog is, the window cannot be activated.</remarks>
+        /// <remarks>The window drops the focus whenever it gets it.</remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task PromptToCloseApps_EndsNothingWhenAWindowCannotBeBroughtToTheFront()
+        {
+            // Arrange
+            using TempDirectory directory = new();
+            string image = TargetProcess.Build(directory);
+            string refusing = NewProcessName();
+            string windowless = NewProcessName();
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            using TargetProcess refusingProcess = TargetProcess.StartWindowed(CopyAs(image, directory, refusing), client.Desktop, refusing, dropsFocus: true);
+            using TargetProcess windowlessProcess = TargetProcess.StartSuspended(CopyAs(image, directory, windowless));
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(refusing), new ProcessDefinition(windowless)).ConfigureAwait(true));
+
+            // Act
+            bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+
+            // Assert: the failure reported, and nothing ended
+            Assert.True(result);
+            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to bring window [{refusing}] for process [{refusing}] to the foreground for closing: ", StringComparison.Ordinal));
+            Assert.True(refusingProcess.IsStillRunning());
+            Assert.True(windowlessProcess.IsStillRunning());
+        }
+
+        /// <summary>
+        /// Confirms a window disabled from the start is brought to the front and then reported as refusing to be asked to
+        /// close, and keeps a process left without a window from being ended.
+        /// </summary>
+        /// <remarks>Windows activates and focuses a disabled window it brings to the top.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_EndsNothingWhenAWindowIsDisabledFromTheStart()
         {
             // Arrange
             using TempDirectory directory = new();
@@ -1433,9 +1462,9 @@ namespace PSADT.ClientServer.Client.Tests
             // Act
             bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
 
-            // Assert: the failure reported, and nothing ended
+            // Assert: the refusal reported, and nothing ended
             Assert.True(result);
-            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to bring window [{refusing}] for process [{refusing}] to the foreground for closing: ", StringComparison.Ordinal));
+            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to ask window [{refusing}] for process [{refusing}] to close: ", StringComparison.Ordinal));
             Assert.True(refusingProcess.IsStillRunning());
             Assert.True(windowlessProcess.IsStillRunning());
         }
