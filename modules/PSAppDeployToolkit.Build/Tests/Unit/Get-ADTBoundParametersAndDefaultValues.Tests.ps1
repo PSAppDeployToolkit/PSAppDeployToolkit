@@ -142,8 +142,8 @@ Describe 'Get-ADTBoundParametersAndDefaultValues' {
     }
 
     Context 'An invocation with only one parameter' {
-        # A lone parameter comes out of the AST on its own rather than in a collection, and counting it under the
-        # module's strict mode used to throw. Each probe's parameter is the error action it hands on.
+        # A lone parameter comes out of the AST outside a collection.
+        # Each probe's parameter is the error action it hands on.
         It 'Reads the parameter of a function with a param block' {
             function Get-OneParameter
             {
