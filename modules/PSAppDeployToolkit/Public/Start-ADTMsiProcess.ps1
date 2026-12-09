@@ -567,7 +567,7 @@ function Start-ADTMsiProcess
                         Write-ADTLogEntry -Message "Determining whether the MSI is already installed on this system."
                         if ($installedApps = Get-ADTApplication -ProductCode $msiProductCode -IncludeUpdatesAndHotfixes:$IncludeUpdatesAndHotfixes -Force -InformationAction SilentlyContinue)
                         {
-                            # We found the app normally. Make sure we've only got one, unless a patch targets several that are installed.
+                            # We found the app normally. Make sure we've only got one unless a patch targets several.
                             if (!$msiPatchData -and (($installedApps | Measure-Object).Count -gt 1))
                             {
                                 $naerParams = @{
