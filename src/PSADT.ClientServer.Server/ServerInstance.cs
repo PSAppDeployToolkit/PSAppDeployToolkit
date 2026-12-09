@@ -684,11 +684,6 @@ namespace PSADT.ClientServer
                         {
                             clientResult = await _clientProcess.ConfigureAwait(false);
                         }
-                        catch (OperationCanceledException)
-                        {
-                            // Expected when the process faulted before disposal.
-                            return;
-                        }
                         finally
                         {
                             _clientProcess = null;
