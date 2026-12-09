@@ -330,9 +330,7 @@ Describe 'Open-ADTSession' {
             @{ Description = 'above any memory user code may read'; Edit = '[Runtime.InteropServices.Marshal]::WriteIntPtr($parameters, 16 + 13 * [IntPtr]::Size, [IntPtr]::new([long]-1 -shl (8 * [IntPtr]::Size - 1)))'; Reported = "Reading the parent's command line raised BadImageFormatException." }
             @{ Description = 'out of alignment'; Edit = '[Runtime.InteropServices.Marshal]::WriteIntPtr($parameters, 16 + 13 * [IntPtr]::Size, [IntPtr]::Add([Runtime.InteropServices.Marshal]::ReadIntPtr($parameters, 16 + 13 * [IntPtr]::Size), 1))'; Reported = "Reading the parent's command line raised BadImageFormatException." }
         ) {
-            # The check for the launcher's /32 switch reads the parent's command line, which a process can empty, as one
-            # hiding a secret may, or point somewhere it cannot be read from. So the session is opened in a child of a
-            # Windows PowerShell that has done that to its own.
+            # The session opens under a parent whose command line can't be read.
             $sessionScript = @'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
