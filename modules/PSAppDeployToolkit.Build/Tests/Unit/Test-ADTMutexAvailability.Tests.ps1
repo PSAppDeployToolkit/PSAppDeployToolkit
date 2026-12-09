@@ -171,69 +171,76 @@ Describe 'Test-ADTMutexAvailability' {
                 Set-ItResult -Skipped -Because 'another installation is already in progress'
             }
 
-            # A unique copy of the test package that signals once mid-install, then waits for another.
-            # Its custom action then fails, which rolls the install back.
-            $ready = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
-            $release = "PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
-            $package = "$TestDrive\HoldsTheInstallerMutex.msi"
-            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi" -Destination $package -Force
-            $installer = New-Object -ComObject WindowsInstaller.Installer
-            $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($package, 1))
+            # Events in the global namespace reach the service's custom action.
+            $readyName = "Global\PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
+            $releaseName = "Global\PSADTPester$([System.Guid]::NewGuid().ToString('N'))"
+            $ready = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $readyName)
+            $release = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $releaseName)
             try
             {
-                foreach ($propertyName in 'ProductCode', 'UpgradeCode')
+                # A unique copy of the test package whose custom action runs as SYSTEM.
+                # It signals once mid-install, then fails once released.
+                $package = "$TestDrive\HoldsTheInstallerMutex.msi"
+                Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi" -Destination $package -Force
+                $installer = New-Object -ComObject WindowsInstaller.Installer
+                $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($package, 1))
+                try
                 {
-                    Set-ADTMsiProperty -Database $database -PropertyName $propertyName -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}" -ErrorAction Stop
+                    foreach ($propertyName in 'ProductCode', 'UpgradeCode')
+                    {
+                        Set-ADTMsiProperty -Database $database -PropertyName $propertyName -PropertyValue "{$([System.Guid]::NewGuid().ToString().ToUpperInvariant())}" -ErrorAction Stop
+                    }
+                    $command = "`$ready = [System.Threading.EventWaitHandle]::OpenExisting('$readyName'); `$release = [System.Threading.EventWaitHandle]::OpenExisting('$releaseName'); `$null = `$ready.Set(); `$null = `$release.WaitOne(120000); exit 1"
+                    $target = '"{0}\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -EncodedCommand {1}' -f $env:SystemRoot, [System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+                    foreach ($query in ('INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (''PSADTHoldInstallerMutex'', 3106, ''TARGETDIR'', ''{0}'')' -f $target), 'INSERT INTO `InstallExecuteSequence` (`Action`, `Sequence`) VALUES (''PSADTHoldInstallerMutex'', 1510)')
+                    {
+                        $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($query))
+                        try
+                        {
+                            $null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+                        }
+                        finally
+                        {
+                            $null = $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null)
+                            $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($view)
+                        }
+                    }
+                    $null = $database.GetType().InvokeMember('Commit', 'InvokeMethod', $null, $database, $null)
                 }
-                $target = '"{0}\System32\cmd.exe" /d /c "waitfor /si {1} & waitfor /t 120 {2} & exit 1"' -f $env:SystemRoot, $ready, $release
-                foreach ($query in ('INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (''PSADTHoldInstallerMutex'', 1058, ''TARGETDIR'', ''{0}'')' -f $target), 'INSERT INTO `InstallExecuteSequence` (`Action`, `Sequence`) VALUES (''PSADTHoldInstallerMutex'', 1510)')
+                finally
                 {
-                    $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($query))
-                    try
-                    {
-                        $null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
-                    }
-                    finally
-                    {
-                        $null = $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null)
-                        $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($view)
-                    }
+                    $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($database)
+                    $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
                 }
-                $null = $database.GetType().InvokeMember('Commit', 'InvokeMethod', $null, $database, $null)
+
+                # Installed quietly in the helper job, waited on until the custom action runs.
+                $installing = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i', "`"$package`"", '/qn' -PassThru
+                Add-ADTTestHelperProcess -Process $installing
+                try
+                {
+                    if (!$ready.WaitOne(90000))
+                    {
+                        throw 'The installation never reached the custom action that holds the installer mutex.'
+                    }
+
+                    Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -MutexWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop | Should -BeFalse
+                    Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Message -join ' ').Contains($package) }
+                }
+                finally
+                {
+                    # The released custom action fails, and the installation rolls back.
+                    $null = $release.Set()
+                    if (!$installing.WaitForExit(120000))
+                    {
+                        $installing.Kill()
+                    }
+                    $installing.Dispose()
+                }
             }
             finally
             {
-                $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($database)
-                $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
-            }
-
-            # Listen for the custom action before the installation can reach it.
-            $listening = Start-Process -FilePath "$env:SystemRoot\System32\waitfor.exe" -ArgumentList '/t', '60', $ready -WindowStyle Hidden -PassThru
-            Add-ADTTestHelperProcess -Process $listening
-
-            # Installed quietly in the helper job, waited on until the custom action runs.
-            $installing = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList '/i', "`"$package`"", '/qn' -PassThru
-            Add-ADTTestHelperProcess -Process $installing
-            try
-            {
-                if (!$listening.WaitForExit(90000) -or $listening.ExitCode)
-                {
-                    throw 'The installation never reached the custom action that holds the installer mutex.'
-                }
-
-                Test-ADTMutexAvailability -MutexName 'Global\_MSIExecute' -MutexWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop | Should -BeFalse
-                Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Message -join ' ').Contains($package) }
-            }
-            finally
-            {
-                # Releasing the custom action fails it, which rolls the installation back.
-                Start-Process -FilePath "$env:SystemRoot\System32\waitfor.exe" -ArgumentList '/si', $release -WindowStyle Hidden -Wait
-                if (!$installing.WaitForExit(120000))
-                {
-                    $installing.Kill()
-                }
-                $installing.Dispose()
-                $listening.Dispose()
+                $ready.Dispose()
+                $release.Dispose()
             }
         }
     }
