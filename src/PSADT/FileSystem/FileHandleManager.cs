@@ -635,8 +635,7 @@ namespace PSADT.FileSystem
         private static readonly FARPROC GetFileTypeRoutine;
 
         /// <summary>
-        /// The length of the buffer a handle's name is written to, which holds the longest a UNICODE_STRING can be, so no
-        /// name is refused for its length.
+        /// The length of the buffer a handle's name is written to, enough for the longest UNICODE_STRING.
         /// </summary>
         private static readonly int ObjectNameBufferLength = Unsafe.SizeOf<OBJECT_NAME_INFORMATION>() + ushort.MaxValue;
     }
