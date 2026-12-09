@@ -3584,6 +3584,7 @@ namespace PSADT.Interop
             [DllImport("shell32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern BOOL ShellExecuteExW(ref SHELLEXECUTEINFOW pExecInfo);
             pExecInfo.cbSize = (uint)Unsafe.SizeOf<SHELLEXECUTEINFOW>();
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR);
             BOOL res = ShellExecuteExW(ref pExecInfo);
             if (!res)
             {
