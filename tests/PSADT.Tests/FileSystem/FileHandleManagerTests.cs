@@ -75,7 +75,7 @@ namespace PSADT.Tests.FileSystem
         [Fact]
         public void GetOpenHandles_KeepsWhiteSpaceAtTheEndOfAFileName()
         {
-            // Arrange: a no-break space, which Windows keeps at the end of a name
+            // Arrange: a file whose name ends in a no-break space
             using TempDirectory temp = new();
             string path = temp.GetPath("held\u00A0");
 
