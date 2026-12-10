@@ -193,7 +193,7 @@ namespace PSADT.ClientServer
         /// parameter is correctly populated if specific processes need to be targeted.</remarks>
         /// <param name="closeProcesses">An array of <see cref="ProcessDefinition"/> objects representing the processes to be closed. If <paramref
         /// name="closeProcesses"/> is <see langword="null"/>, no specific processes will be targeted.</param>
-        /// <returns><see langword="true"/> if the dialog was successfully initialized; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> InitCloseAppsDialogAsync(ReadOnlyCollection<ProcessDefinition>? closeProcesses)
         {
             return InvokeAsync<InitCloseAppsDialogPayload, bool>(PipeCommand.InitCloseAppsDialog, new(closeProcesses));
@@ -360,7 +360,7 @@ namespace PSADT.ClientServer
         /// current one.</param>
         /// <param name="messageAlignment">The alignment of the progress messages within the dialog, or <see langword="null"/> to keep the current
         /// one.</param>
-        /// <returns><see langword="true"/> if the progress dialog was successfully updated; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         /// <exception cref="ArgumentException">Thrown if <paramref name="progressMessage"/> or <paramref name="progressDetailMessage"/> is given
         /// but empty or white space.</exception>
         public ValueTask<bool> UpdateProgressDialogAsync(string? progressMessage = null, string? progressDetailMessage = null, double? progressPercentage = null, DialogMessageAlignment? messageAlignment = null)
@@ -397,8 +397,7 @@ namespace PSADT.ClientServer
         /// Displays a notification icon in the system tray with the specified options.
         /// </summary>
         /// <param name="options">The configuration options for the notification icon.</param>
-        /// <returns><see langword="true"/> if the notification icon was successfully displayed; otherwise, <see
-        /// langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> ShowNotifyIconAsync(NotifyIconOptions options)
         {
             return InvokeAsync<ShowNotifyIconPayload, bool>(PipeCommand.ShowNotifyIcon, new(options));
@@ -419,7 +418,7 @@ namespace PSADT.ClientServer
         /// Updates the notify icon with the specified message text.
         /// </summary>
         /// <param name="messageText">The message text to display.</param>
-        /// <returns><see langword="true"/> if the notify icon was updated successfully; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> UpdateNotifyIconAsync(string messageText)
         {
             return InvokeAsync<UpdateNotifyIconPayload, bool>(PipeCommand.UpdateNotifyIcon, new(messageText));
@@ -429,12 +428,10 @@ namespace PSADT.ClientServer
         /// Displays a balloon tip notification in the system tray with the specified title, text, and icon.
         /// </summary>
         /// <remarks>This method sends a request to display a balloon tip notification in the system tray.
-        /// Ensure that the provided icon paths or identifiers are valid and accessible. The method may return <see
-        /// langword="false"/> if the operation fails, such as when the system tray is not available or the parameters
-        /// are invalid.</remarks>
+        /// Ensure that the provided icon paths or identifiers are valid and accessible.</remarks>
         /// <param name="options">The configuration options for the balloon tip, including its title, text, icon, and duration. This parameter
         /// cannot be null.</param>
-        /// <returns><see langword="true"/> if the balloon tip was successfully displayed; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> ShowBalloonTipAsync(BalloonTipOptions options)
         {
             return InvokeAsync<ShowBalloonTipPayload, bool>(PipeCommand.ShowBalloonTip, new(options));
@@ -455,7 +452,7 @@ namespace PSADT.ClientServer
         /// <remarks>This method attempts to minimize all currently open windows. The return value
         /// indicates whether the operation was successful. Note that the success of this operation may depend on
         /// system permissions or the current state of the desktop environment.</remarks>
-        /// <returns><see langword="true"/> if the operation succeeds; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> MinimizeAllWindowsAsync()
         {
             return InvokeAsync<bool>(PipeCommand.MinimizeAllWindows);
@@ -464,9 +461,8 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Restores all minimized or hidden windows to their original state.
         /// </summary>
-        /// <remarks>This method attempts to restore all windows that were previously minimized or hidden.
-        /// The return value indicates whether the operation was successful for all windows.</remarks>
-        /// <returns><see langword="true"/> if all windows were successfully restored; otherwise, <see langword="false"/>.</returns>
+        /// <remarks>This method attempts to restore all windows that were previously minimized or hidden.</remarks>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> RestoreAllWindowsAsync()
         {
             return InvokeAsync<bool>(PipeCommand.RestoreAllWindows);
@@ -480,7 +476,7 @@ namespace PSADT.ClientServer
         /// implementation.</remarks>
         /// <param name="options">The configuration options that specify the keys to send and their associated behavior. This parameter cannot
         /// be null.</param>
-        /// <returns><see langword="true"/> if the keystrokes were successfully sent; otherwise, <see langword="false"/>.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> SendKeysAsync(SendKeysOptions options)
         {
             return InvokeAsync<SendKeysPayload, bool>(PipeCommand.SendKeys, new(options));
@@ -506,9 +502,8 @@ namespace PSADT.ClientServer
         /// Refreshes the desktop and environment variables.
         /// </summary>
         /// <remarks>This method invokes the "RefreshDesktopAndEnvironmentVariables" operation to update
-        /// the desktop and environment variables. The return value indicates whether the operation was
-        /// successful.</remarks>
-        /// <returns><see langword="true"/> if the operation succeeds; otherwise, <see langword="false"/>.</returns>
+        /// the desktop and environment variables.</remarks>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> RefreshDesktopAndEnvironmentVariablesAsync()
         {
             return InvokeAsync<bool>(PipeCommand.RefreshDesktopAndEnvironmentVariables);
@@ -563,7 +558,7 @@ namespace PSADT.ClientServer
         /// <param name="append">true to append the specified value to the existing value of the environment variable; otherwise, false to
         /// overwrite the value.</param>
         /// <param name="remove">true to remove the environment variable; otherwise, false to set or append the value.</param>
-        /// <returns>true if the operation succeeds; otherwise, false.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> SetEnvironmentVariableAsync(string variable, string value, bool expandable, bool append, bool remove)
         {
             return InvokeAsync<EnvironmentVariablePayload, bool>(PipeCommand.SetEnvironmentVariable, new(variable, value, expandable, append, remove));
@@ -573,7 +568,7 @@ namespace PSADT.ClientServer
         /// Removes the specified environment variable from the current environment.
         /// </summary>
         /// <param name="variable">The name of the environment variable to remove. Cannot be null or empty.</param>
-        /// <returns>true if the environment variable was successfully removed; otherwise, false.</returns>
+        /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> RemoveEnvironmentVariableAsync(string variable)
         {
             return InvokeAsync<EnvironmentVariablePayload, bool>(PipeCommand.RemoveEnvironmentVariable, new(variable));
