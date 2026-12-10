@@ -722,7 +722,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // The prefix stops .NET Framework trimming the no-break space.
             System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), @"\\?\" + image);
-            temp.OpenForDeletion(image);
+            temp.OpenForDeletion(@"\\?\" + image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             MethodInfo query = typeof(ProcessUtilities).GetMethod("QueryProcessImageFileNameCommon", BindingFlags.NonPublic | BindingFlags.Static)
                 ?? throw new InvalidOperationException("ProcessUtilities no longer carries QueryProcessImageFileNameCommon for the test to call.");
