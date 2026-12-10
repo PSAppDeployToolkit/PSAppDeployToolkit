@@ -1767,7 +1767,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Verifies that an archive folder that can't be made leaves the staged logs and the session's own exit code.
         /// </summary>
-        /// <remarks>Close used to throw after logging the session's success, and Close-ADTSession then exited with 60001.</remarks>
+        /// <remarks>A throw here would make Close-ADTSession exit with 60001.</remarks>
         [Fact]
         public void Close_KeepsTheStagedLogsWhenTheArchiveFolderCannotBeMade()
         {
