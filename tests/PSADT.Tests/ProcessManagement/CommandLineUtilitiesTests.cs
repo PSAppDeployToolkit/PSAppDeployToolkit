@@ -1948,7 +1948,7 @@ namespace PSADT.Tests.ProcessManagement
             string commandLine = CommandLineUtilities.ArgumentListToCommandLine(args);
 
             // Assert
-            Assert.Equal("-Key Five:\"This is also \"my\" string\" -Key1:\"this is \"my\" string\" -Key2:System.Collections.Hashtable", commandLine);
+            Assert.Equal("-Key Five:\"This is also \\\"my\\\" string\" -Key1:\"this is \\\"my\\\" string\" -Key2:System.Collections.Hashtable", commandLine);
         }
 
         /// <summary>
@@ -1958,7 +1958,7 @@ namespace PSADT.Tests.ProcessManagement
         public void PowerShellHashtableValuesWithEmbeddedQuotes_RoundTrip_PreservesCommandLine()
         {
             // Arrange
-            const string originalCommandLine = "-Key Five:\"This is also \"my\" string\" -Key1:\"this is \"my\" string\" -Key2:System.Collections.Hashtable";
+            const string originalCommandLine = "-Key Five:\"This is also \\\"my\\\" string\" -Key1:\"this is \\\"my\\\" string\" -Key2:System.Collections.Hashtable";
 
             // Act
             IReadOnlyList<string> args = CommandLineUtilities.CommandLineToArgumentList(originalCommandLine);
