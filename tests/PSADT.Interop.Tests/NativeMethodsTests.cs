@@ -731,7 +731,7 @@ namespace PSADT.Interop.Tests
         /// Verifies that the affinity mask reported for the running process is the one the framework reports.
         /// </summary>
         [Fact]
-        public void GetProcessAffinityMask_MatchesWhatTheFrameworkReports()
+        public unsafe void GetProcessAffinityMask_MatchesWhatTheFrameworkReports()
         {
             // Arrange
             using SafeProcessHandle process = NativeMethods.GetCurrentProcess();
@@ -740,8 +740,8 @@ namespace PSADT.Interop.Tests
             // Act
             _ = NativeMethods.GetProcessAffinityMask(process, out nuint processAffinityMask, out nuint systemAffinityMask);
 
-            // Assert
-            Assert.Equal(current.ProcessorAffinity.ToInt64(), (long)processAffinityMask);
+            // Assert: as addresses, keeping the top processor's bit
+            Assert.Equal(current.ProcessorAffinity, NativeMethods.ToAddress((void*)processAffinityMask));
             Assert.Equal(processAffinityMask, processAffinityMask & systemAffinityMask);
         }
 
