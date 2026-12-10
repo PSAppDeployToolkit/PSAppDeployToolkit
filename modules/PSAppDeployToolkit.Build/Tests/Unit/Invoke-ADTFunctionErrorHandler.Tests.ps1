@@ -94,7 +94,7 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
         }
 
         It 'Gives the caller their error action back once the failure is written' {
-            # The second failure is the probe's own, so the caller's -ErrorAction Stop applies to it again.
+            # The second failure is the probe's own. The caller's -ErrorAction Stop applies to it again.
             { Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -WriteAgain -ErrorAction Stop } | Should -Throw -ErrorId 'SecondFailure,Test-Probe'
         }
 
