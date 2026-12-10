@@ -164,7 +164,7 @@ Describe 'Uninstall-ADTApplication' {
         }
 
         It 'Runs an uninstall string whose program path holds an environment variable' {
-            # The console check read the path before expanding it, which stopped the removal.
+            # The console check read the path before expanding it. That stopped the removal.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $name = New-ADTTestApplicationName
             New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = '"%SystemRoot%\System32\cmd.exe" /c exit 0' }
