@@ -491,7 +491,7 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Records the exit code of a process an extension module starts' {
-            # An extension's module name starts like the toolkit's own, which used to count it as the toolkit.
+            # An extension's module name starts like the toolkit's own. It used to count as the toolkit.
             $extension = New-Module -Name 'PSAppDeployToolkit.Extensions' -ScriptBlock {
                 function Invoke-ADTTestExtensionProcess
                 {
