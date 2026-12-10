@@ -1069,13 +1069,18 @@ namespace PSADT.ClientServer.Server.Tests
         /// <remarks>A frame with no ciphertext fails the client's read loop. It writes its exception out and exits.</remarks>
         /// <param name="instance">The instance whose client should fail.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if a field this reads has been renamed.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "An instance does not expose its pipes, and a client failing on its own is a case worth covering.")]
         private static async Task FailClientOfAsync(ServerInstance instance)
         {
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            ServerPipeEncryption encryption = (ServerPipeEncryption)typeof(ServerInstance).GetField("_ioEncryption", flags)!.GetValue(instance)!;
-            Stream pipe = (Stream)typeof(ServerInstance).GetField("_outputServer", flags)!.GetValue(instance)!;
-            await encryption.WriteEncryptedAsync(pipe, Array.Empty<byte>()).ConfigureAwait(true);
+            FieldInfo ioEncryption = typeof(ServerInstance).GetField("_ioEncryption", flags)
+                ?? throw new InvalidOperationException("ServerInstance no longer has an _ioEncryption field for this test to write with.");
+            FieldInfo outputServer = typeof(ServerInstance).GetField("_outputServer", flags)
+                ?? throw new InvalidOperationException("ServerInstance no longer has an _outputServer field for this test to write to.");
+            ServerPipeEncryption encryption = Assert.IsType<ServerPipeEncryption>(ioEncryption.GetValue(instance));
+            Stream pipe = Assert.IsType<Stream>(outputServer.GetValue(instance), exactMatch: false);
+            await encryption.WriteEncryptedAsync(pipe, []).ConfigureAwait(true);
             Process client = ClientOfAsync(instance).Process;
             Assert.True(client.WaitForExit(30000), "The client process did not end after its read failed.");
             Assert.Equal((int)ClientExitCode.PipeReadWriteError, client.ExitCode);
