@@ -297,6 +297,23 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Write-ADTLogEntry { }
         }
 
+        It 'Names each task''s properties in English whatever language schtasks writes, as v3.10.2 did' {
+            # schtasks writes its header row in the system's language. A stand-in for it writes German.
+            $source = $script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-SchedulerTask') }, $false).Extent.Text
+            $call = '& "$([System.Environment]::SystemDirectory)\schtasks.exe"'
+            $source.Contains($call) | Should -BeTrue
+            function Invoke-PesterSchTasks
+            {
+                $Global:LASTEXITCODE = 0
+                '"Hostname","Aufgabenname","Naechste Laufzeit","Status"'
+                '"PESTER","\PSADT\Pester","N/A","Bereit"'
+            }
+            . ([System.Management.Automation.ScriptBlock]::Create($source.Replace($call, 'Invoke-PesterSchTasks')))
+            $task = @(Get-SchedulerTask -ContinueOnError $false)
+            $task.Count | Should -Be 1
+            $task[0].TaskName | Should -BeExactly '\PSADT\Pester'
+        }
+
         It 'Names each task''s properties in English, as v3.10.2 did' {
             # schtasks writes its header row in the system's language.
             $task = Get-SchedulerTask -ContinueOnError $false | Select-Object -First 1
