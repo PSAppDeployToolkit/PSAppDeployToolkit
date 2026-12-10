@@ -2109,8 +2109,8 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process disposed of is not asked for its path, since every way of answering reads it
-        /// through the handle.
+        /// Verifies that a process disposed of is refused its path, though the first way of finding it needs only the
+        /// identifier.
         /// </summary>
         [Fact]
         public void GetFilePath_RefusesADisposedProcess()
