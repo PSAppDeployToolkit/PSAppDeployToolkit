@@ -264,7 +264,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             @{ ExitCode = 5; Message = 'The client failed.'; Expected = $true }
             @{ ExitCode = 5; Message = 'The client failed with exit code 5.'; Expected = $false }
         ) {
-            # PowerShell 7 bound the exit code to String.Contains(char), which one outside a char's range broke.
+            # PowerShell 7 bound the exit code to String.Contains(char). One outside a char's range broke it.
             $clientServerProcessResult = [PSADT.ProcessManagement.ProcessResult]::new($ExitCode)
             $record = [System.Management.Automation.ErrorRecord]::new([System.Exception]::new('The operation failed.', [System.Exception]::new($Message)), 'ClientFailure', [System.Management.Automation.ErrorCategory]::NotSpecified, $null)
             foreach ($builder in $script:Builders)
