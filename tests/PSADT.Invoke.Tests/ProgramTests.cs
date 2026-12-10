@@ -568,7 +568,7 @@ namespace PSADT.Invoke.Tests
             string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
             _ = Directory.CreateDirectory(Path.Join(temporaryDirectory.DirectoryPath, RelativeScriptDirectory));
             File.WriteAllText(Path.Join(temporaryDirectory.DirectoryPath, RelativeScriptPath), GetExitScript(23), Encoding.UTF8);
-            string drive = temporaryDirectory.DirectoryPath[..2];
+            string drive = temporaryDirectory.DirectoryPath.Substring(0, 2);
 
             Assert.Equal(60010, RunDebugInvokerWithArguments(invokerPath, $"-File \"{drive}{RelativeScriptPath}\""));
             Assert.Contains("Unable to find the deployment script file at", ReadDebugOutput(temporaryDirectory.DirectoryPath), StringComparison.Ordinal);
