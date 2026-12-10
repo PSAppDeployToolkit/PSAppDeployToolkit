@@ -92,7 +92,7 @@ Describe 'Start-ADTServiceAndDependencies' {
     }
     Context 'Services already running' -Skip:($script:RunningNames.Count -lt 2) -ForEach @(@{ RunningNames = $script:RunningNames }) {
         It 'Lets the failure of a downstream command through as itself, without going on to the next service' {
-            # A service already running is handed back before a continue, which must not leave it inside the catches either.
+            # A service already running is handed back before a continue, outside the catches too.
             $script:Ran = 0
             $failure = { Get-Service -Name $RunningNames | Start-ADTServiceAndDependencies -SkipDependentServices -PassThru -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
