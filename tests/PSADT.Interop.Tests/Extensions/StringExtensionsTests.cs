@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using Xunit;
 
 namespace PSADT.Interop.Tests.Extensions
@@ -9,8 +11,8 @@ namespace PSADT.Interop.Tests.Extensions
     /// an expression, which is the property that makes them worth having over a bare if statement.
     /// </summary>
     /// <remarks>
-    /// These query the filesystem but never modify it. The paths used are the test assembly's own file
-    /// and directory, so nothing has to be created or cleaned up.
+    /// Most query the filesystem but never modify it, using the test assembly's own file and directory. The tests of a
+    /// name ending in white space make a scratch directory and remove it.
     /// </remarks>
     public sealed class StringExtensionsTests
     {
@@ -65,6 +67,49 @@ namespace PSADT.Interop.Tests.Extensions
 
             // Assert
             Assert.Same(ExistingFile, result);
+        }
+
+        /// <summary>
+        /// Verifies that a file and a directory whose names end in a no-break space are found.
+        /// </summary>
+        /// <remarks>.NET Framework would otherwise look for the names without it.</remarks>
+        [Fact]
+        public void ThrowIfFileDoesNotExist_FindsAFileWhoseNameEndsInWhiteSpace()
+        {
+            // Arrange: made through \\?\, which keeps the no-break space on .NET Framework too
+            string directory = Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}\u00A0");
+            string file = Path.Join(directory, "file\u00A0");
+            _ = Directory.CreateDirectory(@"\\?\" + directory);
+            try
+            {
+                File.WriteAllText(@"\\?\" + file, "a file");
+
+                // Act & Assert
+                Assert.Same(file, file.ThrowIfFileDoesNotExist());
+                Assert.Same(directory, directory.ThrowIfDirectoryDoesNotExist());
+                Assert.Same(file, file.ThrowIfFileDirectoryDoesNotExist());
+            }
+            finally
+            {
+                Directory.Delete(@"\\?\" + directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that only a fully qualified path ending in white space is given the \\?\ form, and only on .NET Framework.
+        /// </summary>
+        [Fact]
+        public void KeepTrailingWhiteSpace_GivesTheExtendedFormOnlyWhereNetFrameworkWouldTrim()
+        {
+            // Arrange
+            bool netFramework = RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal);
+
+            // Act & Assert
+            Assert.Equal(netFramework ? "\\\\?\\C:\\Folder\\Name\u00A0" : "C:\\Folder\\Name\u00A0", "C:\\Folder\\Name\u00A0".KeepTrailingWhiteSpace());
+            Assert.Equal(netFramework ? @"\\?\UNC\Server\Share\Name " : "\\\\Server\\Share\\Name ", "\\\\Server\\Share\\Name ".KeepTrailingWhiteSpace());
+            Assert.Equal("C:\\Folder\\Name", "C:\\Folder\\Name".KeepTrailingWhiteSpace());
+            Assert.Equal("Name\u00A0", "Name\u00A0".KeepTrailingWhiteSpace());
+            Assert.Equal("\\\\?\\C:\\Name\u00A0", "\\\\?\\C:\\Name\u00A0".KeepTrailingWhiteSpace());
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 using System.IO;
 
 /// <summary>
@@ -23,7 +24,7 @@ internal static class StringExtensions
     [StackTraceHidden]
     internal static string ThrowIfDirectoryDoesNotExist(this string value)
     {
-        return !Directory.Exists(value)
+        return !Directory.Exists(value.KeepTrailingWhiteSpace())
             ? throw new DirectoryNotFoundException($"The specified directory '{value}' does not exist.")
             : value;
     }
@@ -41,7 +42,7 @@ internal static class StringExtensions
     [StackTraceHidden]
     internal static string ThrowIfFileDoesNotExist(this string value)
     {
-        return !File.Exists(value)
+        return !File.Exists(value.KeepTrailingWhiteSpace())
             ? throw new FileNotFoundException($"The specified file '{value}' does not exist.", value)
             : value;
     }
@@ -58,9 +59,27 @@ internal static class StringExtensions
     [StackTraceHidden]
     internal static string ThrowIfFileDirectoryDoesNotExist(this string value)
     {
-        return !File.Exists(value) && (Path.GetDirectoryName(value) is not string directory || !Directory.Exists(directory))
+        return !File.Exists(value.KeepTrailingWhiteSpace()) && (Path.GetDirectoryName(value) is not string directory || !Directory.Exists(directory.KeepTrailingWhiteSpace()))
             ? throw new DirectoryNotFoundException($"The specified directory for path '{value}' does not exist.")
             : value;
+    }
+
+    /// <summary>
+    /// Gives a path ending in white space in the \\?\ form, which .NET Framework keeps whole.
+    /// </summary>
+    /// <remarks>.NET Framework trims white space from the end of a plain path. Any other path, and every path on .NET,
+    /// comes back as it is.</remarks>
+    /// <param name="value">The path to keep whole.</param>
+    /// <returns>A path naming the same file or directory.</returns>
+    internal static string KeepTrailingWhiteSpace(this string value)
+    {
+#if NETFRAMEWORK
+        if (value.Length > 0 && char.IsWhiteSpace(value[value.Length - 1]) && !value.StartsWith(@"\\?\", StringComparison.Ordinal) && Path.IsPathFullyQualified(value))
+        {
+            return value.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + value.Substring(2) : @"\\?\" + value;
+        }
+#endif
+        return value;
     }
 
     /// <summary>
