@@ -17,7 +17,7 @@ BeforeAll {
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    # Mock the client too, as refreshing the desktop for real ends the user's StartMenuExperienceHost.
+    # Mock the client too. A real refresh ends the user's StartMenuExperienceHost.
     Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
 }
 
