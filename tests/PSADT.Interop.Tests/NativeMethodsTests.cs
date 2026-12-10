@@ -3077,6 +3077,64 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a visible window Windows calls hung raises a timeout at once.
+        /// </summary>
+        /// <remarks>Windows calls a window hung after five seconds without taking messages. The call then sets no error.</remarks>
+        [Fact]
+        public void SendMessageTimeout_RaisesATimeoutForAWindowWindowsCallsHung()
+        {
+            // Arrange: a visible window on a desktop of its own, on a thread that never takes its messages
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateDesktopW(string lpszDesktop, IntPtr lpszDevice, IntPtr pDevmode, uint dwFlags, uint dwDesiredAccess, IntPtr lpsa);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int SetThreadDesktop(IntPtr hDesktop);
+            [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int CloseDesktop(IntPtr hDesktop);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern IntPtr CreateWindowExW(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int X, int Y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+            [DllImport("user32.dll", ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int IsHungAppWindow(IntPtr hwnd);
+            const uint WS_POPUP = 0x80000000;
+            const uint WS_VISIBLE = 0x10000000;
+            const uint GENERIC_ALL = 0x10000000;
+            IntPtr desktop = CreateDesktopW($"PSADT.Interop.Tests.{Guid.NewGuid():N}", IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+            Assert.NotEqual(IntPtr.Zero, desktop);
+            using ManualResetEventSlim created = new();
+            using ManualResetEventSlim release = new();
+            IntPtr window = IntPtr.Zero;
+            Thread thread = new(() =>
+            {
+                if (SetThreadDesktop(desktop) is not 0)
+                {
+                    window = CreateWindowExW(0, "STATIC", string.Empty, WS_POPUP | WS_VISIBLE, 0, 0, 100, 100, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                }
+                created.Set();
+                release.Wait(CancellationToken.None);
+            });
+            thread.Start();
+            try
+            {
+                created.Wait(TestContext.Current.CancellationToken);
+                Assert.NotEqual(IntPtr.Zero, window);
+                _ = TestContext.Current.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(6));
+                Assert.NotEqual(0, IsHungAppWindow(window));
+
+                // Act
+                Win32Exception thrown = Assert.Throws<Win32Exception>(() => NativeMethods.SendMessageTimeout((HWND)window, WINDOW_MESSAGE.WM_NULL, default, default, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 5000, out _));
+
+                // Assert
+                Assert.Equal((int)WIN32_ERROR.ERROR_TIMEOUT, thrown.NativeErrorCode);
+            }
+            finally
+            {
+                // The window goes with its thread.
+                release.Set();
+                thread.Join();
+                _ = CloseDesktop(desktop);
+            }
+        }
+
+        /// <summary>
         /// Verifies that an error the calling thread's own window procedure leaves behind isn't read as the send failing.
         /// </summary>
         /// <remarks>Windows runs that procedure inside the call, so its error is still set afterwards.</remarks>

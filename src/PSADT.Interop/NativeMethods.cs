@@ -4085,7 +4085,7 @@ namespace PSADT.Interop
         /// Sends a message to a window, giving up once the timeout passes.
         /// </summary>
         /// <remarks>A window that doesn't answer in time raises a <see cref="Win32Exception"/> for
-        /// ERROR_TIMEOUT.</remarks>
+        /// ERROR_TIMEOUT. So does one Windows already calls hung.</remarks>
         /// <param name="hWnd">A handle to the window whose window procedure will receive the message.</param>
         /// <param name="Msg">The message to be sent.</param>
         /// <param name="wParam">Additional message-specific information.</param>
@@ -4103,10 +4103,17 @@ namespace PSADT.Interop
             {
                 ArgumentNullException.ThrowIfNull(hWnd.Value, nameof(hWnd));
                 nuint result = 0;
-                res = PInvoke.SendMessageTimeout(hWnd, (uint)Msg, wParam, lParam, fuFlags, uTimeout, &result);
+                PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); res = PInvoke.SendMessageTimeout(hWnd, (uint)Msg, wParam, lParam, fuFlags, uTimeout, &result);
                 lpdwResult = result;
             }
-            return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+            if (res != 0)
+            {
+                return res;
+            }
+
+            // A window Windows already calls hung fails without an error.
+            WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
+            throw ExceptionUtilities.GetException(lastWin32Error is WIN32_ERROR.NO_ERROR ? WIN32_ERROR.ERROR_TIMEOUT : lastWin32Error);
         }
 
         /// <summary>
