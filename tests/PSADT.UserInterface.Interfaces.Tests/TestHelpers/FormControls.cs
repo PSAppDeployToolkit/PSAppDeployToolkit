@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
@@ -37,6 +38,22 @@ namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
                 1 => found[0] as TControl ?? throw new InvalidOperationException($"The control named '{name}' is a {found[0].GetType().Name} rather than a {typeof(TControl).Name}."),
                 _ => throw new InvalidOperationException($"The dialog holds {found.Length} controls named '{name}'."),
             };
+        }
+
+        /// <summary>
+        /// Whether a control has been set visible, whatever its dialog is.
+        /// </summary>
+        /// <remarks>Visible reads false for every control of a dialog never shown. The flag it keeps is read instead.</remarks>
+        /// <param name="control">The control to read.</param>
+        /// <returns><see langword="true"/> if it is set visible; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if Control no longer keeps the flag where this looks.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The flag is private to Windows Forms, and showing the dialog would put it on the desktop.")]
+        public static bool IsSetVisible(Control control)
+        {
+            const int STATE_VISIBLE = 0x2;
+            ArgumentNullException.ThrowIfNull(control);
+            MethodInfo getState = typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [typeof(int)], modifiers: null) ?? throw new InvalidOperationException("Control no longer has GetState(int).");
+            return getState.Invoke(control, [STATE_VISIBLE]) is true;
         }
 
         /// <summary>

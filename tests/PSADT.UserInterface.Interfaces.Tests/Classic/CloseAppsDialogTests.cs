@@ -98,7 +98,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
 
             // Assert
             Assert.True(FormControls.Holds(dialog, "flowLayoutPanelCloseApps"));
-            Assert.False(FormControls.Find<FlowLayoutPanel>(dialog, "flowLayoutPanelCloseApps").Visible);
+            Assert.False(FormControls.IsSetVisible(FormControls.Find<FlowLayoutPanel>(dialog, "flowLayoutPanelCloseApps")));
+            Assert.True(FormControls.IsSetVisible(FormControls.Find<Button>(dialog, "buttonContinue")));
             Assert.False(FormControls.Find<Button>(dialog, "buttonCloseProcesses").Enabled);
         }
 
