@@ -141,7 +141,7 @@ Describe 'Close-ADTSession' {
         ) {
             # A callback's output alone must not count as a failure.
             # The exit routine is stood in for, showing what it is told.
-            # Only the console host forces the exit for a failure, so only it can show one.
+            # Only the console host forces the exit for a failure. Only it can show one.
             $script:CallbackRan = $false
             function Test-ChattyCloseCallback
             {
