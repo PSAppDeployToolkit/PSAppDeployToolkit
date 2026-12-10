@@ -562,6 +562,7 @@ namespace PSADT.Tests.Utilities
         /// <summary>
         /// Verifies that no content at all is refused, since there is nothing to write.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void WriteSectionKeyValues_RefusesNoContent()
         {
