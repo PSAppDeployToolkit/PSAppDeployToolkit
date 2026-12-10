@@ -372,7 +372,7 @@ namespace PSADT.Invoke
                 return new(exeName, 0, (int)size);
             }
 
-            // Walk up from this process, stopping at a parent that can't be queried, was seen already, or started after its child.
+            // Walk up from this process to the first parent that fails a check below.
             using SafeProcessHandle hProcess = NativeMethods.GetCurrentProcess(); uint processId = PInvoke.GetCurrentProcessId();
             (System.Runtime.InteropServices.ComTypes.FILETIME childCreationTime, uint parentProcessId) = QueryProcess(hProcess);
             HashSet<uint> processIds = [processId];
