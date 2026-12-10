@@ -54,7 +54,7 @@ Describe 'Set-ADTServiceStartMode' {
         }
 
         It 'Lets the failure of a downstream command through as itself' {
-            # A service already set is handed back before a continue, which must not leave it inside the catches.
+            # A service already set is handed back before a continue, outside the catches.
             $failure = { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:Subject.StartType.ToString() -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
