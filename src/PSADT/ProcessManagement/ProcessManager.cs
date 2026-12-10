@@ -19,6 +19,7 @@ using PSADT.Interop;
 using PSADT.Interop.SafeHandles;
 using PSADT.Security;
 using PSADT.ShortcutManagement;
+using PSADT.Utilities;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.JobObjects;
 using Windows.Win32.System.Threading;
@@ -352,7 +353,10 @@ namespace PSADT.ProcessManagement
                             throw new NotSupportedException("Cannot retrieve the necessary user token as no acquisition route is available in this execution context.");
                         }
                         using SafeAccessTokenHandle hPrimaryToken = TokenManager.GetUserPrimaryTokenAsync(AccountUtilities.CallerRunAsActiveUser, launchInfo.ElevatedTokenType ?? ElevatedTokenType.HighestMandatory, launchInfo.UIAccess).AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
-                        _ = CreateProcessUsingToken(hPrimaryToken, callerPrivileges, launchInfo.FilePath, ref commandSpan, handlesToInherit, hasExternalHandles, creationFlags, lpEnvironment: null, launchInfo.WorkingDirectory?.FullName, launchInfo.RunAsInvoker, in startupInfo, out pi);
+                        // CreateProcessWithToken would give the profile's environment without it.
+                        using SafePinnedGCHandle pinnedEnvironment = SafePinnedGCHandle.Alloc(EnvironmentUtilities.GetEnvironmentBlock());
+                        using SafeEnvironmentBlockHandle callerEnvironment = new(pinnedEnvironment.DangerousGetHandle(), ownsHandle: false);
+                        _ = CreateProcessUsingToken(hPrimaryToken, callerPrivileges, launchInfo.FilePath, ref commandSpan, handlesToInherit, hasExternalHandles, creationFlags, callerEnvironment, launchInfo.WorkingDirectory?.FullName, launchInfo.RunAsInvoker, in startupInfo, out pi);
                     }
                     else
                     {

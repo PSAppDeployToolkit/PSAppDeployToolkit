@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Microsoft.Win32;
 
 namespace PSADT.Utilities
@@ -100,6 +101,31 @@ namespace PSADT.Utilities
                 variables.Add((string)variable.Key, variable.Value is string value && !string.IsNullOrWhiteSpace(value) ? value : null);
             }
             return new ReadOnlyDictionary<string, string?>(variables);
+        }
+
+        /// <summary>
+        /// Builds an environment block holding this process's environment variables exactly as it holds them.
+        /// </summary>
+        /// <remarks>The names are sorted without regard to case, as Windows wants them.</remarks>
+        /// <returns>The block, a run of null-terminated strings ending at an empty one.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "The block has to carry every value exactly as this process holds it.")]
+        internal static char[] GetEnvironmentBlock()
+        {
+            IDictionary variables = Environment.GetEnvironmentVariables();
+            string[] names = new string[variables.Count];
+            variables.Keys.CopyTo(names, 0);
+            Array.Sort(names, StringComparer.OrdinalIgnoreCase);
+            StringBuilder block = new();
+            foreach (string name in names)
+            {
+                _ = block.Append(name).Append('=').Append((string?)variables[name]).Append('\0');
+            }
+
+            // An empty block still needs two terminators.
+            _ = block.Append('\0', names.Length > 0 ? 1 : 2);
+            char[] result = new char[block.Length];
+            block.CopyTo(0, result, 0, block.Length);
+            return result;
         }
 
         /// <summary>

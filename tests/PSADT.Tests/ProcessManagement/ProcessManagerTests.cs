@@ -10,8 +10,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
+using PSADT.AccountManagement;
 using PSADT.Interop.SafeHandles;
 using PSADT.ProcessManagement;
+using PSADT.Security;
 using PSADT.ShortcutManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32.Foundation;
@@ -250,6 +252,35 @@ namespace PSADT.Tests.ProcessManagement
 
                 // Assert
                 Assert.Equal("inherited", Assert.Single(result.StdOut));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a de-elevated process takes the caller's environment too.
+        /// </summary>
+        /// <remarks>CreateProcessWithToken would otherwise give the user's profile environment.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "The variable has to be seeded on this process without the wrapper, since what is under test is that the launch carries this process's environment down.")]
+        [Fact]
+        public async Task LaunchAsync_PassesTheCallersEnvironmentDownWhenDeElevatingAsync()
+        {
+            // Arrange
+            Assert.SkipUnless(TestEnvironment.IsElevated && AccountUtilities.CallerIsLoggedOnUser, "Requires an elevated caller signed into its own session.");
+            string name = $"PSADT_TESTS_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            try
+            {
+                Environment.SetEnvironmentVariable(name, "inherited");
+
+                // Act
+                using CancellationTokenSource timeout = new(LaunchTimeout);
+                using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", $"if %{name}%==inherited (exit 23) else (exit 1)"], createNoWindow: true, elevatedTokenType: ElevatedTokenType.None, cancellationToken: timeout.Token)).ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(23, result.ExitCode);
             }
             finally
             {

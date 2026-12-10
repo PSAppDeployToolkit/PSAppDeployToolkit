@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Microsoft.Win32;
 using PSADT.Utilities;
 using Xunit;
@@ -57,6 +58,34 @@ namespace PSADT.Tests.Utilities
                 // Assert
                 Assert.Equal("a value", EnvironmentUtilities.GetEnvironmentVariable(name));
                 Assert.Equal("a value", Environment.GetEnvironmentVariables()[name]);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(name, value: null);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the environment block carries a value exactly, with the names sorted without regard to case.
+        /// </summary>
+        [Fact]
+        public void GetEnvironmentBlock_CarriesEveryValueSortedWithoutRegardToCase()
+        {
+            // Arrange: a value of white space alone, which the wrapper reads as absent
+            string name = NewVariableName();
+            try
+            {
+                Environment.SetEnvironmentVariable(name, "  ");
+
+                // Act
+                char[] block = EnvironmentUtilities.GetEnvironmentBlock();
+
+                // Assert
+                string[] entries = new string(block, 0, block.Length - 2).Split('\0');
+                Assert.Contains($"{name}=  ", entries);
+                string[] names = [.. entries.Select(static entry => entry.Substring(0, entry.IndexOf('=', 1)))];
+                Assert.Equal([.. names.OrderBy(static entry => entry, StringComparer.OrdinalIgnoreCase)], names);
+                Assert.Equal("\0\0", new string(block, block.Length - 2, 2));
             }
             finally
             {
