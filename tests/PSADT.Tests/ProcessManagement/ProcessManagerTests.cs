@@ -647,6 +647,44 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that the priority class reaches a process launched directly, which is created with it.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task LaunchAsync_AppliesThePriorityClassAsync()
+        {
+            // Arrange: the interpreter runs long enough to be looked at, and its ping goes with it
+            using CancellationTokenSource cancellation = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "ping -n 120 127.0.0.1"], createNoWindow: true, killChildProcessesWithParent: true, priorityClass: ProcessPriorityClass.BelowNormal, cancellationToken: cancellation.Token);
+
+            // Act
+            ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
+            Assert.NotNull(handle);
+            using Process ping = await FindChildAsync(handle.Process.Id, "PING").ConfigureAwait(true);
+            try
+            {
+                try
+                {
+                    // Assert
+                    Assert.Equal(ProcessPriorityClass.BelowNormal, handle.Process.PriorityClass);
+                }
+                finally
+                {
+                    await cancellation.CancelAsync().ConfigureAwait(true);
+                    (await handle.Task.ConfigureAwait(true)).Dispose();
+                }
+                Assert.True(ping.WaitForExit(10_000), "The ping outlived the cancelled launch.");
+            }
+            finally
+            {
+                if (!ping.WaitForExit(0))
+                {
+                    ping.Kill();
+                }
+            }
+        }
+
+        /// <summary>
         /// Verifies that the priority class reaches a process launched through the shell, which is applied
         /// after the launch rather than through the shell itself.
         /// </summary>
