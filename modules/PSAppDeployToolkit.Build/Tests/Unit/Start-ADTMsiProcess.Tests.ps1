@@ -99,7 +99,7 @@ BeforeAll {
         return $Destination
     }
 
-    # Elevated runs at once take turns over the test product, which installs under one product code.
+    # Elevated runs take turns over the test product. It installs under one product code.
     $script:ProductLock = $null
     if (Test-ADTCallerElevated)
     {

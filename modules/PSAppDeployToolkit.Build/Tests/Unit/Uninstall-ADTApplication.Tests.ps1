@@ -346,7 +346,7 @@ Describe 'Uninstall-ADTApplication' {
 
     Context 'Removing a Windows Installer product' -Skip:(!$script:IsElevated) {
         BeforeAll {
-            # Elevated runs at once take turns over the test product, which installs under one product code.
+            # Elevated runs take turns over the test product. It installs under one product code.
             $script:ProductLock = $null
             $script:ProductLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.MsiProduct'
         }
