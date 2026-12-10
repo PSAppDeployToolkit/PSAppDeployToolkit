@@ -449,9 +449,7 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Minimizes all open windows on the desktop.
         /// </summary>
-        /// <remarks>This method attempts to minimize all currently open windows. The return value
-        /// indicates whether the operation was successful. Note that the success of this operation may depend on
-        /// system permissions or the current state of the desktop environment.</remarks>
+        /// <remarks>This method attempts to minimize all currently open windows.</remarks>
         /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
         public ValueTask<bool> MinimizeAllWindowsAsync()
         {
