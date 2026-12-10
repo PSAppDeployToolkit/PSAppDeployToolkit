@@ -572,7 +572,7 @@ namespace PSADT.WindowsInstaller
         /// <param name="hSummaryInfo">A handle to the summary information structure obtained from a Windows Installer package. This handle must be
         /// valid and open for reading.</param>
         /// <param name="propertyId">The identifier of the summary property to retrieve, specified as an MSI_PROPERTY_ID enumeration value.</param>
-        /// <returns>An integer value representing the property if it is of type VT_I2 or VT_I4; otherwise, null.</returns>
+        /// <returns>An integer value representing the property if it is of type VT_I2 or VT_I4 and isn't zero; otherwise, null.</returns>
         internal static int? GetSummaryInfoIntProperty(MsiCloseHandleSafeHandle hSummaryInfo, MSI_PROPERTY_ID propertyId)
         {
             _ = NativeMethods.MsiSummaryInfoGetProperty(hSummaryInfo, propertyId, out VARENUM puiDataType, out int piValue, out _, szValueBuf: null, out _);
