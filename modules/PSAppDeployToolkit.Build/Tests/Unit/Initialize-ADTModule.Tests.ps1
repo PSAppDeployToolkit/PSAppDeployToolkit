@@ -36,6 +36,7 @@ Describe 'Initialize-ADTModule' {
         It 'Resets the last exit code' {
             # Nothing has exited yet, which is no exit code rather than a successful one. A caller reaching
             # for it before anything has closed is asking a question that has no answer, and gets none.
+            Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop
             InModuleScope PSAppDeployToolkit { (Get-ADTModuleState -ErrorAction Stop).LastExitCode = 1603 }
             Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop
             InModuleScope PSAppDeployToolkit { Get-ADTModuleExitCode -ErrorAction Stop } | Should -BeNullOrEmpty
