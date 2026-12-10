@@ -62,7 +62,7 @@ namespace PSADT.ProcessManagement
         /// <see cref="CommandLineToArgumentList(string, bool)"/>, will yield the original arguments.
         /// Special characters are properly escaped according to Windows conventions.
         /// </remarks>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
+        [SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         public static string ArgumentListToCommandLine(IReadOnlyList<string?> argv, bool strict = false)
         {
             // Consider a null or empty argument list as an error.
@@ -1062,7 +1062,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="argument">The argument to escape.</param>
         /// <returns>The escaped argument string.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S127:\"for\" loop stop conditions should be invariant", Justification = "This manual loop increment is part of the design.")]
+        [SuppressMessage("Major Code Smell", "S127:\"for\" loop stop conditions should be invariant", Justification = "This manual loop increment is part of the design.")]
         private static string EscapeArgumentStrict(string? argument)
         {
             // Return empty quotes for a null argument.
