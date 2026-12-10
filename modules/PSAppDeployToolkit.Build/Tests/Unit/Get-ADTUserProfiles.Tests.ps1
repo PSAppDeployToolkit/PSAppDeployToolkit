@@ -1,7 +1,7 @@
 ﻿BeforeDiscovery {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
 
-    # LocalSystem has no profile of its own here, so it has no loaded hive to read shell folders from.
+    # LocalSystem has no profile here to read shell folders from.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerIsLocalSystem', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:CallerIsLocalSystem = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
 
