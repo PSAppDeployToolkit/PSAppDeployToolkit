@@ -497,7 +497,7 @@ namespace PSAppDeployToolkit.Tests.Logging
 
             // Assert: the line is on the information stream alone
             Assert.Empty(engine.Streams.Error);
-            Assert.EndsWith(":: a message", Assert.Single(engine.Streams.Information).MessageData.ToString(), StringComparison.Ordinal);
+            Assert.EndsWith(":: a message", Assert.IsType<HostInformationMessage>(Assert.Single(engine.Streams.Information).MessageData).Message, StringComparison.Ordinal);
             Assert.Empty(engine.Streams.Verbose);
             Assert.Empty(engine.Streams.Warning);
             Assert.Empty(console.Output);
@@ -521,12 +521,12 @@ namespace PSAppDeployToolkit.Tests.Logging
             using PowerShell engine = RunWithVerboseOutput(
                 $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('informational'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
                 $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a warning'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
-                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a failure'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Error, $nothing, $nothing, $nothing, $nothing, $null)");
+                "$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a failure'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Error, $nothing, $nothing, $nothing, $nothing, $null)");
 
             // Assert
             Assert.Empty(engine.Streams.Error);
-            Assert.Equal(["informational"], engine.Streams.Verbose.Select(static record => record.Message));
-            Assert.Equal(["a warning", "a failure"], engine.Streams.Warning.Select(static record => record.Message));
+            Assert.Equal(["informational"], engine.Streams.Verbose.Select(static record => record.Message), StringComparer.Ordinal);
+            Assert.Equal(["a warning", "a failure"], engine.Streams.Warning.Select(static record => record.Message), StringComparer.Ordinal);
             Assert.Empty(engine.Streams.Information);
             Assert.Empty(console.Output);
         }
@@ -544,7 +544,7 @@ namespace PSAppDeployToolkit.Tests.Logging
             // Act
             using PowerShell engine = RunWithVerboseOutput(
                 $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('one', 'two'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
-                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('three', 'four'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null)");
+                "$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('three', 'four'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null)");
 
             // Assert
             Assert.Empty(engine.Streams.Error);
@@ -669,24 +669,12 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
-        /// Writes a log entry, with every argument defaulted so a test names only what it is about.
-        /// </summary>
-        /// <param name="message">The messages to log.</param>
-        /// <param name="hostLogStreamType">Where host output should go.</param>
-        /// <param name="debugMessage">Whether these are debug messages.</param>
-        /// <param name="severity">The severity, or <see langword="null"/> for the default.</param>
-        /// <param name="source">The source, or <see langword="null"/> for the resolved caller.</param>
-        /// <param name="scriptSection">The script section, or <see langword="null"/> for none.</param>
-        /// <param name="logFileDirectory">The directory to write to, or <see langword="null"/> for none.</param>
-        /// <param name="logFileName">The file to write to, or <see langword="null"/> for none.</param>
-        /// <param name="logStyle">The format, or <see langword="null"/> to take it from the configuration.</param>
-        /// <returns>The entries written.</returns>
-        /// <summary>
         /// Runs a script in the fixture's runspace with verbose output on, for its streams to be read.
         /// </summary>
         /// <remarks>The script can use <c language="powershell">$nothing</c> for a string argument left out.</remarks>
         /// <param name="script">The script to run.</param>
         /// <returns>The engine that ran it, which the caller disposes of.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "PowerShell parses the script with either line ending.")]
         private PowerShell RunWithVerboseOutput(string script)
         {
             PowerShell? engine = PowerShell.Create();
@@ -717,6 +705,19 @@ namespace PSAppDeployToolkit.Tests.Logging
             }
         }
 
+        /// <summary>
+        /// Writes a log entry, with every argument defaulted so a test names only what it is about.
+        /// </summary>
+        /// <param name="message">The messages to log.</param>
+        /// <param name="hostLogStreamType">Where host output should go.</param>
+        /// <param name="debugMessage">Whether these are debug messages.</param>
+        /// <param name="severity">The severity, or <see langword="null"/> for the default.</param>
+        /// <param name="source">The source, or <see langword="null"/> for the resolved caller.</param>
+        /// <param name="scriptSection">The script section, or <see langword="null"/> for none.</param>
+        /// <param name="logFileDirectory">The directory to write to, or <see langword="null"/> for none.</param>
+        /// <param name="logFileName">The file to write to, or <see langword="null"/> for none.</param>
+        /// <param name="logStyle">The format, or <see langword="null"/> to take it from the configuration.</param>
+        /// <returns>The entries written.</returns>
         private static IReadOnlyList<LogEntry> Write(
             IReadOnlyList<string> message,
             HostLogStreamType hostLogStreamType = HostLogStreamType.None,
