@@ -26,7 +26,7 @@ function New-ADTTemplate
         The base name to use for the generated launcher files, without a file extension.
 
     .PARAMETER ExcludeContent
-        Specifies one or more optional content categories to omit from the generated template. Valid values are Assets, Config, Extensions, Files, Module, Strings and SupportFiles. All content is included by default. You cannot exclude Files, SupportFiles, Config or Strings if specifying those items as separate parameters. You can exclude Assets while specifying -Assets to omit the default assets. Excluding Module omits the bundled PSAppDeployToolkit module for deployments that provide it externally.
+        Specifies one or more optional content categories to omit from the generated template. Valid values are Assets, Config, Extensions, Files, Module, Strings and SupportFiles. All content is included by default. You cannot exclude Files, SupportFiles, Config or Strings if specifying those items as separate parameters. You can exclude Assets while specifying -Assets to omit the default assets. Excluding Assets without -Assets keeps the embedded logo and banner in config.psd1. Excluding Module omits the bundled PSAppDeployToolkit module for deployments that provide it externally.
 
     .PARAMETER SessionProperties
         A dictionary of key-value pairs to inject into the $adtSession hashtable of the generated Invoke-AppDeployToolkit.ps1. Accepts [hashtable], [ordered], or any [System.Collections.IDictionary] type. Only supported when -Version is 4.
@@ -815,7 +815,12 @@ if ($adtSession.UseDefaultMsi)
                 # Export the configuration data from the module to disk.
                 if ('Config' -notin $ExcludeContent)
                 {
-                    $configText = (Get-ADTModuleDefaults).Config.([System.String]::Empty).ToString().Replace($banner, '..\Assets\Banner.Classic.png').Replace($logo, '..\Assets\AppIcon.png')
+                    # Point the config at the exported assets, keeping the embedded ones where none are exported.
+                    $configText = (Get-ADTModuleDefaults).Config.([System.String]::Empty).ToString()
+                    if (('Assets' -notin $ExcludeContent) -or $PSBoundParameters.ContainsKey('Assets'))
+                    {
+                        $configText = $configText.Replace($banner, '..\Assets\Banner.Classic.png').Replace($logo, '..\Assets\AppIcon.png')
+                    }
                     if ($PSBoundParameters.ContainsKey('Config'))
                     {
                         $configReplacements = Get-ADTDataFileReplacement -DataName Config -DataFileText $configText -Settings $Config

@@ -805,6 +805,14 @@ Describe 'New-ADTTemplate' {
             Join-Path $template.Path 'Config\config.psd1' | Should -Exist
         }
 
+        It 'Keeps the embedded logo and banner in the config when no assets are written' {
+            # The config used to name asset files the template never wrote.
+            $template = Get-ADTTemplateContent -Params @{ ExcludeContent = 'Assets' }
+            $template.ConfigData.Assets.Logo | Should -Not -BeLike '..\Assets\*'
+            $template.ConfigData.Assets.Banner | Should -Not -BeLike '..\Assets\*'
+            { $null = [System.Convert]::FromBase64String($template.ConfigData.Assets.Logo) } | Should -Not -Throw
+        }
+
         It 'Creates the template when all optional content is excluded' {
             $template = Get-ADTTemplateContent -Params @{ ExcludeContent = 'Assets', 'Config', 'Strings', 'Extensions', 'Module', 'Files', 'SupportFiles' }
 
