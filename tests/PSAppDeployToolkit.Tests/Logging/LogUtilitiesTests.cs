@@ -607,10 +607,10 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// </summary>
         /// <param name="written">What the script wrote.</param>
         /// <returns>The entry.</returns>
-        private static LogEntry LogEntryFrom(IReadOnlyList<System.Management.Automation.PSObject> written)
+        private static LogEntry LogEntryFrom(IReadOnlyList<PSObject> written)
         {
             object? value = Assert.Single(written);
-            while (value is System.Management.Automation.PSObject wrapper)
+            while (value is PSObject wrapper)
             {
                 value = wrapper.BaseObject;
             }
