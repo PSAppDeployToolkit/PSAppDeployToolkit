@@ -48,7 +48,8 @@ namespace PSADT.Tests.ProcessManagement
         public async Task ProcessHandle_DescribesTheLaunchAsync()
         {
             // Arrange
-            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true);
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true, cancellationToken: timeout.Token);
 
             // Act
             ProcessHandle handle = LaunchAsync(launchInfo);
@@ -115,7 +116,8 @@ namespace PSADT.Tests.ProcessManagement
         public async Task CommandLine_IsTheAssembledCommandLineAsync()
         {
             // Arrange
-            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true);
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true, cancellationToken: timeout.Token);
 
             // Act
             ProcessHandle handle = LaunchAsync(launchInfo);
@@ -135,7 +137,8 @@ namespace PSADT.Tests.ProcessManagement
         public async Task GetAwaiter_GivesTheSameResultAsTheTaskAsync()
         {
             // Arrange
-            ProcessHandle handle = LaunchAsync(new(CommandInterpreter, ["/c", "exit 7"], createNoWindow: true));
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessHandle handle = LaunchAsync(new(CommandInterpreter, ["/c", "exit 7"], createNoWindow: true, cancellationToken: timeout.Token));
 
             // Act
             using ProcessResult awaited = await handle.ConfigureAwait(true);
@@ -154,7 +157,8 @@ namespace PSADT.Tests.ProcessManagement
         public async Task Status_ReportsCompletionOnceTheProcessHasBeenWaitedForAsync()
         {
             // Arrange
-            ProcessHandle handle = LaunchAsync(new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true));
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessHandle handle = LaunchAsync(new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true, cancellationToken: timeout.Token));
 
             // Act
             using ProcessResult result = await handle.Task.ConfigureAwait(true);
@@ -175,7 +179,8 @@ namespace PSADT.Tests.ProcessManagement
         public async Task Task_ResultCarriesBackTheLaunchAsync()
         {
             // Arrange
-            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true);
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 0"], createNoWindow: true, cancellationToken: timeout.Token);
 
             // Act
             using ProcessResult result = await LaunchAsync(launchInfo).Task.ConfigureAwait(true);
@@ -495,5 +500,10 @@ namespace PSADT.Tests.ProcessManagement
         /// with a known code without anything being installed to do it.
         /// </summary>
         private static readonly string CommandInterpreter = Path.Join(Environment.SystemDirectory, "cmd.exe");
+
+        /// <summary>
+        /// How long a launch is given before it is cancelled. A process that never finishes then fails its test.
+        /// </summary>
+        private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(60);
     }
 }

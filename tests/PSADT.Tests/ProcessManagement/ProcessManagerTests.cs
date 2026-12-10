@@ -85,8 +85,11 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task LaunchAsync_RunsAsTheInvokerWithItsOutputCapturedAsync()
         {
+            // Arrange
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+
             // Act
-            using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", "echo out& exit 7"], runAsInvoker: true, createNoWindow: true)).ConfigureAwait(true);
+            using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", "echo out& exit 7"], runAsInvoker: true, createNoWindow: true, cancellationToken: timeout.Token)).ConfigureAwait(true);
 
             // Assert
             Assert.Equal(7, result.ExitCode);
@@ -159,7 +162,8 @@ namespace PSADT.Tests.ProcessManagement
         public async Task LaunchAsync_WritesStandardInputAsync()
         {
             // Arrange
-            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "sort"], standardInput: ["charlie", "alpha", "bravo"], createNoWindow: true);
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "sort"], standardInput: ["charlie", "alpha", "bravo"], createNoWindow: true, cancellationToken: timeout.Token);
 
             // Act
             using ProcessResult result = await LaunchAsync(launchInfo).ConfigureAwait(true);
@@ -180,7 +184,8 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange: a windowed program that echoes the first line it reads
             using TempDirectory temp = new();
             string echo = BuildWindowedEcho(temp);
-            ProcessLaunchInfo launchInfo = new(echo, standardInput: ["hello"], createNoWindow: true);
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(echo, standardInput: ["hello"], createNoWindow: true, cancellationToken: timeout.Token);
 
             // Act
             using ProcessResult result = await LaunchAsync(launchInfo).ConfigureAwait(true);
@@ -200,7 +205,8 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange
             using TempDirectory temp = new();
-            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "cd"], temp.Directory.FullName, createNoWindow: true);
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "cd"], temp.Directory.FullName, createNoWindow: true, cancellationToken: timeout.Token);
 
             // Act
             using ProcessResult result = await LaunchAsync(launchInfo).ConfigureAwait(true);
@@ -1113,9 +1119,10 @@ namespace PSADT.Tests.ProcessManagement
         /// </summary>
         /// <param name="command">The command for the interpreter to run.</param>
         /// <returns>What the process did.</returns>
-        private static Task<ProcessResult> RunAsync(string command)
+        private static async Task<ProcessResult> RunAsync(string command)
         {
-            return LaunchAsync(new(CommandInterpreter, ["/c", command], createNoWindow: true));
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            return await LaunchAsync(new(CommandInterpreter, ["/c", command], createNoWindow: true, cancellationToken: timeout.Token)).ConfigureAwait(true);
         }
 
         /// <summary>
