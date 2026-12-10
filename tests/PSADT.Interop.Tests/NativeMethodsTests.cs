@@ -3343,7 +3343,7 @@ namespace PSADT.Interop.Tests
             nint aligned = NativeMethods.ALIGN_UP_POINTER_BY(-4095, 8);
 
             // Assert
-            Assert.Equal((nint)(-4088), aligned);
+            Assert.Equal<nint>(-4088, aligned);
         }
 
         /// <summary>
