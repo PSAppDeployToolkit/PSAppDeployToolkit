@@ -28,7 +28,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         AfterEach {
-            # Each process found holds an open handle to it, which disposing of it closes.
+            # Each process found holds an open handle. Disposing of it closes the handle.
             if ($script:Running)
             {
                 $script:Running.Dispose()
