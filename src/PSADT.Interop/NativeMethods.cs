@@ -1634,12 +1634,12 @@ namespace PSADT.Interop
         /// Writes a section to the specified initialization file (INI file), replacing the existing section with the
         /// provided key-value pairs.
         /// </summary>
-        /// <remarks>If <paramref name="lpString"/> is null, the section's keys are removed and its empty header is left, which
-        /// Windows does but doesn't document. The file must be accessible for writing. This method throws an exception if
-        /// the underlying Windows API call fails.</remarks>
+        /// <remarks>If <paramref name="lpString"/> is null, the section is removed, header and all. An empty one leaves the header
+        /// with no keys. Windows does both but documents neither. The file must be accessible for writing. This method throws an
+        /// exception if the underlying Windows API call fails.</remarks>
         /// <param name="lpAppName">The name of the section to be written to the initialization file. Cannot be null or empty.</param>
         /// <param name="lpString">A string containing the key-value pairs to write to the section, formatted as a sequence of null-terminated
-        /// strings ending with two null characters. If null, the section's keys are removed.</param>
+        /// strings ending with two null characters. If null, the section is removed, header and all.</param>
         /// <param name="lpFileName">The full path to the initialization file. Cannot be null or empty.</param>
         /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         /// <exception cref="DriveNotFoundException">Thrown if <paramref name="lpFileName"/> isn't a fully qualified path.</exception>
