@@ -13,6 +13,10 @@
             }
         }
     }
+
+    # An ARM64 Windows has an ARM64 cmd.exe, which v3 names Unknown.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'SystemIsArm64', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:SystemIsArm64 = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64
 }
 
 BeforeAll {
@@ -275,7 +279,7 @@ Describe 'AppDeployToolkitMain.ps1' {
         It 'Names the architecture of <File> as v3 did, <Shape>' -ForEach @(
             @{ File = 'cmd.exe'; Shape = 'on its own'; PassThru = $false }
             @{ File = 'cmd.exe'; Shape = 'on the file with -PassThru'; PassThru = $true }
-        ) {
+        ) -Skip:$script:SystemIsArm64 {
             # With -PassThru the cast to a machine type used to fail, and the default -ContinueOnError hid it.
             $expected = ('32BIT', '64BIT')[[System.Environment]::Is64BitProcess]
             $result = Get-PEFileArchitecture -FilePath ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $File)) -PassThru:$PassThru
