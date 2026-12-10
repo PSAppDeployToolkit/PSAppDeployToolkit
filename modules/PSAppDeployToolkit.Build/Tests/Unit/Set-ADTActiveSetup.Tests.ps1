@@ -296,12 +296,12 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Refuses an execution policy it does not know' {
-            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -NoExecute -ExecutionPolicy 'Whatever' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Pester' -NoExecute -ExecutionPolicy 'Whatever' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Set-ADTActiveSetup'
         }
 
         It 'Refuses a purge alongside a registration' {
             # Purging and registering are opposite requests, and one of them has to win.
-            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -PurgeActiveSetupKey -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Pester' -PurgeActiveSetupKey -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Set-ADTActiveSetup'
         }
     }
 }

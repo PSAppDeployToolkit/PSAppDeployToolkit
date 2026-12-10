@@ -94,7 +94,7 @@ Describe 'Show-ADTInstallationPrompt' {
 
         It 'Refuses a default answer alongside a secure one' {
             # A secure prompt returns a SecureString, which there is no way to prefill from a plain one.
-            { Show-ADTInstallationPrompt -Message 'Anything' -RequestInput -DefaultValue 'preset' -SecureInput -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationPrompt -Message 'Anything' -Title 'Pester' -Subtitle 'Pester' -RequestInput -DefaultValue 'preset' -SecureInput -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Show-ADTInstallationPrompt'
         }
     }
 }

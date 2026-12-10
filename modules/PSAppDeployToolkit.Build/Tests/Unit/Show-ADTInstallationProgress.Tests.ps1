@@ -60,11 +60,11 @@ Describe 'Show-ADTInstallationProgress' {
 
     Context 'Input Validation' {
         It 'Refuses a window position it does not know' {
-            { Show-ADTInstallationProgress -WindowLocation 'Nowhere' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationProgress -Title 'Pester' -Subtitle 'Pester' -WindowLocation 'Nowhere' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Show-ADTInstallationProgress'
         }
 
         It 'Refuses a message alignment it does not know' {
-            { Show-ADTInstallationProgress -MessageAlignment 'Sideways' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationProgress -Title 'Pester' -Subtitle 'Pester' -MessageAlignment 'Sideways' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Show-ADTInstallationProgress'
         }
     }
 }

@@ -77,11 +77,11 @@ Describe 'Show-ADTDialogBox' {
         }
 
         It 'Refuses an icon it cannot draw' {
-            { Show-ADTDialogBox -Text 'Anything' -Icon 'Confused' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTDialogBox -Text 'Anything' -Title 'Pester' -Icon 'Confused' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Show-ADTDialogBox'
         }
 
         It 'Refuses a set of buttons it does not have' {
-            { Show-ADTDialogBox -Text 'Anything' -Buttons 'MaybeLater' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTDialogBox -Text 'Anything' -Title 'Pester' -Buttons 'MaybeLater' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Show-ADTDialogBox'
         }
     }
 }

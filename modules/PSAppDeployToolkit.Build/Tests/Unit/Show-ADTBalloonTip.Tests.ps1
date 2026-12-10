@@ -55,7 +55,7 @@ Describe 'Show-ADTBalloonTip' {
         }
 
         It 'Refuses an icon it cannot draw' {
-            { Show-ADTBalloonTip -BalloonTipText 'Anything' -BalloonTipIcon 'Exclamation' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTBalloonTip -BalloonTipText 'Anything' -Title 'Pester' -BalloonTipIcon 'Exclamation' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Show-ADTBalloonTip'
         }
     }
 }

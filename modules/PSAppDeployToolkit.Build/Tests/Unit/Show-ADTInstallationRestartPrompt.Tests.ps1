@@ -220,7 +220,7 @@ Describe 'Show-ADTInstallationRestartPrompt' {
 
     Context 'Input Validation' {
         It 'Refuses a countdown that is not a duration' {
-            { Show-ADTInstallationRestartPrompt -InteractiveCountdown 'soon' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
+            { Show-ADTInstallationRestartPrompt -Title 'Pester' -Subtitle 'Pester' -InteractiveCountdown 'soon' -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Show-ADTInstallationRestartPrompt'
         }
 
         It 'Refuses a silent countdown without a silent restart' {

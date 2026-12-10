@@ -288,15 +288,15 @@ Describe 'Show-ADTInstallationWelcome' {
 
         It 'Refuses deferral in a silent run' {
             # There is nobody to defer, so asking for both is a contradiction rather than a preference.
-            { Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Silent -AllowDefer -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Show-ADTInstallationWelcome'
+            { Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -Silent -AllowDefer -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Show-ADTInstallationWelcome'
         }
 
         It 'Refuses a countdown longer than a day' {
-            { Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -CloseProcessesCountdown ([System.TimeSpan]::FromDays(2)) -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidCloseProcessesCountdownParameterValue,Show-ADTInstallationWelcome'
+            { Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -CloseProcessesCountdown ([System.TimeSpan]::FromDays(2)) -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidCloseProcessesCountdownParameterValue,Show-ADTInstallationWelcome'
         }
 
         It 'Refuses a forced countdown longer than a day' {
-            { Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -ForceCloseProcessesCountdown ([System.TimeSpan]::FromDays(2)) -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidForceCloseProcessesCountdownParameterValue,Show-ADTInstallationWelcome'
+            { Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -ForceCloseProcessesCountdown ([System.TimeSpan]::FromDays(2)) -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidForceCloseProcessesCountdownParameterValue,Show-ADTInstallationWelcome'
         }
     }
 }
