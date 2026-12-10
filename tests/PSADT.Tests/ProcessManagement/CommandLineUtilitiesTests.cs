@@ -1942,6 +1942,25 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a name:"value" ends at its closing quote when a plain argument follows it.
+        /// </summary>
+        /// <param name="commandLine">The command line string to parse.</param>
+        /// <param name="expected">The expected list of arguments resulting from parsing the command line.</param>
+        [Theory]
+        [InlineData("\"C:\\Program Files\\App\\uninst.exe\" /LOG:\"C:\\Logs\\uninst.log\" remove /S",
+                   new[] { "C:\\Program Files\\App\\uninst.exe", "/LOG:C:\\Logs\\uninst.log", "remove", "/S" })]
+        [InlineData("xcopy /EXCLUDE:\"C:\\Lists\\skip.txt\" source target",
+                   new[] { "xcopy", "/EXCLUDE:C:\\Lists\\skip.txt", "source", "target" })]
+        public void CommandLineToArgumentList_EndsAColonQuotedValueBeforeAPlainArgument(string commandLine, IReadOnlyList<string> expected)
+        {
+            // Act
+            IReadOnlyList<string> result = CommandLineUtilities.CommandLineToArgumentList(commandLine);
+
+            // Assert
+            Assert.Equal(expected, result);
+        }
+
+        /// <summary>
         /// Tests command-line creation from tokenized PowerShell-style hashtable arguments where a key contains spaces.
         /// </summary>
         [Fact]

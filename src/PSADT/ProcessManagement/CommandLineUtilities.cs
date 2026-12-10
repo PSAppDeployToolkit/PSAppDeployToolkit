@@ -153,6 +153,8 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Attempts to parse a colon-separated argument with a quoted value while preserving embedded quotes in the value.
         /// </summary>
+        /// <remarks>A quote inside the value opens a quoted part, and the next quote closes it. Any other quote before white
+        /// space ends the value.</remarks>
         /// <param name="commandLine">The command line span.</param>
         /// <param name="position">The current position (updated as parsing progresses).</param>
         /// <param name="argument">The parsed argument if the pattern matches, otherwise <see langword="null"/>.</param>
@@ -187,6 +189,7 @@ namespace PSADT.ProcessManagement
 
             _ = result.Append(commandLine[position++]);
             position++;
+            bool innerQuote = false;
             while (position < commandLine.Length)
             {
                 char c = commandLine[position];
@@ -229,13 +232,15 @@ namespace PSADT.ProcessManagement
                     {
                         int nextArgumentPosition = nextPosition;
                         SkipWhitespace(commandLine, ref nextArgumentPosition);
-                        if (nextArgumentPosition >= commandLine.Length || IsStartOfNewArgument(commandLine, nextArgumentPosition))
+                        if (nextArgumentPosition >= commandLine.Length || IsStartOfNewArgument(commandLine, nextArgumentPosition) || !innerQuote)
                         {
                             position++;
                             break;
                         }
                     }
 
+                    // A quote inside the value opens or closes a quoted part of it.
+                    innerQuote = !innerQuote;
                     _ = result.Append(c);
                     position++;
                 }
