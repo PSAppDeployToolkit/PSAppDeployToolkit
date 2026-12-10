@@ -691,6 +691,7 @@ namespace PSADT.Tests.ProcessManagement
         public void GetProcessImageName_FindsAnImageNamedWithWhiteSpaceAlone()
         {
             // Arrange: a copy of PING named with a no-break space alone
+            Assert.SkipWhen(System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal), "Requires .NET, as .NET Framework's FileInfo trims a trailing no-break space from its full name.");
             using TempDirectory temp = new();
             string image = temp.GetPath("\u00A0");
             System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
@@ -718,7 +719,9 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange: a copy of PING named with a no-break space alone
             using TempDirectory temp = new();
             string image = temp.GetPath("\u00A0");
-            System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+
+            // The prefix stops .NET Framework trimming the no-break space.
+            System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), @"\\?\" + image);
             temp.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             MethodInfo query = typeof(ProcessUtilities).GetMethod("QueryProcessImageFileNameCommon", BindingFlags.NonPublic | BindingFlags.Static)
