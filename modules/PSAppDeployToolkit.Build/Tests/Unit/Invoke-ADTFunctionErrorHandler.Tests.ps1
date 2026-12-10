@@ -99,7 +99,7 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
         }
 
         It 'Leaves the caller its own preference once the failure is written, when it was given no error action' {
-            # The probe's own preference is the Stop that Initialize-ADTFunction sets, so its second failure stops it.
+            # Initialize-ADTFunction sets the probe's own preference to Stop. Its second failure stops it.
             { Test-Probe -HandlerSplat @{ ErrorAction = 'SilentlyContinue' } -WriteAgain } | Should -Throw -ErrorId 'SecondFailure,Test-Probe'
         }
 
