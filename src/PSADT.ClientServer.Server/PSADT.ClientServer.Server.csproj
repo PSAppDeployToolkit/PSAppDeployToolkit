@@ -6,7 +6,6 @@
     <Product>PSAppDeployToolkit Client/Server Server Library</Product>
     <AssemblyTitle>PSAppDeployToolkit Client/Server Server Library</AssemblyTitle>
     <Description>This product is utilised by PSAppDeployToolkit for performing user actions from the SYSTEM account.</Description>
-    <NoWarn>SYSLIB1045</NoWarn>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
