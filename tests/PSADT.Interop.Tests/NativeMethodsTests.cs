@@ -1549,6 +1549,7 @@ namespace PSADT.Interop.Tests
         /// Verifies that a null subkey is refused before the call.
         /// </summary>
         /// <remarks>Windows hands back a predefined key's own handle for one, which the result would then own.</remarks>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void RegOpenKeyEx_RefusesANullSubKey()
         {
