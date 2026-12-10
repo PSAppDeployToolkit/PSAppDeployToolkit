@@ -969,25 +969,8 @@ namespace PSADT.ProcessManagement
                 return false;
             }
 
-            escaped = namePart + EscapeColonSeparatedValue(valuePart);
+            escaped = namePart + EscapeArgumentStrict(valuePart);
             return true;
-        }
-
-        /// <summary>
-        /// Escapes a colon-separated value for PowerShell-style argument reconstruction.
-        /// </summary>
-        /// <param name="value">The value portion of the colon-separated argument.</param>
-        /// <returns>The escaped value.</returns>
-        private static string EscapeColonSeparatedValue(string value)
-        {
-            StringBuilder sb = new();
-            _ = sb.Append('"').Append(value);
-            for (int i = value.Length - 1; i >= 0 && value[i] == '\\'; i--)
-            {
-                _ = sb.Append('\\');
-            }
-            _ = sb.Append('"');
-            return sb.ToString();
         }
 
         /// <summary>

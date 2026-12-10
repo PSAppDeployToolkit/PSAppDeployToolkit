@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using PSADT.ProcessManagement;
 using Xunit;
 
@@ -1771,7 +1772,7 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData(new[] { "-Path:C:\\Program Files\\App" },
                    "-Path:\"C:\\Program Files\\App\"")]
         [InlineData(new[] { "-Key:value" }, "-Key:value")]
-        [InlineData(new[] { "-Key:a\"b" }, "-Key:\"a\"b\"")]
+        [InlineData(new[] { "-Key:a\"b" }, "-Key:\"a\\\"b\"")]
         public void ArgumentListToCommandLine_PowerShellStyleFlagValues_EscapesOnlyValuePortion(IReadOnlyList<string> args, string expected)
         {
             // Act
@@ -1779,6 +1780,48 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(expected, result);
+        }
+
+        /// <summary>
+        /// Verifies that Windows reads a flag:value argument holding quotes back as it was given.
+        /// </summary>
+        /// <param name="argument">The argument to write out and read back.</param>
+        [Theory]
+        [InlineData("/msg:say \"hi\" now")]
+        [InlineData("Message:say \"hi\" now")]
+        [InlineData("-k:a b\\\"c")]
+        [InlineData("-k:a \"\"b")]
+        [InlineData("-Key:a\"b")]
+        public void ArgumentListToCommandLine_PowerShellStyleFlagValues_SurviveWindowsParsing(string argument)
+        {
+            [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern nint CommandLineToArgvW(string lpCmdLine, out int pNumArgs);
+
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern nint LocalFree(nint hMem);
+
+            // Arrange: a program name first, which Windows reads by a rule of its own
+            string commandLine = "program.exe " + CommandLineUtilities.ArgumentListToCommandLine([argument, "next"]);
+            string[] expected = ["program.exe", argument, "next"];
+
+            // Act
+            nint argv = CommandLineToArgvW(commandLine, out int count);
+            if (argv is 0)
+            {
+                throw new System.ComponentModel.Win32Exception();
+            }
+            string[] parsed;
+            try
+            {
+                parsed = [.. Enumerable.Range(0, count).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * nint.Size))!)];
+            }
+            finally
+            {
+                _ = LocalFree(argv);
+            }
+
+            // Assert
+            Assert.Equal(expected, parsed);
         }
 
         /// <summary>
