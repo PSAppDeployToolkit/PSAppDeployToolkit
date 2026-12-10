@@ -405,10 +405,11 @@ namespace PSADT.UserInterface.Interfaces.Classic
         }
 
         /// <summary>
-        /// Gets the countdown message for when applications are listed, worded for how the countdown ends.
+        /// Gets the countdown message for when applications are listed.
         /// </summary>
-        /// <remarks>It ends in a deferral when forced, or with Close hidden while a deferral is left.</remarks>
-        /// <returns>The deferral message for a countdown that ends in one, otherwise the closing message.</returns>
+        /// <remarks>A forced countdown gets the continue message. A countdown with Close hidden gets it while a deferral is left. Either
+        /// defers at zero while a deferral is left.</remarks>
+        /// <returns><see cref="countdownDefer"/> for those countdowns, otherwise <see cref="countdownClose"/>.</returns>
         private string? GetCountdownMessageForApps()
         {
             return forcedCountdown || (hideCloseButton && buttonDefer.Enabled) ? countdownDefer : countdownClose;

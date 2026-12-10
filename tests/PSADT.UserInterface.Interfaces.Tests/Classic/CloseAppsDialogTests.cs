@@ -382,9 +382,9 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
-        /// Verifies that a countdown with Close hidden says it will defer while a deferral is left.
+        /// Verifies that a countdown with Close hidden shows the CountdownDefer text while a deferral is left.
         /// </summary>
-        /// <remarks>Time running out then defers, so the wording follows that outcome.</remarks>
+        /// <remarks>Time running out then defers, though the real text says the deployment will continue.</remarks>
         [Fact]
         public async Task Constructor_SaysItIsCountingDownToDeferWithCloseHiddenWhileADeferralIsLeft()
         {
@@ -422,7 +422,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
-        /// Verifies that an update listing applications keeps the deferral wording with Close hidden while a deferral is left.
+        /// Verifies that an update listing applications keeps the CountdownDefer text with Close hidden while a deferral is left.
         /// </summary>
         [Fact]
         public async Task ProcessesToCloseChanged_KeepsTheDeferralWordingWithCloseHiddenWhileADeferralIsLeft()
