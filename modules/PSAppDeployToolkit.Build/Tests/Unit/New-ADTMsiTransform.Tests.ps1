@@ -52,6 +52,24 @@ Describe 'New-ADTMsiTransform' {
             $applied.ADTSECOND | Should -BeExactly 'two'
         }
 
+        It 'Takes relative paths from PowerShell''s location' {
+            # They used to be taken from the process's current directory, which Set-Location doesn't move.
+            $name = [System.IO.Path]::GetFileName($script:Package)
+            $first = "First$([System.Guid]::NewGuid().ToString('N')).mst"
+            $second = "Second$([System.Guid]::NewGuid().ToString('N')).mst"
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                New-ADTMsiTransform -MsiPath $name -NewTransformPath $first -TransformProperties @{ ADTFIRST = 'one' } -ErrorAction Stop
+                New-ADTMsiTransform -MsiPath ".\$name" -ApplyTransformPath $first -NewTransformPath $second -TransformProperties @{ ADTSECOND = 'two' } -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+            }
+            (Get-ADTMsiTableProperty -LiteralPath $script:Package -TransformPath "$TestDrive\$second" -ErrorAction Stop).ADTFIRST | Should -BeExactly 'one'
+        }
+
         It 'Leaves the package it read alone' {
             # The transform is a separate file precisely so that the vendor's package is not modified.
             $before = (Get-Item -LiteralPath $script:Package).LastWriteTimeUtc

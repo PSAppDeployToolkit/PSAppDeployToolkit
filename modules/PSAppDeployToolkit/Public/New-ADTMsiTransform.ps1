@@ -14,7 +14,7 @@ function New-ADTMsiTransform
         The `New-ADTMsiTransform` function creates a transform file for an MSI database that adds/modifies entries in the "Property" Windows Installer database table. This function allows you to specify an existing transform to apply before making changes and to define the path for the new transform file. If the new transform file already exists, it will be deleted before creating a new one.
 
     .PARAMETER MsiPath
-        Specify the path to an MSI file.
+        Specify the path to an MSI file. A relative path is taken from PowerShell's current location, as are those of the two transforms.
 
     .PARAMETER ApplyTransformPath
         Specify the path to a transform which should be applied to the MSI database before any new properties are created or modified.
@@ -101,6 +101,17 @@ function New-ADTMsiTransform
     {
         # Define properties for how the MSI database is opened.
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
+
+        # Resolve relative paths against PowerShell's location.
+        $MsiPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($MsiPath)
+        if ($ApplyTransformPath)
+        {
+            $ApplyTransformPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ApplyTransformPath)
+        }
+        if ($NewTransformPath)
+        {
+            $NewTransformPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($NewTransformPath)
+        }
 
         # Determine the path for the new transform file that will be generated.
         if (!$NewTransformPath)
