@@ -104,6 +104,15 @@ Describe 'Get-ADTUserProfiles' {
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 0 -Exactly
         }
 
+        It 'Reads the Default profile''s paths from its own hive' {
+            # They used to come from HKU\.DEFAULT, the system account's hive.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { $UserProfiles } -ParameterFilter { $UserProfiles[0].SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) }
+            $default = @(Get-ADTUserProfiles -LoadProfilePaths -FilterScript { $_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) } -ErrorAction Stop)
+            $default.Count | Should -Be 1
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 1 -Exactly -ParameterFilter { $UserProfiles[0].SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) }
+        }
+
         It 'Rejects a repeated SID' {
             { Get-ADTUserProfiles -SID $script:Subject.SID, $script:Subject.SID -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
