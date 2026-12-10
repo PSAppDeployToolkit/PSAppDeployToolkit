@@ -80,30 +80,36 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             {
                 // The reader owns the pipe, and the read can outlive a timeout.
                 AnonymousPipeServerStream? output = new(PipeDirection.In, HandleInheritability.Inheritable);
-                StreamReader? reader = null;
                 try
                 {
                     using SafeProcessHandle process = Start(creatorPath, name, output, command, key, hasConsole);
-                    reader = new(output);
+                    StreamReader reader = new(output);
                     output = null;
+                    Task<string> text = ReadAllAsync();
                     using CancellationTokenSource delay = new();
-                    Task<string> text = reader.ReadToEndAsync(TestContext.Current.CancellationToken);
                     if (await Task.WhenAny(text, Task.Delay(Timeout, delay.Token)).ConfigureAwait(false) != text)
                     {
                         // A refusal to end leaves nothing more to try.
                         _ = PInvoke.TerminateProcess(process, 1);
 
-                        // The read ends once every holder of the pipe has gone.
-                        _ = text.ContinueWith(static (read, state) => { _ = read.Exception; ((StreamReader)state!).Dispose(); }, reader, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                        reader = null;
+                        // The abandoned read's failure must still be observed.
+                        _ = text.ContinueWith(static read => _ = read.Exception, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                         throw new TimeoutException("The creator did not finish in time.");
                     }
                     await delay.CancelAsync().ConfigureAwait(false);
                     return await text.ConfigureAwait(false);
+
+                    // Reads to the end, then disposes of the reader and its pipe.
+                    async Task<string> ReadAllAsync()
+                    {
+                        using (reader)
+                        {
+                            return await reader.ReadToEndAsync(TestContext.Current.CancellationToken).ConfigureAwait(false);
+                        }
+                    }
                 }
                 finally
                 {
-                    reader?.Dispose();
                     output?.Dispose();
                 }
             }
