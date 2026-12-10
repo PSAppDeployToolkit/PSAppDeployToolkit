@@ -34,7 +34,7 @@ MyOtherKey=MyOtherValue
             $IniPath  | Should -Not -FileContentMatchMultiline 'MyKey='
         }
         It 'Should remove a whole section when no Key is given' {
-            # The help's second example, which the unbound key used to fail as an empty name.
+            # The help's second example. The unbound key used to fail it as an empty name.
             $sectionPath = "$TestDrive\Sections.ini"
             Set-Content -LiteralPath $sectionPath -Value "[Gone]`r`nKey=Value`r`n[Kept]`r`nKey=Value" -Encoding Ascii
             Remove-ADTIniValue -FilePath $sectionPath -Section 'Gone' -ErrorAction Stop
