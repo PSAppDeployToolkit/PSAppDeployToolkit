@@ -174,7 +174,7 @@ Describe 'Mount-ADTWimFile' {
         }
 
         It 'Takes a relative -ImagePath from PowerShell''s location, as Dismount-ADTWimFile does' {
-            # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+            # .NET reads a relative path from the process's directory. PowerShell's location can differ.
             $location = (New-Item -Path "$TestDrive\ImageBase" -ItemType Directory -Force).FullName
             Set-Content -LiteralPath "$location\Relative.wim" -Value 'not an image'
             Push-Location -LiteralPath $location
