@@ -77,7 +77,7 @@ namespace PSADT.WindowManagement
             uint windowThreadId = NativeMethods.GetWindowThreadProcessId(hWnd, out _);
             bool attachInput = windowThreadId != 0 && windowThreadId != currentThreadId;
 
-            // Each call below waits on the window's thread, which has to be answering.
+            // Each call below waits on the window's thread. It has to be answering.
             if (attachInput)
             {
                 _ = NativeMethods.SendMessageTimeout(hWnd, WINDOW_MESSAGE.WM_NULL, default, default, Windows.Win32.UI.WindowsAndMessaging.SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 5000, out _);
