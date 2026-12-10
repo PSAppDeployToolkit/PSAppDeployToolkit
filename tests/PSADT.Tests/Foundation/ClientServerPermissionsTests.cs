@@ -22,11 +22,12 @@ namespace PSADT.Tests.Foundation
     /// Tests granting a user the access they need to the client executables.
     /// </summary>
     /// <remarks>
-    /// Remediation tests cover only the cases that find the access already in place, never the repair. Repairing
-    /// rewrites the access control on the module's own directory, which is a change to the machine that
+    /// Remediation tests of the module's own directory cover only the cases that find the access already in place,
+    /// never its repair. Repairing the directory rewrites its access control, which is a change to the machine that
     /// would outlive the test run and could not be put back accurately - the access it replaces is
-    /// whatever the site's own policy left there. Every remediation test therefore asserts up front that the
-    /// caller already reaches the client, and skips rather than reaching the repair.
+    /// whatever the site's own policy left there. Each of those tests therefore asserts up front that the
+    /// caller already reaches the client, and skips rather than reaching the repair. One test repairs a file
+    /// of its own instead.
     /// <para>
     /// The tests that ask after someone other than the caller are unelevated, which is the only way to do so
     /// without a token being brokered: brokering registers a scheduled task running as the local system
