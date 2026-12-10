@@ -53,7 +53,7 @@ namespace PSADT.ProcessManagement
         /// <summary>
         /// Converts an array of arguments back into a properly escaped Windows command line string.
         /// </summary>
-        /// <param name="argv">The array of arguments to convert.</param>
+        /// <param name="argv">The arguments to convert. A null one is quoted as empty.</param>
         /// <param name="strict">If true, use strict escaping rules. If false, use compatible escaping rules.</param>
         /// <returns>A properly escaped command line string.</returns>
         /// <exception cref="ArgumentException">Thrown when <paramref name="argv"/> contains invalid arguments.</exception>
@@ -63,7 +63,7 @@ namespace PSADT.ProcessManagement
         /// Special characters are properly escaped according to Windows conventions.
         /// </remarks>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
-        public static string ArgumentListToCommandLine(IReadOnlyList<string> argv, bool strict = false)
+        public static string ArgumentListToCommandLine(IReadOnlyList<string?> argv, bool strict = false)
         {
             // Consider a null or empty argument list as an error.
             ArgumentNullException.ThrowIfNull(argv);
@@ -71,7 +71,7 @@ namespace PSADT.ProcessManagement
 
             // Construct and return the command line string.
             StringBuilder sb = new();
-            foreach (string arg in argv)
+            foreach (string? arg in argv)
             {
                 if (string.IsNullOrWhiteSpace(arg) && arg?.Length > 0)
                 {
