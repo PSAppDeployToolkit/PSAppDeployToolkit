@@ -527,6 +527,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         It 'Takes a font registered by its full path elsewhere from that path, leaving its file' {
             # Its registration used to be joined onto the Fonts folder.
             # The font isn't loaded, keeping other processes' use of fonts out of this.
+            Mock -ModuleName PSAppDeployToolkit Join-Path { Microsoft.PowerShell.Management\Join-Path @PesterBoundParameters }
             Mock -ModuleName PSAppDeployToolkit Join-Path { } -ParameterFilter { [PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($ChildPath) }
             $filePath = Join-Path $TestDrive "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
             Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font One.ttf" -Destination $filePath -ErrorAction Stop
