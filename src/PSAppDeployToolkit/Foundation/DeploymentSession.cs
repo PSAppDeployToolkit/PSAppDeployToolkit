@@ -498,7 +498,7 @@ namespace PSAppDeployToolkit.Foundation
                     if (nameLevel is not null && versionLevel is not null)
                     {
                         // Check how many hierarchy levels to keep based on configuration.
-                        DirectoryInfo[] hierarchyDirectories = [.. LogPath.Parent!.GetDirectories().Where(d => !d.FullName.Equals(LogPath.FullName, StringComparison.OrdinalIgnoreCase)).OrderBy(static d => d.CreationTime)];
+                        DirectoryInfo[] hierarchyDirectories = [.. LogPath.Parent!.GetDirectories().Where(d => !d.FullName.Equals(LogPath.FullName, StringComparison.OrdinalIgnoreCase)).OrderBy(static d => d.CreationTimeUtc)];
                         int logMaxHierarchy = ModuleDatabase.GetConfigValue<int>("Toolkit", "LogMaxHierarchy");
                         int hierarchyDirectoriesCount = hierarchyDirectories.Length;
                         if (hierarchyDirectoriesCount > logMaxHierarchy)
@@ -564,7 +564,7 @@ namespace PSAppDeployToolkit.Foundation
 
                         // Get this log's own timestamped archives, oldest first.
                         Regex archiveLogFileNameRegex = new($"^{Regex.Escape(logFileNameOnly)}_[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{6}}{Regex.Escape(logFileExtension)}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                        FileInfo[] logFiles = [.. LogPath.GetFiles($"{logFileNameOnly}_*{logFileExtension}").Where(f => archiveLogFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTime)];
+                        FileInfo[] logFiles = [.. LogPath.GetFiles($"{logFileNameOnly}_*{logFileExtension}").Where(f => archiveLogFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTimeUtc)];
                         int logFilesCount = logFiles.Length;
 
                         // Keep only the max number of log files.
@@ -1132,7 +1132,7 @@ namespace PSAppDeployToolkit.Foundation
 
                     // Get this deployment's own archives by exact name, oldest first.
                     Regex archiveFileNameRegex = new($"^{Regex.Escape(ArchiveNamePrefix)}_[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{6}}\\.zip$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                    FileInfo[] archiveFiles = [.. destArchiveFilePath.GetFiles($"{ArchiveNamePrefix}_*.zip").Where(f => archiveFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTime)];
+                    FileInfo[] archiveFiles = [.. destArchiveFilePath.GetFiles($"{ArchiveNamePrefix}_*.zip").Where(f => archiveFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTimeUtc)];
 
                     // Compression of the log files, before any older archive is given up for it.
                     FileSystemUtilities.CreateZipFromDirectory(LogPath, Path.Join(destArchiveFilePath.FullName, destArchiveFileName));
