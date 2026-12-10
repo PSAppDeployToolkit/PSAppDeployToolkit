@@ -44,6 +44,12 @@ Describe 'Convert-ADTRegistryPath' {
             Convert-ADTRegistryPath -Key 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Foo'
         }
 
+        It 'Should keep a key whose name holds a double colon' {
+            # Everything up to the last double colon used to be taken for the provider.
+            Convert-ADTRegistryPath -Key 'HKCU:\Software\X\Vendor::App' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\X\Vendor::App'
+            Convert-ADTRegistryPath -Key 'Registry::HKEY_CURRENT_USER\Software\X\Vendor::App' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\X\Vendor::App'
+        }
+
         It 'Should expand a short hive name behind a provider' {
             Convert-ADTRegistryPath -Key 'Registry::HKLM\SOFTWARE\Foo' -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo'
         }

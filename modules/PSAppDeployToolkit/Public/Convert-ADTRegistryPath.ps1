@@ -89,8 +89,8 @@ function Convert-ADTRegistryPath
         {
             try
             {
-                # Strip any partial provider paths off the start.
-                $Key = $Key -replace '^.+::'
+                # Strip a registry provider prefix off the start.
+                $Key = $Key -replace '^(?:Microsoft\.PowerShell\.Core\\)?Registry::'
 
                 # Convert the registry key hive to the full path, only match if at the beginning of the line.
                 $Script:RegistryConstants.PathReplacements.GetEnumerator() | . {
