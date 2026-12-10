@@ -119,7 +119,7 @@ MyKey2=MyValue2
             @{ Case = 'merging'; Overwrite = $false }
             @{ Case = 'overwriting'; Overwrite = $true }
         ) {
-            # Cmdlet output arrives wrapped in a PSObject, which the section writer used to refuse.
+            # Cmdlet output arrives wrapped in a PSObject. The section writer used to refuse that.
             Set-Content -LiteralPath "$TestDrive\Source.txt" -Value 'FromFile'
             Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{ 'MyKey' = (Get-Content -LiteralPath "$TestDrive\Source.txt" -First 1) } -Overwrite:$Overwrite -ErrorAction Stop
             Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MyKey' -ErrorAction Stop | Should -BeExactly 'FromFile'
