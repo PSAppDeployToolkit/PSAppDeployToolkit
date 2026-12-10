@@ -433,7 +433,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Case = 'a call without deferral'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; ForceCountdown = 60 }; Times = 1 }
             @{ Case = 'a call with deferral'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; AllowDefer = $true; ForceCountdown = 60 }; Times = 0 }
         ) {
-            # v3.10.2 showed this countdown without deferral, which v4 can't.
+            # v3.10.2 showed this countdown without deferral. v4 can't.
             Mock Show-ADTInstallationWelcome { }
             Show-InstallationWelcome @Arguments
             Should -Invoke Write-ADTLogEntry -Times $Times -Exactly -ParameterFilter { ($Message -eq "The parameter '-ForceCountdown' no longer has any effect without deferral.") -and ($Severity -eq 'Warning') -and ($Source -eq 'Show-InstallationWelcome') }
