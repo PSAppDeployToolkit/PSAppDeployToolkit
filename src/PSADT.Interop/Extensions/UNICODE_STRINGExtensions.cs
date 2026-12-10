@@ -1,4 +1,5 @@
-﻿using Windows.Win32.Foundation;
+﻿using System;
+using Windows.Win32.Foundation;
 
 /// <summary>
 /// Provides extension methods for working with the UNICODE_STRING structure.
@@ -19,5 +20,16 @@ internal static class UNICODE_STRINGExtensions
     internal static string ToManagedString(this UNICODE_STRING unicodeString)
     {
         return unicodeString.Buffer.ToIntPtr().ToStringUni(unicodeString.Length / sizeof(char));
+    }
+
+    /// <summary>
+    /// Converts the specified UNICODE_STRING structure to a managed string exactly as Windows gave it.
+    /// </summary>
+    /// <remarks>Nothing is trimmed, and white space alone or no characters at all are kept.</remarks>
+    /// <param name="unicodeString">The UNICODE_STRING structure to convert to a managed string.</param>
+    /// <returns>Every character the structure's length counts, or an empty string for none.</returns>
+    internal static unsafe string ToExactString(this UNICODE_STRING unicodeString)
+    {
+        return new ReadOnlySpan<char>(unicodeString.Buffer.Value, unicodeString.Length / sizeof(char)).ToString();
     }
 }

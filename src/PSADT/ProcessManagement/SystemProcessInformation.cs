@@ -183,7 +183,8 @@ namespace PSADT.ProcessManagement
         private SystemProcessInformation(in SYSTEM_PROCESS_INFORMATION systemProcessInformation)
         {
             ProcessId = (uint)systemProcessInformation.UniqueProcessId;
-            ProcessName = systemProcessInformation.ImageName.ToManagedString();
+            // A process can be named with white space alone.
+            ProcessName = systemProcessInformation.ImageName.ToExactString();
             if (ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 ProcessName = Path.GetFileNameWithoutExtension(ProcessName);

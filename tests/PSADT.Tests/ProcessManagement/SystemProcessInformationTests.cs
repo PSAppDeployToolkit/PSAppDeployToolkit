@@ -139,6 +139,25 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process named with white space alone is described rather than stopping the snapshot.
+        /// </summary>
+        [Fact]
+        public void Get_DescribesAProcessNamedWithWhiteSpaceAlone()
+        {
+            // Arrange: a copy of PING named with a no-break space alone
+            using TempDirectory temp = new();
+            string image = temp.GetPath("\u00A0");
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            IReadOnlyList<SystemProcessInformation> entries = SystemProcessInformation.Get();
+
+            // Assert
+            Assert.Equal("\u00A0", Assert.Single(entries, entry => entry.ProcessId == process.Id).ProcessName);
+        }
+
+        /// <summary>
         /// Verifies that the command line read is the one the process was started with.
         /// </summary>
         [Fact]
