@@ -190,7 +190,8 @@ Describe 'AppDeployToolkitMain.ps1' {
 
     Context 'Discontinued parameters' {
         BeforeAll {
-            # Define the four wrappers that announce parameters they no longer use, standing in for the v4 commands they call.
+            # Define the four wrappers that announce parameters they no longer use.
+            # The v4 commands they call are stood in for.
             foreach ($name in 'Write-Log', 'Start-ServiceAndDependencies', 'Stop-ServiceAndDependencies', 'Execute-ProcessAsUser')
             {
                 . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq $name) }, $false).Extent.Text))
