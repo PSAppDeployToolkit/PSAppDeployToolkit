@@ -5,6 +5,10 @@
     # A session-0 agent can run with nobody signed in.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+
+    # Any caller but LocalSystem is its own client/server user. Only one signed into its session has a session to find.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerHasASession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:CallerHasASession = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid) -or (Test-ADTCallerOwnsItsSession)
 }
 
 BeforeAll {
@@ -78,7 +82,7 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
             $probe.BoundParameters['ArgumentList'] | Should -BeExactly '/c exit 0'
         }
 
-        It 'Resolves the named user when -Username is supplied' -Skip:(!$script:UserSignedIn) {
+        It 'Resolves the named user when -Username is supplied' -Skip:(!$script:UserSignedIn -or !$script:CallerHasASession) {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe'; Username = $script:LoggedOnUserName }
             $probe.Result | Should -BeTrue
             $probe.BoundParameters['RunAsActiveUser'].UserName | Should -BeExactly $script:LoggedOnUserName
