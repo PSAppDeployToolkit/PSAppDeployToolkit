@@ -556,13 +556,15 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
-        /// Verifies that with /Debug, a script path relative to a drive's current directory is taken from the launcher's
-        /// directory too, where it names no file, rather than from that drive.
+        /// Verifies that with /Debug, a drive-relative script path is taken from the launcher's directory.
         /// </summary>
         /// <remarks>The launcher starts in its own directory, and the script waits there under the same relative path. Taken from
         /// the drive, the path would find the script and run it.</remarks>
-        [Fact(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
-        public static void Main_TakesADriveRelativeScriptPathFromItsOwnDirectory()
+        /// <param name="option">What comes before the path, -File or nothing.</param>
+        [Theory(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
+        [InlineData("-File ")]
+        [InlineData("")]
+        public static void Main_TakesADriveRelativeScriptPathFromItsOwnDirectory(string option)
         {
             using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
             string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
@@ -570,7 +572,7 @@ namespace PSADT.Invoke.Tests
             File.WriteAllText(Path.Join(temporaryDirectory.DirectoryPath, RelativeScriptPath), GetExitScript(23), Encoding.UTF8);
             string drive = temporaryDirectory.DirectoryPath.Substring(0, 2);
 
-            Assert.Equal(60010, RunDebugInvokerWithArguments(invokerPath, $"-File \"{drive}{RelativeScriptPath}\""));
+            Assert.Equal(60010, RunDebugInvokerWithArguments(invokerPath, $"{option}\"{drive}{RelativeScriptPath}\""));
             Assert.Contains("Unable to find the deployment script file at", ReadDebugOutput(temporaryDirectory.DirectoryPath), StringComparison.Ordinal);
         }
 
