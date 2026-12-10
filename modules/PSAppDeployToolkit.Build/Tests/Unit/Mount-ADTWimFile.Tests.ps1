@@ -18,10 +18,6 @@ Describe 'Mount-ADTWimFile' {
         }
 
         It 'Requires somewhere to mount it' {
-            # The image is given one that exists, so that the refusal is about the missing mount point
-            # rather than the image validation firing first.
-            $image = "$TestDrive\Dummy.wim"
-            Set-Content -LiteralPath $image -Value 'not an image'
             Test-ADTParameterSetSatisfied -Command (Get-Command Mount-ADTWimFile) -Parameter ImagePath, Index | Should -BeFalse
         }
 

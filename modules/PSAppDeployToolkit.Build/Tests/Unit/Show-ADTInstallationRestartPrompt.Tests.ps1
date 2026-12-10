@@ -239,8 +239,8 @@ Describe 'Show-ADTInstallationRestartPrompt' {
 
         # Every one of these is what deployments written before the renames call the parameter, and the
         # aliases are what keep those scripts reaching the same parameter as before. -Countdown is the one
-        # that cannot be left to abbreviation: without an alias of its own it is a prefix of both
-        # -InteractiveCountdown and -InteractiveCountdownNoHide, and the binder refuses it as ambiguous.
+        # that cannot be left to abbreviation: without an alias of its own it is a prefix of the aliases
+        # -CountdownSeconds, -CountdownNoHide and -CountdownNoHideSeconds, and the binder refuses it as ambiguous.
         It 'Answers to the former name -<Former>' -ForEach @(
             @{ Former = 'Countdown'; Current = 'InteractiveCountdown' }
             @{ Former = 'CountdownSeconds'; Current = 'InteractiveCountdown' }

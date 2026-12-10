@@ -57,7 +57,7 @@ Describe 'Start-ADTServiceAndDependencies' {
             }
         }
         It 'Should start all dependent services' {
-            # This function starts each stopped dependent itself, in order, before the parent, so the call
+            # This function starts the parent and then each stopped dependent itself, so the call
             # count follows the number of them. A failure to start the parent is logged as an error,
             # never thrown.
             Start-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction Stop

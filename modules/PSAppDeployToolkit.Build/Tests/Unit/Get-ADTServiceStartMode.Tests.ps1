@@ -79,9 +79,8 @@ Describe 'Get-ADTServiceStartMode' {
         }
 
         It 'Accepts a display name' {
-            # The display name is handed to Get-Service, which treats it as a pattern, so it is escaped
-            # rather than trusted to contain nothing that looks like one.
-            Get-ADTServiceStartMode -DisplayName ([System.Management.Automation.WildcardPattern]::Escape($script:AnyService.DisplayName)) -ErrorAction Stop | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName -ErrorAction Stop)
+            # The function escapes the display name itself. It is passed as written.
+            Get-ADTServiceStartMode -DisplayName $script:AnyService.DisplayName -ErrorAction Stop | Should -Be (Get-ADTServiceStartMode -Name $script:AnyService.ServiceName -ErrorAction Stop)
         }
 
         It 'Accepts a service object' {
