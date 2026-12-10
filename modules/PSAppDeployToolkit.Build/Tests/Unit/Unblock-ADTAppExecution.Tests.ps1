@@ -13,7 +13,7 @@ AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Unblock-ADTAppExecution' {
-    # The worker stands in, as the real one would end a live deployment's block on this machine.
+    # The worker is stood in for. The real one would end a live deployment's block here.
     Context 'Handing over to its worker' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'UnblockProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
