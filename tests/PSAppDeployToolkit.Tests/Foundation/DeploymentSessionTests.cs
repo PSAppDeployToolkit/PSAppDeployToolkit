@@ -1963,7 +1963,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Arrange
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
-            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            EnvironmentTable environment = powerShell.NewEnvironmentTable();
+            SkipWithoutSomeoneToInteract(environment);
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), environment);
             Dictionary<string, object> parameters = AutoModeParameters();
             parameters.Add("DeployMode", DeployMode.Interactive);
 
@@ -1989,7 +1991,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Arrange
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
-            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            EnvironmentTable environment = powerShell.NewEnvironmentTable();
+            SkipWithoutSomeoneToInteract(environment);
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), environment);
             Dictionary<string, object> parameters = AutoModeParameters();
             using Process current = Process.GetCurrentProcess();
             parameters.Add("AppProcessesToClose", new[] { new ProcessDefinition(current.ProcessName) });
@@ -2035,7 +2039,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Arrange
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
-            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            EnvironmentTable environment = powerShell.NewEnvironmentTable();
+            SkipWithoutSomeoneToInteract(environment);
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), environment);
             Dictionary<string, object> parameters = AutoModeParameters();
             parameters.Add("NoProcessDetection", new SwitchParameter(isPresent: true));
 
@@ -2970,6 +2976,16 @@ namespace PSAppDeployToolkit.Tests.Foundation
             {
                 // Tidiness is not worth turning a passing test into a failing one.
             }
+        }
+
+        /// <summary>
+        /// Skips a test needing a session someone could interact with.
+        /// </summary>
+        /// <remarks>Without one, a session resolves away from interactive or refuses to open.</remarks>
+        /// <param name="environment">The environment the session will read.</param>
+        private static void SkipWithoutSomeoneToInteract(EnvironmentTable environment)
+        {
+            Assert.SkipWhen(environment.SessionZero || (environment.RunAsActiveUser is null && !environment.IsProcessUserInteractive), "Requires a session someone could interact with.");
         }
 
         /// <summary>
