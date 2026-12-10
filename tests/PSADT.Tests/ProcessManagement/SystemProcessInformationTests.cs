@@ -545,7 +545,18 @@ namespace PSADT.Tests.ProcessManagement
         /// <exception cref="InvalidOperationException">Thrown if the ping did not start.</exception>
         private static Process StartPing()
         {
-            return Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("The ping did not start.");
+            Process? ping = Process.Start(new ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("The ping did not start.");
+            try
+            {
+                HelperProcessJob.Add(ping.SafeHandle);
+                Process started = ping;
+                ping = null;
+                return started;
+            }
+            finally
+            {
+                ping?.Dispose();
+            }
         }
 
         /// <summary>

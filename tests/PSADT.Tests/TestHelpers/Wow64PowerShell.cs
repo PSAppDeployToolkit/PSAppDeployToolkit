@@ -71,6 +71,7 @@ namespace PSADT.Tests.TestHelpers
             // Module paths inherited from PowerShell 7 can break Windows PowerShell, and nothing here needs a module.
             startInfo.EnvironmentVariables.Remove("PSModulePath");
             using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Failed to start [{startInfo.FileName}].");
+            HelperProcessJob.Add(process.SafeHandle);
 
             // Both streams are drained before the wait so a script writing more than a pipe buffer holds cannot block.
             Task<string> standardOutput = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);

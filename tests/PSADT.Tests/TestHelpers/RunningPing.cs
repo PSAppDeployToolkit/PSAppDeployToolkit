@@ -69,6 +69,7 @@ namespace PSADT.Tests.TestHelpers
             }) ?? throw new InvalidOperationException($"Failed to start [{imagePath}]."));
             try
             {
+                HelperProcessJob.Add(ping.Process.SafeHandle);
                 _ = await BoundedRead.LineAsync(ping.Process.StandardOutput).ConfigureAwait(false);
                 return ping;
             }
