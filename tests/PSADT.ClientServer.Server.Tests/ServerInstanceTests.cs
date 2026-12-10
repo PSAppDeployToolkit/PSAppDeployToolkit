@@ -205,7 +205,7 @@ namespace PSADT.ClientServer.Server.Tests
             // Assert
             _ = Assert.Throws<ObjectDisposedException>(instance.GetLogWriterException);
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.OpenAsync().ConfigureAwait(true)).ConfigureAwait(true);
-            _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.UpdateProgressDialogAsync("a message").ConfigureAwait(true)).ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.UpdateProgressDialogAsync(" ").ConfigureAwait(true)).ConfigureAwait(true);
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.ProgressDialogOpenAsync().ConfigureAwait(true)).ConfigureAwait(true);
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await instance.ShowBalloonTipAsync(SampleOptions.BalloonTip()).ConfigureAwait(true)).ConfigureAwait(true);
         }
@@ -248,9 +248,13 @@ namespace PSADT.ClientServer.Server.Tests
             // Arrange
             await using ServerInstance instance = new(SomeUser());
 
-            // Assert
-            _ = await Assert.ThrowsAsync<ArgumentException>(async () => await instance.UpdateProgressDialogAsync(text).ConfigureAwait(true)).ConfigureAwait(true);
-            _ = await Assert.ThrowsAsync<ArgumentException>(async () => await instance.UpdateProgressDialogAsync(progressDetailMessage: text).ConfigureAwait(true)).ConfigureAwait(true);
+            // Act
+            ArgumentException message = await Assert.ThrowsAsync<ArgumentException>(async () => await instance.UpdateProgressDialogAsync(text).ConfigureAwait(true)).ConfigureAwait(true);
+            ArgumentException detail = await Assert.ThrowsAsync<ArgumentException>(async () => await instance.UpdateProgressDialogAsync(progressDetailMessage: text).ConfigureAwait(true)).ConfigureAwait(true);
+
+            // Assert: named for the method's parameters, not the payload's
+            Assert.Equal("progressMessage", message.ParamName);
+            Assert.Equal("progressDetailMessage", detail.ParamName);
         }
 
         /// <summary>
