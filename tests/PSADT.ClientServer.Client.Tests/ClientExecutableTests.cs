@@ -706,13 +706,13 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the static constructor loads the assemblies sitting beside the client, which is
-        /// what lets it run from a directory the loader would not otherwise probe.
+        /// Confirms the assemblies sitting beside the client are loaded, which is what lets it run from a
+        /// directory the loader would not otherwise probe.
         /// </summary>
         [Fact]
-        public void ClientExecutable_EagerlyLoadsTheAssembliesBesideIt()
+        public void LoadReferencedAssemblies_LoadsTheAssembliesBesideIt()
         {
-            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(Subject.TypeHandle);
+            NonPublic.CallStatic(Subject, "LoadReferencedAssemblies");
             List<string> loaded = [.. AppDomain.CurrentDomain.GetAssemblies().Select(static a => a.GetName().Name)];
             Assert.Contains("PSADT", loaded, StringComparer.OrdinalIgnoreCase);
             Assert.Contains("PSADT.ClientServer.Server", loaded, StringComparer.OrdinalIgnoreCase);
@@ -860,6 +860,25 @@ namespace PSADT.ClientServer.Client.Tests
             ClientResult result = await ClientProcess.RunAsync("-Alpha", "one").ConfigureAwait(true);
             Assert.NotEqual(0, result.ExitCode);
             Assert.Equal((int)ClientExitCode.InvalidMode, DataSerialization.DeserializeFromString<Exception>(result.StandardError.Trim()).HResult);
+        }
+
+        /// <summary>
+        /// Confirms an assembly beside the client that won't load is written to standard error, as any failure is.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_WritesAnAssemblyThatWontLoadToStandardError()
+        {
+            // Arrange: a copy beside a dependency that isn't an assembly
+            using TempDirectory directory = new();
+            FileInfo client = CopyClient(directory);
+            File.WriteAllText(Path.Join(directory.Directory.FullName, "System.Collections.Immutable.dll"), "not an assembly");
+
+            // Act
+            ClientResult result = await ClientProcess.RunAsync(client, "/GetUserNotificationState").ConfigureAwait(true);
+
+            // Assert
+            Assert.Contains("System.Collections.Immutable", DataSerialization.DeserializeFromString<Exception>(result.StandardError.Trim()).ToString(), StringComparison.Ordinal);
         }
 
         /// <summary>

@@ -48,10 +48,10 @@ namespace PSADT.ClientServer
     internal static class ClientExecutable
     {
         /// <summary>
-        /// Initializes the application by setting the unhandled exception handler for the dialog manager.
+        /// Initializes the application by setting the unhandled exception handlers and the dependency resolver.
         /// </summary>
         /// <remarks>This method is automatically called when the module is loaded, ensuring that any
-        /// unhandled exceptions are managed appropriately.</remarks>
+        /// unhandled exceptions are managed appropriately. Nothing here loads another assembly.</remarks>
         [ModuleInitializer]
         internal static void Init()
         {
@@ -74,27 +74,26 @@ namespace PSADT.ClientServer
                 }
                 Environment.FailFast("An unhandled exception occurred and no further information is available.");
             };
+
+            // Redirect dependency versions like the config does, even without it.
+            string applicationDirectory = Path.GetDirectoryName(AssemblyInfo.Location) ?? string.Empty;
+            AppDomain.CurrentDomain.AssemblyResolve += (_, args) => ResolveFromApplicationDirectory(applicationDirectory, args);
         }
 
         /// <summary>
-        /// Initializes the <see cref="ClientExecutable"/> class by eagerly loading all referenced assemblies located in
-        /// the application directory.
+        /// Eagerly loads all referenced assemblies located in the application directory.
         /// </summary>
         /// <remarks>Performs a breadth-first traversal of all assembly references, loading only those
         /// assemblies that exist in the same directory as the current assembly. Dynamic assemblies and Windows Runtime
-        /// assemblies are skipped.</remarks>
+        /// assemblies are skipped. <see cref="Main"/> calls this once the handlers are in place.</remarks>
         /// <exception cref="InvalidOperationException">The application directory cannot be determined from the assembly location.</exception>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1065:Do not raise exceptions in unexpected locations", Justification = "This is a guard exception that should never fire.")]
-        static ClientExecutable()
+        private static void LoadReferencedAssemblies()
         {
             string applicationDirectory = Path.GetDirectoryName(AssemblyInfo.Location) ?? string.Empty;
             if (string.IsNullOrWhiteSpace(applicationDirectory))
             {
                 throw new InvalidOperationException("Failed to determine the application directory from the assembly location.");
             }
-
-            // Redirect dependency versions like the config does, even without it.
-            AppDomain.CurrentDomain.AssemblyResolve += (_, args) => ResolveFromApplicationDirectory(applicationDirectory, args);
             HashSet<string> attemptedReferences = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> queuedAssemblies = new(StringComparer.OrdinalIgnoreCase);
             Queue<Assembly> queue = new();
@@ -190,6 +189,9 @@ namespace PSADT.ClientServer
             // Detect what mode the executable has been asked to run in.
             try
             {
+                // A load failure here reaches the handlers below.
+                LoadReferencedAssemblies();
+
                 // Determine the mode of operation based on the provided arguments.
                 if (argv.Length is 0)
                 {
@@ -220,7 +222,7 @@ namespace PSADT.ClientServer
             }
             catch (Exception ex)
             {
-                // This block is here as a fail-safe and should never be reached.
+                // This block catches an assembly that won't load, or anything else unforeseen.
                 return InvokeMainErrorHandler(ex, string.Create(CultureInfo.InvariantCulture, $"An unexpected exception occurred with HRESULT [{ex.HResult:X8}]."), ClientExitCode.Unknown);
                 throw;
             }
