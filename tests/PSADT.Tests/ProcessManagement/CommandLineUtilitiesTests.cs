@@ -1843,7 +1843,7 @@ namespace PSADT.Tests.ProcessManagement
             [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern nint LocalFree(nint hMem);
 
-            // Arrange: a program name first, which Windows reads by a rule of its own
+            // Arrange: a program name before the argument
             string commandLine = "program.exe " + CommandLineUtilities.ArgumentListToCommandLine([argument, "next"]);
             string[] expected = ["program.exe", argument, "next"];
 
