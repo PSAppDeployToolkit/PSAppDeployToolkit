@@ -26,7 +26,7 @@
         }
     }
 
-    # Two services both stopped and disabled, so that neither can have started by the time the tests using them run.
+    # Two services, stopped and disabled. Neither can have started when their tests run.
     $script:StoppedNames = @(Get-Service | & { process { if ($_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Stopped) -and $_.StartType.Equals([System.ServiceProcess.ServiceStartMode]::Disabled)) { return $_.ServiceName } } } | Select-Object -First 2)
 }
 
@@ -100,7 +100,7 @@ Describe 'Stop-ADTServiceAndDependencies' {
     }
     Context 'Services already stopped' -Skip:($script:StoppedNames.Count -lt 2) -ForEach @(@{ StoppedNames = $script:StoppedNames }) {
         It 'Lets the failure of a downstream command through as itself, without going on to the next service' {
-            # A service already stopped is handed back before a continue, which must not leave it inside the catches either.
+            # A service already stopped is handed back before a continue, outside the catches too.
             $script:Ran = 0
             $failure = { Get-Service -Name $StoppedNames | Stop-ADTServiceAndDependencies -PassThru -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
