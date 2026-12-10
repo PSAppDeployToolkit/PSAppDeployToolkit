@@ -864,6 +864,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// <summary>
         /// Confirms an assembly beside the client that won't load is written to standard error, as any failure is.
         /// </summary>
+        /// <remarks>The assembly is one the error report itself doesn't use.</remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_WritesAnAssemblyThatWontLoadToStandardError()
@@ -871,13 +872,13 @@ namespace PSADT.ClientServer.Client.Tests
             // Arrange: a copy beside a dependency that isn't an assembly
             using TempDirectory directory = new();
             FileInfo client = CopyClient(directory);
-            File.WriteAllText(Path.Join(directory.Directory.FullName, "System.Collections.Immutable.dll"), "not an assembly");
+            File.WriteAllText(Path.Join(directory.Directory.FullName, "Fluence.Wpf.dll"), "not an assembly");
 
             // Act
             ClientResult result = await ClientProcess.RunAsync(client, "/GetUserNotificationState").ConfigureAwait(true);
 
             // Assert
-            Assert.Contains("System.Collections.Immutable", DataSerialization.DeserializeFromString<Exception>(result.StandardError.Trim()).ToString(), StringComparison.Ordinal);
+            Assert.Contains("Fluence.Wpf", DataSerialization.DeserializeFromString<Exception>(result.StandardError.Trim()).ToString(), StringComparison.Ordinal);
         }
 
         /// <summary>
