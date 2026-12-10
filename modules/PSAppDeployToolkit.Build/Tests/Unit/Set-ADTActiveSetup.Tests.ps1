@@ -162,7 +162,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Copies a stub from a folder whose name holds brackets' {
-            # The copy read the shipped path as a wildcard, which matched nothing.
+            # Read as a wildcard, the shipped path matched nothing.
             $script:BracketedFiles = (New-Item -Path "$TestDrive\Files [x64]" -ItemType Directory -Force).FullName
             Set-Content -LiteralPath "$script:BracketedFiles\Bracketed.vbs" -Value "' a shipped stub"
             Mock -ModuleName PSAppDeployToolkit Get-ADTSession { [pscustomobject]@{ InstallName = 'ShippedStub'; DirFiles = $script:BracketedFiles } }
