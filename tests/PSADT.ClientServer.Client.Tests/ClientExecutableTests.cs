@@ -1645,10 +1645,11 @@ namespace PSADT.ClientServer.Client.Tests
 
             // Act: with a short timeout the window outlasts
             bool result = await client.PromptToCloseAppsAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(true);
+            IReadOnlyCollection<string> messages = await client.CloseAsync().ConfigureAwait(true);
 
             // Assert: the timeout reported once, and nothing ended
             Assert.True(result);
-            _ = Assert.Single(client.Messages, message => message.Equals($"Timed out waiting for window [{lingering}] for process [{lingering}] to close.", StringComparison.Ordinal));
+            _ = Assert.Single(messages, message => message.Equals($"Timed out waiting for window [{lingering}] for process [{lingering}] to close.", StringComparison.Ordinal));
             Assert.True(lingeringProcess.IsStillRunning());
             Assert.True(windowlessProcess.IsStillRunning());
         }
