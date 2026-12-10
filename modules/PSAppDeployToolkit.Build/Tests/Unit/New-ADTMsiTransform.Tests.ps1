@@ -5,7 +5,7 @@
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    # The package built for the tests, which each test edits a copy of.
+    # The package built for the tests. Each test edits a copy.
     $script:Source = "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi"
 }
 Describe 'New-ADTMsiTransform' {
