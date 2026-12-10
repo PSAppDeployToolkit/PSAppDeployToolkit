@@ -807,48 +807,6 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that an owner set on a file is the owner read back from it.
-        /// </summary>
-        /// <remarks>
-        /// The caller's own account is used as the new owner rather than a well-known one, so the file is
-        /// left owned by whoever created it and the temporary directory can still be removed afterwards.
-        /// </remarks>
-        [Fact(Skip = "Requires the privilege to take ownership of a file.", SkipUnless = nameof(TestEnvironment.HasTakeOwnershipPrivilege), SkipType = typeof(TestEnvironment))]
-        public void SetOwner_AppliesTheOwnerToAFile()
-        {
-            // Arrange
-            using TempDirectory temp = new();
-            FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            Assert.NotNull(identity.User);
-
-            // Act
-            FileSystemUtilities.SetOwner(file, identity.User);
-
-            // Assert
-            Assert.Equal(identity.User, FileSystemUtilities.GetAccessControl(file, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
-        }
-
-        /// <summary>
-        /// Verifies that an owner set on a directory is the owner read back from it.
-        /// </summary>
-        [Fact(Skip = "Requires the privilege to take ownership of a directory.", SkipUnless = nameof(TestEnvironment.HasTakeOwnershipPrivilege), SkipType = typeof(TestEnvironment))]
-        public void SetOwner_AppliesTheOwnerToADirectory()
-        {
-            // Arrange
-            using TempDirectory temp = new();
-            DirectoryInfo directory = temp.CreateSubdirectory("owner");
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            Assert.NotNull(identity.User);
-
-            // Act
-            FileSystemUtilities.SetOwner(directory, identity.User);
-
-            // Assert
-            Assert.Equal(identity.User, FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
-        }
-
-        /// <summary>
         /// Verifies that a null argument is refused by both owner overloads.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
@@ -1172,6 +1130,59 @@ namespace PSADT.Tests.FileSystem
                 TOKEN_PRIVILEGES privileges = new() { PrivilegeCount = 1, Privileges = new() { e0 = new() { Luid = luid } } };
                 _ = NativeMethods.AdjustTokenPrivileges(token, in privileges);
                 Assert.DoesNotContain(SE_PRIVILEGE.SeRestorePrivilege, PrivilegeManager.GetPrivileges(TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED));
+            }
+        }
+
+        /// <summary>
+        /// Tests that set an owner, kept from running beside the rest.
+        /// </summary>
+        /// <remarks>
+        /// Setting an owner enables the take-ownership and restore privileges on this process's own token. They stay enabled
+        /// for the rest of the run.
+        /// </remarks>
+        [Collection(ProcessTokenCollection.Name)]
+        public sealed class SettingAnOwner
+        {
+            /// <summary>
+            /// Verifies that an owner set on a file is the owner read back from it.
+            /// </summary>
+            /// <remarks>
+            /// The caller's own account is used as the new owner rather than a well-known one, so the file is
+            /// left owned by whoever created it and the temporary directory can still be removed afterwards.
+            /// </remarks>
+            [Fact(Skip = "Requires the privilege to take ownership of a file.", SkipUnless = nameof(TestEnvironment.HasTakeOwnershipPrivilege), SkipType = typeof(TestEnvironment))]
+            public void SetOwner_AppliesTheOwnerToAFile()
+            {
+                // Arrange
+                using TempDirectory temp = new();
+                FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
+                using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+                Assert.NotNull(identity.User);
+
+                // Act
+                FileSystemUtilities.SetOwner(file, identity.User);
+
+                // Assert
+                Assert.Equal(identity.User, FileSystemUtilities.GetAccessControl(file, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
+            }
+
+            /// <summary>
+            /// Verifies that an owner set on a directory is the owner read back from it.
+            /// </summary>
+            [Fact(Skip = "Requires the privilege to take ownership of a directory.", SkipUnless = nameof(TestEnvironment.HasTakeOwnershipPrivilege), SkipType = typeof(TestEnvironment))]
+            public void SetOwner_AppliesTheOwnerToADirectory()
+            {
+                // Arrange
+                using TempDirectory temp = new();
+                DirectoryInfo directory = temp.CreateSubdirectory("owner");
+                using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+                Assert.NotNull(identity.User);
+
+                // Act
+                FileSystemUtilities.SetOwner(directory, identity.User);
+
+                // Assert
+                Assert.Equal(identity.User, FileSystemUtilities.GetAccessControl(directory, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)));
             }
         }
     }
