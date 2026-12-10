@@ -19,7 +19,7 @@ namespace PSADT.Tests.TestHelpers
     /// <remarks>
     /// Anything a test writes to disk goes here and is removed with the test. A few tests change other
     /// state, such as keys under HKCU or this process's token. Disposal is best-effort. A file still held
-    /// open must not fail a test that otherwise passed. Its directory is left behind, and nothing removes it later.
+    /// open must not fail a test that otherwise passed. What can't go yet is tried again when the run ends.
     /// Open a program a test starts with <see cref="OpenForDeletion"/> before starting it.
     /// </remarks>
     public sealed class TempDirectory : IDisposable
@@ -121,9 +121,9 @@ namespace PSADT.Tests.TestHelpers
         /// <summary>
         /// Opens a file in this directory now, to delete it through that handle with the directory.
         /// </summary>
-        /// <remarks>Call it for a program a test starts, before starting it. Something outside the process can hold a
-        /// new program briefly after it ends. A delete by its path fails then, but one through this handle works. While the
-        /// handle is open, opening the file without sharing deletion fails.</remarks>
+        /// <remarks>Call it for a program a test starts, before starting it. Windows can hold a new program briefly after
+        /// it ends. A delete through this handle fails far less often than one by its path. One that fails is tried again when
+        /// the run ends. While the handle is open, opening the file without sharing deletion fails.</remarks>
         /// <param name="path">The file's path.</param>
         /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> names no existing file.</exception>
         public void OpenForDeletion(string path)
@@ -145,24 +145,20 @@ namespace PSADT.Tests.TestHelpers
         /// </summary>
         public void Dispose()
         {
-            // A POSIX-style delete takes each name away at once.
-            const byte FILE_DISPOSITION_FLAG_DELETE = 0x1;
-            const byte FILE_DISPOSITION_FLAG_POSIX_SEMANTICS = 0x2;
+            // A program Windows still holds is deleted when the run ends.
             foreach (SafeFileHandle deletion in deletions)
             {
                 try
                 {
-                    _ = NativeMethods.SetFileInformationByHandle(deletion, FILE_INFO_BY_HANDLE_CLASS.FileDispositionInfoEx, [FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, 0, 0, 0]);
+                    DeleteThrough(deletion);
+                    deletion.Dispose();
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Left for the delete below to give up on as well.
-                }
-                finally
-                {
-                    deletion.Dispose();
+                    TempDirectoryCleanup.Defer(deletion);
                 }
             }
+            deletions.Clear();
 
             // Each junction is deleted on its own before the recursive delete.
             foreach (string junction in junctions)
@@ -184,7 +180,20 @@ namespace PSADT.Tests.TestHelpers
             {
                 // A handle the test under examination still holds, or an access rule one of the ACL
                 // tests applied, must not fail the test that was otherwise passing.
+                TempDirectoryCleanup.Defer(Directory);
             }
+        }
+
+        /// <summary>
+        /// Deletes a file through a handle opened with the DELETE access right.
+        /// </summary>
+        /// <remarks>A POSIX-style delete takes the name away at once.</remarks>
+        /// <param name="deletion">The handle to delete the file through.</param>
+        internal static void DeleteThrough(SafeFileHandle deletion)
+        {
+            const byte FILE_DISPOSITION_FLAG_DELETE = 0x1;
+            const byte FILE_DISPOSITION_FLAG_POSIX_SEMANTICS = 0x2;
+            _ = NativeMethods.SetFileInformationByHandle(deletion, FILE_INFO_BY_HANDLE_CLASS.FileDispositionInfoEx, [FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, 0, 0, 0]);
         }
 
         /// <summary>

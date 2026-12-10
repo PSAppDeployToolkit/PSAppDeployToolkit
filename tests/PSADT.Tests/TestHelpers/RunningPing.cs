@@ -81,7 +81,7 @@ namespace PSADT.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Kills the ping and waits for it to go, so that its image can be removed afterwards.
+        /// Kills the ping and waits for it to go.
         /// </summary>
         public void Dispose()
         {
