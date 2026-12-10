@@ -36,7 +36,7 @@ AfterAll {
 Describe 'AppDeployToolkitMain.ps1' {
     Context 'Compatibility wrappers' {
         It 'Writes what <Name> hands back after its catch' -ForEach $script:Wrappers {
-            # Output written inside a try reaches its catch on downstream failure, in whichever block or statement the try sits.
+            # Output written inside any try reaches its catch on a downstream failure.
             $function = $script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq $Name) }, $false)
             $unassigned = $function.Body.FindAll({
                     param ($ast)
