@@ -307,7 +307,8 @@ function Get-ADTUserProfiles
                         }
                         else
                         {
-                            Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -ScriptBlock $readProfilePaths
+                            # Reading the hive changes nothing and goes ahead under -WhatIf.
+                            Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -WhatIf:$false -ScriptBlock $readProfilePaths
                         }
                     }
 
@@ -356,7 +357,11 @@ function Get-ADTUserProfiles
                     if ($LoadProfilePaths)
                     {
                         # Read its own hive. HKU\.DEFAULT is the system account's.
-                        $userProfile = Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -ScriptBlock $readProfilePaths
+                        # A hive that can't be read leaves the base profile.
+                        if ($withPaths = Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -WhatIf:$false -ScriptBlock $readProfilePaths)
+                        {
+                            $userProfile = $withPaths
+                        }
                     }
 
                     # Hand back the object, written out after the catches below.

@@ -113,6 +113,21 @@ Describe 'Get-ADTUserProfiles' {
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 1 -Exactly -ParameterFilter { $UserProfiles[0].SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) }
         }
 
+        It 'Keeps the Default profile when its hive yields nothing' {
+            # A hive that couldn't be read used to drop the profile.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
+            $default = @(Get-ADTUserProfiles -LoadProfilePaths -FilterScript { $_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) } -ErrorAction Stop)
+            $default.Count | Should -Be 1
+            $default[0].ProfilePath | Should -Not -BeNullOrEmpty
+        }
+
+        It 'Reads the Default profile''s hive whatever -WhatIf says' {
+            # The read changes nothing, and an inherited -WhatIf used to decline it.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
+            $null = Get-ADTUserProfiles -LoadProfilePaths -FilterScript { $_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) } -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 1 -Exactly -ParameterFilter { $UserProfiles[0].SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) -and $PesterBoundParameters.ContainsKey('WhatIf') -and !$PesterBoundParameters['WhatIf'] }
+        }
+
         It 'Rejects a repeated SID' {
             { Get-ADTUserProfiles -SID $script:Subject.SID, $script:Subject.SID -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
         }
