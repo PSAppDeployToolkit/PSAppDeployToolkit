@@ -434,13 +434,13 @@ function New-ADTTemplate
                 $text = $sb.ToString().TrimStart("`r", "`n").TrimEnd()
                 $lines = $text.Split([System.String[]]("`r`n", "`n"), [System.StringSplitOptions]::None)
 
-                # A here-string's body and terminator must stay exactly as written.
+                # A string's lines after its first must stay exactly as written.
                 $tokens = $null
                 $null = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$null)
                 $verbatim = [System.Collections.Generic.HashSet[System.Int32]]::new()
                 foreach ($token in $tokens)
                 {
-                    if (($token.Kind -eq [System.Management.Automation.Language.TokenKind]::HereStringLiteral) -or ($token.Kind -eq [System.Management.Automation.Language.TokenKind]::HereStringExpandable))
+                    if ($token -is [System.Management.Automation.Language.StringToken])
                     {
                         for ($i = $token.Extent.StartLineNumber; $i -lt $token.Extent.EndLineNumber; $i++)
                         {

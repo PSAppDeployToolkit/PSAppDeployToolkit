@@ -146,6 +146,7 @@ Describe 'New-ADTTemplate' {
                         Get-Location
                     }
                     AHereString = [System.Management.Automation.ScriptBlock]::Create("`$text = @'`r`n`tTabbed line`r`n'@`r`n`$text")
+                    AMultiLineString = [System.Management.Automation.ScriptBlock]::Create("`$text = 'First line`r`n`tTabbed line'`r`n`$text")
                 }) -ErrorAction Stop
             $parseErrors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseInput([System.IO.File]::ReadAllText((Join-Path -Path $template.FullName -ChildPath 'Invoke-AppDeployToolkit.ps1')), [ref]$null, [ref]$parseErrors)
@@ -194,6 +195,11 @@ Describe 'New-ADTTemplate' {
         It 'Writes a script block holding a here-string with the here-string as given' {
             # Its body and terminator used to be indented with the code around them.
             $Typed['AHereString'] -replace "`r`n", "`n" | Should -BeExactly "{`n        `$text = @'`n`tTabbed line`n'@`n        `$text`n    }"
+        }
+
+        It 'Writes a script block holding a quoted string spanning lines with the string as given' {
+            # Its later lines used to be indented with the code around them.
+            $Typed['AMultiLineString'] -replace "`r`n", "`n" | Should -BeExactly "{`n        `$text = 'First line`n`tTabbed line'`n        `$text`n    }"
         }
 
         It 'Refuses a value it has no literal form for' {
@@ -579,7 +585,7 @@ Describe 'New-ADTTemplate' {
             }
         }
 
-        Context 'Here-strings' {
+        Context 'Strings spanning lines' {
             It 'Leaves a here-string in a phase as given, with -ZeroConfig:$<ZeroConfig>' -ForEach @(
                 @{ ZeroConfig = $false }
                 @{ ZeroConfig = $true }
@@ -595,6 +601,26 @@ Describe 'New-ADTTemplate' {
                 $hereStrings[0].Value -replace "`r`n", "`n" | Should -BeExactly "`tTabbed line`n  Spaced line"
                 # A position's line keeps its line break.
                 $hereStrings[0].Extent.StartScriptPosition.Line.TrimEnd() | Should -BeExactly "        `$text = @'"
+            }
+
+            It 'Leaves quoted strings spanning lines in a phase as given, with -ZeroConfig:$<ZeroConfig>' -ForEach @(
+                @{ ZeroConfig = $false }
+                @{ ZeroConfig = $true }
+            ) {
+                # Their later lines used to be indented with the code around them.
+                $installScriptBlock = [System.Management.Automation.ScriptBlock]::Create("if (`$true)`r`n{`r`n`t`$single = 'First line`r`n`tTabbed line'`r`n`t`$double = `"First line`r`n  Spaced line`"`r`n}")
+                $template = New-ADTTemplate -Destination "$TestDrive\QuotedString$ZeroConfig" -ExcludeContent Module -Force -PassThru -ZeroConfig:$ZeroConfig -InstallScriptBlock $installScriptBlock -ErrorAction Stop
+                $tokens = $parseErrors = $null
+                $null = [System.Management.Automation.Language.Parser]::ParseFile([System.IO.Path]::Combine($template.FullName, 'Invoke-AppDeployToolkit.ps1'), [ref]$tokens, [ref]$parseErrors)
+                $parseErrors | Should -BeNullOrEmpty
+                $strings = @($tokens | Where-Object { ($_ -is [System.Management.Automation.Language.StringToken]) -and $_.Value.StartsWith('First line') })
+                $strings.Count | Should -Be 2
+                $strings[0].Kind | Should -Be ([System.Management.Automation.Language.TokenKind]::StringLiteral)
+                $strings[0].Value -replace "`r`n", "`n" | Should -BeExactly "First line`n`tTabbed line"
+                $strings[0].Extent.StartScriptPosition.Line.TrimEnd() | Should -BeExactly "        `$single = 'First line"
+                $strings[1].Kind | Should -Be ([System.Management.Automation.Language.TokenKind]::StringExpandable)
+                $strings[1].Value -replace "`r`n", "`n" | Should -BeExactly "First line`n  Spaced line"
+                $strings[1].Extent.StartScriptPosition.Line.TrimEnd() | Should -BeExactly "        `$double = `"First line"
             }
         }
 
