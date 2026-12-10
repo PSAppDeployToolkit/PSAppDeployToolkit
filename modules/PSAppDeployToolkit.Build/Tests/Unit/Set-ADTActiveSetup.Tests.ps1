@@ -117,7 +117,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Registers a stub whose path names a variable holding parentheses, unchecked' {
-            # Such a variable wasn't recognised, so the path was checked as written and refused.
+            # Such a variable wasn't recognised. The path was checked as written and refused.
             Set-ADTActiveSetup -StubExePath '%ProgramFiles(x86)%\ADTNoSuchVendor\stub.exe' -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
             (Get-Item -LiteralPath $script:MachineKey).GetValue('StubPath', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) | Should -BeExactly '"%ProgramFiles(x86)%\ADTNoSuchVendor\stub.exe"'
         }
