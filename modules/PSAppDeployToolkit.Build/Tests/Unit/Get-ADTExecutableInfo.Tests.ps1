@@ -95,7 +95,7 @@ Describe 'Get-ADTExecutableInfo' {
             @{ Parameter = 'Path'; Child = '*.none' }
             @{ Parameter = 'LiteralPath'; Child = '' }
         ) {
-            # Its log line read a property of nothing, which StrictMode refuses.
+            # Its log line read a property of nothing. StrictMode refuses that.
             $folder = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($TestDrive, "NoMatch$Parameter")).FullName
             $arguments = @{ $Parameter = [System.IO.Path]::Combine($folder, $Child) }
             @(Get-ADTExecutableInfo @arguments -ErrorAction Stop).Count | Should -Be 0
