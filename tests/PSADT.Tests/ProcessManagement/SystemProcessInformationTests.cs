@@ -150,7 +150,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // The prefix stops .NET Framework trimming the no-break space.
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), @"\\?\" + image);
-            temp.OpenForDeletion(image);
+            temp.OpenForDeletion(@"\\?\" + image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
 
             // Act
