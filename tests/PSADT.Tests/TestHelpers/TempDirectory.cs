@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using PSADT.Interop;
 using Windows.Win32;
 using Windows.Win32.Storage.FileSystem;
 
@@ -19,6 +20,7 @@ namespace PSADT.Tests.TestHelpers
     /// Anything a test writes to disk goes here and is removed with the test. A few tests change other
     /// state, such as keys under HKCU or this process's token. Disposal is best-effort. A file still held
     /// open must not fail a test that otherwise passed. Its directory is left behind, and nothing removes it later.
+    /// Open a program a test starts with <see cref="OpenForDeletion"/> before starting it.
     /// </remarks>
     public sealed class TempDirectory : IDisposable
     {
@@ -117,10 +119,51 @@ namespace PSADT.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Opens a file in this directory now, to delete it through that handle with the directory.
+        /// </summary>
+        /// <remarks>Call it for a program a test starts, before starting it. Something outside the process can hold a
+        /// new program briefly after it ends. A delete by its path fails then, but one through this handle works. While the
+        /// handle is open, opening the file without sharing deletion fails.</remarks>
+        /// <param name="path">The file's path.</param>
+        /// <exception cref="FileNotFoundException">Thrown if <paramref name="path"/> names no existing file.</exception>
+        public void OpenForDeletion(string path)
+        {
+            SafeFileHandle? deletion = NativeMethods.CreateFile(path, FileSystemRights.Delete, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
+            try
+            {
+                deletions.Add(deletion);
+                deletion = null;
+            }
+            finally
+            {
+                deletion?.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Removes the directory and everything in it.
         /// </summary>
         public void Dispose()
         {
+            // A POSIX-style delete takes each name away at once.
+            const byte FILE_DISPOSITION_FLAG_DELETE = 0x1;
+            const byte FILE_DISPOSITION_FLAG_POSIX_SEMANTICS = 0x2;
+            foreach (SafeFileHandle deletion in deletions)
+            {
+                try
+                {
+                    _ = NativeMethods.SetFileInformationByHandle(deletion, FILE_INFO_BY_HANDLE_CLASS.FileDispositionInfoEx, [FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, 0, 0, 0]);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Left for the delete below to give up on as well.
+                }
+                finally
+                {
+                    deletion.Dispose();
+                }
+            }
+
             // Each junction is deleted on its own before the recursive delete.
             foreach (string junction in junctions)
             {
@@ -143,6 +186,11 @@ namespace PSADT.Tests.TestHelpers
                 // tests applied, must not fail the test that was otherwise passing.
             }
         }
+
+        /// <summary>
+        /// The files opened for deletion, to be deleted through their handles before this directory is.
+        /// </summary>
+        private readonly List<SafeFileHandle> deletions = [];
 
         /// <summary>
         /// The junctions made in this directory, to be removed before it is.

@@ -161,6 +161,7 @@ namespace PSADT.Tests.TestHelpers
             }
             string path = directory.GetPath($"{edit?.ToString() ?? "Unedited"}.exe");
             File.WriteAllBytes(path, image);
+            directory.OpenForDeletion(path);
             return path;
         }
 

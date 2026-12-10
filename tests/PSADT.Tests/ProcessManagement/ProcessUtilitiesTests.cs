@@ -297,6 +297,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = System.IO.Path.Join(target, name);
             string source = System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE");
             System.IO.File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
             string junctionImage = System.IO.Path.Join(directory.CreateJunction("Junction", target), name);
             using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
 
@@ -693,6 +694,7 @@ namespace PSADT.Tests.ProcessManagement
             using TempDirectory temp = new();
             string image = temp.GetPath("\u00A0");
             System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            temp.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
 
             // Act
@@ -716,6 +718,7 @@ namespace PSADT.Tests.ProcessManagement
             using TempDirectory temp = new();
             string image = temp.GetPath("\u00A0");
             System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            temp.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             MethodInfo query = typeof(ProcessUtilities).GetMethod("QueryProcessImageFileNameCommon", BindingFlags.NonPublic | BindingFlags.Static)!;
 
@@ -842,6 +845,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = System.IO.Path.Join(folder, $"PSADT{Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture)}.exe");
             string source = System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE");
             System.IO.File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
             using RunningPing ping = await RunningPing.StartAsync(image).ConfigureAwait(true);
 
             // Act

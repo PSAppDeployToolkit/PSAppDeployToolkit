@@ -176,6 +176,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = Path.Join(target, name);
             string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
             File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
             string junctionImage = Path.Join(directory.CreateJunction("Junction", target), name);
             using RunningPing ping = await RunningPing.StartAsync(junctionImage).ConfigureAwait(true);
 
@@ -508,6 +509,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             string image = directory.GetPath(TestEnvironment.Wow64PingExecutable.Name);
             File.Copy(TestEnvironment.Wow64PingExecutable.FullName, image);
+            directory.OpenForDeletion(image);
             FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(image);
             RunningPing.CopyMessageResources(TestEnvironment.Wow64PingExecutable.FullName, image);
             return versionInfo;

@@ -148,6 +148,7 @@ namespace PSADT.Tests.ProcessManagement
             using TempDirectory temp = new();
             string image = temp.GetPath("\u00A0");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            temp.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
 
             // Act

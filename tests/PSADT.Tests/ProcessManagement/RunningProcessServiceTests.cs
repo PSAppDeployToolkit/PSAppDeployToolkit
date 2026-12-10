@@ -90,6 +90,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = $"ADTTestOnly{Guid.NewGuid():N}";
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             using SuspendedProcess first = SuspendedProcess.Start(image);
             using SuspendedProcess second = SuspendedProcess.Start(image);
             RunningProcessService service = NewService(name);

@@ -367,6 +367,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = directory.GetPath($"{name}.exe");
             string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
             File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
             using RunningPing first = await RunningPing.StartAsync(image).ConfigureAwait(true);
             using RunningPing second = await RunningPing.StartAsync(image).ConfigureAwait(true);
 

@@ -139,6 +139,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = Path.Join(directory.CreateSubdirectory("A Long Directory Name").FullName, $"{NewShortProcessName()}.EXE");
             string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
             File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
             string shortImage = GetShortPath(image);
             Assert.SkipWhen(shortImage.Equals(image, StringComparison.OrdinalIgnoreCase), "The volume makes no short names.");
             Assert.Equal(Path.GetFileName(image), Path.GetFileName(shortImage), StringComparer.OrdinalIgnoreCase);
@@ -428,6 +429,8 @@ namespace PSADT.Tests.ProcessManagement
             string second = NewProcessName();
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), directory.GetPath($"{first}.exe"));
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), directory.GetPath($"{second}.exe"));
+            directory.OpenForDeletion(directory.GetPath($"{first}.exe"));
+            directory.OpenForDeletion(directory.GetPath($"{second}.exe"));
             using SuspendedProcess firstProcess = SuspendedProcess.Start(directory.GetPath($"{first}.exe"));
             using SuspendedProcess secondProcess = SuspendedProcess.Start(directory.GetPath($"{second}.exe"));
 
@@ -554,6 +557,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = NewProcessName();
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             string? expected = FileVersionInfo.GetVersionInfo(image).FileDescription;
             Assert.False(string.IsNullOrWhiteSpace(expected), "PING carries no description to read back.");
             using SuspendedProcess process = SuspendedProcess.Start(image);
@@ -581,6 +585,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = NewProcessName();
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             RefuseTokenQuery(process.Handle);
             using (ValueProcess opened = ValueProcess.GetProcessById(process.Id))
@@ -610,6 +615,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = NewProcessName();
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image, "   ");
 
             // Act
@@ -898,6 +904,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = NewProcessName();
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
             using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
@@ -926,6 +933,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = NewProcessName();
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
             GrantOnlyTheRightsToWaitOnAndEnd(process.Handle);
             using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
@@ -1016,6 +1024,7 @@ namespace PSADT.Tests.ProcessManagement
             string name = NewProcessName();
             string image = directory.GetPath($"{name}.exe");
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            directory.OpenForDeletion(image);
             using SuspendedProcess firstProcess = SuspendedProcess.Start(image);
             using SuspendedProcess secondProcess = SuspendedProcess.Start(image);
 
@@ -1044,6 +1053,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = directory.GetPath($"{name}.exe");
             string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
             File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
 
             // Opened before the launch: a new image's first run can be held briefly without sharing deletion.
             using SafeFileHandle imageHandle = NativeMethods.CreateFile(image, FileSystemRights.Delete, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, lpSecurityAttributes: null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FileAttributes.Normal);
@@ -1091,6 +1101,7 @@ namespace PSADT.Tests.ProcessManagement
             string image = Path.Join(target, $"{name}.exe");
             string source = Path.Join(Environment.SystemDirectory, "PING.EXE");
             File.Copy(source, image); RunningPing.CopyMessageResources(source, image);
+            directory.OpenForDeletion(image);
             return (image, Path.Join(directory.CreateJunction("Junction", target), $"{name}.exe"));
         }
 
