@@ -52,7 +52,7 @@ Describe 'Dismount-ADTWimFile' {
             @{ Parameter = 'Path'; Name = 'Mounted' }
             @{ Parameter = 'ImagePath'; Name = 'Image.wim' }
         ) {
-            # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+            # .NET reads a relative path from the process's directory. PowerShell's location can differ.
             Push-Location -LiteralPath $TestDrive
             try
             {
