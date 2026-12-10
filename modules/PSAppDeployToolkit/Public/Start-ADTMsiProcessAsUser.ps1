@@ -48,7 +48,7 @@ function Start-ADTMsiProcessAsUser
         Hides all arguments passed to the MSI or MSP file from the toolkit log file.
 
     .PARAMETER WorkingDirectory
-        Overrides the default working directory. The default working directory is the location of the MSI file.
+        Overrides the default working directory. The default working directory is the folder holding the MSI or MSP file. Given a product code or an installed application, the default is left to `Start-ADTProcess`.
 
     .PARAMETER Transforms
         The name(s) of the transform file(s) to be applied to the MSI. The transform files should be in the same directory as the MSI file.
