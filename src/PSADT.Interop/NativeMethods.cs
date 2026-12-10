@@ -1535,12 +1535,13 @@ namespace PSADT.Interop
         /// enough to hold all section names and a final null terminator.</param>
         /// <param name="lpFileName">The full path to the initialization (.ini) file from which to retrieve section names. Cannot be null.</param>
         /// <returns>The number of characters copied to lpReturnedString, not including the final null character.</returns>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="lpFileName"/> isn't a fully qualified path.</exception>
         internal static uint GetPrivateProfileSectionNames(Span<char> lpReturnedString, string lpFileName)
         {
             uint res;
             unsafe
             {
-                fixed (char* pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfFileDoesNotExist())
+                fixed (char* pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfPathIsNotFullyQualified().ThrowIfFileDoesNotExist())
                 {
                     // Windows sets an error here that Microsoft doesn't document.
                     [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -1567,15 +1568,16 @@ namespace PSADT.Interop
         /// null.</param>
         /// <param name="lpReturnedString">A buffer that receives the key name and value pairs, formatted as a series of null-terminated strings. The
         /// buffer must be large enough to hold the data, including the final null terminator.</param>
-        /// <param name="lpFileName">The name of the initialization file. Cannot be null.</param>
+        /// <param name="lpFileName">The full path to the initialization file. Cannot be null.</param>
         /// <returns>The number of characters copied to the buffer, not including the terminating null character.</returns>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="lpFileName"/> isn't a fully qualified path.</exception>
         internal static uint GetPrivateProfileSection(string lpAppName, Span<char> lpReturnedString, string lpFileName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpAppName);
             uint res;
             unsafe
             {
-                fixed (char* lpAppNameLocal = lpAppName, pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfFileDoesNotExist())
+                fixed (char* lpAppNameLocal = lpAppName, pReturnedString = lpReturnedString, lpFileNameLocal = lpFileName.ThrowIfPathIsNotFullyQualified().ThrowIfFileDoesNotExist())
                 {
                     // Windows sets an error here that Microsoft doesn't document.
                     [DllImport("KERNEL32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -1607,6 +1609,7 @@ namespace PSADT.Interop
         /// <param name="lpFileName">The full path to the initialization file. Cannot be null.</param>
         /// <returns>The number of characters copied to the buffer, not including the terminating null character.</returns>
         /// <exception cref="FileNotFoundException">Thrown if the file, the section or the key doesn't exist.</exception>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="lpFileName"/> isn't a fully qualified path.</exception>
         internal static uint GetPrivateProfileString(string lpAppName, string? lpKeyName, string? lpDefault, Span<char> lpReturnedString, string lpFileName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpAppName);
@@ -1618,7 +1621,7 @@ namespace PSADT.Interop
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(lpDefault);
             }
-            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); uint res = PInvoke.GetPrivateProfileString(lpAppName, lpKeyName, lpDefault, lpReturnedString, lpFileName.ThrowIfFileDoesNotExist());
+            PInvoke.SetLastError(WIN32_ERROR.NO_ERROR); uint res = PInvoke.GetPrivateProfileString(lpAppName, lpKeyName, lpDefault, lpReturnedString, lpFileName.ThrowIfPathIsNotFullyQualified().ThrowIfFileDoesNotExist());
             WIN32_ERROR lastWin32Error = ExceptionUtilities.GetLastWin32Error();
             return lastWin32Error is not WIN32_ERROR.NO_ERROR
                 ? throw ExceptionUtilities.GetException(lastWin32Error)
@@ -1639,6 +1642,7 @@ namespace PSADT.Interop
         /// strings ending with two null characters. If null, the section's keys are removed.</param>
         /// <param name="lpFileName">The full path to the initialization file. Cannot be null or empty.</param>
         /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="lpFileName"/> isn't a fully qualified path.</exception>
         internal static BOOL WritePrivateProfileSection(string lpAppName, string? lpString, string lpFileName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpAppName);
@@ -1646,7 +1650,7 @@ namespace PSADT.Interop
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(lpString);
             }
-            BOOL res = PInvoke.WritePrivateProfileSection(lpAppName, lpString, lpFileName.ThrowIfFileDirectoryDoesNotExist());
+            BOOL res = PInvoke.WritePrivateProfileSection(lpAppName, lpString, lpFileName.ThrowIfPathIsNotFullyQualified().ThrowIfFileDirectoryDoesNotExist());
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
 
@@ -1663,6 +1667,7 @@ namespace PSADT.Interop
         /// deleted.</param>
         /// <param name="lpFileName">The full path to the initialization file. This value cannot be null.</param>
         /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="lpFileName"/> isn't a fully qualified path.</exception>
         internal static BOOL WritePrivateProfileString(string lpAppName, string? lpKeyName, string? lpString, string lpFileName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(lpAppName);
@@ -1674,7 +1679,7 @@ namespace PSADT.Interop
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(lpString);
             }
-            BOOL res = PInvoke.WritePrivateProfileString(lpAppName, lpKeyName, lpString, lpFileName.ThrowIfFileDirectoryDoesNotExist());
+            BOOL res = PInvoke.WritePrivateProfileString(lpAppName, lpKeyName, lpString, lpFileName.ThrowIfPathIsNotFullyQualified().ThrowIfFileDirectoryDoesNotExist());
             return !res ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
         }
 

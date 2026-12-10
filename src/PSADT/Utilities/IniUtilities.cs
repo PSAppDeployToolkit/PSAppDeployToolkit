@@ -29,6 +29,7 @@ namespace PSADT.Utilities
         /// <param name="key">The name of the key whose value is to be retrieved. Cannot be null or empty.</param>
         /// <returns>The value associated with the key, trimmed, or null if the file, the section or the key does not
         /// exist.</returns>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
         public static string? GetSectionKeyValue(string filepath, string section, string key)
         {
             Span<char> buffer = stackalloc char[4096];
@@ -57,6 +58,7 @@ namespace PSADT.Utilities
         /// <param name="value">The value to assign to the specified key. If null, the key is removed from the section.</param>
         /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, the key holds a NUL, a line break or an
         /// equals sign or starts with a bracket or semicolon, or the value holds a NUL or a line break.</exception>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
         public static void WriteSectionKeyValue(string filepath, string section, string? key, string? value)
         {
             ThrowIfNotWritableSection(section);
@@ -77,12 +79,13 @@ namespace PSADT.Utilities
         /// <param name="value">The value to assign to the specified key. If null, the key is removed from the section.</param>
         /// <exception cref="ArgumentException">Thrown if the section is blank or holds a NUL, a line break or a closing bracket, the key holds a NUL, a line
         /// break or an equals sign or starts with a bracket or semicolon, or the value holds a NUL or a line break.</exception>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
         public static void WriteSectionKeyUnverifiedValue(string filepath, string section, string? key, string? value)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(section);
             ThrowIfNotWritableSection(section);
             ThrowIfNotWritable(key, isKey: true, nameof(key)); ThrowIfNotWritable(value, isKey: false, nameof(value));
-            if (!PInvoke.WritePrivateProfileString(section, key, value, filepath.ThrowIfFileDirectoryDoesNotExist()))
+            if (!PInvoke.WritePrivateProfileString(section, key, value, filepath.ThrowIfPathIsNotFullyQualified().ThrowIfFileDirectoryDoesNotExist()))
             {
                 throw ExceptionUtilities.GetExceptionForLastWin32Error();
             }
@@ -101,6 +104,7 @@ namespace PSADT.Utilities
         /// <exception cref="UnauthorizedAccessException">Thrown if the caller may not read the INI file.</exception>
         /// <exception cref="IOException">Thrown if the INI file cannot be read, as when another handle holds it open without sharing.</exception>
         /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows fails the read for any other reason.</exception>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         public static OrderedDictionary GetSection(string filepath, string section)
         {
@@ -180,6 +184,7 @@ namespace PSADT.Utilities
         /// <param name="content">INI content to write. Numbers and other values are written in the invariant culture.</param>
         /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, or the content contains invalid
         /// keys or values.</exception>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
         public static void WriteSection(string filepath, string section, IDictionary? content)
         {
             ThrowIfNotWritableSection(section);
@@ -218,12 +223,13 @@ namespace PSADT.Utilities
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="content"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, or the content contains invalid
         /// keys or values.</exception>
+        /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
         public static void WriteSectionKeyValues(string filepath, string section, IDictionary content)
         {
             ThrowIfNotWritableSection(section);
             ArgumentNullException.ThrowIfNull(content);
             (string Key, string Value)[] entries = GetWritableEntries(content);
-            string path = filepath.ThrowIfFileDirectoryDoesNotExist();
+            string path = filepath.ThrowIfPathIsNotFullyQualified().ThrowIfFileDirectoryDoesNotExist();
             foreach ((string key, string value) in entries)
             {
                 // The NativeMethods wrapper refuses the empty value a null entry writes.

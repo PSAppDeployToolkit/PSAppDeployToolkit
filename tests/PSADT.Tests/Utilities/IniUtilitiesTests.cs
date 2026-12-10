@@ -16,8 +16,8 @@ namespace PSADT.Tests.Utilities
     /// Tests reading and writing INI files.
     /// </summary>
     /// <remarks>
-    /// These wrap the profile string APIs, which are old and have several behaviours worth pinning: paths
-    /// are resolved against the Windows directory unless fully qualified, absent values come back as empty
+    /// These wrap the profile string APIs, which are old and have several behaviours worth pinning: a path
+    /// that isn't fully qualified is refused, absent values come back as empty
     /// rather than as an error, and a section is stored as one buffer of null-separated entries. Every file
     /// written here goes into a temporary directory that is removed with the test.
     /// </remarks>
@@ -490,6 +490,37 @@ namespace PSADT.Tests.Utilities
 
             // Act & Assert
             _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSection(path, "Section", content));
+        }
+
+        /// <summary>
+        /// Verifies that each reader and writer refuses a path that isn't fully qualified.
+        /// </summary>
+        /// <remarks>Windows would look for such a file in its own directory, not the current one.</remarks>
+        /// <param name="method">The method to call.</param>
+        [Theory]
+        [InlineData(nameof(IniUtilities.GetSectionKeyValue))]
+        [InlineData(nameof(IniUtilities.GetSection))]
+        [InlineData(nameof(IniUtilities.WriteSectionKeyValue))]
+        [InlineData(nameof(IniUtilities.WriteSectionKeyUnverifiedValue))]
+        [InlineData(nameof(IniUtilities.WriteSection))]
+        [InlineData(nameof(IniUtilities.WriteSectionKeyValues))]
+        public void EveryMethod_RefusesAPathThatIsNotFullyQualified(string method)
+        {
+            // Arrange: in a folder nowhere, so a missing guard writes nothing either
+            const string path = @"PSADT.Tests.NoSuchFolder\Section.ini";
+            OrderedDictionary content = new() { { "Key", "Value" } };
+            Action call = method switch
+            {
+                nameof(IniUtilities.GetSectionKeyValue) => () => _ = IniUtilities.GetSectionKeyValue(path, "Section", "Key"),
+                nameof(IniUtilities.GetSection) => () => _ = IniUtilities.GetSection(path, "Section"),
+                nameof(IniUtilities.WriteSectionKeyValue) => () => IniUtilities.WriteSectionKeyValue(path, "Section", "Key", "Value"),
+                nameof(IniUtilities.WriteSectionKeyUnverifiedValue) => () => IniUtilities.WriteSectionKeyUnverifiedValue(path, "Section", "Key", "Value"),
+                nameof(IniUtilities.WriteSection) => () => IniUtilities.WriteSection(path, "Section", content),
+                _ => () => IniUtilities.WriteSectionKeyValues(path, "Section", content),
+            };
+
+            // Act & Assert
+            _ = Assert.Throws<DriveNotFoundException>(call);
         }
 
         /// <summary>
