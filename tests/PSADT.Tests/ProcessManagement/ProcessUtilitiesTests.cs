@@ -95,8 +95,8 @@ namespace PSADT.Tests.ProcessManagement
         /// </summary>
         /// <remarks>
         /// Identifiers are reused by the operating system, so a chain walked without a guard can close
-        /// into a loop. The walk keeps the ones it has seen for exactly that reason, and this asserts the
-        /// guard holds rather than trusting that the machine happens not to have a cycle today.
+        /// into a loop. The walk keeps the ones it has seen for exactly that reason. A real chain never reaches
+        /// that guard. The age check ends any loop first. This checks only that the walk ends without repeating.
         /// </remarks>
         [Fact]
         public void GetParentProcesses_TerminatesWithoutRepeating()

@@ -493,8 +493,7 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that a file the caller just created can be opened for reading, and that the same check
-        /// on a file that is not there is reported rather than answered.
+        /// Verifies that a file the caller just created answers as open to it for reading and for writing.
         /// </summary>
         [Fact]
         public void TestFileAccess_AnswersForAFileTheCallerOwns()

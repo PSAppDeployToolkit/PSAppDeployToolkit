@@ -146,8 +146,8 @@ namespace PSADT.Tests.TerminalServices
         }
 
         /// <summary>
-        /// Verifies that the console session is identified as the console session, and that a session in
-        /// the services window station is not treated as a user's.
+        /// Verifies that the caller's session counts as a user's, unless it is the services session or the remote
+        /// desktop listener.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
@@ -217,8 +217,8 @@ namespace PSADT.Tests.TerminalServices
         }
 
         /// <summary>
-        /// Verifies that enumerating every session finds the caller's own, reports each one once, and
-        /// describes each of them as fully as asking for it directly would.
+        /// Verifies that enumerating every session reports each one once with a user named. Only the caller's is
+        /// marked current.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = "Describing another user's session as an administrator brokers a token and launches a client, which changes the machine.", SkipWhen = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]

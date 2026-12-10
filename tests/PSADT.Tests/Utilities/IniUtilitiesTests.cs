@@ -17,7 +17,7 @@ namespace PSADT.Tests.Utilities
     /// </summary>
     /// <remarks>
     /// These wrap the profile string APIs, which are old and have several behaviours worth pinning: a path
-    /// that isn't fully qualified is refused, absent values come back as empty
+    /// that isn't fully qualified is refused, absent values come back as null
     /// rather than as an error, and a section is stored as one buffer of null-separated entries. Every file
     /// written here goes into a temporary directory that is removed with the test.
     /// </remarks>
