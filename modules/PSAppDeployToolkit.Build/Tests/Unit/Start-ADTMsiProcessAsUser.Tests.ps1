@@ -24,7 +24,7 @@ Describe 'Start-ADTMsiProcessAsUser' {
 
     Context 'Handing back its result' {
         BeforeAll {
-            # The user and Start-ADTMsiProcess stood in for, so that nothing reaches Windows Installer.
+            # The user and Start-ADTMsiProcess are stood in for. Nothing reaches Windows Installer.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
             Mock -ModuleName PSAppDeployToolkit Start-ADTMsiProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
         }
@@ -37,12 +37,12 @@ Describe 'Start-ADTMsiProcessAsUser' {
         }
 
         It 'Returns nothing unless asked' {
-            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            # Counted rather than piped. Should can't tell a null from nothing.
             @(Start-ADTMsiProcessAsUser -Action Uninstall -ProductCode ([System.Guid]::NewGuid()) -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Lets the failure of a downstream command through as itself' {
-            # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
+            # The output leaves the function outside its catch.
             $failure = { Start-ADTMsiProcessAsUser -Action Uninstall -ProductCode ([System.Guid]::NewGuid()) -PassThru -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
