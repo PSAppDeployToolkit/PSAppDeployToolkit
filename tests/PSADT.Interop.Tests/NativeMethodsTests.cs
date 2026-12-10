@@ -1513,7 +1513,7 @@ namespace PSADT.Interop.Tests
         public void RegOpenKeyEx_OpensAKeyForReadingAndReportsItsShape()
         {
             // Arrange
-            // For a predefined key the framework hands out a non-owning wrapper, so closing it closes nothing.
+            // Each read of the predefined key's handle is a new wrapper that owns it.
             using SafeRegistryHandle root = Registry.LocalMachine.Handle;
 
             // Act
@@ -1538,7 +1538,7 @@ namespace PSADT.Interop.Tests
         public void RegOpenKeyEx_RaisesAFailureForAMissingKey()
         {
             // Arrange
-            // For a predefined key the framework hands out a non-owning wrapper, so closing it closes nothing.
+            // Each read of the predefined key's handle is a new wrapper that owns it.
             using SafeRegistryHandle root = Registry.LocalMachine.Handle;
 
             // Act & Assert
