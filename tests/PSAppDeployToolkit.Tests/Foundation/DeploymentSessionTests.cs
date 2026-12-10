@@ -167,7 +167,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 [.. SwitchedSettings.Select(static switched => $"{switched.Key} => set")],
                 [.. SwitchedSettings.Select(switched => $"{switched.Key} => {((settings & switched.Value) == switched.Value ? "set" : "unset")}")]);
 
-            // Assert: the four that are also visible from outside agree with the field.
+            // Assert: the three that are also visible from outside agree with the field.
             Assert.True(session.SuppressRebootPassThru);
             Assert.True(session.TerminalServerMode);
             Assert.True(session.DisableLogging);
