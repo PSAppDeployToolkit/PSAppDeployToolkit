@@ -96,11 +96,13 @@ namespace PSADT.Pester
 {
     public static class TestLockProbe
     {
-        public static void Abandon(string name)
+        public static Mutex Abandon(string name)
         {
-            Thread thread = new Thread(() => new Mutex(true, name));
+            Mutex abandoned = null;
+            Thread thread = new Thread(() => abandoned = new Mutex(true, name));
             thread.Start();
             thread.Join();
+            return abandoned;
         }
 
         public static ManualResetEvent Hold(string name)
@@ -159,10 +161,18 @@ namespace PSADT.Pester
         }
 
         It 'Takes a lock a killed run left held' {
-            [PSADT.Pester.TestLockProbe]::Abandon($script:LockName)
-            $lock = Enter-ADTTestLock -Name $script:LockName
-            [PSADT.Pester.TestLockProbe]::CanTake($script:LockName) | Should -BeFalse
-            Exit-ADTTestLock -Lock $lock
+            # Keeping it open stops Windows destroying it before the lock is taken.
+            $abandoned = [PSADT.Pester.TestLockProbe]::Abandon($script:LockName)
+            try
+            {
+                $lock = Enter-ADTTestLock -Name $script:LockName
+                [PSADT.Pester.TestLockProbe]::CanTake($script:LockName) | Should -BeFalse
+                Exit-ADTTestLock -Lock $lock
+            }
+            finally
+            {
+                $abandoned.Dispose()
+            }
         }
 
         It 'Gives up once its time is up, naming the lock' {
