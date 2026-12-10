@@ -106,7 +106,7 @@ Describe 'Out-ADTString' {
             @{ Shape = 'one string'; Stream = $false }
             @{ Shape = 'lines'; Stream = $true }
         ) {
-            # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
+            # The output leaves the function outside its catch.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Stream = $Stream } {
                 $failure = { Out-ADTString -InputObject @{ Key1 = 1 } -Stream:$Stream -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
                 $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
@@ -165,7 +165,7 @@ Describe 'Out-ADTString' {
             $result | Should -BeNullOrEmpty
             [System.Boolean]$result | Should -BeFalse
 
-            # Counted as well, as Should cannot tell a null written out from nothing at all.
+            # Counted as well. Should can't tell a null from nothing.
             @(Out-Probe -Value $Value).Count | Should -Be 0
         }
 
@@ -179,12 +179,12 @@ Describe 'Out-ADTString' {
             $result | Should -BeNullOrEmpty
             [System.Boolean]$result | Should -BeFalse
 
-            # Counted as well, as Should cannot tell a null written out from nothing at all.
+            # Counted as well. Should can't tell a null from nothing.
             @(Out-PipelineProbe -Value $Value).Count | Should -Be 0
         }
 
         It 'Returns nothing for null with -Stream' {
-            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            # Counted rather than piped. Should can't tell a null from nothing.
             @(Out-Probe -Value $null -Stream).Count | Should -Be 0
         }
 
