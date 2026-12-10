@@ -572,7 +572,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Unloads, deletes and unregisters the font' {
-            # Verifies the font was unloaded, its file deleted, and the registry entry removed.
+            # Verifies the font was unloaded, its file deleted and its registration removed.
 
             $script:TestFont.FilePath | Should -Exist
             $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty

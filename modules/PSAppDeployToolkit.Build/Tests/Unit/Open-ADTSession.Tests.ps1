@@ -79,7 +79,7 @@ Describe 'Open-ADTSession' {
         }
 
         It 'Runs in the deploy mode it was given' {
-            # Not the probe's default of Silent, so the mode is the one passed.
+            # Not the probe's default of Silent. The mode is the one passed.
             (Open-Probe -Splat @{ DeployMode = 'NonInteractive' }).DeployMode | Should -Be ([PSAppDeployToolkit.Foundation.DeployMode]::NonInteractive)
         }
 
@@ -332,7 +332,7 @@ Describe 'Open-ADTSession' {
         It 'Falls back to the calling scope' {
             # A deployment script calls this without naming a session state, and the environment variables
             # have to land somewhere for the rest of the script to read them.
-            # Opened from a function, whose scope starts with no environment variables.
+            # Opened from a function. Its scope starts with no environment variables.
             function Test-OpenWithoutSessionState
             {
                 $null = Open-ADTSession -AppName 'NoSessionState' -DeployMode Silent -InformationAction SilentlyContinue -ErrorAction Stop
