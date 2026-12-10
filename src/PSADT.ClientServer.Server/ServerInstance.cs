@@ -207,7 +207,7 @@ namespace PSADT.ClientServer
             }
 
             // Cancelling ends the client, and with it the step's read.
-            string message = string.Create(CultureInfo.InvariantCulture, $"The client did not open within {ClientServerUtilities.ClientOperationTimeout}, so it was ended.");
+            string message = $"The client did not open within {ClientServerUtilities.ClientOperationTimeout}, so it was ended.";
             await _clientProcessCts.CancelAsync().ConfigureAwait(false);
             try
             {
