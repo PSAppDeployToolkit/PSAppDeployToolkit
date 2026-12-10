@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Management.Automation;
 using System.Threading.Tasks;
 using PSADT.PowerShellTestFixture;
 using PSAppDeployToolkit.Foundation;
@@ -523,6 +524,41 @@ namespace PSAppDeployToolkit.Tests.Logging
             _ = Assert.Single(warning);
             _ = Assert.Single(failure);
             Assert.Empty(console.Output);
+        }
+
+        /// <summary>
+        /// Verifies that every message reaches the verbose or warning stream, not just the first.
+        /// </summary>
+        [Fact]
+        public void WriteLogEntry_WritesEveryMessageToTheVerboseOrWarningStream()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(new ModuleConfiguration());
+            using PowerShell engine = PowerShell.Create();
+            engine.Runspace = powerShell.Runspace;
+            _ = engine.AddScript("""
+                $previous = $global:VerbosePreference
+                $global:VerbosePreference = 'Continue'
+                try
+                {
+                    $nothing = [System.Management.Automation.Language.NullString]::Value
+                    $null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('one', 'two'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null)
+                    $null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('three', 'four'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null)
+                }
+                finally
+                {
+                    $global:VerbosePreference = $previous
+                }
+                """);
+
+            // Act
+            _ = engine.Invoke();
+
+            // Assert
+            Assert.Empty(engine.Streams.Error);
+            Assert.Equal(["one", "two"], engine.Streams.Verbose.Select(static record => record.Message));
+            Assert.Equal(["three", "four"], engine.Streams.Warning.Select(static record => record.Message));
         }
 
         /// <summary>

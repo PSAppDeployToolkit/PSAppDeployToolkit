@@ -183,7 +183,9 @@ namespace PSAppDeployToolkit.Logging
                 {
                     // Write the host output to PowerShell's VerboseStream.
                     string[] verboseMessages = [.. logEntries.Select(static e => e.Message)];
-                    ModuleDatabase.InvokeScript(severity >= LogSeverity.Warning ? WriteWarningDelegate : WriteVerboseDelegate, verboseMessages);
+
+                    // Cast so the array is one argument, not the params array.
+                    ModuleDatabase.InvokeScript(severity >= LogSeverity.Warning ? WriteWarningDelegate : WriteVerboseDelegate, (object)verboseMessages);
                 }
             }
             return logEntries;
