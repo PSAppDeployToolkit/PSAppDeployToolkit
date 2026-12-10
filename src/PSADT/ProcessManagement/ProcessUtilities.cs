@@ -400,7 +400,7 @@ namespace PSADT.ProcessManagement
                         ref SYSTEM_PROCESS_ID_INFORMATION processIdInfo = ref Unsafe.As<byte, SYSTEM_PROCESS_ID_INFORMATION>(ref MemoryMarshal.GetReference(processIdInfoPtr));
                         processIdInfo = new() { ProcessId = (nint)processId, ImageName = new() { Length = 0, MaximumLength = imageNameLength * sizeof(char), Buffer = pImageName }, };
                         _ = NativeMethods.NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS.SystemProcessIdInformation, processIdInfoPtr, out _);
-                        imageName = processIdInfo.ImageName.ToManagedString();
+                        imageName = processIdInfo.ImageName.ToExactString();
                     }
                 }
                 finally
@@ -500,7 +500,7 @@ namespace PSADT.ProcessManagement
             // Perform the query.
             _ = NativeMethods.NtQueryInformationProcess(hProcess, processInfoClass, buffer, out _);
             ref readonly UNICODE_STRING unicodeString = ref buffer.AsReadOnlyStructure<UNICODE_STRING>();
-            return unicodeString.ToManagedString();
+            return unicodeString.ToExactString();
         }
 
         /// <summary>

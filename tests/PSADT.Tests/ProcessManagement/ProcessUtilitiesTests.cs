@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Threading.Tasks;
@@ -680,6 +681,49 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.Equal(TestEnvironment.TestHostExecutable.FullName, fromProcess.FullName, ignoreCase: true);
+        }
+
+        /// <summary>
+        /// Verifies that an image named with white space alone is named in full rather than by its folder.
+        /// </summary>
+        [Fact]
+        public void GetProcessImageName_FindsAnImageNamedWithWhiteSpaceAlone()
+        {
+            // Arrange: a copy of PING named with a no-break space alone
+            using TempDirectory temp = new();
+            string image = temp.GetPath("\u00A0");
+            System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+
+            // Act
+            System.IO.FileInfo found = ProcessUtilities.GetProcessImageName(process.Id);
+
+            // Assert
+            Assert.Equal("\u00A0", found.Name);
+            Assert.Equal(temp.Directory.Name, found.Directory?.Name);
+        }
+
+        /// <summary>
+        /// Verifies that the handle-based kernel queries name an image named with white space alone in full.
+        /// </summary>
+        /// <param name="informationClass">The information class to query, by name.</param>
+        [Theory]
+        [InlineData("ProcessImageFileName")]
+        [InlineData("ProcessImageFileNameWin32")]
+        public void QueryProcessImageFileNameCommon_KeepsAnImageNamedWithWhiteSpaceAlone(string informationClass)
+        {
+            // Arrange: a copy of PING named with a no-break space alone
+            using TempDirectory temp = new();
+            string image = temp.GetPath("\u00A0");
+            System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+            MethodInfo query = typeof(ProcessUtilities).GetMethod("QueryProcessImageFileNameCommon", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+            // Act
+            string name = (string)query.Invoke(null, [process.Handle, Enum.Parse(query.GetParameters()[1].ParameterType, informationClass)])!;
+
+            // Assert
+            Assert.EndsWith("\\" + temp.Directory.Name + "\\\u00A0", name, StringComparison.Ordinal);
         }
 
         /// <summary>
