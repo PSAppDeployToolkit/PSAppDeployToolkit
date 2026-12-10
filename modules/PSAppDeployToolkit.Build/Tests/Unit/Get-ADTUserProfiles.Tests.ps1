@@ -135,7 +135,7 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Returns the system profile and the rest when every kind is included' {
-            # Including every kind leaves nothing to exclude, which used to be joined into a pattern from nothing.
+            # Including every kind leaves nothing to exclude. That used to make a pattern from nothing.
             $splat = @{ IncludeSystemProfiles = $true; IncludeServiceProfiles = $true; IncludeIISAppPoolProfiles = $true; IncludeEpmProfiles = $true }
             $all = @(Get-ADTUserProfiles @splat -ErrorAction Stop)
             $all | & { process { if ($_.SID.Value.Equals('S-1-5-18')) { return $_ } } } | Should -Not -BeNullOrEmpty
