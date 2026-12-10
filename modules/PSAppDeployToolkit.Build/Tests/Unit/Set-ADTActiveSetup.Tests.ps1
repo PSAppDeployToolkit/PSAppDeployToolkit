@@ -143,7 +143,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Copies it to where an environment variable in the path points' {
-            # The copy used to take the variable's name as a folder of its own, under the current location.
+            # The copy used to treat the variable's name as a folder under the current location.
             $env:ADTTESTSTUBDEST = "$TestDrive\Expanded"
             Push-Location -LiteralPath $TestDrive
             try
