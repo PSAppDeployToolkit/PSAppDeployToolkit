@@ -143,7 +143,7 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Lets the failure of a downstream command through as itself, without going on to the next profile' {
-            # Not caught as the profile's own failure and passed over, or wrapped by the call that wrote the profile out.
+            # Not passed over as the profile's failure, nor wrapped by the call writing the profile.
             $script:Ran = 0
             $failure = { Get-ADTUserProfiles -ErrorAction Stop | ForEach-Object { $script:Ran++; throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
