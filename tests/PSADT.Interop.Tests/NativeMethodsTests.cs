@@ -3333,6 +3333,20 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that an address with its top bit set is aligned rather than refused.
+        /// </summary>
+        /// <remarks>An x86 address above 2 GB is such an address.</remarks>
+        [Fact]
+        public void ALIGN_UP_POINTER_BY_AlignsAnAddressWithItsTopBitSet()
+        {
+            // Act
+            nint aligned = NativeMethods.ALIGN_UP_POINTER_BY(-4095, 8);
+
+            // Assert
+            Assert.Equal((nint)(-4088), aligned);
+        }
+
+        /// <summary>
         /// Verifies how asking about a session that does not exist fails, which is how a session that has logged off fails.
         /// </summary>
         /// <remarks>SessionInfo passes over a session failing either way, so a change in these errors would stop it doing

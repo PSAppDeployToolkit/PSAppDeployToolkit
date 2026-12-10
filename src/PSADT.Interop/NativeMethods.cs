@@ -4722,7 +4722,11 @@ namespace PSADT.Interop
         /// <returns>The aligned pointer value.</returns>
         internal static nint ALIGN_UP_POINTER_BY(nint address, nuint alignment)
         {
-            return (nint)ALIGN_UP_POINTER_BY((nuint)address, alignment);
+            // A high x86 address is a negative native integer. Its bits go through a pointer unchanged.
+            unsafe
+            {
+                return ToAddress((void*)ALIGN_UP_POINTER_BY((nuint)ToPointer(address), alignment));
+            }
         }
 
         /// <summary>
