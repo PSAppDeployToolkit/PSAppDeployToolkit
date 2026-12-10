@@ -82,9 +82,12 @@ namespace PSADT.Tests.Utilities
 
                 // Assert
                 string[] entries = new string(block, 0, block.Length - 2).Split('\0');
-                Assert.Contains($"{name}=  ", entries);
-                string[] names = [.. entries.Select(static entry => entry.Substring(0, entry.IndexOf('=', 1)))];
-                Assert.Equal([.. names.OrderBy(static entry => entry, StringComparer.OrdinalIgnoreCase)], names);
+                Assert.Contains($"{name}=  ", entries, StringComparer.Ordinal);
+                string[] names = [.. entries.Select(static entry => entry[..entry.IndexOf('=', 1)])];
+                for (int i = 1; i < names.Length; i++)
+                {
+                    Assert.True(StringComparer.OrdinalIgnoreCase.Compare(names[i - 1], names[i]) < 0, $"{names[i - 1]} comes before {names[i]}.");
+                }
                 Assert.Equal("\0\0", new string(block, block.Length - 2, 2));
             }
             finally

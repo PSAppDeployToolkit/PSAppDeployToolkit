@@ -277,7 +277,7 @@ namespace PSADT.Tests.ProcessManagement
 
                 // Act
                 using CancellationTokenSource timeout = new(LaunchTimeout);
-                using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", $"if %{name}%==inherited (exit 23) else (exit 1)"], createNoWindow: true, elevatedTokenType: ElevatedTokenType.None, cancellationToken: timeout.Token)).ConfigureAwait(true);
+                using ProcessResult result = await LaunchAsync(new(CommandInterpreter, ["/c", $"if %{name}%==inherited (exit 23) else (exit 1)"], elevatedTokenType: ElevatedTokenType.None, createNoWindow: true, cancellationToken: timeout.Token)).ConfigureAwait(true);
 
                 // Assert
                 Assert.Equal(23, result.ExitCode);
