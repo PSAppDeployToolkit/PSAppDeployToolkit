@@ -2,7 +2,7 @@
 BeforeDiscovery {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
 
-    # A real installation needs elevation, so the test that runs one is gated on it.
+    # A real installation needs elevation. The test that runs one is gated on it.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'IsElevated', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:IsElevated = Test-ADTCallerElevated
 }
