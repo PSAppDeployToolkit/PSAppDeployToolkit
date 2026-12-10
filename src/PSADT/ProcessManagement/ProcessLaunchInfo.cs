@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -63,6 +64,7 @@ namespace PSADT.ProcessManagement
         /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser or
         /// standardInput, or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
+        /// <exception cref="InvalidEnumArgumentException">Thrown if priorityClass is not a priority class Windows defines.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3254:Default parameter values should not be passed as arguments", Justification = "This overload intentionally selects the internal constructor and must pass explicit defaults for the intermediate internal-only parameters.")]
         public ProcessLaunchInfo(string filePath, IEnumerable<string>? argumentList, string? workingDirectory, RunAsActiveUser? runAsActiveUser, bool inheritEnvironmentVariables, bool expandEnvironmentVariables, bool denyUserTermination, ElevatedTokenType? elevatedTokenType, IReadOnlyList<string>? standardInput, bool useShellExecute, string? verb, bool createNoWindow, bool waitForChildProcesses, bool killChildProcessesWithParent, Encoding? streamEncoding, ProcessWindowStyle? windowStyle, ProcessPriorityClass? priorityClass, CancellationToken? cancellationToken, bool noTerminateOnTimeout) : this(filePath, argumentList, workingDirectory, runAsActiveUser, inheritEnvironmentVariables, expandEnvironmentVariables, denyUserTermination, elevatedTokenType, runAsInvoker: false, uiAccess: false, bypassIfeo: false, standardInput, handlesToInherit: null, useShellExecute, verb, createNoWindow, waitForChildProcesses, killChildProcessesWithParent, streamEncoding, windowStyle, priorityClass, cancellationToken, noTerminateOnTimeout)
         {
@@ -116,6 +118,7 @@ namespace PSADT.ProcessManagement
         /// standardInput, if commandLine is combined with one that builds or reroutes a command line, such as useShellExecute or runAsActiveUser,
         /// or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
+        /// <exception cref="InvalidEnumArgumentException">Thrown if priorityClass is not a priority class Windows defines.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD002:Avoid problematic synchronous waits", Justification = "Synchronous wait is necessary for constructor initialization.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls, even when the calling method must become async", Justification = "This is necessary here.")]
         internal ProcessLaunchInfo(string filePath, IEnumerable<string>? argumentList = null, string? workingDirectory = null, RunAsActiveUser? runAsActiveUser = null, bool inheritEnvironmentVariables = false, bool expandEnvironmentVariables = false, bool denyUserTermination = false, ElevatedTokenType? elevatedTokenType = null, bool runAsInvoker = false, bool uiAccess = false, bool bypassIfeo = false, IReadOnlyList<string>? standardInput = null, IReadOnlyList<nint>? handlesToInherit = null, bool useShellExecute = false, string? verb = null, bool createNoWindow = false, bool waitForChildProcesses = false, bool killChildProcessesWithParent = false, Encoding? streamEncoding = null, ProcessWindowStyle? windowStyle = null, ProcessPriorityClass? priorityClass = null, CancellationToken? cancellationToken = null, bool noTerminateOnTimeout = false, bool removeClrLoaderVariables = false, string? commandLine = null)
@@ -126,6 +129,12 @@ namespace PSADT.ProcessManagement
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(verb);
                 Verb = verb;
+            }
+
+            // An undefined priority class would set other creation flags.
+            if (priorityClass is not null && !Enum.IsDefined(priorityClass.Value))
+            {
+                throw new InvalidEnumArgumentException(nameof(priorityClass), (int)priorityClass.Value, typeof(ProcessPriorityClass));
             }
 
             // Confirm we're not using incompatible options.

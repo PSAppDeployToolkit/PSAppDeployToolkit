@@ -1,4 +1,6 @@
 ﻿using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Principal;
 using PSADT.ProcessManagement;
@@ -111,6 +113,21 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Contains("UseShellExecute", exception.Message, StringComparison.Ordinal);
             Assert.Contains("ElevatedTokenType", exception.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("RunAsActiveUser", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a priority class Windows doesn't define is refused before anything else.
+        /// </summary>
+        /// <remarks>Its stray bits would go into the creation flags, where 2 asks to debug the child.</remarks>
+        [Fact]
+        public void Constructor_RefusesAnUndefinedPriorityClass()
+        {
+            // Act
+            InvalidEnumArgumentException exception = Assert.Throws<InvalidEnumArgumentException>(
+                static () => new ProcessLaunchInfo(@"C:\app.exe", priorityClass: ProcessPriorityClass.Normal | (ProcessPriorityClass)2));
+
+            // Assert
+            Assert.Equal("priorityClass", exception.ParamName);
         }
 
         /// <summary>
