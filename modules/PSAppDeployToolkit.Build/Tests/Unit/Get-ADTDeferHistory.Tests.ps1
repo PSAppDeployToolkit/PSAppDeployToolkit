@@ -94,7 +94,7 @@ Describe 'Get-ADTDeferHistory' {
             @{ Writer = 'v3 or 4.0'; RoundTrip = $false }
             @{ Writer = '4.1 or later'; RoundTrip = $true }
         ) {
-            # v3 and 4.0 wrote it in the culture's own calendar, which an invariant read took as a Gregorian year.
+            # v3 and 4.0 wrote it in the culture's own calendar. An invariant read took that as a Gregorian year.
             $utc = [System.DateTime]::new(2026, 12, 25, 10, 0, 0, [System.DateTimeKind]::Utc)
             $current = [System.Threading.Thread]::CurrentThread.CurrentCulture
             try
