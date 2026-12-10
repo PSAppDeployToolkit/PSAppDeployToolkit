@@ -25,7 +25,7 @@ namespace PSADT.Invoke
         /// rights, such as PROCESS_QUERY_INFORMATION.</param>
         /// <param name="ProcessBasicInformation">When this method returns, contains a PROCESS_BASIC_INFORMATION structure with information about the
         /// specified process.</param>
-        /// <returns>An NTSTATUS code indicating the result of the operation. A value of 0 indicates success.</returns>
+        /// <returns>STATUS_SUCCESS, which is 0. A failure throws instead.</returns>
         /// <exception cref="Win32Exception">Thrown if the underlying NtQueryInformationProcess call fails. The exception's error code corresponds to the
         /// converted NTSTATUS value.</exception>
         internal static int NtQueryInformationProcess(SafeProcessHandle ProcessHandle, out PROCESS_BASIC_INFORMATION ProcessBasicInformation)
