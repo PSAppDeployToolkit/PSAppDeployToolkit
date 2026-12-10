@@ -1634,9 +1634,9 @@ namespace PSADT.Interop
         /// Writes a section to the specified initialization file (INI file), replacing the existing section with the
         /// provided key-value pairs.
         /// </summary>
-        /// <remarks>If <paramref name="lpString"/> is null, the section is removed, header and all. An empty one leaves the header
-        /// with no keys. Windows does both but documents neither. The file must be accessible for writing. This method throws an
-        /// exception if the underlying Windows API call fails.</remarks>
+        /// <remarks>A null <paramref name="lpString"/> removes the section, header and all. The string <c language="csharp">"\0"</c>
+        /// leaves the header with no keys. Windows does both but documents neither. The file must be accessible for writing. This
+        /// method throws an exception if the underlying Windows API call fails.</remarks>
         /// <param name="lpAppName">The name of the section to be written to the initialization file. Cannot be null or empty.</param>
         /// <param name="lpString">A string containing the key-value pairs to write to the section, formatted as a sequence of null-terminated
         /// strings ending with two null characters. If null, the section is removed, header and all.</param>
