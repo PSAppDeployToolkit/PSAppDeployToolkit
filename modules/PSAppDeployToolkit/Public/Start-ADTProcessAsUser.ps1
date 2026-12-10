@@ -111,9 +111,6 @@ function Start-ADTProcessAsUser
     .PARAMETER PriorityClass
         Specifies priority class for the process. Options: `Idle`, `Normal`, `High`, `AboveNormal`, `BelowNormal`, `RealTime`.
 
-    .PARAMETER ExitOnProcessFailure
-        Automatically closes the active deployment session via `Close-ADTSession` in the event the process exits with a non-success or non-ignored exit code.
-
     .PARAMETER ContinueWhenNoUserLoggedOn
         When specified, if no user is logged on, the condition is logged and the function returns without throwing an exception.
 
@@ -401,17 +398,6 @@ function Start-ADTProcessAsUser
         [Parameter(Mandatory = $false)]
         [ValidateNotNullOrEmpty()]
         [System.Diagnostics.ProcessPriorityClass]$PriorityClass,
-
-        [Parameter(Mandatory = $false, ParameterSetName = 'Default_CreateNoWindow_Timeout')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'Default_CreateNoWindow_Wait')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'Default_CreateWindow_Timeout')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'Default_CreateWindow_Wait')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'Default_WindowStyle_Timeout')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'Default_WindowStyle_Wait')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'UseShellExecute_CreateNoWindow_Wait')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'UseShellExecute_CreateWindow_Wait')]
-        [Parameter(Mandatory = $false, ParameterSetName = 'UseShellExecute_WindowStyle_Wait')]
-        [System.Management.Automation.SwitchParameter]$ExitOnProcessFailure,
 
         [Parameter(Mandatory = $false)]
         [System.Management.Automation.SwitchParameter]$ContinueWhenNoUserLoggedOn,
