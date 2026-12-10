@@ -1432,10 +1432,15 @@ function Show-InstallationWelcome
     # Tune up parameters. A lot has changed.
     if ($PSBoundParameters.ContainsKey('CloseApps'))
     {
-        $PSBoundParameters.CloseProcesses = $CloseApps.Split(',') | & {
+        $closeProcesses = $CloseApps.Split(',') | & {
             process
             {
+                # v3.10.2 passed over an entry with no name.
                 $name, $description = $_.Split('=')
+                if ([System.String]::IsNullOrWhiteSpace($name))
+                {
+                    return
+                }
                 if ($description)
                 {
                     return [PSADT.ProcessManagement.ProcessDefinition]::new($name, $description)
@@ -1445,6 +1450,10 @@ function Show-InstallationWelcome
                     return [PSADT.ProcessManagement.ProcessDefinition]::new($name)
                 }
             }
+        }
+        if ($closeProcesses)
+        {
+            $PSBoundParameters.CloseProcesses = $closeProcesses
         }
         $null = $PSBoundParameters.Remove('CloseApps')
     }

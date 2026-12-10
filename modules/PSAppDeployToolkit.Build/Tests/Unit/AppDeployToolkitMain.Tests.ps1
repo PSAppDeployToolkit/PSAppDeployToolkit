@@ -437,6 +437,15 @@ Describe 'AppDeployToolkitMain.ps1' {
             Should -Invoke Show-ADTInstallationWelcome -Times 1 -Exactly
         }
 
+        It 'Passes over a -CloseApps entry with no name, as v3.10.2 did' {
+            # A blank entry used to throw before v4 was called.
+            Mock Show-ADTInstallationWelcome { }
+            Show-InstallationWelcome -CloseApps 'ADTNoSuchProcessA,,ADTNoSuchProcessB, ,=Described' -ErrorAction Stop
+            Should -Invoke Show-ADTInstallationWelcome -Times 1 -Exactly -ParameterFilter { ($CloseProcesses.Name -join ',') -eq 'ADTNoSuchProcessA,ADTNoSuchProcessB' }
+            Show-InstallationWelcome -CloseApps ', ' -ErrorAction Stop
+            Should -Invoke Show-ADTInstallationWelcome -Times 1 -Exactly -ParameterFilter { !$PesterBoundParameters.ContainsKey('CloseProcesses') }
+        }
+
         It 'Hands Show-ADTInstallationWelcome a call it binds for <Case>, as v3.10.2 settled it' -ForEach @(
             @{ Case = '-AllowDefer with -AllowDeferCloseApps'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; AllowDefer = $true; AllowDeferCloseApps = $true }; Present = @('AllowDeferCloseProcesses'); Absent = @('AllowDefer') }
             @{ Case = '-CloseAppsCountdown with -ForceCountdown'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; AllowDefer = $true; CloseAppsCountdown = 60; ForceCountdown = 30 }; Present = @('ForceCountdown'); Absent = @('CloseProcessesCountdown') }
