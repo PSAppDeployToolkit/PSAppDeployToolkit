@@ -631,7 +631,8 @@ namespace PSADT.ClientServer
         /// <remarks>This method gracefully closes the client process if it is running, waits for
         /// the log writer task to complete, and disposes all pipes, encryption objects, and cancellation
         /// token sources. Once disposed, the instance should not be used further.</remarks>
-        /// <exception cref="ServerException">Thrown if the client process fails during shutdown.</exception>
+        /// <exception cref="ServerException">Thrown if a client that was running when disposal began fails during shutdown. A client that had
+        /// already ended is cleaned up quietly.</exception>
         /// <exception cref="ClientException">Thrown if the client process exits with a known error code during shutdown.</exception>
         /// <exception cref="InvalidProgramException">Thrown if the client process exits with an unknown error code during shutdown.</exception>
         public async ValueTask DisposeAsync()
@@ -693,7 +694,7 @@ namespace PSADT.ClientServer
                         bool ignoreExitCode = false;
                         using (clientResult)
                         {
-                            if (DataSerialization.DeserializeExceptionFromStdErr(clientResult) is Exception clientException)
+                            if (wasRunning && DataSerialization.DeserializeExceptionFromStdErr(clientResult) is Exception clientException)
                             {
                                 if (!IsIgnorableClientShutdownException(clientException))
                                 {

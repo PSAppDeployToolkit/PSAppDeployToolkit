@@ -968,6 +968,24 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
+        /// Verifies that an instance whose client failed on its own before disposal can still be disposed.
+        /// </summary>
+        /// <remarks>A failing client leaves its exception on stderr, which disposal used to raise as a shutdown failure.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = "Requires the client executables and a caller that is the logged-on user.", SkipUnless = nameof(TestEnvironment.CanLaunchClient), SkipType = typeof(TestEnvironment))]
+        public async Task DisposeAsync_SucceedsWhenTheClientFailedBeforehand()
+        {
+            // Arrange
+            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            await instance.OpenAsync().ConfigureAwait(true);
+            await FailClientOfAsync(instance).ConfigureAwait(true);
+            Assert.False(instance.IsRunning);
+
+            // Assert
+            Assert.Null(await Record.ExceptionAsync(async () => await instance.DisposeAsync().ConfigureAwait(true)).ConfigureAwait(true));
+        }
+
+        /// <summary>
         /// Verifies that the host's exit handler kills a client that is still running, so the client cannot
         /// outlive the host.
         /// </summary>
@@ -1043,6 +1061,24 @@ namespace PSADT.ClientServer.Server.Tests
             Process client = ClientOfAsync(instance).Process;
             client.Kill();
             Assert.True(client.WaitForExit(30000), "The client process did not end when it was killed.");
+        }
+
+        /// <summary>
+        /// Makes an instance's client fail on its own between commands.
+        /// </summary>
+        /// <remarks>A frame with no ciphertext fails the client's read loop. It writes its exception out and exits.</remarks>
+        /// <param name="instance">The instance whose client should fail.</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "An instance does not expose its pipes, and a client failing on its own is a case worth covering.")]
+        private static async Task FailClientOfAsync(ServerInstance instance)
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            ServerPipeEncryption encryption = (ServerPipeEncryption)typeof(ServerInstance).GetField("_ioEncryption", flags)!.GetValue(instance)!;
+            Stream pipe = (Stream)typeof(ServerInstance).GetField("_outputServer", flags)!.GetValue(instance)!;
+            await encryption.WriteEncryptedAsync(pipe, Array.Empty<byte>()).ConfigureAwait(true);
+            Process client = ClientOfAsync(instance).Process;
+            Assert.True(client.WaitForExit(30000), "The client process did not end after its read failed.");
+            Assert.Equal((int)ClientExitCode.PipeReadWriteError, client.ExitCode);
         }
 
         /// <summary>
