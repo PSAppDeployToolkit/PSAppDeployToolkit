@@ -304,7 +304,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task ServerInstance_TalksToARealClient()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
 
             // Act
             await instance.OpenAsync().ConfigureAwait(true);
@@ -329,7 +330,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task GetEnvironmentVariableAsync_RefusesARequestTooBigWithoutTheClient()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act
@@ -350,7 +352,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task OpenAsync_RefusesToOpenTwice()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Assert
@@ -379,7 +382,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task ServerInstance_AnswersEveryCommandThatOnlyReads()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act: a filter nothing can match, and no filter at all
@@ -410,7 +414,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task ServerInstance_ReportsACommandTheClientDoesNotRecognise()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act
@@ -885,7 +890,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task IsRunning_IsFalseOnceTheInstanceHasBeenDisposed()
         {
             // Arrange: the outer disposal only matters if an assertion fails first
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
             Assert.True(instance.IsRunning);
 
@@ -912,7 +918,8 @@ namespace PSADT.ClientServer.Server.Tests
             // Arrange
             // Disposal is what is being asserted, and doing it twice is a no-op, so the outer one only guarantees
             // the instance is let go of if an assertion above it fails first.
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
             Assert.False(instance.IsRunning);
@@ -935,7 +942,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task ServerInstance_ReportsAFailureWhenAskingAClientThatHasDied()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
 
@@ -957,7 +965,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task DisposeAsync_SucceedsOnceTheDeadClientsResultHasBeenDisposed()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
             await DisposeClientResultOfAsync(instance).ConfigureAwait(true);
@@ -976,7 +985,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task DisposeAsync_SucceedsWhenTheClientFailedBeforehand()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
             await FailClientOfAsync(instance).ConfigureAwait(true);
             Assert.False(instance.IsRunning);
@@ -994,7 +1004,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task ProcessExitHandler_KillsAClientThatIsStillRunning()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act
@@ -1017,7 +1028,8 @@ namespace PSADT.ClientServer.Server.Tests
         public async Task ProcessExitHandler_IgnoresADeadClientWhoseResultHasBeenDisposed()
         {
             // Arrange
-            await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+            using ClientWatchdog watchdog = new();
+            await using ServerInstance instance = watchdog.Watch(new(AccountUtilities.CallerRunAsActiveUser));
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
             await DisposeClientResultOfAsync(instance).ConfigureAwait(true);
