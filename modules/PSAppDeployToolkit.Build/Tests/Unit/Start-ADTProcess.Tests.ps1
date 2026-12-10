@@ -331,47 +331,10 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Reports the installer being busy rather than queueing forever' {
-            # The mutex is taken on another thread so that this call finds it held, which is what happens
-            # when another installer is already running. Held for as long as the wait below and no longer.
-            $shell = [System.Management.Automation.PowerShell]::Create()
-            ($shell.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()).Open()
-            $taken = [System.Threading.ManualResetEventSlim]::new($false)
-            $release = [System.Threading.CancellationTokenSource]::new()
-            $shell.Runspace.SessionStateProxy.SetVariable('taken', $taken)
-            $shell.Runspace.SessionStateProxy.SetVariable('release', $release)
-            $async = $shell.AddScript({
-                    $mutex = [System.Threading.Mutex]::new($false, 'Global\_MSIExecute')
-                    try
-                    {
-                        if ($mutex.WaitOne(1000))
-                        {
-                            $taken.Set()
-                            [void]$release.Token.WaitHandle.WaitOne(20000)
-                            $mutex.ReleaseMutex()
-                        }
-                    }
-                    finally
-                    {
-                        $mutex.Dispose()
-                    }
-                }).BeginInvoke()
-            try
-            {
-                if (!$taken.Wait(5000))
-                {
-                    Set-ItResult -Skipped -Because 'the installer mutex could not be taken to test against'
-                }
-                { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -MsiExecWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop } | Should -Throw -ErrorId 'MsiExecUnavailable,Start-ADTProcess'
-            }
-            finally
-            {
-                $release.Cancel()
-                $null = $shell.EndInvoke($async)
-                $shell.Runspace.Dispose()
-                $shell.Dispose()
-                $release.Dispose()
-                $taken.Dispose()
-            }
+            # The installer's mutex reads as held by another installer.
+            Mock -ModuleName PSAppDeployToolkit Test-ADTMutexAvailability { $false }
+            { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -MsiExecWaitTime ([System.TimeSpan]::FromSeconds(1)) -ErrorAction Stop } | Should -Throw -ErrorId 'MsiExecUnavailable,Start-ADTProcess'
+            Should -Invoke -ModuleName PSAppDeployToolkit Test-ADTMutexAvailability -ParameterFilter { $MutexName -eq 'Global\_MSIExecute' } -Times 1 -Exactly
         }
 
         It 'Accepts <Switch> as a way of handling child processes' -ForEach @(
