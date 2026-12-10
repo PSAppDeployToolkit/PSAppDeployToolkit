@@ -94,7 +94,7 @@ Describe 'Mount-ADTWimFile' {
         }
 
         It 'Empties and mounts a relative path in the same place, under PowerShell''s location' {
-            # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+            # .NET reads a relative path from the process's directory. PowerShell's location can differ.
             $location = (New-Item -Path "$TestDrive\RelativeBase" -ItemType Directory -Force).FullName
             $null = New-Item -Path "$location\Relative" -ItemType Directory -Force
             Set-Content -LiteralPath "$location\Relative\Leftover.txt" -Value 'x'
