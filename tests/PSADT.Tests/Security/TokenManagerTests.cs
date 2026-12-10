@@ -217,9 +217,8 @@ namespace PSADT.Tests.Security
         /// that Windows requires for it, which no account but the local system holds.
         /// </summary>
         /// <remarks>
-        /// Worth its own test because the refusal is the library's, not Windows'. Setting the flag without
-        /// the privilege quietly does nothing, so the check has to happen before the attempt or a caller
-        /// ends up with a token it believes can drive another session's interface.
+        /// Worth its own test because the refusal is the library's, made before the attempt. Windows refuses too,
+        /// with ERROR_PRIVILEGE_NOT_HELD, but the library's own refusal names the privilege it lacks.
         /// </remarks>
         [Fact(Skip = "The local system account holds the privilege this refusal depends on.", SkipWhen = nameof(TestEnvironment.IsLocalSystem), SkipType = typeof(TestEnvironment))]
         public void GetPrimaryToken_RefusesInterfaceAccessWithoutThePrivilege()
