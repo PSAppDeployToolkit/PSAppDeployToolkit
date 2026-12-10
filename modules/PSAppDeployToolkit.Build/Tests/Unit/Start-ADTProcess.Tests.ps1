@@ -527,7 +527,7 @@ Describe 'Start-ADTProcess' {
             @{ CallerAction = 'SilentlyContinue'; Arguments = ', with its arguments secured'; ExtraParams = @{ SecureArgumentList = $true } }
             @{ CallerAction = 'Ignore'; Arguments = ', with its arguments secured'; ExtraParams = @{ SecureArgumentList = $true } }
         ) {
-            # A failure the function has no handling for is worth the whole record, even to a caller silencing errors.
+            # An unhandled failure is logged in full and thrown, even when errors are silenced.
             { Start-ADTProcess -FilePath 'ADTNoSuchProgram.exe' -ArgumentList 'a-secret-value' -CreateNoWindow -ErrorAction $CallerAction @ExtraParams } | Should -Throw -ErrorId 'LiteralPathNotFound,Start-ADTProcess'
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -clike "Error occurred while attempting to start the specified process.`n*" } -Times 1 -Exactly
         }
