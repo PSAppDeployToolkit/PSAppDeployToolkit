@@ -141,7 +141,10 @@ function Add-ADTFont
                                         $loaded = $false
                                     }
                                 }
-                                Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath -Force
+
+                                # A file mapped elsewhere can be deleted but not overwritten.
+                                Remove-Item -LiteralPath $destPath -Force
+                                Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath
                                 $replaced = $true
                             }
 
