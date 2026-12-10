@@ -2,6 +2,7 @@
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 using PSADT.FileSystem;
@@ -124,7 +125,7 @@ namespace PSADT.ProcessManagement
                 {
                     break;
                 }
-                if (TryParseColonSeparatedQuotedValueArgument(commandLine, ref position, out string colonSeparatedArgument))
+                if (TryParseColonSeparatedQuotedValueArgument(commandLine, ref position, out string? colonSeparatedArgument))
                 {
                     arguments.Add(colonSeparatedArgument);
                 }
@@ -153,11 +154,11 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="commandLine">The command line span.</param>
         /// <param name="position">The current position (updated as parsing progresses).</param>
-        /// <param name="argument">The parsed argument if the pattern matches, otherwise empty.</param>
+        /// <param name="argument">The parsed argument if the pattern matches, otherwise <see langword="null"/>.</param>
         /// <returns>True if the current position starts a name:"value" argument, otherwise false.</returns>
-        private static bool TryParseColonSeparatedQuotedValueArgument(ReadOnlySpan<char> commandLine, ref int position, out string argument)
+        private static bool TryParseColonSeparatedQuotedValueArgument(ReadOnlySpan<char> commandLine, ref int position, [NotNullWhen(true)] out string? argument)
         {
-            argument = string.Empty;
+            argument = null;
             if (position >= commandLine.Length || commandLine[position] == '"')
             {
                 return false;
@@ -836,7 +837,7 @@ namespace PSADT.ProcessManagement
                 }
 
                 // Check for PowerShell-style flag:value patterns (e.g., -Key:value with spaces).
-                if (TryEscapeFlagWithSeparatedValue(argument, out string escaped))
+                if (TryEscapeFlagWithSeparatedValue(argument, out string? escaped))
                 {
                     return escaped;
                 }
@@ -913,16 +914,16 @@ namespace PSADT.ProcessManagement
         /// Attempts to escape an argument that follows the pattern of a flag with a value separated by a colon.
         /// </summary>
         /// <param name="argument">The argument to check and potentially escape.</param>
-        /// <param name="escaped">The escaped argument if the pattern matches, otherwise empty.</param>
+        /// <param name="escaped">The escaped argument if the pattern matches, otherwise <see langword="null"/>.</param>
         /// <returns>True if the argument matched the flag:value pattern and was escaped, false otherwise.</returns>
         /// <remarks>
         /// This handles PowerShell-style scenarios like -Key:value with spaces, where only the value portion should
         /// be quoted, e.g. -Key:"value with spaces" rather than "-Key:value with spaces".
         /// </remarks>
-        private static bool TryEscapeFlagWithSeparatedValue(string argument, out string escaped)
+        private static bool TryEscapeFlagWithSeparatedValue(string argument, [NotNullWhen(true)] out string? escaped)
         {
             // Must start with - or /.
-            escaped = string.Empty;
+            escaped = null;
             return argument.Length >= 4 && argument[0] is '-' or '/' && TryEscapeSeparatedValue(argument, 1, out escaped);
         }
 
@@ -931,11 +932,11 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <param name="argument">The argument to check and potentially escape.</param>
         /// <param name="searchStart">The position to start searching for the colon separator.</param>
-        /// <param name="escaped">The escaped argument if the pattern matches, otherwise empty.</param>
+        /// <param name="escaped">The escaped argument if the pattern matches, otherwise <see langword="null"/>.</param>
         /// <returns>True if the argument matched the name:value pattern and was escaped, false otherwise.</returns>
-        private static bool TryEscapeSeparatedValue(string argument, int searchStart, out string escaped)
+        private static bool TryEscapeSeparatedValue(string argument, int searchStart, [NotNullWhen(true)] out string? escaped)
         {
-            escaped = string.Empty;
+            escaped = null;
             int separatorPos = argument.AsSpan(searchStart).IndexOf(':');
             if (separatorPos >= 0)
             {
@@ -985,17 +986,17 @@ namespace PSADT.ProcessManagement
         /// Attempts to escape an argument that follows the pattern of a flag with an attached path value.
         /// </summary>
         /// <param name="argument">The argument to check and potentially escape.</param>
-        /// <param name="escaped">The escaped argument if the pattern matches, otherwise empty.</param>
+        /// <param name="escaped">The escaped argument if the pattern matches, otherwise <see langword="null"/>.</param>
         /// <returns>True if the argument matched the flag+path pattern and was escaped, false otherwise.</returns>
         /// <remarks>
         /// This handles scenarios like 7-Zip's -sfx_o parameter where the value is attached directly
         /// to the flag without a space, e.g., -sfx_oC:\Program Files\Output should become
         /// -sfx_o"C:\Program Files\Output" rather than "-sfx_oC:\Program Files\Output".
         /// </remarks>
-        private static bool TryEscapeFlagWithAttachedPath(string argument, out string escaped)
+        private static bool TryEscapeFlagWithAttachedPath(string argument, [NotNullWhen(true)] out string? escaped)
         {
             // Must start with - or /.
-            escaped = string.Empty;
+            escaped = null;
             if (argument.Length < 3 || (argument[0] != '-' && argument[0] != '/'))
             {
                 return false;
