@@ -170,11 +170,6 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         internal string Desktop { get; }
 
         /// <summary>
-        /// Gets what the client has logged so far.
-        /// </summary>
-        internal IReadOnlyCollection<string> Messages => messages;
-
-        /// <summary>
         /// Starts the client on the desktop, handing it the client's ends of the three pipes and nothing else.
         /// </summary>
         /// <param name="executable">The client executable.</param>
