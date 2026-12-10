@@ -441,12 +441,12 @@ namespace PSADT.UserInterface.Interfaces.Classic
         private readonly TimeSpan? countdownDuration;
 
         /// <summary>
-        /// The string to display on the countdown when there's no apps to close.
+        /// The countdown string that says the deployment will continue.
         /// </summary>
         private readonly string? countdownDefer;
 
         /// <summary>
-        /// The string to display on the countdown when there's apps to close.
+        /// The countdown string that says the applications will be closed.
         /// </summary>
         private readonly string? countdownClose;
 

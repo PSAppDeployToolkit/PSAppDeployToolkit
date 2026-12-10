@@ -322,7 +322,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// <remarks>
         /// The countdown means different things depending on what is running, so it carries different
         /// wording: with applications listed it is counting down to closing them, and with none it is
-        /// counting down to deferring. Telling a user their applications are about to be closed when
+        /// counting down to continuing. Telling a user their applications are about to be closed when
         /// none are open would be alarming and wrong, which is what makes the pair worth checking.
         /// </remarks>
         [Fact]
@@ -341,7 +341,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
-        /// Verifies that the countdown says it will defer when there is nothing to close.
+        /// Verifies that the countdown shows the CountdownDefer text when there is nothing to close.
         /// </summary>
         [Fact]
         public async Task Constructor_SaysItIsCountingDownToDeferWhenNothingIsRunning()
@@ -359,11 +359,11 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         }
 
         /// <summary>
-        /// Verifies that a forced countdown says it will defer even with applications running.
+        /// Verifies that a forced countdown shows the CountdownDefer text even with applications running.
         /// </summary>
         /// <remarks>
-        /// A forced countdown ends in a deferral rather than a closure, so the wording follows the
-        /// outcome rather than the list. This is the case where the two disagree.
+        /// A forced countdown keeps that text whatever is listed. This is the case where the wording
+        /// and the list disagree.
         /// </remarks>
         [Fact]
         public async Task Constructor_SaysItIsCountingDownToDeferWhenTheCountdownIsForced()
