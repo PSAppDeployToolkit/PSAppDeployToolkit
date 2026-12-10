@@ -19,6 +19,9 @@ Describe 'Send-ADTKeys' {
         BeforeAll {
             $script:AbsentTitle = "ADTNoSuchWindow$([System.Guid]::NewGuid().ToString('N'))"
 
+            # Stand in for the signed-in user the lookup needs.
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
+
             # Stand in for the client, keeping keystrokes away from every window.
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { } -ParameterFilter { $SendKeys }
 
