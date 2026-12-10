@@ -412,7 +412,7 @@ namespace PSADT.ClientServer
             byte[] sharedSecret = _ecdh.DeriveKeyMaterial(remotePubKey);
 #endif
 
-            // Derive encryption key using HKDF (only need encryption key for GCM, no separate MAC key), kept only in the cipher.
+            // Derive encryption key using HKDF (only need encryption key for GCM, no separate MAC key)
             byte[] encryptionKey = DeriveKeyMaterial(sharedSecret, AesKeySize);
             _aesGcm = new(encryptionKey, TagSize);
 
