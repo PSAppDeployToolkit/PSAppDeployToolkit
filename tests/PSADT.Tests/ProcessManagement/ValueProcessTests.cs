@@ -2923,13 +2923,12 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void HasExited_TellsAProcessOpenedOnlyToQueryHasEndedFromItsExitCode()
         {
-            // Arrange: a process that has ended with 0, kept from going by the handle the framework holds to it
-            using Process? child = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true });
-            Assert.NotNull(child);
-            Assert.True(child.WaitForExit(30000), "The process did not end.");
+            // Arrange: a process ended with 7 and held at its exit, still listed among the running ones
+            using ExitingProcess subject = ExitingProcess.Start(7);
+            Assert.Contains(SystemProcessInformation.Enumerate(), entry => entry.ProcessId == subject.Id);
 
             // Act
-            using ValueProcess opened = ValueProcess.GetProcessById((uint)child.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
+            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
             // Assert
             Assert.True(opened.HasExited);
