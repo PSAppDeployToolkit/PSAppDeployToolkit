@@ -38,7 +38,7 @@ Describe 'New-ADTFolder' {
         }
 
         It 'Returns nothing unless asked' {
-            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            # Counted rather than piped. Should can't tell a null from nothing.
             @(New-ADTFolder -LiteralPath "$TestDrive\QuietFolder" -ErrorAction Stop).Count | Should -Be 0
             Test-Path -LiteralPath "$TestDrive\QuietFolder" -PathType Container | Should -BeTrue
         }
