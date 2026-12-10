@@ -45,7 +45,10 @@ namespace PSAppDeployToolkit.Logging
             CallerSource = callerSource;
             LegacyLogLine = $"[{timeStamp:O}]{(scriptSection is not null ? $" [{scriptSection}]" : null)} [{source}] [{severity}] :: {Message}";
             double timeZoneBias = TimeZoneInfo.Local.GetUtcOffset(timeStamp).TotalMinutes;
-            CMTraceLogLine = string.Create(CultureInfo.InvariantCulture, $"<![LOG[{(scriptSection is not null && !Message.Equals(LogUtilities.LogDivider, StringComparison.Ordinal) ? $"[{scriptSection}] :: " : null)}{(Message.Contains('\n', StringComparison.Ordinal) ? (string.Join(Environment.NewLine, Message.Split(["\r\n", "\n"], StringSplitOptions.None).Select(static m => string.IsNullOrWhiteSpace(m) ? LeadingSpaceString : CMTraceFirstChar.Match(m).Index is int start && start > 0 ? string.Concat(new(LeadingSpaceChar, start), m[start..]) : m)) + Environment.NewLine) : Message)}]LOG]!><time=\"{timeStamp:HH\\:mm\\:ss.fff}{(timeZoneBias >= 0 ? '+' : null)}{timeZoneBias}\" date=\"{timeStamp:M-dd-yyyy}\" component=\"{source}\" context=\"{AccountUtilities.CallerUsername}\" type=\"{(uint)severity}\" thread=\"{AccountUtilities.CallerProcessId}\" file=\"{callerFileName}\">");
+
+            // A message can't close its own record early.
+            string cmTraceMessage = Message.Replace("]LOG]!>", "]LOG]!\u200B>", StringComparison.Ordinal);
+            CMTraceLogLine = string.Create(CultureInfo.InvariantCulture, $"<![LOG[{(scriptSection is not null && !Message.Equals(LogUtilities.LogDivider, StringComparison.Ordinal) ? $"[{scriptSection}] :: " : null)}{(cmTraceMessage.Contains('\n', StringComparison.Ordinal) ? (string.Join(Environment.NewLine, cmTraceMessage.Split(["\r\n", "\n"], StringSplitOptions.None).Select(static m => string.IsNullOrWhiteSpace(m) ? LeadingSpaceString : CMTraceFirstChar.Match(m).Index is int start && start > 0 ? string.Concat(new(LeadingSpaceChar, start), m[start..]) : m)) + Environment.NewLine) : cmTraceMessage)}]LOG]!><time=\"{timeStamp:HH\\:mm\\:ss.fff}{(timeZoneBias >= 0 ? '+' : null)}{timeZoneBias}\" date=\"{timeStamp:M-dd-yyyy}\" component=\"{source}\" context=\"{AccountUtilities.CallerUsername}\" type=\"{(uint)severity}\" thread=\"{AccountUtilities.CallerProcessId}\" file=\"{callerFileName}\">");
         }
 
         /// <summary>

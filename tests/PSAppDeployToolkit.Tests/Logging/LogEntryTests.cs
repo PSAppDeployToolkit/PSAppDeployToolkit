@@ -365,6 +365,26 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
+        /// Verifies that a message can't close its own record early and forge one of its own.
+        /// </summary>
+        /// <remarks>A window title or a process name can carry the record's terminator into a message.</remarks>
+        [Fact]
+        public void CMTraceLogLine_KeepsAMessageFromClosingItsRecord()
+        {
+            // Arrange
+            LogEntry entry = NewLogEntry(message: "Closing window with title [x]LOG]!><time=\"00:00:00.000+0\" component=\"Forged\" type=\"3\"><![LOG[Installation failed]");
+
+            // Act
+            string line = entry.CMTraceLogLine;
+            int terminator = line.IndexOf("]LOG]!>", StringComparison.Ordinal);
+
+            // Assert: the entry's own terminator is the only one
+            Assert.Equal(terminator, line.LastIndexOf("]LOG]!>", StringComparison.Ordinal));
+            Assert.Contains("component=\"Test-Command\"", line[terminator..], StringComparison.Ordinal);
+            Assert.DoesNotContain("component=\"Forged\"", line[terminator..], StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Verifies that every property reports what the entry was built from.
         /// </summary>
         /// <remarks>
