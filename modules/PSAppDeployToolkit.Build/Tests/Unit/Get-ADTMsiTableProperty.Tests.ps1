@@ -146,7 +146,7 @@ Describe 'Get-ADTMsiTableProperty' {
             $installer = New-Object -ComObject WindowsInstaller.Installer
             try
             {
-                # msiOpenDatabaseModeTransact, so the change is written back to the copy on commit.
+                # msiOpenDatabaseModeTransact writes the change back to the copy on commit.
                 $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($script:EmptyTableMsiPath, 1))
                 $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @('CREATE TABLE `Empty` (`Name` CHAR(72) NOT NULL, `Value` CHAR(0) PRIMARY KEY `Name`)'))
                 $null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
