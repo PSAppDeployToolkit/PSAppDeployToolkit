@@ -131,7 +131,7 @@ namespace PSADT.UserInterface.Interfaces.Tests
             Hashtable table = SampleOptions.InputDialog(); table["SecureInput"] = true;
             InputDialogOptions options = new(table);
 
-            // Act & Assert: a style no dialog has, so a missing guard shows nothing
+            // Act & Assert: with a style no dialog has, a missing guard shows nothing
             ArgumentException thrown = Assert.Throws<ArgumentException>(Calling(() => DialogManager.ShowInputDialogAsync((DialogStyle)int.MaxValue, options).AsTask()));
             Assert.Contains("ShowSecureInputDialogAsync", thrown.Message, StringComparison.Ordinal);
         }
@@ -147,7 +147,7 @@ namespace PSADT.UserInterface.Interfaces.Tests
             // Arrange
             InputDialogOptions options = new(SampleOptions.InputDialog());
 
-            // Act & Assert: a style no dialog has, so a missing guard shows nothing
+            // Act & Assert: with a style no dialog has, a missing guard shows nothing
             ArgumentException thrown = Assert.Throws<ArgumentException>(Calling(() => DialogManager.ShowSecureInputDialogAsync((DialogStyle)int.MaxValue, options).AsTask()));
             Assert.Contains("SecureInput", thrown.Message, StringComparison.Ordinal);
         }
