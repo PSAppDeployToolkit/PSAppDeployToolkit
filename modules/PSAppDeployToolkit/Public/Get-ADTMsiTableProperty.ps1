@@ -173,16 +173,20 @@ function Get-ADTMsiTableProperty
         {
             try
             {
+                # Resolve relative paths against PowerShell's location.
+                $packagePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LiteralPath)
+                [System.String[]]$transformPaths = $(foreach ($path in $TransformPath) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path) })
+
                 # Get either the requested windows database table information or summary information.
                 if ($GetSummaryInformation)
                 {
-                    Write-ADTLogEntry -Message "Reading the Summary Information from the Windows Installer database file [$LiteralPath]."
-                    [PSADT.WindowsInstaller.MsiSummaryInfo]::Get($LiteralPath, $TransformPath)
+                    Write-ADTLogEntry -Message "Reading the Summary Information from the Windows Installer database file [$packagePath]."
+                    [PSADT.WindowsInstaller.MsiSummaryInfo]::Get($packagePath, $transformPaths)
                 }
                 else
                 {
-                    Write-ADTLogEntry -Message "Reading data from Windows Installer database file [$LiteralPath] in table [$Table]."
-                    $tableDictionary = [PSADT.WindowsInstaller.MsiUtilities]::GetMsiTableDictionary($LiteralPath, $Table, $TablePropertyNameColumnNum, $TablePropertyValueColumnNum, $TransformPath, $NoClobber)
+                    Write-ADTLogEntry -Message "Reading data from Windows Installer database file [$packagePath] in table [$Table]."
+                    $tableDictionary = [PSADT.WindowsInstaller.MsiUtilities]::GetMsiTableDictionary($packagePath, $Table, $TablePropertyNameColumnNum, $TablePropertyValueColumnNum, $transformPaths, $NoClobber)
                     if ($null -ne $tableDictionary)
                     {
                         $tableDictionary

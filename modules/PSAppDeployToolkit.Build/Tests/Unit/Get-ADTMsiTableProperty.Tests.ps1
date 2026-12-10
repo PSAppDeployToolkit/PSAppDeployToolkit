@@ -60,6 +60,24 @@ Describe 'Get-ADTMsiTableProperty' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Error') -and ($Source -eq 'Get-ADTMsiTableProperty') } -Times 0 -Exactly
         }
 
+        It 'Reads a package given relative to PowerShell''s location' {
+            # The process's own directory used to be where the path was opened.
+            $folder = New-Item -Path "$TestDrive\Relative" -ItemType Directory -Force
+            Copy-Item -LiteralPath $script:MsiPath -Destination "$($folder.FullName)\Package.msi"
+            $processDirectory = [System.Environment]::CurrentDirectory
+            Push-Location -LiteralPath $folder.FullName
+            try
+            {
+                [System.Environment]::CurrentDirectory = [System.IO.Path]::GetTempPath()
+                (Get-ADTMsiTableProperty -LiteralPath '.\Package.msi' -ErrorAction Stop).ProductCode | Should -BeExactly $script:Properties.ProductCode
+            }
+            finally
+            {
+                [System.Environment]::CurrentDirectory = $processDirectory
+                Pop-Location
+            }
+        }
+
         It 'Rejects a file that is not an MSI' {
             $plain = "$TestDrive\notanmsi.msi"
             Set-Content -LiteralPath $plain -Value 'not a windows installer database'
