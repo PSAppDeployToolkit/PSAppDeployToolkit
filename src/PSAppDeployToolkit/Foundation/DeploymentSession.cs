@@ -1125,9 +1125,11 @@ namespace PSAppDeployToolkit.Foundation
             {
                 // Archive the log files to zip format and then delete the temporary logs folder.
                 string destArchiveFileName = $"{ArchiveNamePrefix}_{CurrentDateTime.ToString("O").Split('.')[0].Replace(":", newValue: null, StringComparison.Ordinal)}.zip";
-                DirectoryInfo destArchiveFilePath = new(Directory.CreateDirectory(ConfigLogPath.FullName).FullName);
                 try
                 {
+                    // A folder that can't be made is an archive failure like any other.
+                    DirectoryInfo destArchiveFilePath = new(Directory.CreateDirectory(ConfigLogPath.FullName).FullName);
+
                     // Get this deployment's own archives by exact name, oldest first.
                     Regex archiveFileNameRegex = new($"^{Regex.Escape(ArchiveNamePrefix)}_[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{6}}\\.zip$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                     FileInfo[] archiveFiles = [.. destArchiveFilePath.GetFiles($"{ArchiveNamePrefix}_*.zip").Where(f => archiveFileNameRegex.IsMatch(f.Name)).OrderBy(static f => f.LastWriteTime)];

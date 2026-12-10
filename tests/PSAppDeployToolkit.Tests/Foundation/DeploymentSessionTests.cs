@@ -1765,6 +1765,42 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that an archive folder that can't be made leaves the staged logs and the session's own exit code.
+        /// </summary>
+        /// <remarks>Close used to throw after logging the session's success, and Close-ADTSession then exited with 60001.</remarks>
+        [Fact]
+        public void Close_KeepsTheStagedLogsWhenTheArchiveFolderCannotBeMade()
+        {
+            // Arrange: a file where the log folder's parent should be
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            ModuleConfiguration configuration = Configuration(temp);
+            configuration.CompressLogs = true;
+            string blocker = temp.GetPath("blocker.txt");
+            File.WriteAllText(blocker, "a file");
+            configuration.LogPath = Path.Join(blocker, "Logs");
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+            Dictionary<string, object> parameters = MinimalParameters();
+            parameters["AppName"] = UniqueAppName();
+            DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+            DirectoryInfo staging = session.LogPath;
+
+            // Act
+            try
+            {
+                int exitCode = session.Close(exitMessage: null);
+
+                // Assert
+                Assert.Equal(0, exitCode);
+                Assert.True(Directory.Exists(staging.FullName));
+            }
+            finally
+            {
+                Delete(staging);
+            }
+        }
+
+        /// <summary>
         /// Verifies that an entry written after the archive leaves the staging folder gone.
         /// </summary>
         /// <remarks>A closed session stays listed while its PostClose callbacks run, and they can log.</remarks>
