@@ -709,6 +709,7 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that the handle-based kernel queries name an image named with white space alone in full.
         /// </summary>
         /// <param name="informationClass">The information class to query, by name.</param>
+        /// <exception cref="InvalidOperationException">Thrown if the method this calls has been renamed.</exception>
         [Theory]
         [InlineData("ProcessImageFileName")]
         [InlineData("ProcessImageFileNameWin32")]
@@ -720,10 +721,11 @@ namespace PSADT.Tests.ProcessManagement
             System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
             temp.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
-            MethodInfo query = typeof(ProcessUtilities).GetMethod("QueryProcessImageFileNameCommon", BindingFlags.NonPublic | BindingFlags.Static)!;
+            MethodInfo query = typeof(ProcessUtilities).GetMethod("QueryProcessImageFileNameCommon", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("ProcessUtilities no longer carries QueryProcessImageFileNameCommon for the test to call.");
 
             // Act
-            string name = (string)query.Invoke(null, [process.Handle, Enum.Parse(query.GetParameters()[1].ParameterType, informationClass)])!;
+            string name = Assert.IsType<string>(query.Invoke(null, [process.Handle, Enum.Parse(query.GetParameters()[1].ParameterType, informationClass)]));
 
             // Assert
             Assert.EndsWith("\\" + temp.Directory.Name + "\\\u00A0", name, StringComparison.Ordinal);
