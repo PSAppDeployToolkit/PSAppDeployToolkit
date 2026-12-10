@@ -210,7 +210,7 @@ Describe 'Start-ADTMsiProcess' {
         }
 
         It 'Runs msiexec from the folder of each package it is given' {
-            # Piped one after another, so that the second does not keep the first one's folder.
+            # Piped one after another. The second must not keep the first one's folder.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $null = New-Item -Path "$TestDrive\First", "$TestDrive\Second" -ItemType Directory -Force
             $first = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\First\Package.msi" -NewProductCode)).FullName
