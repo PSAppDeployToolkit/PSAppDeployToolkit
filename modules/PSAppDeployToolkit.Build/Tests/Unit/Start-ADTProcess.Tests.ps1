@@ -458,7 +458,9 @@ Describe 'Start-ADTProcess' {
         BeforeEach {
             $script:Deploy = "$TestDrive\Deploy$([System.Guid]::NewGuid().ToString('N'))"
             $null = New-Item -Path "$script:Deploy\Files" -ItemType Directory -Force
-            $script:Session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProcessSession' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+
+            # Five is a second success code for the exit code tests.
+            $script:Session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProcessSession' -DeployMode Silent -ScriptDirectory $script:Deploy -AppSuccessExitCodes 0, 5 -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
         AfterEach {
@@ -476,7 +478,8 @@ Describe 'Start-ADTProcess' {
         It 'Records a successful exit code against the deployment' {
             # A deployment's exit code is set from every process it runs, not only the ones that fail, so
             # that a run which succeeds throughout reports as much.
-            $script:Session.SetExitCode(3)
+            # A success may replace another success, but never an error.
+            $script:Session.SetExitCode(5)
             Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop
             $script:Session.GetExitCode() | Should -Be 0
         }
