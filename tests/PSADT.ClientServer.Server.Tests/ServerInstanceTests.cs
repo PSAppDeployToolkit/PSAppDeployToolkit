@@ -478,7 +478,8 @@ namespace PSADT.ClientServer.Server.Tests
         [Fact]
         public void ReadLogFrame_ReadsExactlyOneFramePerCall()
         {
-            // Arrange
+            // Arrange: a module with no session to write the frames to
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabaseWithoutState();
             int reads = 0;
             byte[] ReadFrame()
             {
