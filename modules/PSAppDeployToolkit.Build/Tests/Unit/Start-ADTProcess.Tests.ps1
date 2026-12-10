@@ -179,7 +179,7 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Starts the timeout once the process starts, after any wait for the MSI mutex' {
-            # A long wait for the mutex used to use up the timeout, so the process was ended as soon as it started.
+            # A long mutex wait used to use up the timeout. The process was then ended as soon as it started.
             Mock -ModuleName PSAppDeployToolkit Test-ADTMutexAvailability { Start-Sleep -Seconds 2; $true }
             (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -WaitForMsiExec -Timeout ([System.TimeSpan]::FromSeconds(1)) -PassThru -ErrorAction Stop).ExitCode | Should -Be 0
         }
