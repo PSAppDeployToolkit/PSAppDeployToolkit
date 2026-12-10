@@ -290,9 +290,9 @@ namespace PSADT.WindowsInstaller
         /// method does not validate the existence or format of the specified file; callers should ensure that the path
         /// points to a valid MSP file.</remarks>
         /// <param name="szDatabasePath">The file path to the patch package (MSP) database. Cannot be null or empty.</param>
-        /// <returns>A string containing the supported product codes, separated by semicolons. Returns an empty string if no
-        /// product codes are found.</returns>
+        /// <returns>The product codes the patch supports.</returns>
         /// <exception cref="FileFormatException">Thrown if the patch database does not contain a valid PID_TEMPLATE property with supported product codes.</exception>
+        /// <exception cref="FormatException">Thrown if a supported product code isn't a GUID.</exception>
         public static IReadOnlyList<Guid> GetMspSupportedProductCodes(string szDatabasePath)
         {
             // Get the summary information from the patch database, then determine the size of the buffer we need.
