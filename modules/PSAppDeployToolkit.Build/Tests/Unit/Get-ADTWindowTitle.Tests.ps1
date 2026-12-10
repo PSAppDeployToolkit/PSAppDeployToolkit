@@ -36,7 +36,7 @@ Describe 'Get-ADTWindowTitle' {
             # The form never closes itself, and the helper job ends it with this process.
             Add-ADTTestHelperProcess -Process $script:SampleProcess
 
-            # Bounded, so a child that never shows its form fails the context.
+            # The wait is bounded. A child that never shows its form fails the context.
             if (!$script:SampleReady.WaitOne([System.TimeSpan]::FromSeconds(30)))
             {
                 throw "The test window [$script:SampleTitle] did not appear within 30 seconds."
