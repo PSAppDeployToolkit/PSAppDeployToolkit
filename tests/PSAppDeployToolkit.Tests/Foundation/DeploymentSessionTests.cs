@@ -3154,6 +3154,124 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 Assert.Equal(TimeSpan.FromHours(11), session.CurrentTimeZoneBias);
             }
 
+            /// <summary>
+            /// Verifies that a hierarchy prunes the older of two versions made in an hour that repeats.
+            /// </summary>
+            /// <remarks>The newer one reads the earlier local time. Its name sorts first too.</remarks>
+            [Fact]
+            public void LogPath_PrunesTheOlderOfTwoVersionsMadeInAnHourThatRepeats()
+            {
+                // Arrange
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                using IDisposable scope = powerShell.Enter();
+                using TempDirectory temp = new();
+                ModuleConfiguration configuration = Configuration(temp);
+                configuration.LogToHierarchy = true;
+                configuration.LogMaxHierarchy = 1;
+                using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+
+                // Arrange: 02:50 in daylight time, then 02:10 in standard time twenty minutes later
+                string appDirectory = Path.Join(configuration.LogPath, "Contoso", "TestApp");
+                Directory.CreateDirectory(Path.Join(appDirectory, "2.0.0")).CreationTimeUtc = new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc);
+                Directory.CreateDirectory(Path.Join(appDirectory, "1.0.0")).CreationTimeUtc = new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc);
+                Dictionary<string, object> parameters = MinimalParameters();
+                parameters["AppVersion"] = "3.0.0";
+                parameters.Add("AppVendor", "Contoso");
+
+                // Act
+                _ = new DeploymentSession(parameters, noExitOnClose: true, compatibilityMode: false);
+
+                // Assert: the newer one is kept beside the current one
+                string[] remaining = [.. new DirectoryInfo(appDirectory).GetDirectories().Select(static directory => directory.Name)];
+                Assert.Equal(2, remaining.Length);
+                Assert.Contains("3.0.0", remaining, StringComparer.Ordinal);
+                Assert.Contains("1.0.0", remaining, StringComparer.Ordinal);
+            }
+
+            /// <summary>
+            /// Verifies that archiving a log prunes the older of two archives written in an hour that repeats.
+            /// </summary>
+            /// <remarks>The newer one reads the earlier local time. Its name sorts first too.</remarks>
+            [Fact]
+            public void LogFile_ArchivingPrunesTheOlderOfTwoArchivesWrittenInAnHourThatRepeats()
+            {
+                // Arrange
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                using IDisposable scope = powerShell.Enter();
+                using TempDirectory temp = new();
+                ModuleConfiguration configuration = Configuration(temp);
+                configuration.LogAppend = false;
+                configuration.LogMaxHistory = 2;
+                using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+                string logDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
+                File.WriteAllText(Path.Join(logDirectory, "rotate.log"), PreviousContent);
+
+                // Arrange: 02:50 in daylight time, then 02:10 in standard time twenty minutes later
+                const string Older = "rotate_2026-01-02T000000.log";
+                const string Newer = "rotate_2026-01-01T000000.log";
+                File.WriteAllText(Path.Join(logDirectory, Older), Older);
+                File.SetLastWriteTimeUtc(Path.Join(logDirectory, Older), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
+                File.WriteAllText(Path.Join(logDirectory, Newer), Newer);
+                File.SetLastWriteTimeUtc(Path.Join(logDirectory, Newer), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+                Dictionary<string, object> parameters = MinimalParameters();
+                parameters.Add("LogName", "rotate.log");
+
+                // Act
+                _ = new DeploymentSession(parameters, noExitOnClose: true, compatibilityMode: false);
+
+                // Assert: the newer one is kept beside the one just made
+                string[] archives = [.. Directory.GetFiles(logDirectory, "rotate_*.log").Select(static path => new FileInfo(path).Name)];
+                Assert.Equal(2, archives.Length);
+                Assert.Contains(Newer, archives, StringComparer.Ordinal);
+                Assert.DoesNotContain(Older, archives, StringComparer.Ordinal);
+            }
+
+            /// <summary>
+            /// Verifies that archiving the logs prunes the older of two archives written in an hour that repeats.
+            /// </summary>
+            /// <remarks>The newer one reads the earlier local time. Its name sorts first too.</remarks>
+            [Fact]
+            public void Close_ArchivingTheLogsPrunesTheOlderOfTwoArchivesWrittenInAnHourThatRepeats()
+            {
+                // Arrange
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.NorthernDaylight);
+                using IDisposable scope = powerShell.Enter();
+                using TempDirectory temp = new();
+                ModuleConfiguration configuration = Configuration(temp);
+                configuration.CompressLogs = true;
+                configuration.LogMaxHistory = 2;
+                using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
+                Dictionary<string, object> parameters = MinimalParameters();
+                parameters["AppName"] = UniqueAppName();
+                DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
+                DirectoryInfo staging = session.LogPath;
+
+                // Arrange: 02:50 in daylight time, then 02:10 in standard time twenty minutes later
+                string archiveDirectory = Directory.CreateDirectory(configuration.LogPath).FullName;
+                string prefix = FieldOf<string>(session, "ArchiveNamePrefix");
+                string older = $"{prefix}_2020-01-02T000000.zip";
+                string newer = $"{prefix}_2020-01-01T000000.zip";
+                File.WriteAllText(Path.Join(archiveDirectory, older), older);
+                File.SetLastWriteTimeUtc(Path.Join(archiveDirectory, older), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
+                File.WriteAllText(Path.Join(archiveDirectory, newer), newer);
+                File.SetLastWriteTimeUtc(Path.Join(archiveDirectory, newer), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+
+                // Act
+                try
+                {
+                    _ = session.Close(exitMessage: null);
+
+                    // Assert: the newer one is kept beside the one just made
+                    string[] archives = [.. new DirectoryInfo(archiveDirectory).GetFiles("*.zip").Select(static file => file.Name)];
+                    Assert.Equal(2, archives.Length);
+                    Assert.Contains(newer, archives, StringComparer.Ordinal);
+                    Assert.DoesNotContain(older, archives, StringComparer.Ordinal);
+                }
+                finally
+                {
+                    Delete(staging);
+                }
+            }
         }
 
         /// <summary>
