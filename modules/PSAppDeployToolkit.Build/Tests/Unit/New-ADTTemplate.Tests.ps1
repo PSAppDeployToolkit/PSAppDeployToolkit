@@ -410,6 +410,16 @@ Describe 'New-ADTTemplate' {
         }
     }
 
+    Context 'SessionProperties error handling' {
+        It 'Throws SessionPropertiesKeyDuplicate when a key is specified more than once with differing case' {
+            # Both used to be written, as two values at one place in the script.
+            $properties = [System.Collections.Generic.Dictionary[System.String, System.Object]]::new()
+            $properties.Add('AppName', 'First')
+            $properties.Add('appname', 'Second')
+            { New-ADTTemplate -Destination $TestDrive -Force -SessionProperties $properties -ErrorAction Stop } | Should -Throw -ErrorId 'SessionPropertiesKeyDuplicate*'
+        }
+    }
+
     Context 'Strings' {
         BeforeAll {
             [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'template', Justification = "This variable is used within script blocks that PSScriptAnalyzer has no visibility of.")]

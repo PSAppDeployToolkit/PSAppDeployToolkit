@@ -643,6 +643,10 @@ function New-ADTTemplate
         {
             & $assertUniqueKeys -Dictionary $Config -DataName Config -Path $null
         }
+        if ($PSBoundParameters.ContainsKey('SessionProperties'))
+        {
+            & $assertUniqueKeys -Dictionary $SessionProperties -DataName SessionProperties -Path $null
+        }
 
         # Resolve each -Strings language to its default string table key. English is the root string table, keyed by an empty string.
         $stringsByLanguage = [System.Collections.Generic.Dictionary[System.String, System.Collections.IDictionary]]::new([System.StringComparer]::OrdinalIgnoreCase)
