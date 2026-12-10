@@ -37,7 +37,7 @@ Describe 'Set-ADTPowerShellCulture' {
             # PowerShell's resolved culture, not the thread's, so the change has to reach that far.
             $target = [System.Globalization.CultureInfo]::new((Get-WinUserLanguageList)[0].LanguageTag)
 
-            # Moved off the target first, so the change is the function's own.
+            # Moved off the target first. The change is then the function's own.
             [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
             [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
             foreach ($field in $script:ResolverFields)
