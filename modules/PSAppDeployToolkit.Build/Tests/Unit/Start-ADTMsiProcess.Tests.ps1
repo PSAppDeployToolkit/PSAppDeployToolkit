@@ -301,6 +301,14 @@ Describe 'Start-ADTMsiProcess' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 2 -Exactly -ParameterFilter { $ArgumentList -like '*\ADTTestOnly_Install*.log' }
         }
 
+        It 'Leaves a log file name holding the extension mid-name whole' {
+            # Only an extension at the end is taken off.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $package = Copy-TestPackage -Destination "$TestDrive\LogNameInside.msi" -NewProductCode
+            Start-ADTMsiProcess -Action Install -FilePath $package -LogFileName 'ADTTestOnly.Login.Agent' -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like '*\ADTTestOnly.Login.Agent_Install*.log' }
+        }
+
         It 'Leaves a log file name that is already a full path where it is' {
             # A caller who named a path meant that path, so no log directory is chosen on their behalf.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }

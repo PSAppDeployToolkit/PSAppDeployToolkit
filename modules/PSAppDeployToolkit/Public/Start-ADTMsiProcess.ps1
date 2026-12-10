@@ -687,7 +687,7 @@ function Start-ADTMsiProcess
                 $logFile = if ($PSBoundParameters.ContainsKey('LogFileName'))
                 {
                     # Strip any found extension off to make the file name easier to handle.
-                    $LogFileName -replace ([System.Text.RegularExpressions.Regex]::Escape($logFileExtension))
+                    $LogFileName -replace "$([System.Text.RegularExpressions.Regex]::Escape($logFileExtension))$"
                 }
                 elseif (!$adtSession -or !$adtSession.DisableLogging)
                 {
