@@ -1,4 +1,10 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+
+    # A caller running as SYSTEM runs the stub as the signed-in user instead.
+    $script:CallerIsLocalSystem = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+}
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -208,7 +214,7 @@ Describe 'Set-ADTActiveSetup' {
         }
     }
 
-    Context 'Running the stub for the current user' {
+    Context 'Running the stub for the current user' -Skip:$script:CallerIsLocalSystem {
         BeforeEach {
             # A stand-in for starting the stub, answering like a successful run.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { if ($PesterBoundParameters['PassThru']) { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) } }
