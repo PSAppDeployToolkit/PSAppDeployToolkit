@@ -47,7 +47,7 @@ Describe 'ConvertTo-ADTNTAccountOrSID' {
         }
 
         It 'Looks up the domain SID once for well-known names from the pipeline' -Skip:$script:PartOfDomain {
-            # The lookup sat in the begin block, which piped input reaches before it has a parameter set.
+            # The lookup sat in the begin block, before piped input binds a parameter set.
             $null = [pscustomobject]@{ WellKnownSIDName = 'WorldSid' }, [pscustomobject]@{ WellKnownSIDName = 'LocalSystemSid' } | ConvertTo-ADTNTAccountOrSID -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { $Message -like 'Unable to get Domain SID*' }
         }
