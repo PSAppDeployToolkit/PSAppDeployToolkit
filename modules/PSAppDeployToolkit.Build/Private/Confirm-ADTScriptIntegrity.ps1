@@ -10,12 +10,12 @@ function Confirm-ADTScriptIntegrity
     # See https://github.com/PowerShell/PSScriptAnalyzer/issues/1867 for more info.
     function Confirm-ADTScriptIntegrityImpl
     {
-        # Verify the formatting of all PowerShell script files within the repository.
+        # Check every PowerShell script file in the repository for code violations.
         if ([Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic.DiagnosticRecord[]]$result = Invoke-ScriptAnalyzer -Path $Script:ModuleConstants.Paths.SourceRoot -ExcludeRule PSUseShouldProcessForStateChangingFunctions, PSUseSingularNouns -Recurse -Fix:(!(Test-ADTBuildingWithinPipeline)) -Verbose:$false | & { process { if ((!$_.RuleName.Equals('PSUseToExportFieldsInManifest') -or !$_.ScriptName.Equals('PSAppDeployToolkit.Extensions.psd1')) -and (!$_.RuleName.Equals('PSAvoidUsingWriteHost') -or ($_.ScriptPath -notmatch 'PSAppDeployToolkit\.Build'))) { return $_ } } })
         {
-            Write-ADTBuildLogEntry -Message "PSScriptAnalyzer returned $($result.Count) script formatting violations." -ForegroundColor DarkRed
+            Write-ADTBuildLogEntry -Message "PSScriptAnalyzer returned $($result.Count) code violations." -ForegroundColor DarkRed
             Write-ADTScriptAnalyzerOutput -DiagnosticRecord $result
-            throw "The call to Invoke-ScriptAnalyzer returned formatting violations that must be addressed."
+            throw "The call to Invoke-ScriptAnalyzer returned code violations that must be addressed."
         }
     }
 
