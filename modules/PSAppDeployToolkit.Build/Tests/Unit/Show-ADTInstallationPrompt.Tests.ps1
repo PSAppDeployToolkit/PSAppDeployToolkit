@@ -84,7 +84,9 @@ Describe 'Show-ADTInstallationPrompt' {
 
     Context 'Input Validation' {
         It 'Requires a message' {
-            Test-ADTParameterSetSatisfied -Command (Get-Command Show-ADTInstallationPrompt) | Should -BeFalse
+            # Title and Subtitle are mandatory outside a session. Only the message is left out.
+            Test-ADTParameterSetSatisfied -Command (Get-Command Show-ADTInstallationPrompt) -Parameter Title, Subtitle | Should -BeFalse
+            Test-ADTParameterSetSatisfied -Command (Get-Command Show-ADTInstallationPrompt) -Parameter Message, Title, Subtitle | Should -BeTrue
         }
 
 

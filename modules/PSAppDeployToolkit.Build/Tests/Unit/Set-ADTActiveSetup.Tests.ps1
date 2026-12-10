@@ -284,11 +284,15 @@ Describe 'Set-ADTActiveSetup' {
 
     Context 'Input Validation' {
         It 'Requires a key to register under' {
-            Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter StubExePath, NoExecute | Should -BeFalse
+            # Description is mandatory outside a session. Only the key is left out.
+            Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter StubExePath, NoExecute, Description | Should -BeFalse
+            Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter StubExePath, NoExecute, Description, Key | Should -BeTrue
         }
 
         It 'Requires a stub to register' {
-            Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter Key | Should -BeFalse
+            # Description is mandatory outside a session. Only the stub is left out.
+            Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter Key, Description | Should -BeFalse
+            Test-ADTParameterSetSatisfied -Command (Get-Command Set-ADTActiveSetup) -Parameter Key, Description, StubExePath | Should -BeTrue
         }
 
         It 'Refuses a stub that is not there' {

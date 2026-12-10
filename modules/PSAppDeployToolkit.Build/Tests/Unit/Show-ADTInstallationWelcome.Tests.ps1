@@ -282,8 +282,9 @@ Describe 'Show-ADTInstallationWelcome' {
     }
 
     Context 'Input Validation' {
-        It 'Requires something to do' {
+        It 'Requires a title and subtitle outside a session, and nothing else' {
             Test-ADTParameterSetSatisfied -Command (Get-Command Show-ADTInstallationWelcome) | Should -BeFalse
+            Test-ADTParameterSetSatisfied -Command (Get-Command Show-ADTInstallationWelcome) -Parameter Title, Subtitle | Should -BeTrue
         }
 
         It 'Refuses deferral in a silent run' {
