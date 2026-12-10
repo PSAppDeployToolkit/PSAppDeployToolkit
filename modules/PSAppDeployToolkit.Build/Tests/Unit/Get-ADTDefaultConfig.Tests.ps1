@@ -1,4 +1,10 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    # Machine policy is laid over the configuration last, overriding these tests' values.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'MachinePolicyPresent', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:MachinePolicyPresent = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Policies\PSAppDeployToolkit'
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -62,7 +68,7 @@ Describe 'Get-ADTDefaultConfig' {
             }
         }
 
-        It 'Hands back the no-admin-rights paths when the caller does not own the configured ones' {
+        It 'Hands back the no-admin-rights paths when the caller does not own the configured ones' -Skip:($script:MachinePolicyPresent) {
             # Asserted as an equivalence rather than for one case, so it holds whatever account the tests run under.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $config = Get-ADTDefaultConfig
@@ -198,7 +204,7 @@ Describe 'Get-ADTDefaultConfig' {
             $script:DefaultConfig.$Section.$Name | Should -BeExactly $script:SeatedConfig.$Section.$Name
         }
 
-        It 'Resolves the temporary path to the hardened folder on both' {
+        It 'Resolves the temporary path to the hardened folder on both' -Skip:($script:MachinePolicyPresent) {
             # Both answers have to be the folder .NET reports rather than the one TEMP was moved to, which
             # is what makes the agreement above mean the hardening happened rather than that neither did it.
             $expected = [System.IO.Path]::GetTempPath().TrimEnd('\')

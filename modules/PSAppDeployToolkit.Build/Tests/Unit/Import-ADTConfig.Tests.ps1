@@ -226,7 +226,7 @@ Describe 'Import-ADTConfig' {
     }
 
     Context 'Input Validation' {
-        It 'Refuses an interval of <Value>' -ForEach @(
+        It 'Refuses an interval of <Value>' -Skip:($script:MachinePolicyPresent) -ForEach @(
             @{ Value = 0 }
             @{ Value = -5 }
         ) {
@@ -239,7 +239,7 @@ Describe 'Import-ADTConfig' {
             }
         }
 
-        It 'Allows the exit codes to be zero' {
+        It 'Allows the exit codes to be zero' -Skip:($script:MachinePolicyPresent) {
             # Exit codes are exempt from the check above, since zero is the successful one.
             $dir = "$TestDrive\ExitCode"
             $null = New-Item -Path $dir -ItemType Directory -Force
@@ -249,7 +249,7 @@ Describe 'Import-ADTConfig' {
             }
         }
 
-        It 'Refuses a dialog style it cannot render' {
+        It 'Refuses a dialog style it cannot render' -Skip:($script:MachinePolicyPresent) {
             $dir = "$TestDrive\Style"
             $null = New-Item -Path $dir -ItemType Directory -Force
             Set-Content -LiteralPath "$dir\config.psd1" -Value "@{ UI = @{ DialogStyle = 'Nonsense' } }"
