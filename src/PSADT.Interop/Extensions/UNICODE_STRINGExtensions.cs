@@ -15,8 +15,12 @@ internal static class UNICODE_STRINGExtensions
     /// <summary>
     /// Converts the specified UNICODE_STRING structure to a managed string.
     /// </summary>
+    /// <remarks>White space at either end and trailing nulls are trimmed.</remarks>
     /// <param name="unicodeString">The UNICODE_STRING structure to convert to a managed string.</param>
     /// <returns>A managed string representation of the specified UNICODE_STRING.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the structure's buffer is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown if the structure's length is zero.</exception>
+    /// <exception cref="FormatException">Thrown if the structure holds only white space or nulls.</exception>
     internal static string ToManagedString(this UNICODE_STRING unicodeString)
     {
         return unicodeString.Buffer.ToIntPtr().ToStringUni(unicodeString.Length / sizeof(char));
