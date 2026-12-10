@@ -300,6 +300,111 @@ function Get-ADTCallerProcessPath
 
 #-----------------------------------------------------------------------------
 #
+# MARK: Test-ADTCallerOwnsItsSession
+#
+#-----------------------------------------------------------------------------
+
+function Test-ADTCallerOwnsItsSession
+{
+    <#
+    .SYNOPSIS
+        Tests whether the caller is the user signed into the session it runs in.
+
+    .DESCRIPTION
+        The `Test-ADTCallerOwnsItsSession` function compares the logon SID of the session's window station with the caller's own. A caller started through runas has a logon of its own, as does LocalSystem. It reads neither through the module. The module's own session tests can be gated on it.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        System.Boolean
+
+        Returns `$true` if the caller's logon is the one the session belongs to.
+
+    .EXAMPLE
+        Test-ADTCallerOwnsItsSession
+
+        Returns `$false` when the tests run through runas as somebody other than the signed-in user.
+    #>
+
+    [CmdletBinding()]
+    [OutputType([System.Boolean])]
+    param
+    (
+    )
+
+    # Written for the C# 5 compiler that Add-Type uses in Windows PowerShell.
+    # Only the first call compiles it.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+
+namespace PSADT.Pester
+{
+    public static class SessionLogon
+    {
+        [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+        private static extern IntPtr GetProcessWindowStation();
+
+        [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+        private static extern bool GetUserObjectInformationW(IntPtr hObj, int nIndex, byte[] pvInfo, int nLength, out int lpnLengthNeeded);
+
+        [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
+        private static extern bool GetTokenInformation(IntPtr TokenHandle, int TokenInformationClass, IntPtr TokenInformation, int TokenInformationLength, out int ReturnLength);
+
+        public static SecurityIdentifier GetWindowStationLogonSid()
+        {
+            // UOI_USER_SID gives the logon of the user signed into the session.
+            IntPtr station = GetProcessWindowStation();
+            int length;
+            GetUserObjectInformationW(station, 4, null, 0, out length);
+            if (length == 0)
+            {
+                return null;
+            }
+            byte[] buffer = new byte[length];
+            return GetUserObjectInformationW(station, 4, buffer, length, out length) ? new SecurityIdentifier(buffer, 0) : null;
+        }
+
+        public static SecurityIdentifier GetCallerLogonSid()
+        {
+            // TokenLogonSid gives TOKEN_GROUPS, a count and then the logon SID.
+            using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+            {
+                int length;
+                GetTokenInformation(identity.Token, 28, IntPtr.Zero, 0, out length);
+                if (length == 0)
+                {
+                    return null;
+                }
+                IntPtr buffer = Marshal.AllocHGlobal(length);
+                try
+                {
+                    return GetTokenInformation(identity.Token, 28, buffer, length, out length) && Marshal.ReadInt32(buffer) > 0
+                        ? new SecurityIdentifier(Marshal.ReadIntPtr(buffer, IntPtr.Size))
+                        : null;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }
+        }
+    }
+}
+'@
+
+    # Both are read natively. WindowsIdentity's groups leave the logon SID out.
+    $sessionLogon = [PSADT.Pester.SessionLogon]::GetWindowStationLogonSid()
+    return ($null -ne $sessionLogon) -and $sessionLogon.Equals([PSADT.Pester.SessionLogon]::GetCallerLogonSid())
+}
+
+
+#-----------------------------------------------------------------------------
+#
 # MARK: Resolve-ADTParameterName
 #
 #-----------------------------------------------------------------------------
@@ -1556,4 +1661,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTCallerOwnsItsSession, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone

@@ -406,6 +406,12 @@ Describe 'Start-ADTProcess' {
             @{ Switch = 'InheritEnvironmentVariables' }
         ) {
             # Which token the process gets decides what it can do, and each of these picks a different one.
+            # Only an administrator has a linked token to hand over.
+            if (($Switch -eq 'UseLinkedAdminToken') -and ($script:ActiveUser.IsLocalAdmin -ne $true))
+            {
+                Set-ItResult -Skipped -Because 'the user is not an administrator, so has no linked token to ask for'
+                return
+            }
             $splat = @{ $Switch = $true }
             (Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru @splat -ErrorAction Stop).ExitCode | Should -Be 0
         }
@@ -416,6 +422,12 @@ Describe 'Start-ADTProcess' {
         ) {
             # The switch above only covers that the process ran. Which of the two elevated tokens was asked
             # for is the whole of what these do, and the two differ only in whether they may fall back.
+            # Only an administrator has a linked token to hand over.
+            if (($Switch -eq 'UseLinkedAdminToken') -and ($script:ActiveUser.IsLocalAdmin -ne $true))
+            {
+                Set-ItResult -Skipped -Because 'the user is not an administrator, so has no linked token to ask for'
+                return
+            }
             $splat = @{ $Switch = $true }
             $result = Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -RunAsActiveUser $script:ActiveUser -PassThru @splat -ErrorAction Stop
             $result.LaunchInfo.ElevatedTokenType | Should -Be ([PSADT.Security.ElevatedTokenType]$Expected)

@@ -60,11 +60,11 @@ Describe 'Get-ADTLoggedOnUser' {
         It 'Identifies the account signed into the session the test is running in' -Skip:$script:InSessionZero {
             # Not always the account running the test. A deployment runs as LocalSystem inside somebody
             # else's session: the process belongs to the machine and the session belongs to them, so what
-            # comes back describes them rather than the caller.
+            # comes back describes them rather than the caller. A test run through runas is the same.
             $current = $script:Sessions | & { process { if ($_.IsCurrentSession) { return $_ } } } | Select-Object -First 1
             $current.SID.Value | Should -Not -BeNullOrEmpty
             $current.UserName | Should -Not -BeNullOrEmpty
-            if ((Get-ADTCallerSid).Value -ne 'S-1-5-18')
+            if (Test-ADTCallerOwnsItsSession)
             {
                 $current.SID.Value | Should -BeExactly ((Get-ADTCallerSid).Value)
                 $current.UserName | Should -BeExactly (Get-ADTCallerAccountName)

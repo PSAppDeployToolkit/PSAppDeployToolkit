@@ -5,6 +5,10 @@
     # A session-0 agent can run with nobody signed in.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+
+    # Any caller but LocalSystem is its own client/server user. Only one signed into its session has a session to find.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerHasASession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:CallerHasASession = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid) -or (Test-ADTCallerOwnsItsSession)
 }
 
 BeforeAll {
@@ -40,7 +44,7 @@ Describe 'Get-ADTClientServerUser' {
             $script:User | Should -BeOfType ([PSADT.Foundation.RunAsActiveUser])
         }
 
-        It 'Agrees with Get-ADTLoggedOnUser about who that is' -Skip:(!$script:UserSignedIn) {
+        It 'Agrees with Get-ADTLoggedOnUser about who that is' -Skip:(!$script:UserSignedIn -or !$script:CallerHasASession) {
             $wantedSid = $script:User.SID.Value
             $session = Get-ADTLoggedOnUser -ErrorAction Stop | & { process { if ($_.SID.Value.Equals($wantedSid)) { return $_ } } } | Select-Object -First 1
             $session | Should -Not -BeNullOrEmpty
