@@ -970,7 +970,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// <summary>
         /// Verifies that an instance whose client failed on its own before disposal can still be disposed.
         /// </summary>
-        /// <remarks>A failing client leaves its exception on stderr, which disposal used to raise as a shutdown failure.</remarks>
+        /// <remarks>A failing client leaves its exception on stderr.</remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = "Requires the client executables and a caller that is the logged-on user.", SkipUnless = nameof(TestEnvironment.CanLaunchClient), SkipType = typeof(TestEnvironment))]
         public async Task DisposeAsync_SucceedsWhenTheClientFailedBeforehand()
