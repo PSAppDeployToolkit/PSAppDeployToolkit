@@ -88,8 +88,8 @@ namespace PSADT.ClientServer
         /// <param name="stream">The stream to read the framed, encrypted message from.</param>
         /// <returns>The decrypted message.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
-        /// <exception cref="CryptographicException">Thrown if the message fails its tag: altered, under another key, or not the next
-        /// message in the far end's direction.</exception>
+        /// <exception cref="CryptographicException">Thrown if the message is too short to hold a tag and one byte of ciphertext, or if it
+        /// fails its tag: altered, under another key, or not the next message in the far end's direction.</exception>
         /// <exception cref="EndOfStreamException">Thrown if the stream ends before the prefix or the message has been read in full.</exception>
         /// <exception cref="InvalidDataException">Thrown if the prefix is not a positive length within the size allowed.</exception>
         internal byte[] ReadEncryptedBlocking(Stream stream)
