@@ -3,6 +3,9 @@
 
     # A caller running as SYSTEM runs the stub as the signed-in user instead.
     $script:CallerIsLocalSystem = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid)
+
+    # Where local time is universal time, the two can't be told apart.
+    $script:LocalTimeIsUniversal = [System.TimeZoneInfo]::Local.GetUtcOffset([System.DateTime]::UtcNow) -eq [System.TimeSpan]::Zero
 }
 BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
@@ -83,7 +86,7 @@ Describe 'Set-ADTActiveSetup' {
             (Get-Item -LiteralPath $script:MachineKey).GetValue('Version') | Should -Match "^$([System.DateTime]::UtcNow.ToString('yy', [System.Globalization.CultureInfo]::InvariantCulture))\d{2},\d{4},\d{4}$"
         }
 
-        It 'Stamps the version from universal time' {
+        It 'Stamps the version from universal time' -Skip:$script:LocalTimeIsUniversal {
             # Local time repeats an hour when daylight saving ends. That could stamp a lower version.
             $before = [System.DateTime]::UtcNow.ToString('yyMM,ddHH', [System.Globalization.CultureInfo]::InvariantCulture)
             Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
