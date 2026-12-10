@@ -103,10 +103,46 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Asks the client to close, waits for it to go, and closes everything the session holds.
+        /// Asks the client to close and waits for it and its log to end.
+        /// </summary>
+        /// <returns>Everything the client logged.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The drain is started by this session, which owns it.")]
+        internal async Task<IReadOnlyCollection<string>> CloseAsync()
+        {
+            // Closed as the server would, without waiting on a stuck client.
+            if (client is not null)
+            {
+                if (logReader is not null && NativeMethods.WaitForSingleObject(client, 0) is WAIT_EVENT.WAIT_TIMEOUT)
+                {
+                    try
+                    {
+                        await ioEncryption.WriteEncryptedAsync(output, [(byte)PipeCommand.Close]).ConfigureAwait(false);
+                    }
+                    catch (IOException)
+                    {
+                        // The client left before the write, and the wait below sees that.
+                    }
+                }
+                if (NativeMethods.WaitForSingleObject(client, 30_000) is WAIT_EVENT.WAIT_TIMEOUT)
+                {
+                    // The result is ignored for a client that is already leaving.
+                    _ = PInvoke.TerminateProcess(client, 1);
+                    _ = NativeMethods.WaitForSingleObject(client, 30_000);
+                }
+            }
+
+            // The log ends once the client has gone.
+            if (logReader is not null)
+            {
+                await logReader.ConfigureAwait(false);
+            }
+            return messages;
+        }
+
+        /// <summary>
+        /// Closes the client as <see cref="CloseAsync"/> does, then everything the session holds.
         /// </summary>
         /// <returns>A task that represents the asynchronous dispose operation.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "The drain is started by this session, which owns it.")]
         public async ValueTask DisposeAsync()
         {
             [DllImport("user32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -114,33 +150,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
 
             try
             {
-                // Closed as the server would, without waiting on a stuck client.
-                if (client is not null)
-                {
-                    if (logReader is not null && NativeMethods.WaitForSingleObject(client, 0) is WAIT_EVENT.WAIT_TIMEOUT)
-                    {
-                        try
-                        {
-                            await ioEncryption.WriteEncryptedAsync(output, [(byte)PipeCommand.Close]).ConfigureAwait(false);
-                        }
-                        catch (IOException)
-                        {
-                            // The client left before the write, and the wait below sees that.
-                        }
-                    }
-                    if (NativeMethods.WaitForSingleObject(client, 30_000) is WAIT_EVENT.WAIT_TIMEOUT)
-                    {
-                        // The result is ignored for a client that is already leaving.
-                        _ = PInvoke.TerminateProcess(client, 1);
-                        _ = NativeMethods.WaitForSingleObject(client, 30_000);
-                    }
-                }
-
-                // The log ends once the client has gone.
-                if (logReader is not null)
-                {
-                    await logReader.ConfigureAwait(false);
-                }
+                _ = await CloseAsync().ConfigureAwait(false);
             }
             finally
             {

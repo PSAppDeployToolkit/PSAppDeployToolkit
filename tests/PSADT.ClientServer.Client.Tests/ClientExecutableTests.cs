@@ -1522,14 +1522,15 @@ namespace PSADT.ClientServer.Client.Tests
 
             // Act
             bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+            IReadOnlyCollection<string> messages = await client.CloseAsync().ConfigureAwait(true);
 
             // Assert: one window closed and one passed over, then all ended
             Assert.True(result);
             Assert.Equal(uint.MaxValue, firstProcess.WaitForExitCode());
             Assert.Equal(uint.MaxValue, secondProcess.WaitForExitCode());
             Assert.Equal(uint.MaxValue, windowlessProcess.WaitForExitCode());
-            Assert.Contains($"Window [{first}] for process [{first}] was successfully closed.", client.Messages, StringComparer.Ordinal);
-            Assert.Contains($"Window [{second}] for process [{second}] was closed by the user.", client.Messages, StringComparer.Ordinal);
+            Assert.Contains($"Window [{first}] for process [{first}] was successfully closed.", messages, StringComparer.Ordinal);
+            Assert.Contains($"Window [{second}] for process [{second}] was closed by the user.", messages, StringComparer.Ordinal);
         }
 
         /// <summary>
@@ -1553,10 +1554,11 @@ namespace PSADT.ClientServer.Client.Tests
 
             // Act
             bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+            IReadOnlyCollection<string> messages = await client.CloseAsync().ConfigureAwait(true);
 
             // Assert: the failure reported, and nothing ended
             Assert.True(result);
-            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to bring window [{refusing}] for process [{refusing}] to the foreground for closing: ", StringComparison.Ordinal));
+            Assert.Contains(messages, message => message.StartsWith($"Failed to bring window [{refusing}] for process [{refusing}] to the foreground for closing: ", StringComparison.Ordinal));
             Assert.True(refusingProcess.IsStillRunning());
             Assert.True(windowlessProcess.IsStillRunning());
         }
@@ -1612,10 +1614,11 @@ namespace PSADT.ClientServer.Client.Tests
 
             // Act
             bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+            IReadOnlyCollection<string> messages = await client.CloseAsync().ConfigureAwait(true);
 
             // Assert: the refusal reported, and nothing ended
             Assert.True(result);
-            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to ask window [{refusing}] for process [{refusing}] to close: ", StringComparison.Ordinal));
+            Assert.Contains(messages, message => message.StartsWith($"Failed to ask window [{refusing}] for process [{refusing}] to close: ", StringComparison.Ordinal));
             Assert.True(refusingProcess.IsStillRunning());
             Assert.True(windowlessProcess.IsStillRunning());
         }
