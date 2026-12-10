@@ -24,7 +24,7 @@ function Initialize-ADTModuleBuild
     Write-Host -Object "$($Script:ModuleConstants.ModuleName) Module Build System $($MyInvocation.MyCommand.Module.Version). $($MyInvocation.MyCommand.Module.Copyright.Replace("©", "(C)"))"
     Write-Host -Object "Written by: $($MyInvocation.MyCommand.Module.Author -replace '\.+$')."
     Write-Host -Object "Running as: $(Get-ADTCallerUserName) on $machineName."
-    Write-Host -Object "Running on: PowerShell $($Host.Version)."
+    Write-Host -Object "Running on: PowerShell $($PSVersionTable.PSVersion)."
     if (Test-ADTBuildingWithinPipeline)
     {
         Write-Host -Object "Started at: $($Script:ModuleBuildState.StartTime.ToString()) UTC."
