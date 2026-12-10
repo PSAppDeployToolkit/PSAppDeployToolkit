@@ -30,7 +30,7 @@ Describe 'Invoke-ADTFunctionErrorHandler' {
                     [System.Management.Automation.SwitchParameter]$WriteAgain
                 )
 
-                # Forced the way Open-ADTSession forces it, so that the caller cannot override it.
+                # Forced the way Open-ADTSession forces it. The caller can't override it.
                 if ($ForceStop)
                 {
                     $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
