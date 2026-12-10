@@ -78,19 +78,34 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             }
             try
             {
-                using AnonymousPipeServerStream output = new(PipeDirection.In, HandleInheritability.Inheritable);
-                using SafeProcessHandle process = Start(creatorPath, name, output, command, key, hasConsole);
-                using StreamReader reader = new(output);
-                using CancellationTokenSource delay = new();
-                Task<string> text = reader.ReadToEndAsync(TestContext.Current.CancellationToken);
-                if (await Task.WhenAny(text, Task.Delay(Timeout, delay.Token)).ConfigureAwait(false) != text)
+                // The reader owns the pipe, and the read can outlive a timeout.
+                AnonymousPipeServerStream? output = new(PipeDirection.In, HandleInheritability.Inheritable);
+                StreamReader? reader = null;
+                try
                 {
-                    // A refusal to end leaves nothing more to try.
-                    _ = PInvoke.TerminateProcess(process, 1);
-                    throw new TimeoutException("The creator did not finish in time.");
+                    using SafeProcessHandle process = Start(creatorPath, name, output, command, key, hasConsole);
+                    reader = new(output);
+                    output = null;
+                    using CancellationTokenSource delay = new();
+                    Task<string> text = reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+                    if (await Task.WhenAny(text, Task.Delay(Timeout, delay.Token)).ConfigureAwait(false) != text)
+                    {
+                        // A refusal to end leaves nothing more to try.
+                        _ = PInvoke.TerminateProcess(process, 1);
+
+                        // The read ends once every holder of the pipe has gone.
+                        _ = text.ContinueWith(static (read, state) => { _ = read.Exception; ((StreamReader)state!).Dispose(); }, reader, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                        reader = null;
+                        throw new TimeoutException("The creator did not finish in time.");
+                    }
+                    await delay.CancelAsync().ConfigureAwait(false);
+                    return await text.ConfigureAwait(false);
                 }
-                await delay.CancelAsync().ConfigureAwait(false);
-                return await text.ConfigureAwait(false);
+                finally
+                {
+                    reader?.Dispose();
+                    output?.Dispose();
+                }
             }
             finally
             {
