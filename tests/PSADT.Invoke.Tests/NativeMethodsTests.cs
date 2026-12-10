@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
+using PSADT.Invoke.Tests.TestHelpers;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Console;
@@ -46,16 +47,30 @@ namespace PSADT.Invoke.Tests
         /// <summary>
         /// Verifies that a created process runs its command line, and that waiting on it then yields its exit code.
         /// </summary>
+        /// <remarks>It's created suspended so that it joins the helper job before it runs.</remarks>
         [Fact]
         public void CreateProcess_RunsTheCommandLine()
         {
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern uint ResumeThread(SafeWaitHandle hThread);
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int TerminateProcess(SafeProcessHandle hProcess, uint uExitCode);
+
             string cmdPath = Path.Join(Environment.SystemDirectory, "cmd.exe");
             STARTUPINFOW startupInfo = new() { cb = (uint)Marshal.SizeOf<STARTUPINFOW>() };
-            _ = NativeMethods.CreateProcess(cmdPath, $"\"{cmdPath}\" /c exit 3\0".ToCharArray(), bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW, Environment.SystemDirectory, in startupInfo, out PROCESS_INFORMATION pi);
+            _ = NativeMethods.CreateProcess(cmdPath, $"\"{cmdPath}\" /c exit 3\0".ToCharArray(), bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | PROCESS_CREATION_FLAGS.CREATE_SUSPENDED, Environment.SystemDirectory, in startupInfo, out PROCESS_INFORMATION pi);
             using SafeProcessHandle hProcess = new(pi.hProcess, ownsHandle: true);
             using SafeWaitHandle hThread = new(pi.hThread, ownsHandle: true);
+            HelperProcessJob.Add(hProcess);
+            Assert.NotEqual(uint.MaxValue, ResumeThread(hThread));
 
-            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(hProcess, ProcessTimeoutMilliseconds));
+            // A command line lost on the way would leave cmd waiting for input.
+            WAIT_EVENT waited = NativeMethods.WaitForSingleObject(hProcess, ProcessTimeoutMilliseconds);
+            if (waited is not WAIT_EVENT.WAIT_OBJECT_0)
+            {
+                _ = TerminateProcess(hProcess, 1);
+            }
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, waited);
             _ = NativeMethods.GetExitCodeProcess(hProcess, out uint exitCode);
             Assert.Equal(3u, exitCode);
         }
