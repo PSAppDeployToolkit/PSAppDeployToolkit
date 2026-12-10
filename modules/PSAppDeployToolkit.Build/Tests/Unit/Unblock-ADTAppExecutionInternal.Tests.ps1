@@ -305,7 +305,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
 
         It 'Removes a filter subkey of its own name the toolkit wrote' {
-            # Each blocked path has a filter subkey of its own, so the name can't be relied on.
+            # Each blocked path has a filter subkey of its own. The subkey's name can't be relied on.
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
                     Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
@@ -320,7 +320,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
 
         It 'Leaves filtering on while another filter subkey is left' {
-            # Another blocked path of the same name, or another product's filter, still needs it.
+            # Another blocked path of that name or another product's filter still needs it.
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
                     Debugger = '"C:\Program Files\PSAppDeployToolkit\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog'
