@@ -24,7 +24,7 @@ Describe 'Get-ADTPresentationSettingsEnabledUsers' {
 
     Context 'Handing back who is presenting' {
         BeforeAll {
-            # The profiles and the read of each one's setting are stood in for, so that one user is presenting.
+            # The profiles and each one's setting are stood in for. One user is presenting.
             Mock -ModuleName PSAppDeployToolkit Get-ADTUserProfiles {
                 [PSADT.AccountManagement.UserProfileInfo]::new(
                     'PESTER\User',
