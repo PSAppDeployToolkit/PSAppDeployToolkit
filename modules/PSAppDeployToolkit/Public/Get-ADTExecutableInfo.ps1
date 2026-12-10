@@ -126,7 +126,7 @@ function Get-ADTExecutableInfo
             return
         }
 
-        # Return the executable info for each file, continuing to the next file on error by default.
+        # Return the executable info for each file, going on past an error only where the error action allows.
         Write-ADTLogEntry -Message "Retrieving executable info for ['$([System.String]::Join("', '", $files.FullName))']."
         foreach ($file in $files)
         {

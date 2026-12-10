@@ -200,7 +200,7 @@ function Get-ADTMsiTableProperty
         }
         catch
         {
-            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage "Failed to get the MSI table [$Table]."
+            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage $(if ($GetSummaryInformation) { 'Failed to get the MSI summary information.' } else { "Failed to get the MSI table [$Table]." })
         }
 
         # Write the result after the catches to let downstream failures through.
