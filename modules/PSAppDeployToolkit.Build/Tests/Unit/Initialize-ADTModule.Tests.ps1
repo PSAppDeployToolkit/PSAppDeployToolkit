@@ -54,7 +54,7 @@ Describe 'Initialize-ADTModule' {
         }
 
         It 'Hands back nothing an OnInit callback writes' {
-            # Open-ADTSession initialises the module before its first session, so this would arrive with the session.
+            # Open-ADTSession initialises the module before its first session. This output would arrive with it.
             $script:CallbackRan = $false
             function Test-ChattyInitCallback
             {
