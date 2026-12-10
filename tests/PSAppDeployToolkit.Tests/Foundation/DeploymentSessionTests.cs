@@ -149,7 +149,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Arrange
             using IDisposable scope = powerShell.Enter();
             using TempDirectory temp = new();
-            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            EnvironmentTable environment = powerShell.NewEnvironmentTable();
+            Assert.SkipWhen(environment.IsTerminalServer, "TerminalServerMode would change a terminal server's install mode.");
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), environment);
             Dictionary<string, object> parameters = MinimalParameters();
             foreach (string key in SwitchedSettings.Keys)
             {
