@@ -315,11 +315,12 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task LaunchAsync_CancellingEndsAWaitOnAChildThatOutlivedItsParentAsync()
         {
-            // Arrange
+            // Arrange: the interpreter waits long enough for its ping to be found, then exits
             using CancellationTokenSource cancellation = new();
+            string signal = $"PSADTNeverSignalled{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             ProcessLaunchInfo launchInfo = new(
                 CommandInterpreter,
-                ["/c", "start /b ping -n 120 127.0.0.1"],
+                ["/c", $"start /b ping -n 120 127.0.0.1 >nul 2>&1 & waitfor /t 3 {signal} >nul 2>&1 & exit 0"],
                 createNoWindow: true,
                 waitForChildProcesses: true,
                 cancellationToken: cancellation.Token);
@@ -327,15 +328,27 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
             Assert.NotNull(handle);
-            Assert.True(handle.Process.WaitForExit(30_000), "The interpreter did not exit after starting the ping.");
-            Stopwatch stopwatch = Stopwatch.StartNew();
-            await cancellation.CancelAsync().ConfigureAwait(true);
-            using ProcessResult result = await handle.Task.ConfigureAwait(true);
-            TimeSpan elapsed = stopwatch.Elapsed;
+            using Process ping = await FindChildAsync(handle.Process.Id, "PING").ConfigureAwait(true);
+            try
+            {
+                Assert.True(handle.Process.WaitForExit(30_000), "The interpreter did not exit after starting the ping.");
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                await cancellation.CancelAsync().ConfigureAwait(true);
+                using ProcessResult result = await handle.Task.ConfigureAwait(true);
+                TimeSpan elapsed = stopwatch.Elapsed;
 
-            // Assert
-            Assert.Equal(0, result.ExitCode);
-            Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end after being cancelled.");
+                // Assert
+                Assert.Equal(0, result.ExitCode);
+                Assert.True(elapsed < TimeSpan.FromSeconds(30), $"The launch took {elapsed.TotalSeconds.ToString("N0", CultureInfo.InvariantCulture)}s to end after being cancelled.");
+                Assert.True(ping.WaitForExit(10_000), "The ping outlived the cancelled launch.");
+            }
+            finally
+            {
+                if (!ping.WaitForExit(0))
+                {
+                    ping.Kill();
+                }
+            }
         }
 
         /// <summary>
