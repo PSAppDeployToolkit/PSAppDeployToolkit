@@ -73,7 +73,7 @@ Describe 'Invoke-ADTCommandWithRetries' {
         }
 
         It 'Hands back nothing from an attempt that failed part way' {
-            # Each attempt is collected whole, so only the one that succeeded is handed back.
+            # Each attempt is collected whole. Only the one that succeeded is handed back.
             $result = @(Invoke-ADTCommandWithRetries -Command $script:Probe -SleepDuration 0.01 -FailTimes 1 -Partial 'partial' -ErrorAction Stop)
             $result.Count | Should -Be 1
             $result[0] | Should -BeExactly 'succeeded'
