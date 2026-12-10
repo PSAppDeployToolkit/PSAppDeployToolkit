@@ -402,7 +402,7 @@ Describe 'Start-ADTMsiProcess' {
         }
 
         It 'Judges each piped package on its own' {
-            # The first is installed and the second is not, so only the second goes on to msiexec.
+            # The first is installed and the second isn't. Only the second reaches msiexec.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $stranger = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\Piped.msi" -NewProductCode)).FullName
             $script:Package, $stranger | Start-ADTMsiProcess -Action Install -NoDesktopRefresh -ErrorAction Stop
