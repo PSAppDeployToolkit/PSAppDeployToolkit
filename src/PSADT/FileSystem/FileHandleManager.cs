@@ -545,7 +545,7 @@ namespace PSADT.FileSystem
                     throw ExceptionUtilities.GetException(res);
                 }
                 ref readonly OBJECT_NAME_INFORMATION objectBufferData = ref buffers.Object.AsReadOnlyStructure<OBJECT_NAME_INFORMATION>();
-                return objectBufferData.Name.Length is not 0 ? objectBufferData.Name.ToManagedString() : null;
+                return objectBufferData.Name.Length is not 0 ? objectBufferData.Name.ToExactString() : null;
             }
             finally
             {

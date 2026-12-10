@@ -70,6 +70,24 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that a file whose name ends in white space is reported by its own path.
+        /// </summary>
+        [Fact]
+        public void GetOpenHandles_KeepsWhiteSpaceAtTheEndOfAFileName()
+        {
+            // Arrange: a no-break space, which Windows keeps at the end of a name
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("held\u00A0", "content");
+
+            // Act
+            using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(path);
+
+            // Assert
+            Assert.Contains(handles, handle => handle.FilePath.EndsWith("\\held\u00A0", StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// Verifies that every file one process holds open is found, as all of them are named through the one handle to that
         /// process.
         /// </summary>
