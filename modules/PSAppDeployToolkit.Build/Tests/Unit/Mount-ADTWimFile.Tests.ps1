@@ -241,7 +241,7 @@ Describe 'Mount-ADTWimFile' {
         }
 
         It 'Mounts nothing under -WhatIf, rather than failing' {
-            # The DISM cmdlets take no -WhatIf, so it can't be passed on to them.
+            # The DISM cmdlets take no -WhatIf to pass on.
             { Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBackWhatIf" -Index 1 -WhatIf -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 0 -Exactly
         }

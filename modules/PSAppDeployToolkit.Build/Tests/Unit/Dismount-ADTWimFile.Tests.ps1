@@ -30,7 +30,7 @@ Describe 'Dismount-ADTWimFile' {
     }
 
     Context 'Prompting' {
-        # Driven through a mocked lookup and dismount, as nothing is mounted for real.
+        # The lookup and dismount are mocked. Nothing is mounted for real.
         BeforeEach {
             Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { [pscustomobject]@{ Path = "$TestDrive\Mounted" } }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTCommandWithRetries { }
@@ -38,7 +38,7 @@ Describe 'Dismount-ADTWimFile' {
         }
 
         It 'Dismounts nothing under -WhatIf, rather than failing' {
-            # Get-ADTMountedWimFile takes no -WhatIf, so it can't be passed on to it.
+            # Get-ADTMountedWimFile takes no -WhatIf to pass on.
             { Dismount-ADTWimFile -Path "$TestDrive\Mounted" -WhatIf -ErrorAction Stop } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTCommandWithRetries -Times 0 -Exactly
         }
