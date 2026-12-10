@@ -52,7 +52,7 @@ Describe 'Resolve-ADTFileSystemInfoPath' {
         @{ Kind = 'file'; Value = [System.IO.FileInfo]'Sub\..\Image.wim'; Name = 'Image.wim' }
         @{ Kind = 'directory'; Value = [System.IO.DirectoryInfo]'.\Mount'; Name = 'Mount' }
     ) {
-        # .NET reads a relative path from the process's directory, which PowerShell's location needn't be.
+        # .NET reads a relative path from the process's directory. PowerShell's location can differ.
         Resolve-Probe -InputObject $Value | Should -BeExactly ([System.IO.Path]::GetFullPath("$script:Elsewhere\$Name"))
     }
 

@@ -140,7 +140,7 @@ Describe 'Mount-ADTWimFile' {
 
     Context 'Where its paths are taken from' {
         BeforeAll {
-            # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
+            # Nothing is mounted. Reading the image, the mount lookup and the mount are stood in for.
             Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
             Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { }
             Mock -ModuleName PSAppDeployToolkit Mount-WindowsImage { [pscustomobject]@{ Path = 'Pester' } }
