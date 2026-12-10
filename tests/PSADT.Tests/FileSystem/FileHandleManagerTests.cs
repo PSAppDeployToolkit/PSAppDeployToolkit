@@ -235,6 +235,23 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
+        /// Verifies that a file deleted while held open doesn't fail the sweep.
+        /// </summary>
+        /// <remarks>Windows takes the name away at once (undocumented, measured).</remarks>
+        [Fact]
+        public void GetOpenHandles_LeavesOutAFileDeletedWhileItIsHeldOpen()
+        {
+            // Arrange: a file deleted while this test holds it open
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("deleted.txt", "content");
+            using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            File.Delete(path);
+
+            // Act & Assert
+            Assert.Empty(FileHandleManager.GetOpenHandles(path));
+        }
+
+        /// <summary>
         /// Verifies that a path that does not exist is reported as holding nothing, rather than failing.
         /// </summary>
         [Fact]

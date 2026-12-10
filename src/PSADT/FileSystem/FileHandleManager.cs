@@ -493,7 +493,8 @@ namespace PSADT.FileSystem
         /// <param name="handle">The handle to name. Must be held by this process.</param>
         /// <param name="currentProcessHandle">A handle to this process, where the thread is created.</param>
         /// <param name="buffers">The buffers the name is written to and the executable copy of the routine the thread runs.</param>
-        /// <returns>The NT path the handle names, or null for anything but a file on disk named in time.</returns>
+        /// <returns>The NT path the handle names, or null for anything but a file on disk named in time. A file deleted while open has no
+        /// name.</returns>
         private static string? GetHandleNtPath(SafeFileHandle handle, SafeProcessHandle currentProcessHandle, (SafePinnedGCHandle Object, SafeVirtualAllocHandle StartRoutine) buffers)
         {
             // Internal helper to wait for a query thread, terminating it if it hasn't answered in time.
@@ -536,7 +537,7 @@ namespace PSADT.FileSystem
                 }
 
                 // Handle the result of the NtQueryObject call; returning early on certain expected failure codes.
-                if (res == NTSTATUS.STATUS_TIMEOUT || res == NTSTATUS.STATUS_NOT_SUPPORTED || res == NTSTATUS.STATUS_OBJECT_PATH_INVALID || res == NTSTATUS.STATUS_ACCESS_DENIED || res == NTSTATUS.STATUS_PIPE_DISCONNECTED)
+                if (res == NTSTATUS.STATUS_TIMEOUT || res == NTSTATUS.STATUS_NOT_SUPPORTED || res == NTSTATUS.STATUS_OBJECT_PATH_INVALID || res == NTSTATUS.STATUS_ACCESS_DENIED || res == NTSTATUS.STATUS_PIPE_DISCONNECTED || res == NTSTATUS.STATUS_NOT_FOUND)
                 {
                     return null;
                 }
