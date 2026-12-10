@@ -3867,7 +3867,7 @@ namespace PSADT.Interop
         /// <param name="fAttach">A value that determines the operation. Specify <see langword="true"/> to attach the input processing
         /// mechanisms; <see langword="false"/> to detach them.</param>
         /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
-        internal static BOOL AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach)
+        internal static BOOL AttachThreadInput(uint idAttach, uint idAttachTo, BOOL fAttach)
         {
             [DllImport("USER32.dll", SetLastError = true, ExactSpelling = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern BOOL AttachThreadInput(uint idAttach, uint idAttachTo, BOOL fAttach);
