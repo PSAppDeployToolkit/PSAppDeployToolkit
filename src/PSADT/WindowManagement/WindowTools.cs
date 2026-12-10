@@ -64,9 +64,25 @@ namespace PSADT.WindowManagement
         /// <summary>
         /// Brings the specified window to the foreground.
         /// </summary>
+        /// <remarks>Another thread's window has to answer within five seconds first. Windows refuses one it already reports as
+        /// not responding at once.</remarks>
         /// <param name="hWnd">A handle to the window.</param>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if another thread's window doesn't answer in time.</exception>
         internal static void BringWindowToFront(HWND hWnd)
         {
+            // AttachThreadInput fails with ERROR_INVALID_PARAMETER when the two threads are the
+            // same (a window we own, e.g. a dialog raising itself from its own Loaded handler),
+            // so only attach across threads while bringing the window handle to the foreground.
+            uint currentThreadId = PInvoke.GetCurrentThreadId();
+            uint windowThreadId = NativeMethods.GetWindowThreadProcessId(hWnd, out _);
+            bool attachInput = windowThreadId != 0 && windowThreadId != currentThreadId;
+
+            // Each call below waits on the window's thread, which has to be answering.
+            if (attachInput)
+            {
+                _ = NativeMethods.SendMessageTimeout(hWnd, WINDOW_MESSAGE.WM_NULL, default, default, Windows.Win32.UI.WindowsAndMessaging.SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 5000, out _);
+            }
+
             // Minimise the window first to ensure it comes to the front.
             if (!PInvoke.IsIconic(hWnd))
             {
@@ -79,12 +95,6 @@ namespace PSADT.WindowManagement
                 _ = PInvoke.ShowWindow(hWnd, Windows.Win32.UI.WindowsAndMessaging.SHOW_WINDOW_CMD.SW_RESTORE);
             }
 
-            // AttachThreadInput fails with ERROR_INVALID_PARAMETER when the two threads are the
-            // same (a window we own, e.g. a dialog raising itself from its own Loaded handler),
-            // so only attach across threads while bringing the window handle to the foreground.
-            uint currentThreadId = PInvoke.GetCurrentThreadId();
-            uint windowThreadId = NativeMethods.GetWindowThreadProcessId(hWnd, out _);
-            bool attachInput = windowThreadId != 0 && windowThreadId != currentThreadId;
             if (attachInput)
             {
                 _ = NativeMethods.AttachThreadInput(currentThreadId, windowThreadId, fAttach: true);

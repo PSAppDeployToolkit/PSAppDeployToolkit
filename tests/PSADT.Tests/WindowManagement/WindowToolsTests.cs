@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using PSADT.Tests.TestHelpers;
 using PSADT.WindowManagement;
 using Windows.Win32;
@@ -18,7 +20,7 @@ namespace PSADT.Tests.WindowManagement
     /// The reading members are covered, and asking a window to close, which the tests only ever ask of windows
     /// of their own. Bringing a window to the front takes the focus away from whatever the person at the machine
     /// was doing and attaches thread input to do it, which is a change to the machine's state rather than a query
-    /// about it.
+    /// about it. Only its refusal of a window that doesn't answer is tested, on a desktop of its own.
     /// <para>
     /// Nothing asserts that a particular window exists on the machine's desktop, since the set of windows there
     /// depends entirely on what happens to be running; the main-window tests make their own on a private desktop
@@ -30,6 +32,45 @@ namespace PSADT.Tests.WindowManagement
     /// </remarks>
     public sealed class WindowToolsTests
     {
+        /// <summary>
+        /// Verifies that another thread's window that doesn't answer is refused before anything is done to it.
+        /// </summary>
+        /// <remarks>A hung application's window used to hold the close-apps loop until it answered.</remarks>
+        [Fact]
+        public void BringWindowToFront_RefusesAWindowThatDoesNotAnswer()
+        {
+            // Arrange: a window whose thread stops taking messages
+            using ManualResetEventSlim created = new();
+            using ManualResetEventSlim release = new();
+            HWND window = HWND.Null;
+            Win32Exception? thrown = null;
+            PrivateDesktop.Run(
+                () =>
+                {
+                    window = PrivateDesktop.CreateWindow(HWND.Null, visible: true);
+                    created.Set();
+                    release.Wait(CancellationToken.None);
+                },
+                () =>
+                {
+                    try
+                    {
+                        created.Wait(CancellationToken.None);
+
+                        // Act
+                        thrown = Assert.Throws<Win32Exception>(() => WindowTools.BringWindowToFront(window));
+                    }
+                    finally
+                    {
+                        release.Set();
+                    }
+                });
+
+            // Assert
+            Assert.NotNull(thrown);
+            Assert.Equal((int)WIN32_ERROR.ERROR_TIMEOUT, thrown.NativeErrorCode);
+        }
+
         /// <summary>
         /// Verifies that the enumeration yields real, distinct handles, since the callers above it look
         /// each one up and would do so twice for a duplicate.

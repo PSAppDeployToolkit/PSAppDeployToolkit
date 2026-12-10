@@ -684,6 +684,7 @@ namespace PSADT.UserInterface.Interfaces
         /// <returns>A task that represents the asynchronous operation.</returns>
         /// <exception cref="InvalidOperationException">The target window is disabled, possibly due to a modal dialog being displayed. Also
         /// thrown if Windows kept it out of the foreground.</exception>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if the target window doesn't answer within five seconds.</exception>
         internal static Task SendKeysAsync(SendKeysOptions options)
         {
             return InvokeDialogActionAsync(() =>
