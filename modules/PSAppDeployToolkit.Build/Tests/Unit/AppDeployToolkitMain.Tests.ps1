@@ -237,7 +237,7 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
 
         It 'Has a failed removal end the deployment, as v3.10.2 did' {
-            # v3.10.2 removed each product with Execute-MSI, which exits on a failure by default.
+            # v3.10.2's Execute-MSI exits on a failure by default.
             Remove-MSIApplications -Name 'Pester'
             Should -Invoke Uninstall-ADTApplication -Times 1 -Exactly -ParameterFilter { $ExitOnProcessFailure }
         }
