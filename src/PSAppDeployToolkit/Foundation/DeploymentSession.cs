@@ -982,7 +982,7 @@ namespace PSAppDeployToolkit.Foundation
                 }
 
                 // Throw if the process is 32-bit on a 64-bit OS.
-                if (RuntimeInformation.ProcessArchitecture != RuntimeInformation.OSArchitecture && (Settings & DeploymentSettings.AllowWowProcess) is not DeploymentSettings.AllowWowProcess)
+                if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess && (Settings & DeploymentSettings.AllowWowProcess) is not DeploymentSettings.AllowWowProcess)
                 {
                     throw new InvalidOperationException("The current PowerShell process is 32-bit on a 64-bit operating system. Please run the deployment script in a 64-bit PowerShell process.");
                 }
