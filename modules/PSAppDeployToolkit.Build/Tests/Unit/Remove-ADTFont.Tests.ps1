@@ -524,46 +524,24 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             (Get-Item -LiteralPath $script:FontRegKey).GetValue($registryName) | Should -BeNullOrEmpty
         }
 
-        It 'Unloads a font registered by its full path elsewhere, leaving its file' {
-            # Its registration used to be joined onto the Fonts folder. Nothing was unloaded.
+        It 'Takes a font registered by its full path elsewhere from that path, leaving its file' {
+            # Its registration used to be joined onto the Fonts folder.
+            # The font isn't loaded, keeping other processes' use of fonts out of this.
+            Mock -ModuleName PSAppDeployToolkit Join-Path { } -ParameterFilter { [PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($ChildPath) }
             $filePath = Join-Path $TestDrive "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
             Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font One.ttf" -Destination $filePath -ErrorAction Stop
             $registryName = 'PSADT Test Font Elsewhere (TrueType)'
             $null = New-ItemProperty -LiteralPath $script:FontRegKey -Name $registryName -Value $filePath -PropertyType String -Force
-            $null = [PSADT.Utilities.FontUtilities]::AddFont($filePath)
             try
             {
                 Remove-ADTFont -Name $registryName -ErrorAction Stop
+                Should -Invoke -ModuleName PSAppDeployToolkit Join-Path -Times 0 -Exactly -ParameterFilter { [PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($ChildPath) }
                 (Get-Item -LiteralPath $script:FontRegKey).GetValue($registryName) | Should -BeNullOrEmpty
                 $filePath | Should -Exist
-
-                # Nothing is left loaded for a second removal to take.
-                $failure = $null
-                try
-                {
-                    [PSADT.Utilities.FontUtilities]::RemoveFont($filePath)
-                }
-                catch [System.ComponentModel.Win32Exception]
-                {
-                    $failure = $_
-                }
-                $failure | Should -Not -BeNullOrEmpty -Because 'the font should no longer be loaded'
             }
             finally
             {
-                # Whatever the outcome, nothing of the test's is left loaded or registered.
-                $loaded = $true
-                while ($loaded)
-                {
-                    try
-                    {
-                        [PSADT.Utilities.FontUtilities]::RemoveFont($filePath)
-                    }
-                    catch [System.ComponentModel.Win32Exception]
-                    {
-                        $loaded = $false
-                    }
-                }
+                # Whatever the outcome, nothing of the test's is left registered.
                 Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $registryName -Force -ErrorAction SilentlyContinue
             }
         }
