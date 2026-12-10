@@ -115,8 +115,8 @@
       },
       "Microsoft.Bcl.Memory": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "mGNM78Nc1tXDQ5dhmQ5sq2MxJrzpyPcqO6+ai4/wjqmgjG0GGduERmz2ZH7DoUT5PvI0OMPajAAoWPkzPMq5Sw==",
+        "resolved": "10.0.16",
+        "contentHash": "fKaFb2ln+AS73DBMMQh0nSHrf6IjDNjRaH1h1Ei1qQnKrEgRAornqr969SAf3QL6OwZbZ7CohYyESSQRZWGB1A==",
         "dependencies": {
           "System.Memory": "4.6.3",
           "System.Runtime.CompilerServices.Unsafe": "6.1.2",
@@ -394,8 +394,8 @@
       "psadt.interop": {
         "type": "Project",
         "dependencies": {
-          "System.Collections.Immutable": "[10.0.15, 11.0.0)",
-          "System.Linq.AsyncEnumerable": "[10.0.15, 11.0.0)"
+          "System.Collections.Immutable": "[10.0.16, 11.0.0)",
+          "System.Linq.AsyncEnumerable": "[10.0.16, 11.0.0)"
         }
       },
       "psadt.windowsruntime": {
@@ -418,9 +418,9 @@
       },
       "System.Collections.Immutable": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, 11.0.0)",
-        "resolved": "10.0.15",
-        "contentHash": "pfmwjvSb2GWhvGuFTYoa3b1XvrzM53jEHg95mYoCVh5eww/FxDupyX86sF6QM8gp5/n4sRglICCFFCbHDXXWcQ==",
+        "requested": "[10.0.16, 11.0.0)",
+        "resolved": "10.0.16",
+        "contentHash": "SCVN65XTARHOwxFBkq4YSLdCk4ExJ57rvjW0Mmr5z7huEU/ynYWbvomnhh5XInuoFHMdXIGDLVvKR4CllH2mHw==",
         "dependencies": {
           "System.Memory": "4.6.3",
           "System.Runtime.CompilerServices.Unsafe": "6.1.2"
@@ -428,12 +428,12 @@
       },
       "System.Linq.AsyncEnumerable": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, 11.0.0)",
-        "resolved": "10.0.15",
-        "contentHash": "jH5UAIg7U8H14RDfSPr/8/QKmpaLAmhE/MW9lOfxAONpHERPkVNo3ZyY0bb6E0D1Zefo3VootKn9egiUlog1wg==",
+        "requested": "[10.0.16, 11.0.0)",
+        "resolved": "10.0.16",
+        "contentHash": "a0aOFOnYAohMnIauVbiwjVqqaS4SXa0qKBrRXiTJ6jOURCbS5sXhSha8gQW7oCtXjl5dOvzXRQQNWicn9EOrDg==",
         "dependencies": {
-          "Microsoft.Bcl.AsyncInterfaces": "10.0.15",
-          "Microsoft.Bcl.Memory": "10.0.15",
+          "Microsoft.Bcl.AsyncInterfaces": "10.0.16",
+          "Microsoft.Bcl.Memory": "10.0.16",
           "System.Threading.Tasks.Extensions": "4.6.3",
           "System.ValueTuple": "4.6.2"
         }
