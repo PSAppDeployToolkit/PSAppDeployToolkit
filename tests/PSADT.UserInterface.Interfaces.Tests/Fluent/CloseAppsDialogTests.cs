@@ -47,9 +47,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// </summary>
         /// <remarks>
         /// The test host stands in for the running application because it is the one process a test can
-        /// be certain about. What is listed is the description the deployment gave, not the executable
-        /// name, since that is what a user would recognise - and the name is lowercased, because it is
-        /// used to find the icon rather than to be read.
+        /// be certain about. What is listed is the description the deployment gave, since that is what a
+        /// user would recognise. The executable name shown beneath it is lowercased.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -428,8 +427,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// Verifies that a forced countdown defers rather than closing when a deferral is available.
         /// </summary>
         /// <remarks>
-        /// A forced countdown is one whose expiry must not act on the user's applications, so it spends
-        /// a deferral instead. This is the case where the outcome disagrees with what the button says.
+        /// A forced countdown spends a deferral where one is left, and closes the applications only when none
+        /// is. This is the case where the outcome disagrees with what the button says.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
