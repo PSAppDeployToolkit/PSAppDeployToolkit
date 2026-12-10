@@ -357,7 +357,7 @@ namespace PSADT.WindowsInstaller
         /// must be represented in a compact, MSI-compatible string format.</remarks>
         /// <param name="unpacked">The GUID to be converted to a compressed hexadecimal string.</param>
         /// <returns>A string containing the compressed hexadecimal format of the provided GUID.</returns>
-        public static string CompressGuid(Guid unpacked)
+        public static unsafe string CompressGuid(Guid unpacked)
         {
             // Internal helper method to convert nibble to char.
             static char ToHexUpper(int nibble)
@@ -365,8 +365,8 @@ namespace PSADT.WindowsInstaller
                 return (char)(nibble < 10 ? ('0' + nibble) : ('A' + (nibble - 10)));
             }
 
-            // Create a 1-element span over the Guid, then view it as bytes (no allocations).
-            byte[] bytes = unpacked.ToByteArray(); int o = 0;
+            // View the Guid's own bytes, in the order ToByteArray gives.
+            ReadOnlySpan<byte> bytes = new(&unpacked, sizeof(Guid)); int o = 0;
             Span<char> destination = stackalloc char[32];
             for (int i = 0; i < 16; i++)
             {
