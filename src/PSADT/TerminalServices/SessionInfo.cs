@@ -111,25 +111,6 @@ namespace PSADT.TerminalServices
                         // Set up an NTAccount object for the user first and foremost.
                         NTAccount ntAccount = new(domainName, userName);
 
-                        // Get the SID and whether the user is administrative.
-                        SecurityIdentifier sid; bool? isLocalAdmin = null;
-                        if (ntAccount != AccountUtilities.CallerUsername)
-                        {
-                            using SafeAccessTokenHandle? hPrimaryToken = await TokenManager.TryGetUserPrimaryTokenAsync(wtsSessionId, ElevatedTokenType.HighestAvailable).ConfigureAwait(false);
-                            if (hPrimaryToken is not null)
-                            {
-                                sid = TokenUtilities.GetTokenSid(hPrimaryToken); isLocalAdmin = TokenUtilities.IsTokenAdministrative(hPrimaryToken);
-                            }
-                            else
-                            {
-                                sid = (SecurityIdentifier)ntAccount.Translate(typeof(SecurityIdentifier));
-                            }
-                        }
-                        else
-                        {
-                            sid = AccountUtilities.CallerSid; isLocalAdmin = AccountUtilities.CallerIsAdmin || CallerLinkedTokenIsAdministrative();
-                        }
-
                         // Set up the remaining session information values.
                         bool isCurrentSession = wtsSessionId == AccountUtilities.CallerSessionId;
                         bool isConsoleSession = wtsSessionId == PInvoke.WTSGetActiveConsoleSessionId();
@@ -140,11 +121,31 @@ namespace PSADT.TerminalServices
                             pWinStationName = null;
                         }
 
-                        // Query the client and extended information, passing over a session that has since logged off.
+                        // Query the user's token and the session's details, passing over a session that has since logged off.
+                        SecurityIdentifier sid; bool? isLocalAdmin = null;
                         ushort clientProtocolType; string? clientName; string? clientDirectory; uint? clientBuildNumber;
                         TimeSpan? idleTime; DateTime logonTime; DateTime? disconnectTime = null;
                         try
                         {
+                            // Get the SID and whether the user is administrative.
+                            if (ntAccount != AccountUtilities.CallerUsername)
+                            {
+                                using SafeAccessTokenHandle? hPrimaryToken = await TokenManager.TryGetUserPrimaryTokenAsync(wtsSessionId, ElevatedTokenType.HighestAvailable).ConfigureAwait(false);
+                                if (hPrimaryToken is not null)
+                                {
+                                    sid = TokenUtilities.GetTokenSid(hPrimaryToken); isLocalAdmin = TokenUtilities.IsTokenAdministrative(hPrimaryToken);
+                                }
+                                else
+                                {
+                                    sid = (SecurityIdentifier)ntAccount.Translate(typeof(SecurityIdentifier));
+                                }
+                            }
+                            else
+                            {
+                                sid = AccountUtilities.CallerSid; isLocalAdmin = AccountUtilities.CallerIsAdmin || CallerLinkedTokenIsAdministrative();
+                            }
+
+                            // Get the client and extended information.
                             clientProtocolType = GetValue<ushort>(wtsSessionId, WTS_INFO_CLASS.WTSClientProtocolType);
                             clientName = GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientName);
                             clientDirectory = GetString(wtsSessionId, WTS_INFO_CLASS.WTSClientDirectory);
