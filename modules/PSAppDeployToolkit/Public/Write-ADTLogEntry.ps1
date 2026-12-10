@@ -38,7 +38,7 @@ function Write-ADTLogEntry
         Controls how the log entry is written to the console window.
 
     .PARAMETER PassThru
-        Return the message that was passed to the function.
+        Returns the LogEntry objects written.
 
     .PARAMETER DebugMessage
         Specifies that the message is a debug message. Debug messages are only logged when `-LogDebugMessage` is set to `$true` in config.psd1.
