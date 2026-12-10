@@ -38,9 +38,9 @@ namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
     /// </para>
     /// <para>
     /// Starting <see cref="DialogManager"/> does reach outside the process once: it refreshes the shell's
-    /// desktop icons. That is a transient broadcast that stores nothing, and it is unavoidable if the
-    /// type is to be tested at all - it happens in a static constructor, so merely naming any member of
-    /// the class triggers it.
+    /// desktop icons, and ends the session's StartMenuExperienceHost for Windows to restart. Neither stores
+    /// anything, and both are unavoidable if the type is to be tested at all - they happen in a static
+    /// constructor, so merely naming any member of the class triggers them.
     /// </para>
     /// </remarks>
     [SuppressMessage("Usage", "VSTHRD001:Await JoinableTaskFactory.SwitchToMainThreadAsync() to switch to the UI thread instead of APIs that can deadlock or require specifying a priority", Justification = "The dialog manager marshals to its own dedicated WPF dispatcher thread outside any JoinableTaskFactory context, and these tests have to reach the same one.")]
