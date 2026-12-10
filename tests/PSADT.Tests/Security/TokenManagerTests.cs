@@ -82,9 +82,8 @@ namespace PSADT.Tests.Security
         /// Reports the absence of a token rather than raising it, on both entry points.
         /// </summary>
         /// <remarks>
-        /// The sessions are ineligible ones, which is the only refusal a test can arrange on a single
-        /// session machine: a caller that may attempt acquisition still cannot be made to fail on demand,
-        /// as that needs a session holding no suitable process and a broker that cannot be started.
+        /// The sessions are ineligible ones, refused before any acquisition is tried. A refusal from acquisition
+        /// itself has a test of its own, for an unelevated caller.
         /// </remarks>
         /// <param name="session">The ineligible session.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
@@ -95,6 +94,27 @@ namespace PSADT.Tests.Security
         {
             RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), session, isLocalAdmin: null);
             using (SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(session).ConfigureAwait(true))
+            {
+                Assert.Null(token);
+            }
+            using (SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(user).ConfigureAwait(true))
+            {
+                Assert.Null(token);
+            }
+        }
+
+        /// <summary>
+        /// Reports an unelevated caller's refusal as the absence of a token, on both entry points.
+        /// </summary>
+        /// <remarks>The session can be vended, leaving the refusal to acquisition itself. An elevated caller would go on to
+        /// the broker. Only an unelevated one runs this.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task TryGetUserPrimaryTokenAsync_ReportsAnUnelevatedCallersRefusalAsync()
+        {
+            Assert.SkipWhen(TestEnvironment.IsElevated, "Requires an unelevated caller, so a refusal can't reach the broker.");
+            RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), 5u, isLocalAdmin: null);
+            using (SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(5u).ConfigureAwait(true))
             {
                 Assert.Null(token);
             }
