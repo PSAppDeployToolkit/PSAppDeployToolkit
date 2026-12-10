@@ -106,7 +106,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
 
             // Assert
             Assert.Equal("Legacy", toolkit["LogStyle"]);
-            Assert.NotNull(ModuleDatabase.GetStringTable());
+            Assert.Equal(ModuleDatabaseScope.SeatedStringValue, ModuleDatabase.GetStringTable()[ModuleDatabaseScope.SeatedStringKey]);
             Assert.Same(powerShell.ModuleSessionState, ModuleDatabase.GetSessionState());
         }
 
@@ -460,12 +460,12 @@ namespace PSAppDeployToolkit.Tests.Foundation
             using TempDirectory temp = new();
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(new ModuleConfiguration { LogPath = temp.GetPath("Logs") });
 
-            // Assert
+            // Assert: exactly what the scope seats for each part
             Assert.Equal(temp.GetPath("Logs"), Assert.Single(ModuleDatabase.GetDirectories().Script).FullName);
-            Assert.NotNull(ModuleDatabase.GetLanguage());
-            Assert.NotNull(ModuleDatabase.GetStringTable());
-            Assert.InRange(ModuleDatabase.GetInitDuration(), TimeSpan.Zero, TimeSpan.FromMinutes(5));
-            Assert.InRange(ModuleDatabase.GetImportDuration(), TimeSpan.Zero, TimeSpan.FromMinutes(5));
+            Assert.Equal("en-US", ModuleDatabase.GetLanguage().Name);
+            Assert.Equal(ModuleDatabaseScope.SeatedStringValue, ModuleDatabase.GetStringTable()[ModuleDatabaseScope.SeatedStringKey]);
+            Assert.InRange(ModuleDatabase.GetInitDuration(), TimeSpan.Zero, TimeSpan.FromMilliseconds(999));
+            Assert.Equal(TimeSpan.FromSeconds(1), ModuleDatabase.GetImportDuration());
         }
 
         /// <summary>
