@@ -39,7 +39,7 @@ Describe 'Install-ADTMSUpdates' {
     }
 
     Context 'Installation' {
-        # Driven through a mocked Start-ADTProcess, as a real installation would change the machine.
+        # Start-ADTProcess is mocked. A real installation would change the machine.
         BeforeAll {
             $script:update = "$TestDrive\Updates With Spaces\windows-kb0000001-x64.msu"
             $null = New-Item -Path (Split-Path -Path $script:update -Parent) -ItemType Directory -Force
@@ -51,7 +51,7 @@ Describe 'Install-ADTMSUpdates' {
         }
 
         It 'Hands each update to the native standalone installer, quoted' {
-            # The update itself is no program, so CreateProcess can't start it.
+            # The update itself is no program for CreateProcess to start.
             Install-ADTMSUpdates -LiteralPath $script:update -ErrorAction Stop
             $wusa = [System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Windows), ('System32', 'sysnative')[[System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess], 'wusa.exe')
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $FilePath -eq $wusa -and "$ArgumentList" -eq "`"$script:update`" /quiet /norestart" }
