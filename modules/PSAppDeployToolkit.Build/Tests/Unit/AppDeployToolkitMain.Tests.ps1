@@ -393,7 +393,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Write-ADTLogEntry { }
             Mock Show-ADTInstallationWelcome { $DeferDeadline }
 
-            # A v3 script always runs in a session, which supplies the title the v4 command needs.
+            # A v3 script always runs in a session. It supplies the title the v4 command needs.
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'WelcomeV3' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
         }
 
