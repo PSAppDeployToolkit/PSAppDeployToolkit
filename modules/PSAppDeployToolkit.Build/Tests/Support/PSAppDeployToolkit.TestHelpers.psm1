@@ -620,6 +620,8 @@ function Initialize-ADTTestModule
 
         Host logging is turned off as well, so a session's banner does not interleave itself through the test output. A test that needs to see that output can turn it back on for itself.
 
+        The logging settings the tests expect are set to the module's defaults. Machine policy would otherwise change them.
+
         Call `Import-ADTModuleUnderTest -Force` afterwards to discard the state this leaves behind.
 
     .PARAMETER Path
@@ -657,12 +659,18 @@ function Initialize-ADTTestModule
     Initialize-ADTModule -InformationAction SilentlyContinue -ErrorAction Stop
 
     & (Get-Module -Name PSAppDeployToolkit) {
-        $toolkit = (Get-ADTConfig -ErrorAction Stop).Toolkit
+        $config = Get-ADTConfig -ErrorAction Stop
+        $toolkit = $config.Toolkit
         foreach ($setting in 'LogPath', 'LogPathNoAdminRights', 'TempPath', 'TempPathNoAdminRights', 'CachePath', 'CachePathNoAdminRights')
         {
             $toolkit.$setting = [System.IO.Path]::Combine($args[0], $setting.Replace('NoAdminRights', [System.String]::Empty))
         }
         $toolkit.LogWriteToHost = $false
+
+        # These are the module's defaults, whatever machine policy says.
+        $toolkit.CompressLogs = $toolkit.LogDebugMessage = $false
+        $toolkit.LogStyle = 'CMTrace'
+        $config.MSI.LogPath = $config.MSI.LogPathNoAdminRights = $null
 
         if (![System.String]::IsNullOrWhiteSpace($args[1]))
         {
