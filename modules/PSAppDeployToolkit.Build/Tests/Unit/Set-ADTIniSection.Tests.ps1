@@ -156,6 +156,30 @@ MyKey2=MyValue2
         }
     }
 
+    Context 'Relative paths' {
+        It 'Writes a relative path where PowerShell is, not to a file of that name on PATH' {
+            # A file of the same name in a PATH folder used to be changed instead.
+            $name = "PesterIni_$([System.Guid]::NewGuid().ToString('N')).ini"
+            $onPath = (New-Item -Path "$TestDrive\OnPath" -ItemType Directory -Force).FullName
+            $here = (New-Item -Path "$TestDrive\Here" -ItemType Directory -Force).FullName
+            [System.IO.File]::WriteAllText("$onPath\$name", "[Section]`r`nKey=old`r`n")
+            $savedPath = $env:PATH
+            Push-Location -LiteralPath $here
+            try
+            {
+                $env:PATH = "$onPath;$savedPath"
+                Set-ADTIniSection -FilePath $name -Section 'Section' -Content @{ Key = 'new' } -Force -ErrorAction Stop
+            }
+            finally
+            {
+                $env:PATH = $savedPath
+                Pop-Location
+            }
+            Get-ADTIniValue -FilePath "$onPath\$name" -Section 'Section' -Key 'Key' -ErrorAction Stop | Should -Be 'old'
+            Get-ADTIniValue -FilePath "$here\$name" -Section 'Section' -Key 'Key' -ErrorAction Stop | Should -Be 'new'
+        }
+    }
+
     Context 'Input Validation' {
         It 'Should verify that FilePath is not null, empty or whitespace' {
             $shouldParams = @{

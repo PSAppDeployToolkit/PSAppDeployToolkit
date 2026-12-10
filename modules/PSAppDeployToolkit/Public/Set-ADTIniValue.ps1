@@ -16,7 +16,7 @@ function Set-ADTIniValue
         Windows' INI functions read a file as ANSI unless it starts with a UTF-16 byte order mark (BOM). A UTF-8 BOM hides the file's first section from them, so this function warns about a file that starts with one. A file this function creates starts with a UTF-16 BOM, so text outside the ANSI code page is kept.
 
     .PARAMETER FilePath
-        Path to the INI file.
+        Path to the INI file. A relative path is taken from PowerShell's current location.
 
     .PARAMETER Section
         Section within the INI file.
@@ -91,6 +91,8 @@ function Set-ADTIniValue
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
         $exists = try
         {
+            # Look only where the path points, not for a file of that name elsewhere.
+            $FilePath = Resolve-ADTFileSystemPath -LiteralPath $FilePath -File -ResolveOnly
             $FilePath = Resolve-ADTFileSystemPath -LiteralPath $FilePath -File
             $true
         }
