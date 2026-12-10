@@ -10,9 +10,9 @@ namespace PSADT.Tests.Security
     /// Tests reading facts off an access token.
     /// </summary>
     /// <remarks>
-    /// The subject throughout is this process's own token, which is the one token the tests are certain to
-    /// be able to open and the one whose contents can be checked against another source: the framework
-    /// knows the identity, and the process knows its session.
+    /// The subject is this process's own token, which is the one token the tests are certain to be able to
+    /// open and the one whose contents can be checked against another source: the framework knows the
+    /// identity, and the process knows its session. One test judges the token's linked other half instead.
     /// </remarks>
     public sealed class TokenUtilitiesTests
     {
