@@ -76,7 +76,7 @@ namespace PSADT.Interop.Tests.Extensions
         [Fact]
         public void ThrowIfFileDoesNotExist_FindsAFileWhoseNameEndsInWhiteSpace()
         {
-            // Arrange: made through \\?\, which keeps the no-break space on .NET Framework too
+            // Arrange: made through \\?\ to keep the no-break space on .NET Framework
             string directory = Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}\u00A0");
             string file = Path.Join(directory, "file\u00A0");
             _ = Directory.CreateDirectory(@"\\?\" + directory);

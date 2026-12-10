@@ -64,10 +64,10 @@ internal static class StringExtensions
     }
 
     /// <summary>
-    /// Gives a path ending in white space in the \\?\ form, which .NET Framework keeps whole.
+    /// Gives a path ending in white space in its \\?\ form on .NET Framework.
     /// </summary>
-    /// <remarks>.NET Framework trims white space from the end of a plain path. Any other path, and every path on .NET,
-    /// comes back as it is.</remarks>
+    /// <remarks>.NET Framework trims white space from the end of a plain path. Other paths come back unchanged. So does
+    /// every path on .NET.</remarks>
     /// <param name="value">The path to keep whole.</param>
     /// <returns>A path naming the same file or directory.</returns>
     internal static string KeepTrailingWhiteSpace(this string value)
