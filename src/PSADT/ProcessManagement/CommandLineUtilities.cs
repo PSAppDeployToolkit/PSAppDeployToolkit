@@ -502,19 +502,6 @@ namespace PSADT.ProcessManagement
             {
                 position = tokenPositions[tokenCount];
             }
-            else if (path.EndsWith('\\') && position < commandLine.Length)
-            {
-                // If the parsed path ends with a backslash, it's likely a directory.
-                // The original logic might have consumed a following argument.
-                // Let's check if what follows the path is a new argument.
-                int potentialNextArgPos = pathEnd;
-                SkipWhitespace(commandLine, ref potentialNextArgPos);
-                if (potentialNextArgPos < commandLine.Length && IsStartOfNewArgument(commandLine, potentialNextArgPos))
-                {
-                    // The path seems to be followed by a new argument, so don't include it.
-                    position = pathEnd;
-                }
-            }
             return ConvertPosixPathToWindows(path);
         }
 
