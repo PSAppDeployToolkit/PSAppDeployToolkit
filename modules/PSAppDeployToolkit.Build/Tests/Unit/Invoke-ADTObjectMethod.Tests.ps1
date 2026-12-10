@@ -27,7 +27,7 @@ Describe 'Invoke-ADTObjectMethod' {
         }
 
         It 'Unrolls what the method returns just the once' {
-            # A list holding one array, which comes back as that array rather than as its elements.
+            # A list holding one array. It comes back as that array, not its elements.
             $list = [System.Collections.ArrayList]::new()
             $null = $list.Add([System.Object[]](1, 2))
             $returned = @(Invoke-ADTObjectMethod -InputObject $list -MethodName 'ToArray' -ErrorAction Stop)
@@ -36,7 +36,7 @@ Describe 'Invoke-ADTObjectMethod' {
         }
 
         It 'Lets the failure of a downstream command through as itself' {
-            # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
+            # The output leaves the function outside its catch.
             $failure = { Invoke-ADTObjectMethod -InputObject 'abc' -MethodName 'ToUpper' -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
