@@ -285,7 +285,7 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             Wow64PowerShellResult result = await Wow64PowerShell.InvokeAsync($"[PSADT.ProcessManagement.ProcessVersionInfo]::GetVersionInfo([int]{ping.Process.Id.ToString(CultureInfo.InvariantCulture)}).FileDescription").ConfigureAwait(true);
 
-            // Assert: nothing described, or the read failure an address that can't be copied from gives
+            // Assert: some answer, or the read failure for an address that can't be copied from
             Assert.True(result.Value is not null || string.Equals(result.ExceptionType, typeof(Win32Exception).FullName, StringComparison.Ordinal), result.Describe());
         }
 
