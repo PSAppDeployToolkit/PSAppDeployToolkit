@@ -48,7 +48,7 @@ BeforeAll {
                 # Stands in for a machine with nobody logged on, which is otherwise not reproducible here.
                 Mock Get-ADTClientServerUser { }
             }
-            # As every public caller does first, which leaves what the error handler reads.
+            # Every public caller does this first. It sets up what the error handler reads.
             Initialize-ADTFunction -Cmdlet $Cmdlet -SessionState $ExecutionContext.SessionState
             Update-ADTProcessAsUserBoundParameters -Cmdlet $Cmdlet -BoundParameters $Dict -ErrorAction Stop
         }
