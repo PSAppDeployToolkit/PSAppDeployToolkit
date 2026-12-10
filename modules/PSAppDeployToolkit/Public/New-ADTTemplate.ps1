@@ -35,7 +35,7 @@ function New-ADTTemplate
         A dictionary of key-value pairs to override or add to the generated Config\config.psd1. The dictionary structure must mirror the config file's nested hashtable layout (e.g. @\{ MSI = @\{ InstallParams = 'REBOOT=ReallySuppress /QB-!' \} \}). Existing keys are overridden in place. New keys or sections that do not exist in the default config are appended at the end of the relevant hashtable level.
 
     .PARAMETER Strings
-        A dictionary of language codes to key-value pairs to override or add to the generated strings.psd1 files. Each top-level key must be a language code (e.g. en, fr, pt-BR), where en targets Strings\strings.psd1 and every other language targets Strings\<language>\strings.psd1. A language that the module does not ship is created from a copy of the English string table with the supplied values applied on top. The value for each language must mirror the string table's nested hashtable layout (e.g. @\{ en = @\{ BalloonTip = @\{ Start = @\{ Install = 'Install has started.' \} \} \} \}). Language codes and keys are matched case-insensitively; specifying the same language or key more than once with differing case is an error. Existing keys are overridden in place. New keys that do not exist in the default string table are appended at the end of the relevant hashtable level.
+        A dictionary of language codes to key-value pairs to override or add to the generated strings.psd1 files. Each top-level key must be a language code (e.g. en, fr, pt-BR), where en targets Strings\strings.psd1 and every other language targets Strings\<language>\strings.psd1. A language that the module does not ship is created from a copy of the string table of its nearest shipped parent language, such as es for es-MX, or of the English one if none ships, with the supplied values applied on top. The value for each language must mirror the string table's nested hashtable layout (e.g. @\{ en = @\{ BalloonTip = @\{ Start = @\{ Install = 'Install has started.' \} \} \} \}). Language codes and keys are matched case-insensitively; specifying the same language or key more than once with differing case is an error. Existing keys are overridden in place. New keys that do not exist in the default string table are appended at the end of the relevant hashtable level.
 
     .PARAMETER PreInstallScriptBlock
         A ScriptBlock whose content will replace the Pre-Install phase of the Install-ADTDeployment function in the generated Invoke-AppDeployToolkit.ps1. Only supported when -Version is 4.
@@ -832,8 +832,20 @@ if ($adtSession.UseDefaultMsi)
                     $languages = @($defaultStrings.Keys) + @($stringsByLanguage.Keys.Where({ !$defaultStrings.ContainsKey($_) }))
                     foreach ($language in $languages)
                     {
-                        # New languages start from the English string table.
-                        $stringsScriptBlock = if ($defaultStrings.ContainsKey($language)) { $defaultStrings[$language] } else { $defaultStrings[[System.String]::Empty] }
+                        # A new language starts from its nearest shipped parent, or from English.
+                        $seedLanguage = $language
+                        while ($seedLanguage -and !$defaultStrings.ContainsKey($seedLanguage))
+                        {
+                            $seedLanguage = try
+                            {
+                                [System.Globalization.CultureInfo]::GetCultureInfo($seedLanguage).Parent.Name
+                            }
+                            catch [System.Globalization.CultureNotFoundException]
+                            {
+                                [System.String]::Empty
+                            }
+                        }
+                        $stringsScriptBlock = $defaultStrings[$seedLanguage]
                         if ($stringsByLanguage.ContainsKey($language))
                         {
                             $stringsText = $stringsScriptBlock.ToString()

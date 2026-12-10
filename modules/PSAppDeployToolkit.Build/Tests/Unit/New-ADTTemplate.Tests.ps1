@@ -429,6 +429,7 @@ Describe 'New-ADTTemplate' {
                     FR = @{ BALLOONTIP = @{ start = @{ INSTALL = 'Le install has started.' } } }
                     'PT-br' = @{ BalloonTip = @{ Complete = @{ Repair = 'Reparo personalizado.' } } }
                     'zz-Test' = @{ BalloonTip = @{ Start = @{ Install = 'New language install started.' } } }
+                    'es-MX' = @{ BalloonTip = @{ Start = @{ Install = 'Variant install started.' } } }
                 }
             }
             [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'enStrings', Justification = "This variable is used within script blocks that PSScriptAnalyzer has no visibility of.")]
@@ -473,6 +474,15 @@ Describe 'New-ADTTemplate' {
             $zzStrings.BalloonTip.Start.Install | Should -Be 'New language install started.'
             $zzStrings.BalloonTip.Start.Repair | Should -Be 'Repair started.'
             $zzStrings.ContainsKey('CustomSection') | Should -BeFalse
+        }
+
+        It 'Creates a variant of a shipped language from that language''s string table' {
+            # One override used to turn every other string of the variant English.
+            $esStrings = Import-PowerShellDataFile -LiteralPath (Join-Path $template.Path 'Strings\es\strings.psd1')
+            $esMxStrings = Import-PowerShellDataFile -LiteralPath (Join-Path $template.Path 'Strings\es-MX\strings.psd1')
+            $esMxStrings.BalloonTip.Start.Install | Should -Be 'Variant install started.'
+            $esMxStrings.BalloonTip.Start.Repair | Should -BeExactly $esStrings.BalloonTip.Start.Repair
+            $esMxStrings.BalloonTip.Start.Repair | Should -Not -Be 'Repair started.'
         }
     }
 
