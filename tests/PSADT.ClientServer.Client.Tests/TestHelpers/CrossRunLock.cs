@@ -76,35 +76,44 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         private void Hold()
         {
             // Take raises a failure to open the lock on the test's own thread.
-            Mutex mutex;
+            using Mutex? mutex = Open();
+            if (mutex is null)
+            {
+                ready.Set();
+                return;
+            }
             try
             {
-                mutex = new(initiallyOwned: false, name);
+                held = mutex.WaitOne(TimeSpan.FromMinutes(5));
+            }
+            catch (AbandonedMutexException)
+            {
+                // A run that was killed left it held, and it is now this one's.
+                held = true;
+            }
+            ready.Set();
+            if (held)
+            {
+                // A cancelled wait would leave the lock held.
+                release.Wait(CancellationToken.None);
+                mutex.ReleaseMutex();
+            }
+        }
+
+        /// <summary>
+        /// Opens the lock's mutex, keeping a failure to open it for <see cref="Take"/>.
+        /// </summary>
+        /// <returns>The mutex, or <see langword="null"/> if it could not be opened.</returns>
+        private Mutex? Open()
+        {
+            try
+            {
+                return new(initiallyOwned: false, name);
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException)
             {
                 failure = ex;
-                ready.Set();
-                return;
-            }
-            using (mutex)
-            {
-                try
-                {
-                    held = mutex.WaitOne(TimeSpan.FromMinutes(5));
-                }
-                catch (AbandonedMutexException)
-                {
-                    // A run that was killed left it held, and it is now this one's.
-                    held = true;
-                }
-                ready.Set();
-                if (held)
-                {
-                    // A cancelled wait would leave the lock held.
-                    release.Wait(CancellationToken.None);
-                    mutex.ReleaseMutex();
-                }
+                return null;
             }
         }
 
