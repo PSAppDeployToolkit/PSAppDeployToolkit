@@ -158,8 +158,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// <remarks>
         /// The offset comes from a response that came off the wire, so it has to be bounded rather than
         /// trusted. An offset at the very end is refused as well as one past it, since there would be
-        /// nothing there to read. A negative one is refused by the same test, which compares the offset
-        /// unsigned so that anything below zero lands above the length.
+        /// nothing there to read. A negative one is refused before the length is compared.
         /// </remarks>
         /// <param name="offset">The offset to refuse.</param>
         [Theory]
