@@ -63,7 +63,7 @@ Describe 'Test-ADTPowerPoint' {
 
     Context 'With PowerPoint running' -Skip:(!$script:PowerPointImage) -ForEach @(@{ PowerPointImage = $script:PowerPointImage }) {
         BeforeAll {
-            # The real PowerPoint, created suspended, never runs or shows anything.
+            # The real PowerPoint is created suspended and never runs or shows anything.
             # The user, window search and notification state are stood in for.
             $script:PowerPoint = Start-ADTTestSuspendedProcess -FilePath $PowerPointImage
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $false) }
