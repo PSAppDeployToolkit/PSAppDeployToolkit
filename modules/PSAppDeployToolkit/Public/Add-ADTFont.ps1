@@ -15,7 +15,7 @@ function Add-ADTFont
 
         Supports .ttf, .ttc, and .otf file types.
 
-        A font that is registered already is not loaded a second time.
+        A font that is registered already is not loaded a second time, and keeps its registry entry.
 
         A different font file of the same name in the Fonts directory is unloaded and replaced with the new one.
 
@@ -151,13 +151,21 @@ function Add-ADTFont
                             {
                                 $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
                             }
-                            $regName = "$([PSADT.Utilities.FontUtilities]::GetFontTitle($destPath))$($fontTypes[$extension])"
-                            if ($replaced -and $registered -and ($registered.Name -ne $regName))
+                            # An unchanged font keeps its registration, which may name every face of a collection.
+                            if ($registered -and !$replaced)
                             {
-                                # The old font's name no longer names this file.
-                                Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
+                                $regName = $registered.Name
                             }
-                            Set-ADTRegistryKey -LiteralPath $fontsRegKeyPath -Name $regName -Value $fileItem.Name -InformationAction SilentlyContinue
+                            else
+                            {
+                                $regName = "$([PSADT.Utilities.FontUtilities]::GetFontTitle($destPath))$($fontTypes[$extension])"
+                                if ($registered -and ($registered.Name -ne $regName))
+                                {
+                                    # The old font's name no longer names this file.
+                                    Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
+                                }
+                                Set-ADTRegistryKey -LiteralPath $fontsRegKeyPath -Name $regName -Value $fileItem.Name -InformationAction SilentlyContinue
+                            }
                             Write-ADTLogEntry -Message "Successfully installed font [$($fileItem.Name)] as [$regName]."
                         }
                         elseif (Test-Path -LiteralPath $resolvedPath -PathType Container)

@@ -570,6 +570,27 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             { [PSADT.Utilities.FontUtilities]::RemoveFont($destPath) } | Should -Not -Throw
         }
 
+        It 'Keeps the registration a font already has' {
+            # Windows names a collection for all its faces, where the font's own title names one.
+            $testFont = New-TestFontFile -Extension '.ttf'
+            $script:InstalledFontFile = Split-Path $testFont -Leaf
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+            $regKey = Get-Item -LiteralPath $script:FontRegKey
+            foreach ($name in @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile }))
+            {
+                Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $name
+            }
+            $windowsName = "PSADT Test Font One & PSADT Test Face $([System.Guid]::NewGuid().ToString('N')) (TrueType)"
+            $null = New-ItemProperty -LiteralPath $script:FontRegKey -Name $windowsName -Value $script:InstalledFontFile -PropertyType String -Force
+
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+
+            $regKey = Get-Item -LiteralPath $script:FontRegKey
+            $names = @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile })
+            $names.Count | Should -Be 1
+            $names[0] | Should -BeExactly $windowsName
+        }
+
         It 'Loads a font once, however often it is added' {
             $testFont = New-TestFontFile -Extension '.ttf'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
