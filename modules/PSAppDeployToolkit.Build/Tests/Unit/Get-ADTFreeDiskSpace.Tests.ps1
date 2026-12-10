@@ -9,7 +9,9 @@
 Describe 'Get-ADTFreeDiskSpace' {
     Context 'Functionality' {
         It 'Returns an unsigned 64-bit integer' {
-            Get-ADTFreeDiskSpace -ErrorAction Stop | Should -BeOfType ([System.UInt64])
+            $free = @(Get-ADTFreeDiskSpace -ErrorAction Stop)
+            $free.Count | Should -Be 1
+            $free[0] | Should -BeOfType ([System.UInt64])
         }
 
         It 'Reports the free space in megabytes' {
@@ -17,8 +19,10 @@ Describe 'Get-ADTFreeDiskSpace' {
             # know it. Compared with a tolerance because the free space moves while the test runs.
             $drive = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot([System.Environment]::SystemDirectory))
             $expected = $drive.AvailableFreeSpace / 1MB
-            Get-ADTFreeDiskSpace -ErrorAction Stop | Should -BeGreaterThan ($expected - 512)
-            Get-ADTFreeDiskSpace -ErrorAction Stop | Should -BeLessThan ($expected + 512)
+            $free = @(Get-ADTFreeDiskSpace -ErrorAction Stop)
+            $free.Count | Should -Be 1
+            $free[0] | Should -BeGreaterThan ($expected - 512)
+            $free[0] | Should -BeLessThan ($expected + 512)
         }
 
         It 'Defaults to the drive Windows is installed on' {

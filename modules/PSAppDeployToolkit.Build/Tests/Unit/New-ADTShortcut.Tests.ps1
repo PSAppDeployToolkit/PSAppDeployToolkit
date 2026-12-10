@@ -53,8 +53,9 @@ Describe 'New-ADTShortcut' {
         It 'Should return a ShellLinkInfo when -PassThru is provided' {
             @(New-ADTShortcut @shellLinkProperties -Force -ErrorAction Stop).Count | Should -Be 0
 
-            $output = New-ADTShortcut @shellLinkProperties -Force -PassThru -ErrorAction Stop
-            $output | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])
+            $output = @(New-ADTShortcut @shellLinkProperties -Force -PassThru -ErrorAction Stop)
+            $output.Count | Should -Be 1
+            $output[0] | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])
         }
     }
 
@@ -72,7 +73,9 @@ Describe 'New-ADTShortcut' {
         }
 
         It 'Should return an InternetShortcutInfo when -PassThru is provided' {
-            New-ADTShortcut -LiteralPath $script:UrlPath -TargetPath 'https://psappdeploytoolkit.com/' -PassThru -ErrorAction Stop | Should -BeOfType ([PSADT.ShortcutManagement.InternetShortcutInfo])
+            $output = @(New-ADTShortcut -LiteralPath $script:UrlPath -TargetPath 'https://psappdeploytoolkit.com/' -PassThru -ErrorAction Stop)
+            $output.Count | Should -Be 1
+            $output[0] | Should -BeOfType ([PSADT.ShortcutManagement.InternetShortcutInfo])
         }
 
         It 'Should write the icon it was given' {

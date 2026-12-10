@@ -53,8 +53,9 @@ Describe 'Set-ADTShortcut' {
         It 'Should return a ShellLinkInfo when -PassThru is provided' {
             @(Set-ADTShortcut @shellLinkProperties -Force -ErrorAction Stop).Count | Should -Be 0
 
-            $output = Set-ADTShortcut @shellLinkProperties -PassThru -ErrorAction Stop
-            $output | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])
+            $output = @(Set-ADTShortcut @shellLinkProperties -PassThru -ErrorAction Stop)
+            $output.Count | Should -Be 1
+            $output[0] | Should -BeOfType ([PSADT.ShortcutManagement.ShellLinkInfo])
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
