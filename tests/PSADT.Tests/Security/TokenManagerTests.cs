@@ -85,17 +85,13 @@ namespace PSADT.Tests.Security
         /// The sessions are ineligible ones, which is the only refusal a test can arrange on a single
         /// session machine: a caller that may attempt acquisition still cannot be made to fail on demand,
         /// as that needs a session holding no suitable process and a broker that cannot be started.
-        /// <para>
-        /// A caller error still raises, and that is asserted here too, because the whole value of the
-        /// member is in which outcomes it absorbs and an undefined elevation is not one of them.
-        /// </para>
         /// </remarks>
         /// <param name="session">The ineligible session.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData(0u)]
         [InlineData(uint.MaxValue)]
-        public async Task TryGetUserPrimaryTokenAsync_ReportsRefusalButRaisesCallerErrorAsync(uint session)
+        public async Task TryGetUserPrimaryTokenAsync_ReportsRefusalAsync(uint session)
         {
             RunAsActiveUser user = new(new NTAccount("TokenValidationTest"), new SecurityIdentifier(WellKnownSidType.NullSid, domainSid: null), session, isLocalAdmin: null);
             using (SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(session).ConfigureAwait(true))
@@ -106,16 +102,15 @@ namespace PSADT.Tests.Security
             {
                 Assert.Null(token);
             }
-            ArgumentOutOfRangeException failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(static async () =>
-            {
-                using SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(5u, (ElevatedTokenType)99).ConfigureAwait(false);
-            }).ConfigureAwait(true);
-            Assert.Equal("elevatedTokenType", failure.ParamName);
         }
 
         /// <summary>
-        /// Rejects undefined elevation before native acquisition or fallback, on both entry points.
+        /// Rejects undefined elevation before native acquisition or fallback, on every entry point.
         /// </summary>
+        /// <remarks>
+        /// The entry point that reports a refusal raises it too. An undefined elevation is a caller error, not a refusal.
+        /// Only an unelevated caller runs this. A regression then stops at the administrator check, before the broker.
+        /// </remarks>
         /// <param name="value">The undefined enum value.</param>
         /// <param name="session">The requested session.</param>
         [Theory]
@@ -125,6 +120,7 @@ namespace PSADT.Tests.Security
         [InlineData(int.MaxValue, 6u)]
         public async Task GetUserPrimaryTokenAsync_RejectsUndefinedElevationAsync(int value, uint session)
         {
+            Assert.SkipWhen(TestEnvironment.IsElevated, "Requires an unelevated caller, so a regression can't reach the broker.");
             ElevatedTokenType elevation = (ElevatedTokenType)value;
             ArgumentOutOfRangeException sessionFailure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             {
@@ -139,6 +135,12 @@ namespace PSADT.Tests.Security
             });
             Assert.Equal("elevatedTokenType", userFailure.ParamName);
             Assert.Equal(elevation, userFailure.ActualValue);
+            ArgumentOutOfRangeException tryFailure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+            {
+                using SafeAccessTokenHandle? token = await TokenManager.TryGetUserPrimaryTokenAsync(session, elevation).ConfigureAwait(false);
+            });
+            Assert.Equal("elevatedTokenType", tryFailure.ParamName);
+            Assert.Equal(elevation, tryFailure.ActualValue);
         }
 
         /// <summary>
