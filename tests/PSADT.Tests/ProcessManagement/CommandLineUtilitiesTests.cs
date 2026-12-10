@@ -1828,6 +1828,7 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that Windows reads a flag:value argument holding quotes back as it was given.
         /// </summary>
         /// <param name="argument">The argument to write out and read back.</param>
+        /// <exception cref="System.ComponentModel.Win32Exception">Thrown if Windows can't parse the command line.</exception>
         [Theory]
         [InlineData("/msg:say \"hi\" now")]
         [InlineData("Message:say \"hi\" now")]
@@ -1855,7 +1856,7 @@ namespace PSADT.Tests.ProcessManagement
             string[] parsed;
             try
             {
-                parsed = [.. Enumerable.Range(0, count).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * nint.Size))!)];
+                parsed = [.. Enumerable.Range(0, count).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) ?? string.Empty)];
             }
             finally
             {
