@@ -191,22 +191,8 @@ namespace PSADT.Utilities
             StringBuilder entries = new();
             if (content.Count > 0)
             {
-                foreach (DictionaryEntry entry in content)
+                foreach ((string key, string value) in GetWritableEntries(content))
                 {
-                    if (entry.Key is not (string or ValueType))
-                    {
-                        throw new ArgumentException($"Invalid key type: [{entry.Key?.GetType()?.FullName}]. Keys must be of type string, numeric, or boolean.", nameof(content));
-                    }
-                    if (Convert.ToString(entry.Key, CultureInfo.InvariantCulture)?.Trim() is not string key || string.IsNullOrWhiteSpace(key))
-                    {
-                        throw new ArgumentException($"Invalid key in content: Key cannot be null, empty, or whitespace. Original key type: [{entry.Key?.GetType()?.FullName}]", nameof(content));
-                    }
-                    if (entry.Value is not (string or ValueType or null))
-                    {
-                        throw new ArgumentException($"Invalid value type: [{entry.Value.GetType().FullName}] for key '{entry.Key}'. Values must be null, string, numeric, or boolean.", nameof(content));
-                    }
-                    string value = Convert.ToString(entry.Value, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
-                    ThrowIfNotWritable(key, isKey: true, nameof(content)); ThrowIfNotWritable(value, isKey: false, nameof(content));
                     _ = entries.Append(key);
                     _ = entries.Append('=');
                     _ = entries.Append(value);
@@ -219,6 +205,65 @@ namespace PSADT.Utilities
             }
             _ = entries.Append('\0');
             _ = NativeMethods.WritePrivateProfileSection(section, entries.ToString(), filepath);
+        }
+
+        /// <summary>
+        /// Writes key/value pairs into a section of an INI file, leaving the section's other lines as they are.
+        /// </summary>
+        /// <remarks>Windows updates the first entry of a key the section holds, keeping its spelling. A new key goes at the
+        /// section's end, and every entry is checked before any is written.</remarks>
+        /// <param name="filepath">Path to the INI file</param>
+        /// <param name="section">The section name</param>
+        /// <param name="content">INI content to write. Numbers and other values are written in the invariant culture.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="content"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if the section holds a NUL, a line break or a closing bracket, or the content contains invalid
+        /// keys or values.</exception>
+        public static void WriteSectionKeyValues(string filepath, string section, IDictionary content)
+        {
+            ThrowIfNotWritableSection(section);
+            ArgumentNullException.ThrowIfNull(content);
+            (string Key, string Value)[] entries = GetWritableEntries(content);
+            string path = filepath.ThrowIfFileDirectoryDoesNotExist();
+            foreach ((string key, string value) in entries)
+            {
+                // The NativeMethods wrapper refuses the empty value a null entry writes.
+                if (!PInvoke.WritePrivateProfileString(section, key, value, path))
+                {
+                    throw ExceptionUtilities.GetExceptionForLastWin32Error();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Checks the key/value pairs given for a section and renders each as the file will hold it.
+        /// </summary>
+        /// <param name="content">The key/value pairs to check.</param>
+        /// <returns>Each key and value as text, in the order given.</returns>
+        /// <exception cref="ArgumentException">Thrown if a key or value is of a type or holds a character an INI file can't keep, or a key is
+        /// blank.</exception>
+        private static (string Key, string Value)[] GetWritableEntries(IDictionary content)
+        {
+            (string Key, string Value)[] writable = new (string Key, string Value)[content.Count];
+            int index = 0;
+            foreach (DictionaryEntry entry in content)
+            {
+                if (entry.Key is not (string or ValueType))
+                {
+                    throw new ArgumentException($"Invalid key type: [{entry.Key?.GetType()?.FullName}]. Keys must be of type string, numeric, or boolean.", nameof(content));
+                }
+                if (Convert.ToString(entry.Key, CultureInfo.InvariantCulture)?.Trim() is not string key || string.IsNullOrWhiteSpace(key))
+                {
+                    throw new ArgumentException($"Invalid key in content: Key cannot be null, empty, or whitespace. Original key type: [{entry.Key?.GetType()?.FullName}]", nameof(content));
+                }
+                if (entry.Value is not (string or ValueType or null))
+                {
+                    throw new ArgumentException($"Invalid value type: [{entry.Value.GetType().FullName}] for key '{entry.Key}'. Values must be null, string, numeric, or boolean.", nameof(content));
+                }
+                string value = Convert.ToString(entry.Value, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+                ThrowIfNotWritable(key, isKey: true, nameof(content)); ThrowIfNotWritable(value, isKey: false, nameof(content));
+                writable[index++] = (key, value);
+            }
+            return writable;
         }
 
         /// <summary>

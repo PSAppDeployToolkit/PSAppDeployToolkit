@@ -29,6 +29,8 @@ function Set-ADTIniSection
     .PARAMETER Overwrite
         Specifies whether the provided INI content should overwrite all existing section content.
 
+        Without it, only the given keys are written and the section's other lines stay as they are.
+
     .PARAMETER Force
         Specifies whether the INI file should be created if it does not already exist. It is created as Unicode, starting with a UTF-16 byte order mark.
 
@@ -145,55 +147,15 @@ function Set-ADTIniSection
                     $Content = @{}
                 }
 
-                if (!$Overwrite)
+                if (!$Overwrite -and ($Content.Count -eq 0))
                 {
-                    if ($Content.Count -eq 0)
-                    {
-                        Write-ADTLogEntry -Message "No content provided to write to INI section: [FilePath = $FilePath] [Section = $Section]."
-                        return
-                    }
-                    # A file this call creates holds nothing to merge with.
-                    $writeContent = $Content
-                    if ($exists)
-                    {
-                        $existingContent = $null
-                        try
-                        {
-                            $existingContent = [PSADT.Utilities.IniUtilities]::GetSection($FilePath, $Section)
-                        }
-                        catch [System.ArgumentOutOfRangeException]
-                        {
-                            # The section does not exist yet.
-                            $null = $_
-                        }
-                        if ($null -ne $existingContent)
-                        {
-                            foreach ($entry in $Content.GetEnumerator())
-                            {
-                                # Keys match as text, keeping the file's own spelling of one it holds.
-                                $name = [System.Convert]::ToString($entry.Key, [System.Globalization.CultureInfo]::InvariantCulture)
-                                foreach ($existing in $existingContent.Keys)
-                                {
-                                    if ([System.String]::Equals($existing, $name, [System.StringComparison]::OrdinalIgnoreCase))
-                                    {
-                                        $name = $existing
-                                        break
-                                    }
-                                }
-                                $existingContent[$name] = $entry.Value
-                            }
-                            $writeContent = $existingContent
-                        }
-                    }
-                }
-                else
-                {
-                    $writeContent = $Content
+                    Write-ADTLogEntry -Message "No content provided to write to INI section: [FilePath = $FilePath] [Section = $Section]."
+                    return
                 }
 
                 # Unwrap values cmdlet output left in a PSObject the writer refuses.
                 $sectionContent = [ordered]@{}
-                foreach ($entry in $writeContent.GetEnumerator())
+                foreach ($entry in $Content.GetEnumerator())
                 {
                     $sectionContent.Add($entry.Key, $(if ($null -ne $entry.Value) { $entry.Value.PSObject.BaseObject }))
                 }
@@ -201,7 +163,15 @@ function Set-ADTIniSection
                 Write-ADTLogEntry -Message "$(('Writing', 'Overwriting')[$Overwrite.ToBool()]) INI section: [FilePath = $FilePath] [Section = $Section] Content:$($Content.GetEnumerator() | & { process { "`n$($_.Key)=$($_.Value)" } })"
                 if ($PSCmdlet.ShouldProcess("$FilePath\$Section", "$(('Write', 'Overwrite')[$Overwrite.ToBool()]) INI section"))
                 {
-                    [PSADT.Utilities.IniUtilities]::WriteSection($FilePath, $Section, $sectionContent)
+                    # A merge writes only the given keys, leaving the section's other lines.
+                    if ($Overwrite)
+                    {
+                        [PSADT.Utilities.IniUtilities]::WriteSection($FilePath, $Section, $sectionContent)
+                    }
+                    else
+                    {
+                        [PSADT.Utilities.IniUtilities]::WriteSectionKeyValues($FilePath, $Section, $sectionContent)
+                    }
                 }
             }
             catch

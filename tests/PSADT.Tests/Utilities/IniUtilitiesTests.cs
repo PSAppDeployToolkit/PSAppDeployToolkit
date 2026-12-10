@@ -493,6 +493,56 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that writing keys into a section leaves its comments, bare lines and duplicates alone.
+        /// </summary>
+        [Fact]
+        public void WriteSectionKeyValues_KeepsTheSectionsOtherLines()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("merge.ini");
+            File.WriteAllText(path, "[Section]\r\n; shipped list, set Foo=1 to enable foo\r\nalpha.dll\r\nKey=1\r\nkey=dup\r\n");
+            OrderedDictionary content = new() { { "KEY", 2 }, { "New", null } };
+
+            // Act
+            IniUtilities.WriteSectionKeyValues(path, "Section", content);
+
+            // Assert: the file's spelling stays, and a new key goes at the end
+            Assert.Equal("[Section]\r\n; shipped list, set Foo=1 to enable foo\r\nalpha.dll\r\nKey=2\r\nkey=dup\r\nNew=\r\n", File.ReadAllText(path));
+        }
+
+        /// <summary>
+        /// Verifies that one refused entry stops the others being written.
+        /// </summary>
+        [Fact]
+        public void WriteSectionKeyValues_WritesNothingWhenAnEntryIsRefused()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("refused.ini");
+            File.WriteAllText(path, "[Section]\r\nKey=1\r\n");
+            OrderedDictionary content = new() { { "Good", "1" }, { "Bad", "two\nlines" } };
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.WriteSectionKeyValues(path, "Section", content));
+            Assert.Equal("[Section]\r\nKey=1\r\n", File.ReadAllText(path));
+        }
+
+        /// <summary>
+        /// Verifies that no content at all is refused, since there is nothing to write.
+        /// </summary>
+        [Fact]
+        public void WriteSectionKeyValues_RefusesNoContent()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.GetPath("nocontent.ini");
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => IniUtilities.WriteSectionKeyValues(path, "Section", null!));
+        }
+
+        /// <summary>
         /// Verifies that a key with no content is rejected, since an entry with no name cannot be read
         /// back.
         /// </summary>

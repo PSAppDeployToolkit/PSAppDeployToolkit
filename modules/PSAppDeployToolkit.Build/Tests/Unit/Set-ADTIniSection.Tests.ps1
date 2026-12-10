@@ -52,6 +52,12 @@ MyKey2=MyValue2
             Set-ADTIniSection -FilePath $IniPath -Section 'Opts' -Content @{ 1 = 'x' } -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[Opts\]\r\nalpha=1\r\nbeta=2\r\ngamma=3\r\n1=x\r\n'
         }
+        It 'Keeps the comments and other lines of a section it merges into' {
+            # The merge used to rewrite the section from its keys alone.
+            [System.IO.File]::WriteAllText($IniPath, "[List]`r`n; shipped list, set Foo=1 to enable foo`r`nalpha.dll`r`nbeta.dll`r`nKey=1`r`n")
+            Set-ADTIniSection -FilePath $IniPath -Section 'List' -Content @{ New = '2' } -ErrorAction Stop
+            $IniPath | Should -FileContentMatchMultiline '\[List\]\r\n; shipped list, set Foo=1 to enable foo\r\nalpha\.dll\r\nbeta\.dll\r\nKey=1\r\nNew=2\r\n'
+        }
         It 'Merges a key spelled in other case into the existing key' {
             $IniSection = [ordered]@{
                 'mykey' = 'MyNewValue'
@@ -129,12 +135,12 @@ MyKey2=MyValue2
             Set-ADTIniSection -FilePath $IniPath -Section 'NewSection' -Content @{ 'NewKey' = 'NewValue' } -ErrorAction Stop
             $IniPath | Should -FileContentMatchMultiline '\[NewSection\]\r\nNewKey=NewValue'
         }
-        It 'Raises a section it cannot read, rather than writing the new keys alone' {
-            # Held unshared under -WhatIf, only the read can fail.
+        It 'Raises a file it cannot write, leaving the section as it was' {
+            # Held unshared, the write of the first key fails.
             $holder = [System.IO.File]::Open($IniPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
             try
             {
-                $failure = { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{ 'MyKey' = 'MyNewValue' } -WhatIf -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -PassThru
+                $failure = { Set-ADTIniSection -FilePath $IniPath -Section 'MySection' -Content @{ 'MyKey' = 'MyNewValue' } -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -PassThru
                 $failure.Exception.InnerException | Should -BeOfType ([System.IO.FileLoadException])
             }
             finally
