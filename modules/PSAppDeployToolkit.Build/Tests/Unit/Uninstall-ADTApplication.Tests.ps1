@@ -234,7 +234,7 @@ Describe 'Uninstall-ADTApplication' {
         }
 
         It 'Runs an uninstall program that is a batch file' {
-            # A batch file has no executable header to read, so it is judged by its extension instead.
+            # A batch file has no executable header. Its extension decides instead.
             $name = New-ADTTestApplicationName
             $batch = [System.IO.Path]::Combine($TestDrive, "$name.cmd")
             [System.IO.File]::WriteAllText($batch, "@reg.exe delete `"$(Get-ADTTestApplicationKeyPath -Name $name -Native)`" /f`r`n")
@@ -247,7 +247,7 @@ Describe 'Uninstall-ADTApplication' {
             @{ Extension = '.cmd'; Hidden = $true }
             @{ Extension = '.txt'; Hidden = $false }
         ) {
-            # A batch file runs in a console like a console program does, and anything else is left as it is.
+            # A batch file runs in a console like a console program. Anything else is left alone.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $name = New-ADTTestApplicationName
             $file = [System.IO.Path]::Combine($TestDrive, "$name$Extension")
