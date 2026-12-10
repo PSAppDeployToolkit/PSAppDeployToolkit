@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Xml;
 using PSADT.Tests.TestHelpers;
@@ -595,6 +596,59 @@ namespace PSADT.Tests.WindowsInstaller
             FileInfo transform = new(transformPath);
             Assert.True(transform.Exists, $"No transform was written to {transformPath}.");
             Assert.True(transform.Length > 0, "The transform written was empty.");
+        }
+
+        /// <summary>
+        /// Verifies that a read-only package is transformed, and its temporary copy removed.
+        /// </summary>
+        /// <remarks>A copy keeps the package's read-only attribute.</remarks>
+        [Fact]
+        public void CreatePropertyTransformFile_TransformsAReadOnlyPackage()
+        {
+            // Arrange: a read-only package named so that only its own copy matches
+            using TempDirectory temp = new();
+            string name = $"ReadOnly{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            string packagePath = temp.GetPath($"{name}.msi");
+            File.Copy(TestEnvironment.TestMsiPackage.FullName, packagePath);
+            File.SetAttributes(packagePath, FileAttributes.ReadOnly);
+            string transformPath = temp.GetPath("properties.mst");
+            try
+            {
+                // Act
+                MsiUtilities.CreatePropertyTransformFile(packagePath, transformPath, new Dictionary<string, string>(StringComparer.Ordinal) { ["PSADTTESTSPROPERTY"] = "1" });
+
+                // Assert: the transform sets the property, and no copy is left
+                Assert.Equal("1", MsiUtilities.GetMsiTableDictionary(packagePath, "Property", 1, 2, [transformPath])?["PSADTTESTSPROPERTY"]);
+                Assert.Empty(Directory.GetFiles(Path.GetTempPath(), $"{name}_*.msi"));
+            }
+            finally
+            {
+                File.SetAttributes(packagePath, FileAttributes.Normal);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a read-only file at the transform's path is replaced.
+        /// </summary>
+        [Fact]
+        public void CreatePropertyTransformFile_ReplacesAReadOnlyTransform()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string transformPath = temp.WriteFile("properties.mst", "not a transform");
+            File.SetAttributes(transformPath, FileAttributes.ReadOnly);
+            try
+            {
+                // Act
+                MsiUtilities.CreatePropertyTransformFile(TestEnvironment.TestMsiPackage.FullName, transformPath, new Dictionary<string, string>(StringComparer.Ordinal) { ["PSADTTESTSPROPERTY"] = "1" });
+
+                // Assert: the file is a transform setting the property
+                Assert.Equal("1", MsiUtilities.GetMsiTableDictionary(TestEnvironment.TestMsiPackage.FullName, "Property", 1, 2, [transformPath])?["PSADTTESTSPROPERTY"]);
+            }
+            finally
+            {
+                File.SetAttributes(transformPath, FileAttributes.Normal);
+            }
         }
 
         /// <summary>

@@ -219,6 +219,9 @@ namespace PSADT.WindowsInstaller
             File.Copy(msiPath, tempMsiPath, overwrite: true);
             try
             {
+                // A read-only package's copy is read-only too.
+                File.SetAttributes(tempMsiPath, File.GetAttributes(tempMsiPath) & ~FileAttributes.ReadOnly);
+
                 // Open original read-only.
                 using MsiCloseHandleSafeHandle hDatabaseOrig = OpenDatabase(msiPath, szPersist: MSI_PERSISTENCE_MODE.MSIDBOPEN_READONLY);
 
@@ -261,6 +264,8 @@ namespace PSADT.WindowsInstaller
                 }
                 else
                 {
+                    // A read-only transform is replaced as well.
+                    File.SetAttributes(newTransformPath, File.GetAttributes(newTransformPath) & ~FileAttributes.ReadOnly);
                     File.Delete(newTransformPath);
                 }
 
