@@ -514,7 +514,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
         }
 
         It 'Unloads a font registered by its full path elsewhere, leaving its file' {
-            # Its registration used to be joined onto the Fonts folder, so nothing was unloaded.
+            # Its registration used to be joined onto the Fonts folder. Nothing was unloaded.
             $filePath = Join-Path $TestDrive "PesterRemoveTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).ttf"
             Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font One.ttf" -Destination $filePath -ErrorAction Stop
             $registryName = 'PSADT Test Font Elsewhere (TrueType)'
