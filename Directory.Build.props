@@ -37,7 +37,6 @@
   <!-- Common company/product metadata -->
   <PropertyGroup>
     <Company>PSAppDeployToolkit Team</Company>
-    <AssemblyCompany>PSAppDeployToolkit Team</AssemblyCompany>
     <Copyright>Copyright © 2026 PSAppDeployToolkit Team. All rights reserved.</Copyright>
     <AssemblyVersion>4.2.0.0</AssemblyVersion>
     <InformationalVersion>4.2.0</InformationalVersion>
