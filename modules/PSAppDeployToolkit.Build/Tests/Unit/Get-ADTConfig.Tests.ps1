@@ -67,8 +67,7 @@ Describe 'Get-ADTConfig' {
             @{ Setting = 'LogPath' }
             @{ Setting = 'TempPath' }
         ) {
-            # The shipped defaults are written with $env: references, so an unexpanded value would be
-            # handed to the file system verbatim.
+            # The shipped defaults use $env: references. Unexpanded, they'd reach the file system verbatim.
             $script:Config.Toolkit.$Setting | Should -Not -BeNullOrEmpty
             $script:Config.Toolkit.$Setting | Should -Not -BeLike '*$env:*'
         }
