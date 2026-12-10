@@ -203,7 +203,7 @@ namespace PSADT.Tests.FileSystem
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
                 {
-                    // As in TempDirectory, a handle something else still holds must not fail a test that was otherwise passing.
+                    // A handle something else holds mustn't fail a passing test.
                 }
             }
         }
