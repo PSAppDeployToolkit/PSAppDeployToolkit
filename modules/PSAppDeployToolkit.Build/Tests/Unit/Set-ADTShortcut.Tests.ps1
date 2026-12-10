@@ -70,6 +70,30 @@ Describe 'Set-ADTShortcut' {
         }
     }
 
+    Context 'Relative paths' {
+        It 'Makes a relative path where PowerShell is, not changing a shortcut of that name on PATH' {
+            # A shortcut of the same name in a PATH folder used to be changed instead.
+            $name = "PesterShortcut_$([System.Guid]::NewGuid().ToString('N')).url"
+            $onPath = (New-Item -Path "$TestDrive\OnPath" -ItemType Directory -Force).FullName
+            $here = (New-Item -Path "$TestDrive\Here" -ItemType Directory -Force).FullName
+            [System.IO.File]::WriteAllLines("$onPath\$name", [System.String[]]@('[InternetShortcut]', 'URL=https://psappdeploytoolkit.com/'))
+            $savedPath = $env:PATH
+            Push-Location -LiteralPath $here
+            try
+            {
+                $env:PATH = "$onPath;$savedPath"
+                Set-ADTShortcut -LiteralPath $name -TargetPath 'https://github.com/PSAppDeployToolkit' -Force -ErrorAction Stop
+            }
+            finally
+            {
+                $env:PATH = $savedPath
+                Pop-Location
+            }
+            (Get-ADTShortcut -LiteralPath "$onPath\$name" -ErrorAction Stop).Url | Should -BeExactly 'https://psappdeploytoolkit.com/'
+            (Get-ADTShortcut -LiteralPath "$here\$name" -ErrorAction Stop).Url | Should -BeExactly 'https://github.com/PSAppDeployToolkit'
+        }
+    }
+
     Context 'Internet shortcuts' {
         BeforeEach {
             $script:UrlPath = "$TestDrive\Set$([System.Guid]::NewGuid().ToString('N')).url"

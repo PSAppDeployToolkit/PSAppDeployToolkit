@@ -195,6 +195,8 @@ function Set-ADTShortcut
                     # Throw if the target doesn't exist and the caller hasn't specified a target path.
                     try
                     {
+                        # Look only where the path points, not for a shortcut of that name elsewhere.
+                        $LiteralPath = Resolve-ADTFileSystemPath -LiteralPath $LiteralPath -File -ResolveOnly
                         $LiteralPath = Resolve-ADTFileSystemPath -LiteralPath $LiteralPath -File
                     }
                     catch
