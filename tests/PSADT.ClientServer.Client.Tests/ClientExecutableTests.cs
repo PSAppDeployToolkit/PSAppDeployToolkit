@@ -706,8 +706,7 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the assemblies sitting beside the client are loaded, which is what lets it run from a
-        /// directory the loader would not otherwise probe.
+        /// Confirms the assemblies beside the client are loaded from its own directory.
         /// </summary>
         [Fact]
         public void LoadReferencedAssemblies_LoadsTheAssembliesBesideIt()
