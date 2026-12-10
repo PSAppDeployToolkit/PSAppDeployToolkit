@@ -11,7 +11,7 @@ function Remove-ADTFont
         Removes a font from the system.
 
     .DESCRIPTION
-        The `Remove-ADTFont` removes a font from the system by removing the font resource, deleting the registry entry, and removing the file from the Windows Fonts directory.
+        The `Remove-ADTFont` removes a font from the system by deleting the registry entry, removing the font resource, and removing the file from the Windows Fonts directory.
 
         Every load of the font in the current session is removed while its file is there. Windows keeps a font whose file is gone loaded until sign-out, and a warning says so.
 
@@ -107,7 +107,13 @@ function Remove-ADTFont
                         continue
                     }
 
-                    # Remove font resource, delete registry value and remove remaining file.
+                    # Unregister first. Nothing can then reload the font from its registration.
+                    if ($displayName)
+                    {
+                        Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $displayName -InformationAction SilentlyContinue
+                    }
+
+                    # Remove the font resource and its remaining file.
                     $fileGone = $false
                     if ($fileName)
                     {
@@ -143,10 +149,6 @@ function Remove-ADTFont
                         {
                             Remove-Item -LiteralPath $fontFilePath -Force
                         }
-                    }
-                    if ($displayName)
-                    {
-                        Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $displayName -InformationAction SilentlyContinue
                     }
                     if ($fileGone)
                     {

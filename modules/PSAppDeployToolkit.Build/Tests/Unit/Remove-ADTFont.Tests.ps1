@@ -604,5 +604,27 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $thrown = { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Throw -PassThru
             $thrown.Exception.InnerException | Should -BeOfType ([System.ComponentModel.Win32Exception])
         }
+
+        It 'Unregisters the font before unloading it' {
+            # Nothing can then reload it from its registration.
+            Mock -ModuleName PSAppDeployToolkit Remove-ADTRegistryKey {
+                # Unloading succeeds only if the font is still loaded.
+                try
+                {
+                    [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath)
+                }
+                catch [System.ComponentModel.Win32Exception]
+                {
+                    throw 'The font was unloaded before its registration was removed.'
+                }
+                Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $Name -Force
+            }
+
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ADTRegistryKey -Times 1 -Exactly
+            (Get-Item -LiteralPath $script:FontRegKey).GetValue($script:TestFont.RegistryName) | Should -BeNullOrEmpty
+            $script:TestFont.FilePath | Should -Not -Exist
+        }
     }
 }
