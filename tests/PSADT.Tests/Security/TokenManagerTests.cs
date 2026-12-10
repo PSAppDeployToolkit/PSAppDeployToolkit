@@ -63,8 +63,8 @@ namespace PSADT.Tests.Security
         /// <remarks>
         /// The caller half is a fact about the machine the run landed on, so the expectation is derived
         /// rather than fixed. An unelevated caller has no route at all - no process it may open, no broker
-        /// it may start, and no WTS - so every session is refused, and asserting that beside the elevated
-        /// answer is what proves the two are combined rather than alternatives.
+        /// it may start, and no WTS - so every session is refused. An elevated run checks the session half, and
+        /// an unelevated run checks the caller half. Only runs of both kinds show the two are combined rather than alternatives.
         /// </remarks>
         /// <param name="session">The requested session.</param>
         /// <param name="vendable">Whether the session itself may be vended.</param>
