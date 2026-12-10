@@ -199,6 +199,13 @@ Describe 'AppDeployToolkitMain.ps1' {
             Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -ContinueOnError $true -ExitOnProcessFailure $true
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
         }
+
+        It 'Ends the deployment with 60002 for a package it could not run, with both switches set' {
+            Mock Start-ADTMsiProcess { throw [System.ComponentModel.Win32Exception]::new(2) }
+            Mock Exit-Script { }
+            Execute-MSI -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'Package.msi')) -ContinueOnError $true -ExitOnProcessFailure $true
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
+        }
     }
 
     Context 'Execute-ProcessAsUser' {

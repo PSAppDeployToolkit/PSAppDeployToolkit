@@ -2821,6 +2821,9 @@ function Execute-Process
         {
             Exit-Script -ExitCode 60002
         }
+
+        # The check below must not judge this failure again.
+        $failure = $null
     }
 
     # A failure other than an exit code means the process never ran.
@@ -2997,6 +3000,9 @@ function Execute-MSI
         {
             Exit-Script -ExitCode 60002
         }
+
+        # The check below must not judge this failure again.
+        $failure = $null
     }
 
     # A failure other than an exit code means the process never ran.
