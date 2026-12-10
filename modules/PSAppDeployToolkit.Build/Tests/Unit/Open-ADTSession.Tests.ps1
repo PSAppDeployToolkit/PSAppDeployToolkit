@@ -250,7 +250,7 @@ Describe 'Open-ADTSession' {
             @{ Hookpoint = 'PreOpen' }
             @{ Hookpoint = 'PostOpen' }
         ) {
-            # A deployment takes what this hands back as its session, so a callback's output must not come with it.
+            # A deployment takes what this hands back as its session. A callback's output must not come with it.
             $script:CallbackRan = $false
             function Test-ChattyOpenCallback
             {
