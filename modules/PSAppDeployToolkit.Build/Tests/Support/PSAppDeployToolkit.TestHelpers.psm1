@@ -1492,7 +1492,8 @@ namespace PSADT.Pester
             return process;
         }
 
-        // The handles this PowerShell process holds to the process besides this one's own, from a snapshot of its handle table.
+        // Counts the handles this PowerShell process holds to the process, besides this one's own.
+        // They come from a snapshot of the handle table.
         public int CountOtherHandles()
         {
             if (processInformation.hProcess == IntPtr.Zero)

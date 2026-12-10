@@ -62,7 +62,7 @@ Describe 'Test-ADTEspActive' {
         }
 
         It 'Reports no enrolment status page when wwahost runs only outside the user''s session' {
-            # No session has this identifier, so every wwahost is outside it.
+            # No session has this identifier. Every wwahost is outside it.
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 65535, $false) }
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { }
 
@@ -77,7 +77,7 @@ Describe 'Test-ADTEspActive' {
         }
 
         It 'Reads the user''s enrolment state once wwahost runs in their session' {
-            # The wwahost stood in for runs in this caller's session, so the caller is the user here.
+            # The stand-in wwahost runs in this caller's session. The caller is the user here.
             $user = [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser
             Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { $user }.GetNewClosure()
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { [pscustomobject]@{ IsSyncDone = 0 } }

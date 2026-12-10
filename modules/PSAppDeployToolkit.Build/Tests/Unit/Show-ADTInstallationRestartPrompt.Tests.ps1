@@ -8,7 +8,7 @@
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
-    # Looking for a prompt already open goes through the user's session, which no test here may reach.
+    # Looking for an open prompt goes through the user's session. No test here may reach it.
     Mock -ModuleName PSAppDeployToolkit Get-ADTWindowTitle { }
 }
 
@@ -17,7 +17,7 @@ AfterAll {
 }
 Describe 'Show-ADTInstallationRestartPrompt' {
     # -AllowSilentRestart arms a restart for when the invocation exits, which is not something a test run
-    # gets to do to the machine it is running on. Exit-ADTInvocation is mocked above, so none ever goes ahead.
+    # gets to do to the machine it is running on. The Exit-ADTInvocation mock above stops each one.
     Context 'In a silent deployment' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RestartPromptSilent' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop

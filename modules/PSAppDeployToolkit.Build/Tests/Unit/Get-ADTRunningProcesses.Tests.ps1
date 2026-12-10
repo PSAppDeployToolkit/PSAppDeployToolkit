@@ -36,7 +36,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Hands back each process it found on its own' {
-            # Unrolled, so that a filter downstream weighs each process rather than passing or dropping them all together.
+            # Unrolled for a downstream filter to weigh each process on its own.
             $suspended = Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\PING.EXE"
             try
             {
@@ -45,7 +45,7 @@ Describe 'Get-ADTRunningProcesses' {
                 $kept.Count | Should -Be 1
                 $kept[0].GetType() | Should -Be ([PSADT.ProcessManagement.RunningProcessInfo])
 
-                # Every one was handed down, so none was disposed of.
+                # Every one was handed down, leaving none to dispose of.
                 $suspended.CountOtherHandles() | Should -BeGreaterThan 0
             }
             finally
@@ -55,7 +55,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Disposes of the processes a downstream command stops it before handing down' {
-            # Select-Object stops the pipeline once it has the one it asked for, so the rest are never handed down.
+            # Select-Object stops the pipeline after the first. The rest are never handed down.
             $suspended = @(1..3 | ForEach-Object { Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\PING.EXE" })
             try
             {
@@ -83,7 +83,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Disposes of the processes it has yet to hand down when a downstream command fails' {
-            # The one the failing command was given is that command's to dispose of, so it is left open.
+            # The one the failing command was given is its to dispose of. It is left open.
             $suspended = @(1..3 | ForEach-Object { Start-ADTTestSuspendedProcess -FilePath "$env:SystemRoot\System32\PING.EXE" })
             try
             {
@@ -110,7 +110,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Lets the failure of a downstream command through as itself' {
-            # Not wrapped in a MethodInvocationException, so that a caller catching it by type or ID still matches it.
+            # Not wrapped in a MethodInvocationException. A caller catching it by type or ID still matches.
             $failure = { Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName) -ErrorAction Stop | ForEach-Object { $script:Running = $_; throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
