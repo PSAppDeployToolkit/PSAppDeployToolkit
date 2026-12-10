@@ -5,6 +5,10 @@
     # A session-0 agent can run with nobody signed in.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+
+    # Only a caller signed into its own session can ask for the state itself.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerOwnsItsSession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:CallerOwnsItsSession = Test-ADTCallerOwnsItsSession
 }
 
 BeforeAll {
@@ -13,6 +17,12 @@ BeforeAll {
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+
+    # The same query the function makes in the user's session.
+    Add-Type -Namespace PSADT.Pester -Name NotificationState -MemberDefinition @'
+[DllImport("shell32.dll", ExactSpelling = true)]
+public static extern int SHQueryUserNotificationState(out int pquns);
+'@
 }
 Describe 'Get-ADTUserNotificationState' {
     Context 'Functionality' {
@@ -24,10 +34,11 @@ Describe 'Get-ADTUserNotificationState' {
             [System.Enum]::IsDefined([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE], (Get-ADTUserNotificationState -ErrorAction Stop)) | Should -BeTrue
         }
 
-        It 'Never reports the state as not-present while a user is logged on' -Skip:(!$script:UserSignedIn) {
-            # QUNS_NOT_PRESENT means no interactive session at all, which contradicts having resolved a
-            # client/server user to ask in the first place.
-            Get-ADTUserNotificationState -ErrorAction Stop | Should -Not -Be ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]::QUNS_NOT_PRESENT)
+        It 'Reports the state the session gives when asked directly' -Skip:(!$script:CallerOwnsItsSession) {
+            # Any state can be right, QUNS_NOT_PRESENT included. It means locked, a screen saver or an inactive session.
+            $state = 0
+            [PSADT.Pester.NotificationState]::SHQueryUserNotificationState([ref]$state) | Should -Be 0
+            Get-ADTUserNotificationState -ErrorAction Stop | Should -Be ([PSADT.Interop.QUERY_USER_NOTIFICATION_STATE]$state)
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
