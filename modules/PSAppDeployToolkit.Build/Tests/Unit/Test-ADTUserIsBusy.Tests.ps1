@@ -30,7 +30,7 @@ Describe 'Test-ADTUserIsBusy' {
         }
 
         It 'Lets the failure of a downstream command through as itself' {
-            # Handed back outside the function's catch, so the failure is not rethrown as the function's own.
+            # The output leaves the function outside its catch.
             $failure = { Test-ADTUserIsBusy -ErrorAction Stop | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
