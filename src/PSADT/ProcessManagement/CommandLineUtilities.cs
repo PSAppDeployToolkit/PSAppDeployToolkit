@@ -457,8 +457,7 @@ namespace PSADT.ProcessManagement
         private static string ParseUnquotedPath(ReadOnlySpan<char> commandLine, ref int position)
         {
             // Parse tokens until we hit the end or find something that looks like a new argument.
-            List<string> tokens = []; List<int> tokenPositions = [];
-            int initialPosition = position;
+            List<string> tokens = []; List<int> tokenPositions = []; List<int> tokenEnds = [];
             while (position < commandLine.Length)
             {
                 // Skip any leading whitespace.
@@ -483,29 +482,38 @@ namespace PSADT.ProcessManagement
                     position++;
                 }
                 tokenPositions.Add(tokenStartPosition);
+                tokenEnds.Add(position);
                 tokens.Add(commandLine[tokenStartPosition..position].ToString());
             }
 
             // Find the optimal breakpoint for the path. If we found a breakpoint, adjust the position to point to the start of the next argument.
-            (string Path, int TokenCount) = FindOptimalPathFromTokens(tokens);
-            if (TokenCount < tokens.Count)
+            int tokenCount = FindOptimalPathFromTokens(tokens);
+            if (tokenCount is 0)
             {
-                position = tokenPositions[TokenCount];
+                return string.Empty;
             }
-            else if (Path.EndsWith('\\') && position < commandLine.Length)
+
+            // The path keeps the white space between its tokens as written.
+            int pathEnd = tokenEnds[tokenCount - 1];
+            string path = commandLine[tokenPositions[0]..pathEnd].ToString();
+            if (tokenCount < tokens.Count)
+            {
+                position = tokenPositions[tokenCount];
+            }
+            else if (path.EndsWith('\\') && position < commandLine.Length)
             {
                 // If the parsed path ends with a backslash, it's likely a directory.
                 // The original logic might have consumed a following argument.
                 // Let's check if what follows the path is a new argument.
-                int potentialNextArgPos = initialPosition + Path.Length;
+                int potentialNextArgPos = pathEnd;
                 SkipWhitespace(commandLine, ref potentialNextArgPos);
                 if (potentialNextArgPos < commandLine.Length && IsStartOfNewArgument(commandLine, potentialNextArgPos))
                 {
                     // The path seems to be followed by a new argument, so don't include it.
-                    position = initialPosition + Path.TrimEnd().Length;
+                    position = pathEnd;
                 }
             }
-            return ConvertPosixPathToWindows(Path);
+            return ConvertPosixPathToWindows(path);
         }
 
         /// <summary>
@@ -513,17 +521,17 @@ namespace PSADT.ProcessManagement
         /// and argument patterns.
         /// </summary>
         /// <param name="tokens">The list of tokens to analyze.</param>
-        /// <returns>Information about the optimal path and how many tokens it consumes.</returns>
-        private static (string Path, int TokenCount) FindOptimalPathFromTokens(List<string> tokens)
+        /// <returns>How many of the tokens the path takes.</returns>
+        private static int FindOptimalPathFromTokens(List<string> tokens)
         {
             // Verify the supplied tokens before proceeding.
             if (tokens.Count is 0)
             {
-                return (string.Empty, 0);
+                return 0;
             }
             if (tokens.Count is 1)
             {
-                return (tokens[0], 1);
+                return 1;
             }
 
             // Try to find where the executable path ends by looking for executable extensions.
@@ -533,7 +541,7 @@ namespace PSADT.ProcessManagement
                 string currentPath = string.Join(' ', tokens.Take(i + 1));
                 if (CommonExecutableExtensions.Any(ext => currentPath.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
                 {
-                    return (currentPath, i + 1);
+                    return i + 1;
                 }
             }
 
@@ -542,7 +550,7 @@ namespace PSADT.ProcessManagement
             {
                 if (IsArgumentLike(tokens[i]))
                 {
-                    return (string.Join(' ', tokens.Take(i)), i);
+                    return i;
                 }
             }
 
@@ -556,7 +564,7 @@ namespace PSADT.ProcessManagement
                     if (IsCommandSeparator(lastChar))
                     {
                         // This token contains a command separator, so the path ends here.
-                        return (string.Join(' ', tokens.Take(i + 1)), i + 1);
+                        return i + 1;
                     }
                 }
             }
@@ -570,7 +578,7 @@ namespace PSADT.ProcessManagement
                 {
                     if (tokens[i].EndsWith('\\'))
                     {
-                        return (string.Join(' ', tokens.Take(i + 1)), i + 1);
+                        return i + 1;
                     }
                 }
 
@@ -583,7 +591,7 @@ namespace PSADT.ProcessManagement
                     {
                         if (tokens[i].Any(static c => IsCommandSeparator(c)))
                         {
-                            return (string.Join(' ', tokens.Take(i)), i);
+                            return i;
                         }
                     }
 
@@ -592,7 +600,7 @@ namespace PSADT.ProcessManagement
                     string lastToken = tokens[^1];
                     if (!lastToken.StartsWith('/') && !lastToken.StartsWith('-') && !lastToken.Contains('=', StringComparison.Ordinal) && !lastToken.StartsWith('{'))
                     {
-                        return (string.Join(' ', tokens.Take(tokens.Count - 1)), tokens.Count - 1);
+                        return tokens.Count - 1;
                     }
                 }
             }
@@ -604,12 +612,12 @@ namespace PSADT.ProcessManagement
                 string lastToken = tokens[^1];
                 if (IsArgumentLike(lastToken))
                 {
-                    return (string.Join(' ', tokens.Take(tokens.Count - 1)), tokens.Count - 1);
+                    return tokens.Count - 1;
                 }
             }
 
             // Default to combining all tokens as a single path.
-            return (string.Join(' ', tokens), tokens.Count);
+            return tokens.Count;
         }
 
         /// <summary>

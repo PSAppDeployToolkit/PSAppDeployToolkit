@@ -1182,6 +1182,12 @@ namespace PSADT.Tests.ProcessManagement
                    new[] { "D:\\Some Folder\\Another Folder\\app.msi", "PROPERTY=value" })]
         [InlineData("C:\\Program Files (x86)\\Company Name\\Product Name\\installer.exe /S /D=C:\\InstallPath",
                    new[] { "C:\\Program Files (x86)\\Company Name\\Product Name\\installer.exe", "/S", "/D=C:\\InstallPath" })]
+        [InlineData("C:\\My  App\\app.exe /S",
+                   new[] { "C:\\My  App\\app.exe", "/S" })]
+        [InlineData("C:\\My\tApp\\app.exe /S",
+                   new[] { "C:\\My\tApp\\app.exe", "/S" })]
+        [InlineData("C:\\a    b/c\\ /S",
+                   new[] { "C:\\a    b/c\\", "/S" })]
         public void CommandLineToArgumentList_UnquotedPathDetection_ParsedCorrectly(string commandLine, IReadOnlyList<string> expected)
         {
             // Act
