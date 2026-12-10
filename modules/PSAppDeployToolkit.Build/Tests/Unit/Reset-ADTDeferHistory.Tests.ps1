@@ -42,7 +42,7 @@ Describe 'Reset-ADTDeferHistory' {
             Set-ADTDeferHistory -DeferTimesRemaining 1 -DeferDeadline ([System.DateTime]::new(2030, 1, 1)) -InformationAction SilentlyContinue -ErrorAction Stop
 
             # The history is kept in a key named for the deployment.
-            $installName = (Get-ADTSession).InstallName
+            $installName = (Get-ADTSession -ErrorAction Stop).InstallName
             $historyKey = @(Get-ChildItem -LiteralPath $script:RegistryRoot -Recurse | & { process { if ($_.PSChildName -eq $installName) { return $_.PSPath } } })
             $historyKey.Count | Should -Be 1
 
