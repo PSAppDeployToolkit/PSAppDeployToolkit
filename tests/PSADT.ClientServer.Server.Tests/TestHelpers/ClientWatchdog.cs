@@ -7,8 +7,8 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
     /// <summary>
     /// Ends a real client that a test is still using once its time is up.
     /// </summary>
-    /// <remarks>Every wait on the client then ends, so a hung client fails its test rather than hanging the run. Declare it
-    /// before the instance it watches, so it outlasts the instance's disposal.</remarks>
+    /// <remarks>A hung client then fails its test rather than hanging the run. Declare it before its instance to outlast
+    /// the instance's disposal.</remarks>
     internal sealed class ClientWatchdog : IDisposable
     {
         /// <summary>
