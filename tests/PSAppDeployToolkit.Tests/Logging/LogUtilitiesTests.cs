@@ -548,8 +548,8 @@ namespace PSAppDeployToolkit.Tests.Logging
 
             // Assert
             Assert.Empty(engine.Streams.Error);
-            Assert.Equal(["one", "two"], engine.Streams.Verbose.Select(static record => record.Message));
-            Assert.Equal(["three", "four"], engine.Streams.Warning.Select(static record => record.Message));
+            Assert.Equal(["one", "two"], engine.Streams.Verbose.Select(static record => record.Message), StringComparer.Ordinal);
+            Assert.Equal(["three", "four"], engine.Streams.Warning.Select(static record => record.Message), StringComparer.Ordinal);
         }
 
         /// <summary>
