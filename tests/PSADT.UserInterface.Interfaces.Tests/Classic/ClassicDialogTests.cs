@@ -362,7 +362,9 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             {
                 IntPtr menu = GetSystemMenu(dialog.Handle, bRevert: 0);
                 Assert.True(IsMenu(menu) is not 0);
-                Assert.Equal(MF_GRAYED, GetMenuState(menu, SystemCommandClose, MF_BYCOMMAND) & MF_GRAYED);
+                uint closeState = GetMenuState(menu, SystemCommandClose, MF_BYCOMMAND);
+                Assert.NotEqual(uint.MaxValue, closeState);
+                Assert.Equal(MF_GRAYED, closeState & MF_GRAYED);
                 Assert.Equal(allowMove, GetMenuState(menu, SystemCommandMove, MF_BYCOMMAND) is not uint.MaxValue);
             });
         }
