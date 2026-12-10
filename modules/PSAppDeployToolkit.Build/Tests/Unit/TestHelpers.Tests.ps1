@@ -68,6 +68,21 @@ Describe 'PSAppDeployToolkit.TestHelpers' {
             Remove-ADTTestApplicationEntries
             Test-Path -LiteralPath $key | Should -BeFalse
         }
+
+        It 'Leaves an entry whose writer this run can''t read' {
+            # Nobody can read the idle process's start time.
+            $key = "$script:UninstallRoot\ADTTestApplication_0_1_$([System.Guid]::NewGuid().ToString('N'))"
+            $null = New-Item -Path $key -Force
+            try
+            {
+                Remove-ADTTestApplicationEntries
+                Test-Path -LiteralPath $key | Should -BeTrue
+            }
+            finally
+            {
+                Remove-Item -LiteralPath $key -Force
+            }
+        }
     }
 
     Context 'Closing the sessions a test left open' {
