@@ -1356,22 +1356,58 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Tests that the new overload with detectUnquotedPaths=false behaves identically to the original method.
+        /// Verifies that strict parsing splits a command line as Windows does, leaving an unquoted path with spaces in pieces.
         /// </summary>
         /// <param name="commandLine">The command line string to parse.</param>
+        /// <param name="expected">The arguments Windows reads from it.</param>
         [Theory]
-        [InlineData("program arg1 arg2")]
-        [InlineData("\"program with spaces\" \"arg with spaces\"")]
-        [InlineData("program \"arg\\\"with\\\"quotes\"")]
-        [InlineData("C:\\Program Files\\App\\app.exe /flag")] // This should split with detection disabled
-        public void CommandLineToArgumentList_DetectionDisabledEquivalent_MatchesOriginalBehavior(string commandLine)
+        [InlineData("program arg1 arg2", new[] { "program", "arg1", "arg2" })]
+        [InlineData("\"program with spaces\" \"arg with spaces\"", new[] { "program with spaces", "arg with spaces" })]
+        [InlineData("program \"arg\\\"with\\\"quotes\"", new[] { "program", "arg\"with\"quotes" })]
+        [InlineData("C:\\Program Files\\App\\app.exe /flag", new[] { "C:\\Program", "Files\\App\\app.exe", "/flag" })]
+        public void CommandLineToArgumentList_Strict_SplitsWithoutDetectingPaths(string commandLine, string[] expected)
         {
             // Act
-            IReadOnlyList<string> originalResult = CommandLineUtilities.CommandLineToArgumentList(commandLine);
-            IReadOnlyList<string> newResult = CommandLineUtilities.CommandLineToArgumentList(commandLine);
+            IReadOnlyList<string> result = CommandLineUtilities.CommandLineToArgumentList(commandLine, strict: true);
 
             // Assert
-            Assert.Equal(originalResult, newResult);
+            Assert.Equal(expected, result);
+        }
+
+        /// <summary>
+        /// Verifies that an empty or white-space command line is refused.
+        /// </summary>
+        /// <param name="commandLine">The blank command line.</param>
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void CommandLineToArgumentList_RefusesABlankCommandLine(string commandLine)
+        {
+            ArgumentException failure = Assert.Throws<ArgumentException>(() => CommandLineUtilities.CommandLineToArgumentList(commandLine));
+            Assert.Equal("commandLine", failure.ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that an empty argument list is refused.
+        /// </summary>
+        [Fact]
+        public void ArgumentListToCommandLine_RefusesAnEmptyList()
+        {
+            ArgumentOutOfRangeException failure = Assert.Throws<ArgumentOutOfRangeException>(static () => CommandLineUtilities.ArgumentListToCommandLine([]));
+            Assert.Equal("argv", failure.ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that an argument of white space alone, or one that is just a pair of quotes, is refused.
+        /// </summary>
+        /// <param name="argument">The refused argument.</param>
+        [Theory]
+        [InlineData("   ")]
+        [InlineData("\"\"")]
+        public void ArgumentListToCommandLine_RefusesABlankOrQuotedEmptyArgument(string argument)
+        {
+            ArgumentException failure = Assert.Throws<ArgumentException>(() => CommandLineUtilities.ArgumentListToCommandLine(["first", argument]));
+            Assert.Equal("argv", failure.ParamName);
         }
 
         /// <summary>
