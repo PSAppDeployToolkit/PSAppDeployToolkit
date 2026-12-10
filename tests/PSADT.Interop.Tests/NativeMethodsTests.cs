@@ -1428,6 +1428,21 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a path that isn't fully qualified is refused.
+        /// </summary>
+        /// <remarks>Windows would look for such a file in its own directory, not the current one.</remarks>
+        [Fact]
+        public void GetPrivateProfileSection_RefusesAPathThatIsNotFullyQualified()
+        {
+            // Arrange: a path in a folder that doesn't exist
+            const string path = @"PSADT.Interop.Tests.NoSuchFolder\Section.ini";
+            char[] buffer = new char[256];
+
+            // Act & Assert
+            _ = Assert.Throws<DriveNotFoundException>(() => NativeMethods.GetPrivateProfileSection("Section", buffer, path));
+        }
+
+        /// <summary>
         /// Verifies that a value filling all but two characters of the buffer is returned whole. Windows answers that length
         /// for key names cut short, never for one value.
         /// </summary>
