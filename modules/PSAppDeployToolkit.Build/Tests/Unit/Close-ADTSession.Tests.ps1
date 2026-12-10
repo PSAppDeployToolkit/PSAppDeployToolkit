@@ -186,12 +186,12 @@ Describe 'Close-ADTSession' {
 
     Context 'A session that fails to close' {
         BeforeAll {
-            # The failure is only logged, so the log is where it shows.
+            # The failure only shows in the log.
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
         }
 
         BeforeEach {
-            # Closed underneath Close-ADTSession, so that its own call to Close() throws.
+            # Closed underneath Close-ADTSession to make its own Close() throw.
             $null = (Open-Probe -AppName 'FailedClose').Close()
         }
 
