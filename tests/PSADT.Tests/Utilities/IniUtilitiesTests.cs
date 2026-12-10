@@ -506,7 +506,7 @@ namespace PSADT.Tests.Utilities
         [InlineData(nameof(IniUtilities.WriteSectionKeyValues))]
         public void EveryMethod_RefusesAPathThatIsNotFullyQualified(string method)
         {
-            // Arrange: in a folder nowhere, so a missing guard writes nothing either
+            // Arrange: a path in a folder that doesn't exist
             const string path = @"PSADT.Tests.NoSuchFolder\Section.ini";
             OrderedDictionary content = new() { { "Key", "Value" } };
             Action call = method switch
