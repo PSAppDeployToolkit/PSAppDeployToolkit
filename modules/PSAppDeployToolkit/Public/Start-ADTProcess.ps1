@@ -27,7 +27,7 @@ function Start-ADTProcess
         Hides all arguments passed to the executable from the Toolkit log file.
 
     .PARAMETER WorkingDirectory
-        The working directory used for executing the process. Defaults to DirFiles if there is an active DeploymentSession. The use of `-UseShellExecute` affects this parameter.
+        The working directory used for executing the process. In an active DeploymentSession, it defaults to the folder of a file given by its full path, or else to DirFiles; msiexec always gets DirFiles. Without a session, the process starts in this PowerShell process's current directory, which `Set-Location` doesn't move. The use of `-UseShellExecute` affects this parameter.
 
     .PARAMETER RunAsActiveUser
         A RunAsActiveUser object to invoke the process as.
