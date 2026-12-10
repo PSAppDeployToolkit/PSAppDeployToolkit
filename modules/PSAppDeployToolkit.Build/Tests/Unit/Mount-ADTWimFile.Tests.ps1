@@ -232,7 +232,7 @@ Describe 'Mount-ADTWimFile' {
 
     Context 'Handing back its result' {
         BeforeAll {
-            # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
+            # Nothing is mounted. Reading the image, the mount lookup and the mount are stood in for.
             Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
             Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { }
             Mock -ModuleName PSAppDeployToolkit Mount-WindowsImage { [pscustomobject]@{ Path = 'Pester' } }
@@ -252,7 +252,7 @@ Describe 'Mount-ADTWimFile' {
         }
 
         It 'Returns nothing unless asked' {
-            # Counted rather than piped, as Should cannot tell a null written out from nothing at all.
+            # Counted rather than piped. Should can't tell a null from nothing.
             @(Mount-ADTWimFile -ImagePath $script:HandBackImage -Path "$TestDrive\HandBackQuietly" -Index 1 -ErrorAction Stop).Count | Should -Be 0
             Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly
         }
