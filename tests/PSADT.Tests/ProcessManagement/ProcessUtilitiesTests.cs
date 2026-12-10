@@ -792,12 +792,12 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that the kernel query refuses the system process, which has no image file, rather than inventing a
         /// path for it.
         /// </summary>
-        /// <remarks>For it, the kernel answers with success and an empty name (undocumented, measured). Reading an empty name
-        /// throws <see cref="InvalidOperationException"/>, before the check for an NT path is reached.</remarks>
+        /// <remarks>For it, the kernel answers with success and an empty name (undocumented, measured). The empty name fails
+        /// the check for an NT path.</remarks>
         [Fact]
         public void QuerySystemProcessIdInformationImageName_RefusesTheSystemProcess()
         {
-            _ = Assert.Throws<InvalidOperationException>(static () => QuerySystemProcessIdInformationImageName(SystemProcessId));
+            _ = Assert.Throws<FormatException>(static () => QuerySystemProcessIdInformationImageName(SystemProcessId));
         }
 
         /// <summary>
