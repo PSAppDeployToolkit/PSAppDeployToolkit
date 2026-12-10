@@ -77,10 +77,13 @@ namespace PSADT.Tests.FileSystem
         {
             // Arrange: a no-break space, which Windows keeps at the end of a name
             using TempDirectory temp = new();
-            string path = temp.WriteFile("held\u00A0", "content");
+            string path = temp.GetPath("held\u00A0");
+
+            // The prefix stops .NET Framework trimming the no-break space.
+            File.WriteAllText(@"\\?\" + path, "content");
 
             // Act
-            using FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream held = new(@"\\?\" + path, FileMode.Open, FileAccess.Read, FileShare.Read);
             IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(path);
 
             // Assert
