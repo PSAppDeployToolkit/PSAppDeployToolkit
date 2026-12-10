@@ -2520,11 +2520,14 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
-        /// Verifies that pruning log archives counts only this deployment's own, so another install whose name extends this
-        /// one's keeps its archives.
+        /// Verifies that pruning keeps an archive whose name extends this deployment's own.
         /// </summary>
-        [Fact]
-        public void Close_PrunesOnlyThisDeploymentsOwnArchives()
+        /// <remarks>Such an archive is another install's or another user's.</remarks>
+        /// <param name="anotherUser">Whether the archive is another user's rather than another install's.</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Close_PrunesOnlyThisDeploymentsOwnArchives(bool anotherUser)
         {
             // Arrange
             using IDisposable scope = powerShell.Enter();
@@ -2536,15 +2539,28 @@ namespace PSAppDeployToolkit.Tests.Foundation
             Dictionary<string, object> parameters = MinimalParameters();
             parameters["AppName"] = UniqueAppName();
             DeploymentSession session = new(parameters, noExitOnClose: true, compatibilityMode: false);
-            string other = Path.Join(Directory.CreateDirectory(configuration.LogPath).FullName, $"{session.InstallName}_{session.DeploymentType}_Tool_{session.DeploymentType}_2020-01-01T000000.zip");
+            DirectoryInfo staging = session.LogPath;
+
+            // Arrange: the user's suffix is what the prefix holds after the install's name
+            string prefix = FieldOf<string>(session, "ArchiveNamePrefix");
+            string install = $"{session.InstallName}_{session.DeploymentType}";
+            string otherPrefix = anotherUser ? $"{prefix}_admin" : $"{install}_Tool_{session.DeploymentType}{prefix[install.Length..]}";
+            string other = Path.Join(Directory.CreateDirectory(configuration.LogPath).FullName, $"{otherPrefix}_2020-01-01T000000.zip");
             File.WriteAllBytes(other, []);
 
             // Act
-            _ = session.Close(exitMessage: null);
+            try
+            {
+                _ = session.Close(exitMessage: null);
 
-            // Assert: the other install's archive is kept beside this one's new archive
-            Assert.True(File.Exists(other));
-            Assert.Equal(2, Directory.GetFiles(configuration.LogPath, "*.zip").Length);
+                // Assert: the other archive is kept beside this one's new archive
+                Assert.True(File.Exists(other));
+                Assert.Equal(2, Directory.GetFiles(configuration.LogPath, "*.zip").Length);
+            }
+            finally
+            {
+                Delete(staging);
+            }
         }
 
         /// <summary>
