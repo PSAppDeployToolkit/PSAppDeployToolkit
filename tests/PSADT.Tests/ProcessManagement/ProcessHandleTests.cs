@@ -316,7 +316,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task Task_ReportsAProcessThatEndedThoughItsOutputIsHeldPastTheTimeoutAsync()
         {
-            // Arrange: a unique name for a machine-wide waitfor signal
+            // Arrange: a unique name for a domain-wide waitfor signal
             string signal = $"PSADTOutputHeld{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(5));
             try
@@ -347,7 +347,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task Task_ReportsAProcessEndedAtItsTimeoutThoughItsOutputIsStillHeldAsync()
         {
-            // Arrange: a unique name for a machine-wide waitfor signal
+            // Arrange: a unique name for a domain-wide waitfor signal
             string signal = $"PSADTOutputHeld{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(3));
             try
@@ -451,6 +451,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <summary>
         /// Signals a waitfor, ending it.
         /// </summary>
+        /// <remarks>Without /s, Windows broadcasts the signal to every system in the domain.</remarks>
         /// <param name="signal">The signal it waits on.</param>
         /// <exception cref="InvalidOperationException">Thrown if waitfor could not be started.</exception>
         private static void SendSignal(string signal)
