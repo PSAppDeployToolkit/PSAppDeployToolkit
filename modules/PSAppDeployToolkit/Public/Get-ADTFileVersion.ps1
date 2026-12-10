@@ -60,16 +60,18 @@ function Get-ADTFileVersion
     (
         [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
         [ValidateScript({
-                $_.Refresh()
-                if (!$_.Exists)
+                # A relative path is taken from PowerShell's location, like the body's.
+                $fullPath = Resolve-ADTFileSystemInfoPath -InputObject $_
+                if (![System.IO.File]::Exists($fullPath))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName File -ProvidedValue $_ -ExceptionMessage 'The specified file does not exist.'))
                 }
-                if (!$_.VersionInfo -or (!$_.VersionInfo.FileVersion -and !$_.VersionInfo.ProductVersion))
+                $versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($fullPath)
+                if (!$versionInfo.FileVersion -and !$versionInfo.ProductVersion)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName File -ProvidedValue $_ -ExceptionMessage 'The specified file does not have any version info.'))
                 }
-                return !!$_.VersionInfo
+                return $true
             })]
         [System.IO.FileInfo]$File,
 
@@ -84,13 +86,15 @@ function Get-ADTFileVersion
 
     process
     {
+        # A relative path is taken from PowerShell's location.
+        $versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-ADTFileSystemInfoPath -InputObject $File))
         if ($ProductVersion)
         {
-            Write-ADTLogEntry -Message "Product version is [$($File.VersionInfo.ProductVersion)]."
-            return $File.VersionInfo.ProductVersion.Trim()
+            Write-ADTLogEntry -Message "Product version is [$($versionInfo.ProductVersion)]."
+            return $versionInfo.ProductVersion.Trim()
         }
-        Write-ADTLogEntry -Message "File version is [$($File.VersionInfo.FileVersion)]."
-        return $File.VersionInfo.FileVersion.Trim()
+        Write-ADTLogEntry -Message "File version is [$($versionInfo.FileVersion)]."
+        return $versionInfo.FileVersion.Trim()
     }
 
     end

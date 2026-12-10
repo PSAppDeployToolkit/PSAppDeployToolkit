@@ -23,6 +23,20 @@ Describe 'Get-ADTPEFileArchitecture' {
             Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\SysWOW64\cmd.exe" -ErrorAction Stop | Should -Be ([PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_I386)
         }
 
+        It 'Takes a relative path from PowerShell''s location' {
+            # The process's own directory is elsewhere.
+            Copy-Item -LiteralPath "$env:SystemRoot\SysWOW64\cmd.exe" -Destination "$TestDrive\relative.exe"
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                Get-ADTPEFileArchitecture -InputObject 'relative.exe' -ErrorAction Stop | Should -Be ([PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_I386)
+            }
+            finally
+            {
+                Pop-Location
+            }
+        }
+
         It 'Reads more than one file at a time' {
             $results = @(Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\SysWOW64\cmd.exe" -ErrorAction Stop)
             $results.Count | Should -Be 2

@@ -25,6 +25,20 @@ Describe 'Get-ADTFileVersion' {
             Get-Item -LiteralPath $script:Notepad | Get-ADTFileVersion -ErrorAction Stop | Should -Not -BeNullOrEmpty
         }
 
+        It 'Takes a relative path from PowerShell''s location' {
+            # The process's own directory is elsewhere.
+            Copy-Item -LiteralPath $script:Notepad -Destination "$TestDrive\relative.exe"
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                Get-ADTFileVersion -File 'relative.exe' -ErrorAction Stop | Should -BeExactly (Get-ADTFileVersion -File $script:Notepad -ErrorAction Stop)
+            }
+            finally
+            {
+                Pop-Location
+            }
+        }
+
         It 'Errors on a file that does not exist' {
             { Get-ADTFileVersion -File "$TestDrive\missing.exe" -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidFileParameterValue,Get-ADTFileVersion' -ExpectedMessage 'The specified file does not exist.*'
         }

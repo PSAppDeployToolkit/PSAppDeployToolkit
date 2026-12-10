@@ -72,8 +72,8 @@ function Get-ADTExecutableInfo
 
         [Parameter(Mandatory = $true, ParameterSetName = 'InputObject', ValueFromPipeline = $true)]
         [ValidateScript({
-                $_.Refresh()
-                if (!$_.Exists)
+                # A relative path is taken from PowerShell's location, like the body's.
+                if (![System.IO.File]::Exists((Resolve-ADTFileSystemInfoPath -InputObject $_)))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName InputObject -ProvidedValue $_ -ExceptionMessage 'The specified file does not exist.'))
                 }
@@ -99,9 +99,14 @@ function Get-ADTExecutableInfo
                     $gciParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters[$PSCmdlet.ParameterSetName] }
                     Get-ChildItem @gciParams -File
                 }
-                else
+                elseif ($InputObject.PSObject.Properties['PSPath'])
                 {
                     $InputObject
+                }
+                else
+                {
+                    # One made from text takes a relative path from PowerShell's location.
+                    [System.IO.FileInfo](Resolve-ADTFileSystemInfoPath -InputObject $InputObject)
                 }
             }
             catch

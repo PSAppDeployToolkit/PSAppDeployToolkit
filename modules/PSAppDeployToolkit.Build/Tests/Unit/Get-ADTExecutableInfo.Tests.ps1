@@ -22,6 +22,20 @@ Describe 'Get-ADTExecutableInfo' {
             $script:Info.FileInfo.FullName | Should -BeExactly $script:Notepad
         }
 
+        It 'Takes a relative path from PowerShell''s location' {
+            # The process's own directory is elsewhere.
+            Copy-Item -LiteralPath $script:Notepad -Destination "$TestDrive\relative.exe"
+            Push-Location -LiteralPath $TestDrive
+            try
+            {
+                (Get-ADTExecutableInfo -InputObject 'relative.exe' -ErrorAction Stop).FileInfo.FullName | Should -Be "$TestDrive\relative.exe"
+            }
+            finally
+            {
+                Pop-Location
+            }
+        }
+
         It 'Reports the machine architecture' {
             # The same header field Get-ADTPEFileArchitecture reads, so the two have to agree.
             $script:Info.Machine | Should -Be (Get-ADTPEFileArchitecture -LiteralPath $script:Notepad -ErrorAction Stop)
