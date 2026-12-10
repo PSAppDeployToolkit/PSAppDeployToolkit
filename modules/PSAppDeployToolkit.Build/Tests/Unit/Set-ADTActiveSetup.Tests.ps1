@@ -84,7 +84,7 @@ Describe 'Set-ADTActiveSetup' {
         }
 
         It 'Stamps the version from universal time' {
-            # Local time repeats an hour when daylight saving ends, which could stamp a lower version.
+            # Local time repeats an hour when daylight saving ends. That could stamp a lower version.
             $before = [System.DateTime]::UtcNow.ToString('yyMM,ddHH', [System.Globalization.CultureInfo]::InvariantCulture)
             Set-ADTActiveSetup -StubExePath $script:StubPath -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
             $after = [System.DateTime]::UtcNow.ToString('yyMM,ddHH', [System.Globalization.CultureInfo]::InvariantCulture)
