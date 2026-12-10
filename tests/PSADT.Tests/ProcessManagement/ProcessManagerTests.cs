@@ -661,15 +661,27 @@ namespace PSADT.Tests.ProcessManagement
             // Act
             ProcessHandle? handle = ProcessManager.LaunchAsync(launchInfo);
             Assert.NotNull(handle);
+            using Process ping = await FindChildAsync(handle.Process.Id, "PING").ConfigureAwait(true);
             try
             {
-                // Assert
-                Assert.Equal(ProcessPriorityClass.BelowNormal, handle.Process.PriorityClass);
+                try
+                {
+                    // Assert
+                    Assert.Equal(ProcessPriorityClass.BelowNormal, handle.Process.PriorityClass);
+                }
+                finally
+                {
+                    await cancellation.CancelAsync().ConfigureAwait(true);
+                    (await handle.Task.ConfigureAwait(true)).Dispose();
+                }
+                Assert.True(ping.WaitForExit(10_000), "The ping outlived the cancelled launch.");
             }
             finally
             {
-                await cancellation.CancelAsync().ConfigureAwait(true);
-                (await handle.Task.ConfigureAwait(true)).Dispose();
+                if (!ping.WaitForExit(0))
+                {
+                    ping.Kill();
+                }
             }
         }
 
