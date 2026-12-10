@@ -85,6 +85,15 @@ Describe 'Unblock-ADTAppExecutionInternal' {
     }
 
     Context "Arguments the block's dialog reads" -Skip:(!$script:NothingBlocked) {
+        BeforeAll {
+            # Runs at once take turns over the machine's client/server keys.
+            $script:BlockArgumentsLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.BlockArguments'
+        }
+
+        AfterAll {
+            Exit-ADTTestLock -Lock $script:BlockArgumentsLock
+        }
+
         # Mocked registry cmdlets stand in for the machine's own keys.
         # The paths come from the module's constants.
         BeforeEach {
