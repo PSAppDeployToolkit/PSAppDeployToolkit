@@ -17,6 +17,8 @@ function Add-ADTFont
 
         A font that is registered already is not loaded a second time.
 
+        A different font file of the same name in the Fonts directory is unloaded and replaced with the new one.
+
     .PARAMETER Path
         The path to the font file or directory containing font files.
 
@@ -117,19 +119,44 @@ function Add-ADTFont
                             # Copy file to Fonts directory.
                             Write-ADTLogEntry -Message "Installing font [$($fileItem.Name)]..."
                             $destPath = Join-Path -Path $fontsDir -ChildPath $fileItem.Name
+                            $registered = (Get-ItemProperty -LiteralPath $fontsRegKeyPath).PSObject.Properties | & { process { if ($_.Value -eq $fileItem.Name) { return $_ } } } | Select-Object -First 1
+                            $replaced = $false
                             if (!(Test-Path -LiteralPath $destPath))
                             {
                                 Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath -Force
                             }
+                            elseif ((Get-FileHash -LiteralPath $destPath).Hash -ne (Get-FileHash -LiteralPath $fileItem.FullName).Hash)
+                            {
+                                # The old font has to be unloaded before its file can go.
+                                Write-ADTLogEntry -Message "Replacing the different font file [$destPath]."
+                                $loaded = $true
+                                while ($loaded)
+                                {
+                                    try
+                                    {
+                                        [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+                                    }
+                                    catch [System.ComponentModel.Win32Exception]
+                                    {
+                                        $loaded = $false
+                                    }
+                                }
+                                Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath -Force
+                                $replaced = $true
+                            }
 
                             # Register font resource and set up the font name correctly in the registry.
                             # A registered font is loaded already and takes no second load.
-                            $registered = (Get-ItemProperty -LiteralPath $fontsRegKeyPath).PSObject.Properties | & { process { if ($_.Value -eq $fileItem.Name) { return $_ } } } | Select-Object -First 1
-                            if (!$registered)
+                            if (!$registered -or $replaced)
                             {
                                 $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
                             }
                             $regName = "$([PSADT.Utilities.FontUtilities]::GetFontTitle($destPath))$($fontTypes[$extension])"
+                            if ($replaced -and $registered -and ($registered.Name -ne $regName))
+                            {
+                                # The old font's name no longer names this file.
+                                Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
+                            }
                             Set-ADTRegistryKey -LiteralPath $fontsRegKeyPath -Name $regName -Value $fileItem.Name -InformationAction SilentlyContinue
                             Write-ADTLogEntry -Message "Successfully installed font [$($fileItem.Name)] as [$regName]."
                         }

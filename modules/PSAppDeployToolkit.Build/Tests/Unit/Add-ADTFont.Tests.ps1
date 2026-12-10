@@ -253,6 +253,27 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             (Get-Item $destPath).LastWriteTime | Should -Be $originalWriteTime
         }
 
+        It 'Replaces a different font of the same file name, unloading the old one first' {
+            # The old file used to stay, registered under the new font's name.
+            $testFont = New-TestFontFile -Extension '.ttf'
+            $script:InstalledFontFile = Split-Path $testFont -Leaf
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+            $regKey = Get-Item -LiteralPath $script:FontRegKey
+            $oldName = $regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile } | Select-Object -First 1
+
+            # A different font under the same file name.
+            $newFont = Join-Path (New-Item -Path "$TestDrive\Second" -ItemType Directory -Force).FullName $script:InstalledFontFile
+            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf" -Destination $newFont
+            Add-ADTFont -Path $newFont -ErrorAction Stop
+
+            # The new file is in place, under one registration that isn't the old one.
+            (Get-FileHash -LiteralPath (Join-Path $script:FontsDir $script:InstalledFontFile)).Hash | Should -Be (Get-FileHash -LiteralPath $newFont).Hash
+            $regKey = Get-Item -LiteralPath $script:FontRegKey
+            $names = @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile })
+            $names.Count | Should -Be 1
+            $names[0] | Should -Not -Be $oldName
+        }
+
         It 'Should skip unsupported file types with exception' {
             # A name the sweep takes, in case a regression copies the file.
             $unsupportedName = "PesterTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).txt"
