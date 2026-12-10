@@ -97,6 +97,7 @@ namespace PSADT.Tests.Security
             using SafeAccessTokenHandle duplicate = TokenManager.GetPrimaryToken(token);
 
             // Assert
+            Assert.Equal(TOKEN_TYPE.TokenPrimary, TokenUtilities.GetTokenInformation<TOKEN_TYPE>(duplicate, TOKEN_INFORMATION_CLASS.TokenType));
             Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(duplicate));
             Assert.Equal(TokenUtilities.GetTokenSessionId(token), TokenUtilities.GetTokenSessionId(duplicate));
         }

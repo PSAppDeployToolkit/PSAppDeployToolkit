@@ -171,9 +171,10 @@ namespace PSADT.Tests.Security
             // Act
             using SafeAccessTokenHandle primary = TokenManager.GetPrimaryToken(token);
 
-            // Assert: a distinct handle, still describing the same account
+            // Assert: a distinct primary token, still describing the same account
             Assert.False(primary.IsInvalid);
             Assert.NotEqual(token.DangerousGetHandle(), primary.DangerousGetHandle());
+            Assert.Equal(TOKEN_TYPE.TokenPrimary, TokenUtilities.GetTokenInformation<TOKEN_TYPE>(primary, TOKEN_INFORMATION_CLASS.TokenType));
             Assert.Equal(TokenUtilities.GetTokenSid(token), TokenUtilities.GetTokenSid(primary));
         }
 
