@@ -21,9 +21,19 @@ Describe 'Remove-ADTEnvironmentVariable' {
             [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeNullOrEmpty
         }
 
-        It 'Removes the variable from the nominated target' {
-            Remove-ADTEnvironmentVariable -Variable $script:Variable -Target Process -ErrorAction Stop
-            [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeNullOrEmpty
+        It 'Removes the variable from the nominated target alone' {
+            # The user's copy goes and this process's copy stays.
+            [System.Environment]::SetEnvironmentVariable($script:Variable, 'user', [System.EnvironmentVariableTarget]::User)
+            try
+            {
+                Remove-ADTEnvironmentVariable -Variable $script:Variable -Target User -ErrorAction Stop
+                [System.Environment]::GetEnvironmentVariable($script:Variable, [System.EnvironmentVariableTarget]::User) | Should -BeNullOrEmpty
+                [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeExactly 'present'
+            }
+            finally
+            {
+                [System.Environment]::SetEnvironmentVariable($script:Variable, $null, [System.EnvironmentVariableTarget]::User)
+            }
         }
 
         It 'Takes it off the Env drive as well' {
