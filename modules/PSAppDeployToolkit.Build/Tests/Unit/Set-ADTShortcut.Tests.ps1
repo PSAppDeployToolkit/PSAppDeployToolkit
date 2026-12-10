@@ -113,7 +113,7 @@ Describe 'Set-ADTShortcut' {
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
         ) {
-            # A .url is handed back from a branch of its own, so it is tried apart from the .lnk.
+            # A .url is handed back from a branch of its own. It is tried apart from the .lnk.
             $failure = { Set-ADTShortcut -LiteralPath $script:UrlPath -Description 'The toolkit' -PassThru -ErrorAction $Preference | ForEach-Object { throw 'A downstream failure.' } } | Should -Throw -PassThru
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
