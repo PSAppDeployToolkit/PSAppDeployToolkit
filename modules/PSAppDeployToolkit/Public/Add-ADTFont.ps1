@@ -188,8 +188,9 @@ function Add-ADTFont
                         elseif (Test-Path -LiteralPath $resolvedPath -PathType Container)
                         {
                             # We've got a directory. Get all font files and pipe them through.
+                            # The names are escaped for the wildcards -Path reads.
                             $null = $PSBoundParameters.Remove('Path')
-                            Get-ChildItem -Path $resolvedPath -File -Recurse:$Recurse | & { process { if ($fontTypes.ContainsKey($_.Extension.ToLower())) { return $_.FullName } } } | Add-ADTFont @PSBoundParameters
+                            Get-ChildItem -LiteralPath $resolvedPath -File -Recurse:$Recurse | & { process { if ($fontTypes.ContainsKey($_.Extension.ToLower())) { return [System.Management.Automation.WildcardPattern]::Escape($_.FullName) } } } | Add-ADTFont @PSBoundParameters
                             continue
                         }
                         else

@@ -25,7 +25,7 @@ BeforeAll {
     }
 
     # Every name a test here gives a font file it installs starts with one of these.
-    $script:TestFontFilePattern = '^(PesterTest|DirTest1|DirTest2|MixedTest|NoRecurseRoot|NoRecurseSub|RecurseRoot|RecurseSub|WildcardA|WildcardB)_'
+    $script:TestFontFilePattern = '^(PesterTest|DirTest1|DirTest2|MixedTest|NoRecurseRoot|NoRecurseSub|RecurseRoot|RecurseSub|WildcardA|WildcardB|BracketTest)_'
 
     # Helper function to create a test font file by copying one of the tests' own fonts
     function New-TestFontFile
@@ -374,6 +374,18 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             New-Item -Path $emptyDir -ItemType Directory -Force | Out-Null
 
             { Add-ADTFont -Path $emptyDir -ErrorAction Stop } | Should -Not -Throw
+        }
+
+        It 'Installs a font from a folder whose names hold brackets' {
+            # A variable font names its axes in brackets.
+            $bracketDir = [System.IO.Directory]::CreateDirectory((Join-Path $script:TestFontDir 'Fonts [2024]')).FullName
+            $fontName = "BracketTest_$([guid]::NewGuid().ToString('N').Substring(0, 8))[wdth,wght].ttf"
+            [System.IO.File]::Copy((New-TestFontFile -Extension '.ttf'), (Join-Path $bracketDir $fontName))
+            $script:InstalledFontFiles += $fontName
+
+            Add-ADTFont -Path ([System.Management.Automation.WildcardPattern]::Escape($bracketDir)) -ErrorAction Stop
+
+            Test-Path -LiteralPath (Join-Path $script:FontsDir $fontName) | Should -BeTrue
         }
     }
 
