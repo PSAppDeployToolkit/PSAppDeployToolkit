@@ -272,6 +272,9 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $names = @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile })
             $names.Count | Should -Be 1
             $names[0] | Should -Not -Be $oldName
+
+            # The old file went once the new one was in place.
+            Get-ChildItem -LiteralPath $script:FontsDir -Filter "$($script:InstalledFontFile).*.old" | Should -BeNullOrEmpty
         }
 
         It 'Should skip unsupported file types with exception' {

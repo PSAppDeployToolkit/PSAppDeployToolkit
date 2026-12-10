@@ -19,6 +19,8 @@ function Add-ADTFont
 
         A different font file of the same name in the Fonts directory is unloaded and replaced with the new one.
 
+        An old file still in use is left renamed beside the new one, with a warning.
+
     .PARAMETER Path
         The path to the font file or directory containing font files.
 
@@ -142,10 +144,20 @@ function Add-ADTFont
                                     }
                                 }
 
-                                # A file mapped elsewhere can be deleted but not overwritten.
-                                Remove-Item -LiteralPath $destPath -Force
+                                # A file mapped elsewhere can be renamed but not overwritten.
+                                $asidePath = "$destPath.$([System.Guid]::NewGuid().ToString('N')).old"
+                                Move-Item -LiteralPath $destPath -Destination $asidePath
                                 Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath
                                 $replaced = $true
+                                try
+                                {
+                                    Remove-Item -LiteralPath $asidePath -Force -ErrorAction Stop
+                                }
+                                catch [System.IO.IOException], [System.UnauthorizedAccessException]
+                                {
+                                    # A Windows without POSIX deletes can't remove a mapped file.
+                                    Write-ADTLogEntry -Message "The replaced font file [$asidePath] is still in use, so it was left in place." -Severity Warning
+                                }
                             }
 
                             # Register font resource and set up the font name correctly in the registry.
