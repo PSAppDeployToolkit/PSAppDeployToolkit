@@ -111,6 +111,32 @@ Describe 'Get-ADTRegistryKey' {
             ($keys.Value | Sort-Object) -join ',' | Should -BeExactly 'A,B'
         }
 
+        It 'Closes each key it reads, but not one it hands back' {
+            # The handle of each key read is kept, to see whether it was closed.
+            $script:Handles = [System.Collections.Generic.List[Microsoft.Win32.SafeHandles.SafeRegistryHandle]]::new()
+            Mock -ModuleName PSAppDeployToolkit Get-Item {
+                foreach ($key in (Microsoft.PowerShell.Management\Get-Item @PesterBoundParameters))
+                {
+                    $script:Handles.Add($key.Handle)
+                    $key
+                }
+            }
+            $null = Get-ADTRegistryKey -LiteralPath $TestRegistry -ErrorAction Stop
+            $null = Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'EnvironmentVariable' -ErrorAction Stop
+            $script:Handles.Count | Should -Be 2
+            $script:Handles.IsClosed | Should -Not -Contain $false
+
+            $empty = Get-ADTRegistryKey -LiteralPath "$TestRegistry\Empty" -ReturnEmptyKeyIfExists -ErrorAction Stop
+            try
+            {
+                $script:Handles[2].IsClosed | Should -BeFalse
+            }
+            finally
+            {
+                $empty.Dispose()
+            }
+        }
+
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }

@@ -189,45 +189,59 @@ function Get-ADTRegistryKey
                 $registryKeys | & {
                     process
                     {
-                        # Select requested property.
-                        if (![System.String]::IsNullOrWhiteSpace($Name))
+                        # Close each key once read, but not one handed back.
+                        $key = $_
+                        $handedBack = $false
+                        try
                         {
-                            # Get the Value (do not make a strongly typed variable because it depends entirely on what kind of value is being read)
-                            if ($_.Property -notcontains $Name)
+                            # Select requested property.
+                            if (![System.String]::IsNullOrWhiteSpace($Name))
                             {
-                                Write-ADTLogEntry -Message "Registry key value [$($_.PSPath)] [$Name] does not exist. Return `$null."
-                                return
+                                # Get the Value (do not make a strongly typed variable because it depends entirely on what kind of value is being read)
+                                if ($_.Property -notcontains $Name)
+                                {
+                                    Write-ADTLogEntry -Message "Registry key value [$($_.PSPath)] [$Name] does not exist. Return `$null."
+                                    return
+                                }
+                                if ($DoNotExpandEnvironmentNames)
+                                {
+                                    return $_.GetValue($(if ($Name -ne '(Default)') { $Name } else { [System.Management.Automation.Language.NullString]::Value }), $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                                }
+                                elseif ($Name -like '(Default)')
+                                {
+                                    return $_.GetValue([System.Management.Automation.Language.NullString]::Value)
+                                }
+                                else
+                                {
+                                    return Get-ItemProperty -LiteralPath $_.PSPath | Select-Object -ExpandProperty $Name
+                                }
                             }
-                            if ($DoNotExpandEnvironmentNames)
+                            elseif ($_.Property.Count -eq 0)
                             {
-                                return $_.GetValue($(if ($Name -ne '(Default)') { $Name } else { [System.Management.Automation.Language.NullString]::Value }), $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                                # Select all properties or return empty key object.
+                                if ($ReturnEmptyKeyIfExists)
+                                {
+                                    Write-ADTLogEntry -Message "No property values found for [$($_.PSPath)]. Return empty registry key object."
+                                    $handedBack = $true
+                                    return $_
+                                }
+                                else
+                                {
+                                    Write-ADTLogEntry -Message "No property values found for [$($_.PSPath)]. Return `$null."
+                                    return
+                                }
                             }
-                            elseif ($Name -like '(Default)')
-                            {
-                                return $_.GetValue([System.Management.Automation.Language.NullString]::Value)
-                            }
-                            else
-                            {
-                                return Get-ItemProperty -LiteralPath $_.PSPath | Select-Object -ExpandProperty $Name
-                            }
-                        }
-                        elseif ($_.Property.Count -eq 0)
-                        {
-                            # Select all properties or return empty key object.
-                            if ($ReturnEmptyKeyIfExists)
-                            {
-                                Write-ADTLogEntry -Message "No property values found for [$($_.PSPath)]. Return empty registry key object."
-                                return $_
-                            }
-                            else
-                            {
-                                Write-ADTLogEntry -Message "No property values found for [$($_.PSPath)]. Return `$null."
-                                return
-                            }
-                        }
 
-                        # Return the populated registry key to the caller.
-                        return Get-ItemProperty -LiteralPath $_.PSPath
+                            # Return the populated registry key to the caller.
+                            return Get-ItemProperty -LiteralPath $_.PSPath
+                        }
+                        finally
+                        {
+                            if (!$handedBack)
+                            {
+                                $key.Dispose()
+                            }
+                        }
                     }
                 }
             }
