@@ -57,6 +57,11 @@ namespace PSADT.ClientServer.Client.Tests
         private const string BlockInPlace = "A block is in place on this machine, so its arguments are left alone.";
 
         /// <summary>
+        /// The lock runs going at once take over a block's arguments, as the Pester tests name it.
+        /// </summary>
+        private const string BlockArgumentsLock = @"Global\PSADT.Tests.BlockArguments";
+
+        /// <summary>
         /// The lock runs going at once take over the operation reports, as the Pester tests name it.
         /// </summary>
         private const string OperationReportsLock = @"Global\PSADT.Tests.OperationReports";
@@ -190,7 +195,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ElevationRequired, SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
         public async Task ArgvToDictionaryAsync_ReadsABlocksArgumentsWhenToldItIsABlock()
         {
-            WriteBlockArguments(SerializedDictionary());
+            using CrossRunLock blockArguments = WriteBlockArguments(SerializedDictionary());
             try
             {
                 ReadOnlyDictionary<string, string> arguments = await ArgvToDictionaryAsync(["-Alpha", "one", "-BlockExecution", "True"]).ConfigureAwait(true);
@@ -229,10 +234,10 @@ namespace PSADT.ClientServer.Client.Tests
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
-        public Task ArgvToDictionaryAsync_RefusesABlockWhoseArgumentsAreNotThere()
+        public async Task ArgvToDictionaryAsync_RefusesABlockWhoseArgumentsAreNotThere()
         {
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
-            return AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-BlockExecution", "True"]));
+            using CrossRunLock blockArguments = TakeBlockArguments();
+            await AssertRefusedAsync(ClientExitCode.InvalidArguments, static () => ArgvToDictionaryAsync(["-BlockExecution", "True"])).ConfigureAwait(true);
         }
 
         /// <summary>
@@ -242,7 +247,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ElevationRequired, SkipUnless = nameof(TestEnvironment.IsElevated), SkipType = typeof(TestEnvironment))]
         public async Task ArgvToDictionaryAsync_RefusesABlocksArgumentsThatAreNotSerializedContent()
         {
-            WriteBlockArguments("not serialized content");
+            using CrossRunLock blockArguments = WriteBlockArguments("not serialized content");
             try
             {
                 await AssertRefusedAsync(ClientExitCode.InvalidOptions, static () => ArgvToDictionaryAsync(["-BlockExecution", "True"])).ConfigureAwait(true);
@@ -1061,7 +1066,7 @@ namespace PSADT.ClientServer.Client.Tests
         {
             // Arrange
             Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using CrossRunLock blockArguments = TakeBlockArguments();
             using TempDirectory temp = new();
             string target = TargetProcess.Build(temp);
 
@@ -1083,7 +1088,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_StartsWhatALapsedBlockInterceptedExactlyAsItsCreatorGaveIt()
         {
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using CrossRunLock blockArguments = TakeBlockArguments();
             ClientResult result = await ClientProcess.RunWithCommandLineAsync("/ShowModalDialog -BlockExecution True cmd /d /c if \"a  b\"==\"a  b\" exit 23").ConfigureAwait(true);
             Assert.Equal(23, result.ExitCode);
         }
@@ -1096,7 +1101,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_RefusesABlockWithoutArgumentsThatInterceptedNothing()
         {
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using CrossRunLock blockArguments = TakeBlockArguments();
             ClientResult result = await ClientProcess.RunAsync("/ShowModalDialog", "-BlockExecution", "True").ConfigureAwait(true);
             Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
         }
@@ -1111,7 +1116,7 @@ namespace PSADT.ClientServer.Client.Tests
         public async Task Launcher_GivesARelaunchedConsoleProgramItsCreatorsOutput()
         {
             // Arrange
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using CrossRunLock blockArguments = TakeBlockArguments();
             using TempDirectory temp = new();
             string creator = ConsoleCreator.Build(temp);
 
@@ -1136,7 +1141,7 @@ namespace PSADT.ClientServer.Client.Tests
         public async Task Launcher_LeavesTheKeyToTheRelaunchedProgramAndReportsItsExitCode(ConsoleSpecialKey key)
         {
             // Arrange
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using CrossRunLock blockArguments = TakeBlockArguments();
             using TempDirectory temp = new();
             string creator = ConsoleCreator.Build(temp);
 
@@ -1156,7 +1161,7 @@ namespace PSADT.ClientServer.Client.Tests
         public async Task Launcher_RelaunchesForACreatorWithNoConsole()
         {
             // Arrange
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+            using CrossRunLock blockArguments = TakeBlockArguments();
             using TempDirectory temp = new();
             string creator = ConsoleCreator.Build(temp);
 
@@ -1181,7 +1186,7 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.SkipUnless(TestEnvironment.IsElevated, ElevationRequired);
             using TempDirectory temp = new();
             string target = TargetProcess.Build(temp);
-            WriteBlockArguments("not serialized content");
+            using CrossRunLock blockArguments = WriteBlockArguments("not serialized content");
             try
             {
                 // Act
@@ -1219,7 +1224,7 @@ namespace PSADT.ClientServer.Client.Tests
             Assert.SkipUnless(TestEnvironment.IsElevated, ElevationRequired);
             using TempDirectory temp = new();
             string target = TargetProcess.Build(temp);
-            WriteBlockArguments("not serialized content");
+            using CrossRunLock blockArguments = WriteBlockArguments("not serialized content");
             try
             {
                 // Act
@@ -1869,20 +1874,51 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Takes the lock over a block's arguments, skipping the test while a block's arguments are there.
+        /// </summary>
+        /// <remarks>Arguments there already belong to a block in place on this machine.</remarks>
+        /// <returns>The taken lock, which the test holds until it has finished with the key.</returns>
+        private static CrossRunLock TakeBlockArguments()
+        {
+            CrossRunLock? held = CrossRunLock.Take(BlockArgumentsLock);
+            try
+            {
+                Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
+                CrossRunLock taken = held;
+                held = null;
+                return taken;
+            }
+            finally
+            {
+                held?.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Writes arguments where an application block keeps its dialog's, in the machine's volatile client/server key, making
         /// the key as the module makes it, volatile beneath a stable parent.
         /// </summary>
-        /// <remarks>Skips the test when a block's arguments are there already, as they belong to a block in place on this
-        /// machine, which writing these would replace.</remarks>
+        /// <remarks>Skips the test when a block's arguments are there already, as <see cref="TakeBlockArguments"/> does.</remarks>
         /// <param name="content">The arguments to write.</param>
-        private static void WriteBlockArguments(string content)
+        /// <returns>The taken lock, which the test holds until it has removed the arguments.</returns>
+        private static CrossRunLock WriteBlockArguments(string content)
         {
-            Assert.SkipWhen(BlockArgumentsArePresent(), BlockInPlace);
-            string dataSubKey = ClientServerUtilities.MachineDataRegistryPath[@"HKEY_LOCAL_MACHINE\".Length..];
-            int split = dataSubKey.LastIndexOf('\\');
-            using RegistryKey parent = Registry.LocalMachine.CreateSubKey(dataSubKey[..split]);
-            using RegistryKey data = parent.CreateSubKey(dataSubKey[(split + 1)..], RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
-            data.SetValue(BlockExecution.RegistryKeyName, content);
+            CrossRunLock? held = TakeBlockArguments();
+            try
+            {
+                string dataSubKey = ClientServerUtilities.MachineDataRegistryPath[@"HKEY_LOCAL_MACHINE\".Length..];
+                int split = dataSubKey.LastIndexOf('\\');
+                using RegistryKey parent = Registry.LocalMachine.CreateSubKey(dataSubKey[..split]);
+                using RegistryKey data = parent.CreateSubKey(dataSubKey[(split + 1)..], RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile);
+                data.SetValue(BlockExecution.RegistryKeyName, content);
+                CrossRunLock taken = held;
+                held = null;
+                return taken;
+            }
+            finally
+            {
+                held?.Dispose();
+            }
         }
 
         /// <summary>
