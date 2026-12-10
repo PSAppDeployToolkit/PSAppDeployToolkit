@@ -1038,20 +1038,12 @@ function Remove-ADTTestApplicationEntries
             {
                 try
                 {
-                    if ($writer.StartTime.ToFileTimeUtc() -eq [System.Convert]::ToInt64($run.Groups[2].Value, 16))
+                    # A start time this run can't read comes back as null.
+                    $startTime = $writer.StartTime
+                    if (($null -eq $startTime) -or ($startTime.ToFileTimeUtc() -eq [System.Convert]::ToInt64($run.Groups[2].Value, 16)))
                     {
                         continue
                     }
-                }
-                catch [System.ComponentModel.Win32Exception]
-                {
-                    # Leave an entry whose writer this run cannot read.
-                    continue
-                }
-                catch [System.InvalidOperationException]
-                {
-                    # The writer exited since it was found.
-                    $null = $_
                 }
                 finally
                 {
