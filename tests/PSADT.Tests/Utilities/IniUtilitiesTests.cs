@@ -511,10 +511,10 @@ namespace PSADT.Tests.Utilities
             OrderedDictionary content = new() { { "Key", "Value" } };
             Action call = method switch
             {
-                nameof(IniUtilities.GetSectionKeyValue) => () => _ = IniUtilities.GetSectionKeyValue(path, "Section", "Key"),
-                nameof(IniUtilities.GetSection) => () => _ = IniUtilities.GetSection(path, "Section"),
-                nameof(IniUtilities.WriteSectionKeyValue) => () => IniUtilities.WriteSectionKeyValue(path, "Section", "Key", "Value"),
-                nameof(IniUtilities.WriteSectionKeyUnverifiedValue) => () => IniUtilities.WriteSectionKeyUnverifiedValue(path, "Section", "Key", "Value"),
+                nameof(IniUtilities.GetSectionKeyValue) => static () => _ = IniUtilities.GetSectionKeyValue(path, "Section", "Key"),
+                nameof(IniUtilities.GetSection) => static () => _ = IniUtilities.GetSection(path, "Section"),
+                nameof(IniUtilities.WriteSectionKeyValue) => static () => IniUtilities.WriteSectionKeyValue(path, "Section", "Key", "Value"),
+                nameof(IniUtilities.WriteSectionKeyUnverifiedValue) => static () => IniUtilities.WriteSectionKeyUnverifiedValue(path, "Section", "Key", "Value"),
                 nameof(IniUtilities.WriteSection) => () => IniUtilities.WriteSection(path, "Section", content),
                 _ => () => IniUtilities.WriteSectionKeyValues(path, "Section", content),
             };
