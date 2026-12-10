@@ -557,6 +557,9 @@ function Remove-MSIApplications
     # Build out hashtable for splatting.
     $uaaParams = Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -Exclude Exact, WildCard, FilterApplication, ExcludeFromUninstall, ContinueOnError
     $uaaParams.ApplicationType = 'MSI'
+
+    # A failed removal ends the deployment, as v3's Execute-MSI did.
+    $uaaParams.ExitOnProcessFailure = $true
     if ($Exact)
     {
         $uaaParams.NameMatch = 'Exact'

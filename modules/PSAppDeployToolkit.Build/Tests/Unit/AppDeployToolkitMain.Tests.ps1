@@ -229,6 +229,20 @@ Describe 'AppDeployToolkitMain.ps1' {
         }
     }
 
+    Context 'Remove-MSIApplications' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Remove-MSIApplications') }, $false).Extent.Text))
+            Mock Write-ADTLogEntry { }
+            Mock Uninstall-ADTApplication { }
+        }
+
+        It 'Has a failed removal end the deployment, as v3.10.2 did' {
+            # v3.10.2 removed each product with Execute-MSI, which exits on a failure by default.
+            Remove-MSIApplications -Name 'Pester'
+            Should -Invoke Uninstall-ADTApplication -Times 1 -Exactly -ParameterFilter { $ExitOnProcessFailure }
+        }
+    }
+
     Context 'Show-InstallationRestartPrompt' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Show-InstallationRestartPrompt') }, $false).Extent.Text))
