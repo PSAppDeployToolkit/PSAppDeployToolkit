@@ -4,18 +4,16 @@
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+
+    # The package committed for these tests, rather than whichever one the Windows Installer cache
+    # happens to hold. That one differs from machine to machine and needs elevation to read, so what
+    # was actually under test varied by host and skipped silently where it could not be reached.
+    $script:MsiPath = "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi"
+    $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -ErrorAction Stop
 }
 
 Describe 'Get-ADTMsiTableProperty' {
     Context 'Functionality' {
-        BeforeAll {
-            # The package committed for these tests, rather than whichever one the Windows Installer cache
-            # happens to hold. That one differs from machine to machine and needs elevation to read, so what
-            # was actually under test varied by host and skipped silently where it could not be reached.
-            $script:MsiPath = "$PSScriptRoot\..\Assets\PSAppDeployToolkit Test MSI.msi"
-            $script:Properties = Get-ADTMsiTableProperty -LiteralPath $script:MsiPath -ErrorAction Stop
-        }
-
         It 'Reads the Property table into a read-only dictionary' {
             # A dictionary rather than a PSCustomObject, so a caller can ask ContainsKey rather than having
             # to poke at PSObject.Properties.
