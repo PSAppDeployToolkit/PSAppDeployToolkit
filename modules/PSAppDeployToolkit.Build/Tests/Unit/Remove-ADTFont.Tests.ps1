@@ -430,6 +430,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
             $script:TestFont.RegistryName | Should -Not -BeNullOrEmpty
             Remove-Item -LiteralPath $script:TestFont.FilePath -Force -ErrorAction Stop
             $script:TestFont.FilePath | Should -Not -Exist
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
             try
             {
                 # This should not throw even if the file is already gone
@@ -441,6 +442,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
                 # Windows can't unload a font without its file.
                 Copy-Item -LiteralPath $script:TestFont.SourcePath -Destination $script:TestFont.FilePath
             }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Warning') -and ($Message -like '*already gone*') } -Times 1 -Exactly
 
             # The load outlived its file and can go now.
             { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Not -Throw
@@ -448,6 +450,7 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
 
         It 'Unregisters a font whose file is gone, given its registration' {
             [System.IO.File]::Delete($script:TestFont.FilePath)
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
             try
             {
                 Remove-ADTFont -Name $script:TestFont.RegistryName -ErrorAction Stop
@@ -458,9 +461,17 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
                 # Windows can't unload a font without its file.
                 Copy-Item -LiteralPath $script:TestFont.SourcePath -Destination $script:TestFont.FilePath
             }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Severity -eq 'Warning') -and ($Message -like '*already gone*') } -Times 1 -Exactly
 
             # The load outlived its file and can go now.
             { [PSADT.Utilities.FontUtilities]::RemoveFont($script:TestFont.FilePath) } | Should -Not -Throw
+        }
+
+        It 'Logs success with no warning for a font whose file is there' {
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
+            Remove-ADTFont -Name $script:TestFont.FileName -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like 'Successfully uninstalled font*' } -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Warning' } -Times 0 -Exactly
         }
 
         It 'Unloads every load of a font loaded twice' {

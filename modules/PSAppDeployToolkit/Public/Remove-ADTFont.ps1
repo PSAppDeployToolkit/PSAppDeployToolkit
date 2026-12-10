@@ -13,7 +13,7 @@ function Remove-ADTFont
     .DESCRIPTION
         The `Remove-ADTFont` removes a font from the system by removing the font resource, deleting the registry entry, and removing the file from the Windows Fonts directory.
 
-        Every load of the font in the current session is removed, including one that outlived its file.
+        Every load of the font in the current session is removed while its file is there. Windows keeps a font whose file is gone loaded until sign-out, and a warning says so.
 
         A font registered by its full path outside the Fonts directory is unloaded and unregistered, and its file is left where it is.
 
@@ -108,6 +108,7 @@ function Remove-ADTFont
                     }
 
                     # Remove font resource, delete registry value and remove remaining file.
+                    $fileGone = $false
                     if ($fileName)
                     {
                         # A registration can name a font kept elsewhere by its full path.
@@ -120,7 +121,10 @@ function Remove-ADTFont
                             Join-Path -Path $fontsDir -ChildPath $fileName
                         }
 
-                        # Each load takes a removal of its own, file or no file.
+                        # Windows can only unload a font while its file is there.
+                        $fileGone = !(Test-Path -LiteralPath $fontFilePath -PathType Leaf)
+
+                        # Each load takes a removal of its own.
                         $loaded = $true
                         while ($loaded)
                         {
@@ -130,7 +134,7 @@ function Remove-ADTFont
                             }
                             catch [System.ComponentModel.Win32Exception]
                             {
-                                # Nothing is left loaded, if anything ever was.
+                                # Nothing is left that Windows can unload.
                                 $loaded = $false
                             }
                         }
@@ -144,7 +148,14 @@ function Remove-ADTFont
                     {
                         Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $displayName -InformationAction SilentlyContinue
                     }
-                    Write-ADTLogEntry -Message "Successfully uninstalled font [$item]."
+                    if ($fileGone)
+                    {
+                        Write-ADTLogEntry -Message "Uninstalled font [$item], but its file was already gone. Windows keeps any load of it until sign-out." -Severity Warning
+                    }
+                    else
+                    {
+                        Write-ADTLogEntry -Message "Successfully uninstalled font [$item]."
+                    }
                 }
                 catch
                 {
