@@ -252,7 +252,7 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>If the process has already exited or the identifier does not correspond to an
         /// existing process, an exception will be thrown. This method accesses process information and may require
-        /// appropriate permissions.</remarks>
+        /// appropriate permissions. On .NET Framework, a path ending in white space comes back in its \\?\ form.</remarks>
         /// <param name="processId">The unique identifier of the process whose image file name is to be retrieved. Must refer to a running
         /// process.</param>
         /// <returns>The executable file of the specified process.</returns>
@@ -416,7 +416,7 @@ namespace PSADT.ProcessManagement
             }
 
             // Return the path in the Win32 path format as the NT device path is inappropriate for most uses.
-            return new(TranslateNtPathToWin32Path(imageName, ntPathLookupTable));
+            return new(TranslateNtPathToWin32Path(imageName, ntPathLookupTable).KeepTrailingWhiteSpace());
         }
 
         /// <summary>
@@ -465,7 +465,7 @@ namespace PSADT.ProcessManagement
         /// <returns>The executable file of the process, by its Win32 path.</returns>
         private static FileInfo QueryProcessImageFileNameWin32(SafeProcessHandle hProcess)
         {
-            return new(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileNameWin32));
+            return new(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileNameWin32).KeepTrailingWhiteSpace());
         }
 
         /// <summary>
@@ -481,7 +481,7 @@ namespace PSADT.ProcessManagement
         /// <returns>The executable file of the specified process, by its Win32 path.</returns>
         private static FileInfo QueryProcessImageFileName(SafeProcessHandle hProcess, ReadOnlyDictionary<string, string> ntPathLookupTable)
         {
-            return new(TranslateNtPathToWin32Path(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileName), ntPathLookupTable));
+            return new(TranslateNtPathToWin32Path(QueryProcessImageFileNameCommon(hProcess, PROCESSINFOCLASS.ProcessImageFileName), ntPathLookupTable).KeepTrailingWhiteSpace());
         }
 
         /// <summary>
