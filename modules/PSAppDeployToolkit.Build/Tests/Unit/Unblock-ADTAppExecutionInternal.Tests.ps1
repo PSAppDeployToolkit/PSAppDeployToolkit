@@ -146,7 +146,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
             @{ View = 'Registry64' }
             @{ View = 'Registry32' }
         ) -Skip:(!(Test-ADTCallerElevated)) {
-            # Every stable release from 4.0.4 wrote them to a stable value there, from whichever view its host saw, and none removed it.
+            # Every stable release from 4.0.4 wrote this value in its host's view. None removed it.
             $subKey = [PSADT.Foundation.ClientServerUtilities]::MachineRegistryPath -replace '^HKEY_LOCAL_MACHINE\\'
             $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $View)
             try
