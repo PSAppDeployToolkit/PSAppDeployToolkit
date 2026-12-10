@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using PSADT.ProcessManagement;
 using PSADT.UserInterface.DialogOptions;
@@ -243,7 +244,12 @@ namespace PSADT.UserInterface.Interfaces.Tests
         public async Task ShowCloseAppsDialog_ContinuesWithoutTheDialogWhenNothingIsRunning()
         {
             // Arrange: a state watching a process nothing could be running under, and options that continue once all close
-            await using CloseAppsDialogState state = new([new ProcessDefinition("psadt-no-such-process-4f2b9c", "Nothing At All")], static (_, _, _) => default);
+            List<string> messages = [];
+            await using CloseAppsDialogState state = new([new ProcessDefinition("psadt-no-such-process-4f2b9c", "Nothing At All")], (message, _, _) =>
+            {
+                messages.Add(message);
+                return default;
+            });
             Hashtable table = SampleOptions.CloseAppsDialog();
             table["ContinueOnProcessClosure"] = true;
             CloseAppsDialogOptions options = new(DeploymentType.Install, table);
@@ -251,8 +257,9 @@ namespace PSADT.UserInterface.Interfaces.Tests
             // Act
             CloseAppsDialogResult result = await DialogManager.ShowCloseAppsDialogAsync(DialogStyle.Fluent, options, state).ConfigureAwait(true);
 
-            // Assert
+            // Assert: only the skip was logged
             Assert.Equal(CloseAppsDialogResult.Continue, result);
+            Assert.Equal("Previously detected running processes are no longer running.", Assert.Single(messages));
             Assert.NotNull(state.RunningProcessService);
             Assert.False(NonPublic.Property<bool>(state.RunningProcessService, "IsRunning"));
         }
