@@ -73,7 +73,7 @@ Describe 'Mount-ADTWimFile' {
 
     Context 'A mount path that is not empty' {
         BeforeAll {
-            # Nothing is mounted: reading the image, looking for an existing mount and the mount itself are stood in for.
+            # Nothing is mounted. Reading the image, the mount lookup and the mount are stood in for.
             Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
             Mock -ModuleName PSAppDeployToolkit Get-ADTMountedWimFile { }
             Mock -ModuleName PSAppDeployToolkit Mount-WindowsImage { [pscustomobject]@{ Path = 'Pester' } }
@@ -129,7 +129,7 @@ Describe 'Mount-ADTWimFile' {
             }
             finally
             {
-                # Removed through cmd.exe if it is still there, so that the link goes and its target stays.
+                # If still there, cmd.exe removes the link and leaves its target.
                 if (Test-Path -LiteralPath "$mountPath\Junction")
                 {
                     $null = cmd.exe /c rmdir "$mountPath\Junction"
