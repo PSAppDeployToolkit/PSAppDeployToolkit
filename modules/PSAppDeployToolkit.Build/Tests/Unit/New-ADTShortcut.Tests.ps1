@@ -96,7 +96,7 @@ Describe 'New-ADTShortcut' {
 
     Context 'Where the shortcut is written' {
         It 'Replaces the shortcut a relative name found, not another the name finds once that is gone' {
-            # The name is found in the current folder first and on the PATH after, and replacing deletes the first.
+            # The name resolves to the current folder before the PATH. Replacing deletes that first one.
             $here = "$TestDrive\Here"
             $elsewhere = "$TestDrive\Elsewhere"
             $null = New-Item -Path $here, $elsewhere -ItemType Directory -Force
