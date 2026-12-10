@@ -35,13 +35,30 @@ namespace PSADT.Interop.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a top-most system-modal box nobody answers reports a timeout.
+        /// </summary>
+        /// <remarks>This is the dialog manager's style for a top-most box.</remarks>
+        [Fact]
+        public void Show_ReportsATimeoutForATopMostSystemModalBox()
+        {
+            // Arrange
+            const MESSAGEBOX_STYLE uType = MESSAGEBOX_STYLE.MB_OKCANCEL | MESSAGEBOX_STYLE.MB_SETFOREGROUND | MESSAGEBOX_STYLE.MB_SYSTEMMODAL | MESSAGEBOX_STYLE.MB_TOPMOST;
+
+            // Act
+            MESSAGEBOX_RESULT res = default;
+            OwnDesktop.Run(() => res = MessageBoxUtilities.Show(nameof(Show_ReportsATimeoutForATopMostSystemModalBox), nameof(MessageBoxUtilitiesTests), uType, 1));
+
+            // Assert
+            Assert.Equal(MESSAGEBOX_RESULT.IDTIMEOUT, res);
+        }
+
+        /// <summary>
         /// Verifies that a timed box Windows would show on another desktop is refused.
         /// </summary>
         /// <remarks>A blank text stops a broken guard from showing anything.</remarks>
         /// <param name="uType">The flag that sends the box elsewhere.</param>
         [Theory]
         [InlineData((uint)MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION)]
-        [InlineData((uint)MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION_NT3X)]
         [InlineData((uint)MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY)]
         public void Show_RefusesToTimeABoxShownOnAnotherDesktop(uint uType)
         {

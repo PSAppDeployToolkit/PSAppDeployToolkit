@@ -35,7 +35,8 @@ namespace PSADT.Interop.Utilities
             }
 
             // A box shown on another desktop is out of the hook's reach.
-            if ((uType & MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION) is MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION || (uType & MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION_NT3X) is MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION_NT3X || (uType & MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY) is MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY)
+            // The NT 3.x service flag shares MB_TOPMOST's bit and isn't checked.
+            if ((uType & MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION) is MESSAGEBOX_STYLE.MB_SERVICE_NOTIFICATION || (uType & MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY) is MESSAGEBOX_STYLE.MB_DEFAULT_DESKTOP_ONLY)
             {
                 throw new ArgumentException("A timed box can't be shown on another desktop.", nameof(uType));
             }
