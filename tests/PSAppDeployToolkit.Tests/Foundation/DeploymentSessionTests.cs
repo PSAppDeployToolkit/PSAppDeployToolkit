@@ -891,9 +891,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             configuration.LogMaxHierarchy = 2;
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(configuration, powerShell.NewEnvironmentTable());
 
-            // Arrange: four previous versions, aged so their order is not in doubt.
+            // Arrange: four previous versions, aged a day apart in an order their names don't follow.
             string appDirectory = Path.Join(configuration.LogPath, "Contoso", "TestApp");
-            string[] previous = ["1.0.0", "2.0.0", "3.0.0", "4.0.0"];
+            string[] previous = ["3.0.0", "1.0.0", "4.0.0", "2.0.0"];
             for (int index = 0; index < previous.Length; index++)
             {
                 DirectoryInfo created = Directory.CreateDirectory(Path.Join(appDirectory, previous[index]));
@@ -911,8 +911,8 @@ namespace PSAppDeployToolkit.Tests.Foundation
             Assert.Equal(3, remaining.Length);
             Assert.Contains("5.0.0", remaining, StringComparer.Ordinal);
             Assert.Contains("4.0.0", remaining, StringComparer.Ordinal);
-            Assert.Contains("3.0.0", remaining, StringComparer.Ordinal);
-            Assert.DoesNotContain("2.0.0", remaining, StringComparer.Ordinal);
+            Assert.Contains("2.0.0", remaining, StringComparer.Ordinal);
+            Assert.DoesNotContain("3.0.0", remaining, StringComparer.Ordinal);
             Assert.DoesNotContain("1.0.0", remaining, StringComparer.Ordinal);
             Assert.Equal(Path.Join(appDirectory, "5.0.0"), session.LogPath.FullName, StringComparer.OrdinalIgnoreCase);
         }
