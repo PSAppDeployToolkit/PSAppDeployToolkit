@@ -462,7 +462,7 @@ namespace PSADT.FileSystem
         /// </summary>
         /// <remarks>This method performs an access check by retrieving the security descriptor of the
         /// specified file or directory and evaluating the access rights for the provided SID. It uses the Windows
-        /// Authorization API to perform the access check.</remarks>
+        /// Authorization API to perform the access check. A path whose security descriptor the caller can't read answers false.</remarks>
         /// <param name="path">The full path to the file or directory to check access for.</param>
         /// <param name="sid">The security identifier (SID) of the user or group whose access is being checked.</param>
         /// <param name="desiredAccessMask">The access rights to check, specified as a combination of <see cref="FileSystemRights"/> flags.</param>
@@ -482,7 +482,8 @@ namespace PSADT.FileSystem
         /// </summary>
         /// <remarks>This method evaluates the effective access rights of the provided security token
         /// against the specified file or directory. It ensures that all requested access rights in <paramref
-        /// name="desiredAccessMask"/> are granted for the token to return <see langword="true"/>.</remarks>
+        /// name="desiredAccessMask"/> are granted for the token to return <see langword="true"/>. A path whose security
+        /// descriptor the caller can't read answers false.</remarks>
         /// <param name="path">The file or directory path to check access for. This cannot be null or empty.</param>
         /// <param name="token">The security token representing the user or process whose access is being tested. This cannot be null.</param>
         /// <param name="desiredAccessMask">The access rights to test, specified as a combination of <see
@@ -506,7 +507,7 @@ namespace PSADT.FileSystem
         /// <remarks>This method evaluates the effective access rights by considering the specified SID,
         /// the desired access mask, and the security settings of the file or directory at the given path. The result
         /// reflects the actual permissions granted to the SID, taking into account any deny or allow rules in the
-        /// access control list (ACL).</remarks>
+        /// access control list (ACL). A path whose security descriptor the caller can't read answers no rights.</remarks>
         /// <param name="path">The file or directory path for which to evaluate access rights.</param>
         /// <param name="sid">The security identifier (SID) of the user or group whose access rights are being evaluated.</param>
         /// <param name="desiredAccessMask">The desired access mask specifying the access rights to evaluate.</param>
@@ -528,7 +529,7 @@ namespace PSADT.FileSystem
         /// <remarks>This method evaluates the effective access rights by considering the security
         /// descriptor of the specified file or directory and the privileges associated with the provided security
         /// token. The result indicates the access rights that the token is allowed based on the specified desired
-        /// access mask.</remarks>
+        /// access mask. A path whose security descriptor the caller can't read answers no rights.</remarks>
         /// <param name="path">The path to the file or directory for which to determine access rights. This cannot be null or empty.</param>
         /// <param name="token">A valid security token representing the user or group for which to evaluate access rights. This cannot be
         /// null or invalid.</param>
