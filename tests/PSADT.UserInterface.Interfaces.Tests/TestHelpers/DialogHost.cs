@@ -126,20 +126,6 @@ namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Drains the dispatcher queue so queued layout, binding and idle callbacks have run before a
-        /// test samples the state they affect.
-        /// </summary>
-        /// <remarks>
-        /// Invoking at <see cref="DispatcherPriority.ApplicationIdle"/> blocks until everything queued
-        /// above that priority has been processed, which subsumes the render and binding priorities in
-        /// one call.
-        /// </remarks>
-        public static void Drain()
-        {
-            Dispatcher.Invoke(static () => { }, DispatcherPriority.ApplicationIdle, TestContext.Current.CancellationToken);
-        }
-
-        /// <summary>
         /// Runs a test body expected to end in a failure reaching the dialog manager's unhandled exception handler, and
         /// returns what that handler has recorded once the failure arrives or five seconds pass.
         /// </summary>
