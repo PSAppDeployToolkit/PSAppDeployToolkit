@@ -169,11 +169,10 @@ namespace PSADT.WindowsInstaller
         /// </summary>
         /// <remarks>This method creates a temporary copy of the original MSI, applies property changes,
         /// and generates a transform file representing those changes. If an existing transform is specified, it is
-        /// applied before property modifications. The method ensures that all file paths are absolute and that no
-        /// existing files are overwritten unintentionally.</remarks>
+        /// applied before property modifications. A relative path is taken from the process's current directory.</remarks>
         /// <param name="msiPath">The path to the original MSI file that serves as the baseline for the transform. This path must be valid and
         /// the file must exist.</param>
-        /// <param name="newTransformPath">The absolute path where the new transform file will be created. The file must not already exist.</param>
+        /// <param name="newTransformPath">The path where the new transform file will be created. A file already there is replaced.</param>
         /// <param name="transformProperties">A read-only dictionary containing the property names and their new values to be included in the transform.
         /// At least one property must be specified.</param>
         /// <param name="applyTransformPath">An optional path to an existing transform file to apply to the temporary MSI before creating the new
@@ -184,10 +183,10 @@ namespace PSADT.WindowsInstaller
         /// name="transformProperties"/> is null.</exception>
         /// <exception cref="FileNotFoundException">Thrown if the file specified by <paramref name="msiPath"/> or <paramref name="applyTransformPath"/> does not
         /// exist.</exception>
-        /// <exception cref="ArgumentException">Thrown if <paramref name="newTransformPath"/> is not an absolute path, if <paramref
-        /// name="transformProperties"/> is empty or contains null or empty keys, or if <paramref name="tempMsiPath"/>
-        /// already exists.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if the specified temp MSI path already exists or if the directory for the temp MSI path cannot be created.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="transformProperties"/> is empty.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="applyTransformPath"/> or <paramref name="tempMsiPath"/> is empty or white space.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if <paramref name="tempMsiPath"/> already exists, if <paramref name="transformProperties"/>
+        /// holds a null or white-space key, or if the directory for the temp MSI or the new transform can't be determined.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S3236:Caller information arguments should not be provided explicitly", Justification = "This is intentional as we're testing a parameter member.")]
         public static void CreatePropertyTransformFile(string msiPath, string newTransformPath, IReadOnlyDictionary<string, string> transformProperties, string? applyTransformPath = null, string? tempMsiPath = null)
         {
