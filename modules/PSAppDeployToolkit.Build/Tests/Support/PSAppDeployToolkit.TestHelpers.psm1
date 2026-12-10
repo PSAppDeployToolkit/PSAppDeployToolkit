@@ -1390,7 +1390,8 @@ namespace PSADT.Pester
             }
         }
 
-        // A job that ends what it holds once its only handle, held here for the life of this process, closes.
+        // A job that ends its processes when its only handle closes.
+        // This process holds that handle until it exits.
         private static IntPtr GetJob()
         {
             lock (jobLock)
