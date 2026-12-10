@@ -215,7 +215,7 @@ Describe 'Show-ADTInstallationWelcome' {
             @{ Answer = 'Timeout' }
             @{ Answer = 'Defer' }
         ) {
-            # The deferral used to go unrecorded under -PassThru, so -DeferTimes never ran out.
+            # The deferral used to go unrecorded under -PassThru. -DeferTimes never ran out.
             $script:Found = New-RunningApp -Description 'Pester'
             $script:Checks.Enqueue($script:Found)
             $answer = [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::$Answer
