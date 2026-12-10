@@ -123,9 +123,11 @@ function Add-ADTFont
                             $destPath = Join-Path -Path $fontsDir -ChildPath $fileItem.Name
                             $registered = (Get-ItemProperty -LiteralPath $fontsRegKeyPath).PSObject.Properties | & { process { if ($_.Value -eq $fileItem.Name) { return $_ } } } | Select-Object -First 1
                             $replaced = $false
+                            $copied = $false
                             if (!(Test-Path -LiteralPath $destPath))
                             {
                                 Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath -Force
+                                $copied = $true
                             }
                             elseif ((Get-FileHash -LiteralPath $destPath).Hash -ne (Get-FileHash -LiteralPath $fileItem.FullName).Hash)
                             {
@@ -161,8 +163,8 @@ function Add-ADTFont
                             }
 
                             # Register font resource and set up the font name correctly in the registry.
-                            # A registered font is loaded already and takes no second load.
-                            if (!$registered -or $replaced)
+                            # A registered font is loaded already, unless its file had gone.
+                            if (!$registered -or $copied -or $replaced)
                             {
                                 $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
                             }

@@ -594,6 +594,32 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $names[0] | Should -BeExactly $windowsName
         }
 
+        It 'Loads a registered font whose file had gone' {
+            # The registration stays, though the file is unloaded and deleted.
+            $testFont = New-TestFontFile -Extension '.ttf'
+            $script:InstalledFontFile = Split-Path $testFont -Leaf
+            $destPath = Join-Path $script:FontsDir $script:InstalledFontFile
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+            $loaded = $true
+            while ($loaded)
+            {
+                try
+                {
+                    [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+                }
+                catch [System.ComponentModel.Win32Exception]
+                {
+                    $loaded = $false
+                }
+            }
+            Remove-Item -LiteralPath $destPath -Force
+
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+
+            # The font is loaded again.
+            { [PSADT.Utilities.FontUtilities]::RemoveFont($destPath) } | Should -Not -Throw
+        }
+
         It 'Loads a font once, however often it is added' {
             $testFont = New-TestFontFile -Extension '.ttf'
             $script:InstalledFontFile = Split-Path $testFont -Leaf
