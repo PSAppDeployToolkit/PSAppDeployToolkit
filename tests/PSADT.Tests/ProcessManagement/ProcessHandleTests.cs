@@ -30,7 +30,7 @@ namespace PSADT.Tests.ProcessManagement
     /// <para>
     /// The subject is the command interpreter exiting immediately, in the caller's own account and with
     /// no window, so nothing is left behind. The timeout tests are the exceptions: one times out a ping,
-    /// which ends it, one debugs its process to hold it on its way out until the launch has timed out, as
+    /// which ends it, two debug their process to hold it on its way out until the launch has timed out, as
     /// nothing else makes a process end just before a timeout, and two have the interpreter leave a waitfor
     /// holding its output, which each signals once done. The constructor's tests hand it a command
     /// interpreter created suspended, which never runs, or no process at all, and the lockdown's tests lock
