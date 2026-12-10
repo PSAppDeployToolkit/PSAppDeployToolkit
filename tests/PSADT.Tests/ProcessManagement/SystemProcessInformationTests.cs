@@ -147,7 +147,9 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange: a copy of PING named with a no-break space alone
             using TempDirectory temp = new();
             string image = temp.GetPath("\u00A0");
-            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+
+            // The prefix stops .NET Framework trimming the no-break space.
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), @"\\?\" + image);
             temp.OpenForDeletion(image);
             using SuspendedProcess process = SuspendedProcess.Start(image);
 
