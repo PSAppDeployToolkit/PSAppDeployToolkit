@@ -451,8 +451,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// Verifies that an update listing applications keeps a forced countdown's wording.
         /// </summary>
         /// <remarks>
-        /// The constructor words a forced countdown as a deferral even with applications running. An update has to agree,
-        /// or the label changes meaning whenever the list does.
+        /// The constructor gives a forced countdown the CountdownDefer text even with applications running. An update has to
+        /// agree, or the label changes meaning whenever the list does.
         /// </remarks>
         [Fact]
         public async Task ProcessesToCloseChanged_KeepsAForcedCountdownsWording()
