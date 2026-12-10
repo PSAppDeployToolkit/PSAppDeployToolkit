@@ -124,7 +124,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Act
             InvalidEnumArgumentException exception = Assert.Throws<InvalidEnumArgumentException>(
-                static () => new ProcessLaunchInfo(@"C:\app.exe", priorityClass: ProcessPriorityClass.Normal | (ProcessPriorityClass)2));
+                static () => new ProcessLaunchInfo(@"C:\app.exe", priorityClass: (ProcessPriorityClass)0x22));
 
             // Assert
             Assert.Equal("priorityClass", exception.ParamName);
