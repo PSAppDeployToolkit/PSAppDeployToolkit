@@ -84,7 +84,7 @@ namespace PSADT.Tests.FileSystem
             IReadOnlyList<FileHandleInfo> handles = FileHandleManager.GetOpenHandles(path);
 
             // Assert
-            Assert.Contains(handles, handle => handle.FilePath.EndsWith("\\held\u00A0", StringComparison.Ordinal));
+            Assert.Contains(handles, static handle => handle.FilePath.EndsWith("\\held\u00A0", StringComparison.Ordinal));
         }
 
         /// <summary>
