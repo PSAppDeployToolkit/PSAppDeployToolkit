@@ -51,14 +51,15 @@ namespace PSADT.ClientServer
         /// Opens the client-server communication by starting the client process and initializing the connection.
         /// </summary>
         /// <remarks>This method launches the client process, performs key exchange for encrypted communication,
-        /// and ensures that the client process is ready to receive commands before returning.</remarks>
+        /// and ensures that the client process is ready to receive commands before returning. A client that takes longer
+        /// than <see cref="ClientServerUtilities.ClientOperationTimeout"/> over either step is ended.</remarks>
         /// <exception cref="ObjectDisposedException">Thrown if the server instance has been disposed of.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the server instance already has an associated client process, or another user's
         /// token can't be had for the client.</exception>
         /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
         /// <exception cref="Win32Exception">Thrown if Windows can't start the client, or a more specific exception for its error.</exception>
         /// <exception cref="ServerException">Thrown if the client process fails the key exchange or to respond to the initial command, with the
-        /// client's process on it.</exception>
+        /// client's process on it. A client ended for taking too long gives a <see cref="TimeoutException"/> as the inner exception.</exception>
         public async ValueTask OpenAsync()
         {
             // Internal method to handle log messages from the client process on a thread of its own, as an anonymous pipe has no
@@ -147,8 +148,8 @@ namespace PSADT.ClientServer
                 // Perform key exchange for encrypted communication, on a thread of its own as the wait lasts until the client is up.
                 try
                 {
-                    await _ioEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer).ConfigureAwait(false);
-                    await _logEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer).ConfigureAwait(false);
+                    await WaitForClientToOpenAsync(_ioEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer)).ConfigureAwait(false);
+                    await WaitForClientToOpenAsync(_logEncryption.PerformKeyExchangeOnOwnThreadAsync(_outputServer, _inputServer)).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -158,7 +159,9 @@ namespace PSADT.ClientServer
                 // Confirm the client starts and is ready to receive commands.
                 try
                 {
-                    if (!await InvokeAsync<bool>(PipeCommand.Open).ConfigureAwait(false))
+                    Task<bool> opened = InvokeAsync<bool>(PipeCommand.Open).AsTask();
+                    await WaitForClientToOpenAsync(opened).ConfigureAwait(false);
+                    if (!await opened.ConfigureAwait(false))
                     {
                         throw new InvalidProgramException("The opened client process returned an invalid response.");
                     }
@@ -183,6 +186,38 @@ namespace PSADT.ClientServer
 
             // Set up the log writer to run in the background, on a thread of its own.
             _logWriterTask = Task.Factory.StartNew(ReadLog, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+
+        /// <summary>
+        /// Waits for a step of opening the client, ending the client if the step takes longer than an operation may.
+        /// </summary>
+        /// <remarks>Ending the client ends the read the step waits on.</remarks>
+        /// <param name="step">The step, started by this instance.</param>
+        /// <returns>A task that completes once the step has.</returns>
+        /// <exception cref="TimeoutException">Thrown if the client was ended for not finishing the step in time.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "Each step is started by this instance, which owns it.")]
+        private async Task WaitForClientToOpenAsync(Task step)
+        {
+            using CancellationTokenSource delay = new();
+            if (await Task.WhenAny(step, Task.Delay(ClientServerUtilities.ClientOperationTimeout, delay.Token)).ConfigureAwait(false) == step)
+            {
+                await delay.CancelAsync().ConfigureAwait(false);
+                await step.ConfigureAwait(false);
+                return;
+            }
+
+            // Cancelling ends the client, and with it the step's read.
+            string message = string.Create(CultureInfo.InvariantCulture, $"The client did not open within {ClientServerUtilities.ClientOperationTimeout}, so it was ended.");
+            await _clientProcessCts.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await step.ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or ServerException)
+            {
+                throw new TimeoutException(message, ex);
+            }
+            throw new TimeoutException(message);
         }
 
         /// <summary>
