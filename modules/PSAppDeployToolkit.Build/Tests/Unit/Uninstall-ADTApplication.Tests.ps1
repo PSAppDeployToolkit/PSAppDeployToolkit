@@ -63,7 +63,7 @@ BeforeAll {
         # already removed the product themselves.
         if (Test-ProductInstalled)
         {
-            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
+            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -NoDesktopRefresh -InformationAction SilentlyContinue -ErrorAction Stop
         }
     }
 }
@@ -349,6 +349,9 @@ Describe 'Uninstall-ADTApplication' {
             # Elevated runs take turns over the test product. It installs under one product code.
             $script:ProductLock = $null
             $script:ProductLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.MsiProduct'
+
+            # Keep the desktop refresh from starting the client in the signed-in user's session.
+            Mock -ModuleName PSAppDeployToolkit Update-ADTDesktop { }
         }
 
         BeforeEach {

@@ -22,6 +22,9 @@ BeforeAll {
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 
+    # Keep the desktop refresh from starting the client in the signed-in user's session.
+    Mock -ModuleName PSAppDeployToolkit Update-ADTDesktop { }
+
     # A package built for this: one feature, one component, no files, and a single empty registry key. It
     # installs and removes cleanly, which is what makes it safe to hand to Windows Installer here. Anything
     # already on the machine would mean changing software somebody is using.
@@ -58,7 +61,7 @@ BeforeAll {
         # quietly, since it runs as cleanup after tests that have already removed the product themselves.
         if (Test-ProductInstalled)
         {
-            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
+            $null = Start-ADTMsiProcess -Action Uninstall -ProductCode $script:ProductCode -NoDesktopRefresh -InformationAction SilentlyContinue -ErrorAction Stop
         }
     }
 
@@ -176,6 +179,15 @@ Describe 'Start-ADTMsiProcess' {
             $result = Start-ADTMsiProcess -Action Uninstall -ProductCode "{$([System.Guid]::NewGuid().ToString())}" -PassThru -WhatIf -ErrorAction Stop
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
             $result.ExitCode | Should -Be 1605
+        }
+
+        It 'Refreshes the desktop after msiexec unless told not to' {
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $stranger = (Get-Item -LiteralPath (Copy-TestPackage -Destination "$TestDrive\Refreshed.msi" -NewProductCode)).FullName
+            Start-ADTMsiProcess -Action Install -FilePath $stranger -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Update-ADTDesktop -Times 1 -Exactly
+            Start-ADTMsiProcess -Action Install -FilePath $stranger -NoDesktopRefresh -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Update-ADTDesktop -Times 1 -Exactly
         }
 
         It 'Carries on with an install of a package that is not present' {
