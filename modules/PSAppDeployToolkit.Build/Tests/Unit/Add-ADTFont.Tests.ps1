@@ -275,6 +275,20 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
 
             # The old file went once the new one was in place.
             Get-ChildItem -LiteralPath $script:FontsDir -Filter "$($script:InstalledFontFile).*.old" | Should -BeNullOrEmpty
+
+            # One removal takes the new font's load, and a second finds nothing.
+            $destPath = Join-Path $script:FontsDir $script:InstalledFontFile
+            [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+            $failure = $null
+            try
+            {
+                [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+            }
+            catch [System.ComponentModel.Win32Exception]
+            {
+                $failure = $_
+            }
+            $failure | Should -Not -BeNullOrEmpty -Because 'the old font should have been unloaded'
         }
 
         It 'Should skip unsupported file types with exception' {
