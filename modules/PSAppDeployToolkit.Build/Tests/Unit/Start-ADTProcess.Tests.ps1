@@ -104,7 +104,7 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Disposes of a result a failure keeps it from handing back under -PassThru' {
-            # The result never reaches the caller, so its process handle is released here.
+            # The result never reaches the caller. Its process handle is released here.
             $failure = { Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 3' -CreateNoWindow -PassThru -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Start-ADTProcess' -PassThru
             $result = $failure.Exception.Result
             $result | Should -BeOfType ([PSADT.ProcessManagement.ProcessResult])
