@@ -4,7 +4,7 @@
 
     # The User target is read for the user the module acts for.
     # .NET reads the caller's own hive, and the test skips unless the two match.
-    $target = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -AllowSystemFallback }
+    $target = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -AllowSystemFallback -ErrorAction Stop }
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserTargetIsTheCallers', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:UserTargetIsTheCallers = ($null -ne $target) -and $target.SID.Equals((Get-ADTCallerSid))
 }
