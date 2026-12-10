@@ -87,10 +87,21 @@ namespace PSADT.Tests.TestHelpers
         /// Quotes a value as a PowerShell string literal that expands nothing.
         /// </summary>
         /// <param name="value">The value to quote.</param>
-        /// <returns>The value in single quotes, with any single quote in it doubled.</returns>
+        /// <returns>The value in single quotes, with each character PowerShell takes for a single quote doubled.</returns>
         internal static string ToLiteral(string value)
         {
-            return $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+            // PowerShell takes four curly quote marks for single quotes too.
+            StringBuilder literal = new(value.Length + 2);
+            _ = literal.Append('\'');
+            foreach (char c in value)
+            {
+                _ = literal.Append(c);
+                if (c is '\'' or '\u2018' or '\u2019' or '\u201A' or '\u201B')
+                {
+                    _ = literal.Append(c);
+                }
+            }
+            return literal.Append('\'').ToString();
         }
 
         /// <summary>
