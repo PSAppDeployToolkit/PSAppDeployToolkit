@@ -56,8 +56,22 @@ Describe 'Invoke-ADTRegSvr32' {
                 & $Command -FilePath $library -Confirm:$false -ErrorAction Stop
             }
 
+            # A 32-bit library is registered by the 32-bit regsvr32.
             $expectedArguments = if ($Action -eq 'Register') { "/s `"$library`"" } else { "/s /u `"$library`"" }
-            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -eq $expectedArguments }
+            $expectedPath = if ([System.Environment]::Is64BitOperatingSystem) { "$([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::SystemX86))\regsvr32.exe" } else { "$([System.Environment]::SystemDirectory)\regsvr32.exe" }
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -eq $expectedArguments) -and ($FilePath -eq $expectedPath) }
+        }
+
+        It 'Invokes the native regsvr32 for a 64-bit library' -Skip:(![System.Environment]::Is64BitOperatingSystem) {
+            $library = "$TestDrive\Library64.dll"
+            Set-Content -LiteralPath $library -Value 'not a library'
+            Mock -ModuleName PSAppDeployToolkit Get-ADTPEFileArchitecture { [PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_AMD64 }
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+
+            Invoke-ADTRegSvr32 -FilePath $library -Action Register -Confirm:$false -ErrorAction Stop
+
+            $expectedPath = if ([System.Environment]::Is64BitProcess) { "$([System.Environment]::SystemDirectory)\regsvr32.exe" } else { "$([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Windows))\sysnative\regsvr32.exe" }
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $FilePath -eq $expectedPath }
         }
     }
 }

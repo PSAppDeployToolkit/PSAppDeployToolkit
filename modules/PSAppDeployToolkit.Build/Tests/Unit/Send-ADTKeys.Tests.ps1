@@ -33,7 +33,7 @@ Describe 'Send-ADTKeys' {
 
         It 'Says it found no window' {
             Send-ADTKeys -WindowTitle $script:AbsentTitle -Keys 'abc' -ErrorAction Stop
-            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*window*' }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -ceq 'No windows matching the specified input were discovered.' } -Times 1 -Exactly
         }
 
         It 'Returns nothing' {

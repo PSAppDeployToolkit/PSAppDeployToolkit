@@ -18,7 +18,11 @@ Describe 'Test-ADTMicrophoneInUse' {
         It 'Answers without needing a logged-on user' {
             # Unlike the other user-state checks, this reads a machine-wide capability rather than going
             # through the client process, so it must not bypass itself.
-            { Test-ADTMicrophoneInUse -ErrorAction Stop } | Should -Not -Throw
+            Mock -ModuleName PSAppDeployToolkit Get-ADTClientServerUser { }
+            Mock -ModuleName PSAppDeployToolkit Get-ADTLoggedOnUser { }
+            $answer = Test-ADTMicrophoneInUse -ErrorAction Stop
+            $answer | Should -BeOfType ([System.Boolean])
+            $answer | Should -Be ([PSADT.DeviceManagement.DeviceUtilities]::IsMicrophoneInUse())
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(

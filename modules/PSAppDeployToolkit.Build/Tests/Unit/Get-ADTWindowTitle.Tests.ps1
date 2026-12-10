@@ -90,6 +90,7 @@ Describe 'Get-ADTWindowTitle' {
             $found = @(Get-ADTWindowTitle @splat -ErrorAction Stop)
             $found.Count | Should -BeGreaterThan 0
             $found.WindowHandle | Should -Contain $script:Sample.WindowHandle
+            $found | & { process { $_.$Parameter | Should -Be $script:Sample.$Parameter } }
         }
 
         It 'Returns nothing when the title matches no window' {

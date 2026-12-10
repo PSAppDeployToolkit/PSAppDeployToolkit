@@ -204,7 +204,7 @@ Describe 'Start-ADTMsiProcess' {
             {
                 $null = Start-ADTMsiProcess -Action Install -FilePath $script:Package -InformationAction SilentlyContinue -ErrorAction Stop
                 { Start-ADTMsiProcess -Action Install -FilePath $script:Package -WhatIf -ErrorAction Stop } | Should -Not -Throw
-                Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*already installed*' }
+                Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like 'The MSI is already installed on this system*' }
             }
             finally
             {

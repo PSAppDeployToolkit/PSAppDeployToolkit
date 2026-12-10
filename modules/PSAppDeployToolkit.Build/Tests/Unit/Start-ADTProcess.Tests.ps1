@@ -231,7 +231,10 @@ Describe 'Start-ADTProcess' {
         }
 
         It 'Reads a bare number as seconds' {
-            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout 1 -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
+            # Read as ticks, it would time out at once.
+            $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+            { Start-ADTProcess -FilePath ping.exe -ArgumentList '-n', '30', '127.0.0.1' -CreateNoWindow -Timeout 2 -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExecutionCancelled,Start-ADTProcess'
+            $stopwatch.Elapsed.TotalSeconds | Should -BeGreaterOrEqual 1.9
         }
     }
 
@@ -473,6 +476,7 @@ Describe 'Start-ADTProcess' {
         It 'Records a successful exit code against the deployment' {
             # A deployment's exit code is set from every process it runs, not only the ones that fail, so
             # that a run which succeeds throughout reports as much.
+            $script:Session.SetExitCode(3)
             Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 0' -CreateNoWindow -ErrorAction Stop
             $script:Session.GetExitCode() | Should -Be 0
         }

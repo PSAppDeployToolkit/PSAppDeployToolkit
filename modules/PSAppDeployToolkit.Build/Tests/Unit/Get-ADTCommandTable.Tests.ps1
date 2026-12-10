@@ -34,7 +34,9 @@ Describe 'Get-ADTCommandTable' {
             # The distinction the function exists to make: the module's internal table carries both, and
             # this one filters the private ones back out.
             $table = Get-ADTCommandTable
-            foreach ($private in (InModuleScope -ModuleName PSAppDeployToolkit { $Script:PrivateFuncs }))
+            $privateFuncs = @(InModuleScope -ModuleName PSAppDeployToolkit { $Script:PrivateFuncs })
+            $privateFuncs | Should -Contain 'Resolve-ADTFileSystemPath'
+            foreach ($private in $privateFuncs)
             {
                 $table.ContainsKey($private) | Should -BeFalse -Because "[$private] is private and should not be reachable through the command table"
             }

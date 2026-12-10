@@ -76,10 +76,12 @@ Describe 'Test-ADTRegistryValue' {
         }
 
         It 'Should look under the user a SID names' {
-            # The SID rewrites HKEY_CURRENT_USER to that user's hive under HKEY_USERS, so the caller's own
-            # SID has to give the same answer as asking without one.
-            $sid = (Get-ADTCallerSid).Value
-            Test-ADTRegistryValue -Key 'HKEY_CURRENT_USER\Software' -Name "ADTNeverExists$([System.Guid]::NewGuid().ToString('N'))" -SID $sid -ErrorAction Stop | Should -BeFalse
+            # The SID rewrites HKEY_CURRENT_USER to that user's hive under HKEY_USERS.
+            # A value in the caller's hive is found through its SID and not through LocalService's.
+            $key = New-Item -Path "TestRegistry:\SidLookup$([System.Guid]::NewGuid().ToString('N'))" -ItemType Directory
+            $null = New-ItemProperty -LiteralPath $key.PSPath -Name 'Present' -Value 'yes'
+            Test-ADTRegistryValue -Key $key.Name -Name 'Present' -SID (Get-ADTCallerSid).Value -ErrorAction Stop | Should -BeTrue
+            Test-ADTRegistryValue -Key $key.Name -Name 'Present' -SID 'S-1-5-19' -ErrorAction Stop | Should -BeFalse
         }
     }
 

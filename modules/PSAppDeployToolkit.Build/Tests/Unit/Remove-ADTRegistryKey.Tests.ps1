@@ -30,7 +30,7 @@ Describe 'Remove-ADTRegistryKey' {
             # Remove-ItemProperty cannot touch the default value, so the function opens the key itself.
             Set-ItemProperty -LiteralPath $TestKey -Name '(Default)' -Value 'default content'
             Remove-ADTRegistryKey -LiteralPath $TestKey -Name '(Default)' -ErrorAction Stop
-            (Get-Item -LiteralPath $TestKey).GetValue([System.String]::Empty) | Should -BeNullOrEmpty
+            (Get-Item -LiteralPath $TestKey).GetValue([System.String]::Empty, 'deleted') | Should -BeExactly 'deleted'
         }
 
         It 'Leaves the key itself in place' {

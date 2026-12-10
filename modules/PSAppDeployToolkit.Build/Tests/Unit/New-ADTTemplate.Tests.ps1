@@ -175,7 +175,8 @@ Describe 'New-ADTTemplate' {
         }
 
         It 'Writes a date as something that parses back to it' {
-            $Typed['ADateTime'] | Should -BeLike "(Get-Date '2026-01-02T03:04:05*')"
+            $Typed['ADateTime'] | Should -BeExactly "(Get-Date '2026-01-02T03:04:05.0000000Z')"
+            (& ([System.Management.Automation.ScriptBlock]::Create($Typed['ADateTime']))).ToUniversalTime() | Should -Be ([System.DateTime]::new(2026, 1, 2, 3, 4, 5, [System.DateTimeKind]::Utc))
         }
 
         It 'Writes a duration as something that parses back to it' {
@@ -268,6 +269,7 @@ Describe 'New-ADTTemplate' {
 
         It 'Writes into it anyway when forced' {
             { New-ADTTemplate -Destination $script:Destination -Force -ErrorAction Stop } | Should -Not -Throw
+            "$script:Existing\Invoke-AppDeployToolkit.ps1" | Should -Exist
         }
     }
 

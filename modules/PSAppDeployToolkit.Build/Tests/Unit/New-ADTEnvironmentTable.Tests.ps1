@@ -25,8 +25,23 @@ Describe 'New-ADTEnvironmentTable' {
         }
 
         It 'Reports the running process rather than a cached view of it' {
-            $script:Environment.Culture | Should -Be ([System.Globalization.CultureInfo]::CurrentCulture)
-            $script:Environment.UICulture | Should -Be ([System.Globalization.CultureInfo]::CurrentUICulture)
+            # A culture other than the thread's own shows whether the table reads it afresh.
+            $thread = [System.Threading.Thread]::CurrentThread
+            $culture, $uiCulture = $thread.CurrentCulture, $thread.CurrentUICulture
+            $other = [System.Globalization.CultureInfo]::GetCultureInfo($(if ($culture.Name -eq 'fr-FR') { 'de-DE' } else { 'fr-FR' }))
+            try
+            {
+                $thread.CurrentCulture = $other
+                $thread.CurrentUICulture = $other
+                $environment = InModuleScope -ModuleName PSAppDeployToolkit { New-ADTEnvironmentTable -ErrorAction Stop }
+                $environment.Culture | Should -Be $other
+                $environment.UICulture | Should -Be $other
+            }
+            finally
+            {
+                $thread.CurrentCulture = $culture
+                $thread.CurrentUICulture = $uiCulture
+            }
         }
 
         It 'Agrees with the table the module is already holding' {
