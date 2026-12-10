@@ -191,7 +191,7 @@ Describe 'Show-ADTInstallationWelcome' {
 
     Context 'In an interactive deployment session' {
         BeforeAll {
-            # The session, user and dialog are stood in for, showing nothing.
+            # The session, user and dialog are stood in for and show nothing.
             $script:User = [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 1, $true)
             $script:Session = [pscustomobject]@{ DeployAppScriptSessionState = $null; DeploymentType = [PSAppDeployToolkit.Foundation.DeploymentType]::Install; InstallTitle = 'Pester' }
             $script:Session | Add-Member -MemberType ScriptMethod -Name IsNonInteractive -Value { $false }
