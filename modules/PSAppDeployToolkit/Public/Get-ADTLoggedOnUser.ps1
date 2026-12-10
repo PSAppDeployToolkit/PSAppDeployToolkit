@@ -33,6 +33,7 @@ function Get-ADTLoggedOnUser
         - IsConsoleSession
         - IsUserSession
         - IsActiveUserSession
+        - IsValidUserSession
         - IsRdpSession
         - IsLocalAdmin
         - LogonTime

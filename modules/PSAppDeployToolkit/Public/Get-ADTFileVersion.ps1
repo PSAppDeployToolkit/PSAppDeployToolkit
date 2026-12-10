@@ -30,12 +30,12 @@ function Get-ADTFileVersion
         Returns the version of the specified file.
 
     .EXAMPLE
-        Get-ADTFileVersion -File "$env:ProgramFilesX86\Adobe\Reader 11.0\Reader\AcroRd32.exe"
+        Get-ADTFileVersion -File "$envProgramFilesX86\Adobe\Reader 11.0\Reader\AcroRd32.exe"
 
         This example retrieves the FileVersion of the specified Adobe Reader executable.
 
     .EXAMPLE
-        Get-ADTFileVersion -File "$env:ProgramFilesX86\Adobe\Reader 11.0\Reader\AcroRd32.exe" -ProductVersion
+        Get-ADTFileVersion -File "$envProgramFilesX86\Adobe\Reader 11.0\Reader\AcroRd32.exe" -ProductVersion
 
         This example retrieves the ProductVersion of the specified Adobe Reader executable.
 

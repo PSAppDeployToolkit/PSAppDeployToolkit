@@ -32,10 +32,10 @@ function Get-ADTIniValue
     .OUTPUTS
         System.String
 
-        Returns the value of the specified section and key.
+        Returns the value of the specified section and key. Writes nothing if the key isn't there.
 
     .EXAMPLE
-        Get-ADTIniValue -FilePath "$env:ProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes' -Key 'KeyFileName'
+        Get-ADTIniValue -FilePath "$envProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes' -Key 'KeyFileName'
 
         This example retrieves the value of the 'KeyFileName' key in the 'Notes' section of the specified INI file.
 
@@ -98,7 +98,7 @@ function Get-ADTIniValue
 
                 if ($null -eq ($iniValue = [PSADT.Utilities.IniUtilities]::GetSectionKeyValue($FilePath, $Section, $Key)))
                 {
-                    Write-ADTLogEntry -Message "No INI value was found for [Key = $Key] in [Section = $Section]. Return `$null."
+                    Write-ADTLogEntry -Message "No INI value was found for [Key = $Key] in [Section = $Section]."
                     return
                 }
                 Write-ADTLogEntry -Message "INI value: [Value = '$iniValue']."

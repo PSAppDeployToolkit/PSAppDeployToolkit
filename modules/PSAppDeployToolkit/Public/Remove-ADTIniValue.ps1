@@ -35,12 +35,12 @@ function Remove-ADTIniValue
         This function does not return any output.
 
     .EXAMPLE
-        Remove-ADTIniValue -FilePath "$env:ProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes' -Key 'KeyFileName'
+        Remove-ADTIniValue -FilePath "$envProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes' -Key 'KeyFileName'
 
         Removes the 'KeyFileName' key from the 'Notes' section of the 'notes.ini' file.
 
     .EXAMPLE
-        Remove-ADTIniValue -FilePath "$env:ProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
+        Remove-ADTIniValue -FilePath "$envProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
 
         Removes the entire 'Notes' section of the 'notes.ini' file.
 

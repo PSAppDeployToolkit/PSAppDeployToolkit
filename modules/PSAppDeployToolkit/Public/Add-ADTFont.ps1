@@ -26,9 +26,9 @@ function Add-ADTFont
         Recursively search for font files in subdirectories.
 
     .INPUTS
-        None
+        System.String
 
-        You cannot pipe objects to this function.
+        You can pipe the path to a font file or a folder of them to this function.
 
     .OUTPUTS
         None

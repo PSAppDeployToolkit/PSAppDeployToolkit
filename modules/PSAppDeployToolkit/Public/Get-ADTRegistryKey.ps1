@@ -162,7 +162,7 @@ function Get-ADTRegistryKey
                 # Check if the registry key exists before continuing.
                 if (!(Test-Path @pathParam))
                 {
-                    Write-ADTLogEntry -Message "Registry key [$($pathParam.($PSCmdlet.ParameterSetName))] does not exist. Return `$null." -Severity Warning
+                    Write-ADTLogEntry -Message "Registry key [$($pathParam.($PSCmdlet.ParameterSetName))] does not exist." -Severity Warning
                     return
                 }
 
@@ -200,7 +200,7 @@ function Get-ADTRegistryKey
                                 # Get the Value (do not make a strongly typed variable because it depends entirely on what kind of value is being read)
                                 if ($_.Property -notcontains $Name)
                                 {
-                                    Write-ADTLogEntry -Message "Registry key value [$($_.PSPath)] [$Name] does not exist. Return `$null."
+                                    Write-ADTLogEntry -Message "Registry key value [$($_.PSPath)] [$Name] does not exist."
                                     return
                                 }
                                 if ($DoNotExpandEnvironmentNames)
@@ -227,7 +227,7 @@ function Get-ADTRegistryKey
                                 }
                                 else
                                 {
-                                    Write-ADTLogEntry -Message "No property values found for [$($_.PSPath)]. Return `$null."
+                                    Write-ADTLogEntry -Message "No property values found for [$($_.PSPath)]."
                                     return
                                 }
                             }

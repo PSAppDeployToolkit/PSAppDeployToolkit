@@ -29,10 +29,10 @@ function Get-ADTIniSection
     .OUTPUTS
         Collections.Specialized.OrderedDictionary
 
-        Returns the specified section as an ordered dictionary of key-value pairs.
+        Returns the specified section as an ordered dictionary of key-value pairs. Writes nothing for a section that is missing or empty.
 
     .EXAMPLE
-        Get-ADTIniSection -FilePath "$env:ProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
+        Get-ADTIniSection -FilePath "$envProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
 
         This example retrieves the 'Notes' section from the specified INI file.
 

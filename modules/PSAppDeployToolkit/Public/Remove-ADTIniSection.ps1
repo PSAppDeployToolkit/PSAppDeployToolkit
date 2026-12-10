@@ -32,7 +32,7 @@ function Remove-ADTIniSection
         This function does not return any output.
 
     .EXAMPLE
-        Remove-ADTIniSection -FilePath "$env:ProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
+        Remove-ADTIniSection -FilePath "$envProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
 
         Removes the 'Notes' section of the 'notes.ini' file.
 

@@ -11,7 +11,7 @@ function Get-ADTShortcut
         Get information from a .lnk or .url type shortcut.
 
     .DESCRIPTION
-        The `Get-ADTShortcut` function gets information from a .lnk or .url type shortcut. Returns an IShortcutLinkInfo object with details about the shortcut such as TargetPath, Arguments, Description, and more.
+        The `Get-ADTShortcut` function gets information from a .lnk or .url type shortcut. Returns an IShortcutLinkInfo object with details about the shortcut, whose properties depend on its type.
 
     .PARAMETER LiteralPath
         Path to the shortcut to get information from.
@@ -24,7 +24,7 @@ function Get-ADTShortcut
     .OUTPUTS
         PSADT.ShortcutManagement.IShortcutLinkInfo
 
-        Returns an object with the following properties:
+        A .lnk shortcut returns a ShellLinkInfo, with properties such as:
         - TargetPath
         - Arguments
         - Description
@@ -34,6 +34,13 @@ function Get-ADTShortcut
         - IconLocation
         - IconIndex
         - RunAsAdmin
+
+        A .url shortcut returns an InternetShortcutInfo, with properties such as:
+        - Url
+        - Description
+        - Hotkey
+        - IconFile
+        - IconIndex
 
     .EXAMPLE
         Get-ADTShortcut -LiteralPath "$envProgramData\Microsoft\Windows\Start Menu\My Shortcut.lnk"
