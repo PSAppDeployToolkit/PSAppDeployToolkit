@@ -69,11 +69,32 @@ Describe 'Get-ADTPendingReboot' {
             $script:Reboot.$Property | Should -Be $expected
         }
 
-        It 'Reports a reboot pending from a global App-V task' {
-            # Only the App-V pending tasks key is stood in for, to keep out of HKLM.
+        It 'Reports a reboot pending from <Property> when its key is there' -ForEach @(
+            @{ Property = 'IsCBServicingRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'; System = $true }
+            @{ Property = 'IsWindowsUpdateRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'; System = $true }
+            @{ Property = 'IsAppVRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AppV\Client\PendingTasks'; System = $false }
+            @{ Property = 'IsIntuneClientRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\IntuneManagementExtension\RebootSettings\RebootFlag'; System = $false }
+        ) {
+            # Only that key is stood in for, to keep out of HKLM.
             Mock -ModuleName PSAppDeployToolkit Test-Path { Microsoft.PowerShell.Management\Test-Path @PesterBoundParameters }
-            Mock -ModuleName PSAppDeployToolkit Test-Path { $true } -ParameterFilter { $LiteralPath -eq 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AppV\Client\PendingTasks' }
-            (Get-ADTPendingReboot -ErrorAction Stop).IsAppVRebootPending | Should -BeTrue
+            Mock -ModuleName PSAppDeployToolkit Test-Path { $true } -ParameterFilter { $LiteralPath -eq $KeyPath }
+            $reboot = Get-ADTPendingReboot -ErrorAction Stop
+            $reboot.$Property | Should -BeTrue
+            $reboot.HasPendingReboot() | Should -BeTrue
+            if ($System)
+            {
+                $reboot.IsSystemRebootPending | Should -BeTrue
+            }
+        }
+
+        It 'Reports pending file renames and lists them' {
+            # Only the session manager's value is stood in for, to keep out of HKLM.
+            Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { [pscustomobject]@{ PendingFileRenameOperations = [System.String[]]@('\??\C:\PSADTPesterRenamed.txt', '') } } -ParameterFilter { $LiteralPath -eq 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager' }
+            $reboot = Get-ADTPendingReboot -ErrorAction Stop
+            $reboot.IsFileRenameRebootPending | Should -BeTrue
+            $reboot.IsSystemRebootPending | Should -BeTrue
+            $reboot.HasPendingReboot() | Should -BeTrue
+            $reboot.PendingFileRenameOperations | Should -Contain '\??\C:\PSADTPesterRenamed.txt'
         }
 
         It 'Sets the overall flag when any individual one is set' {
