@@ -1584,10 +1584,11 @@ namespace PSADT.ClientServer.Client.Tests
 
             // Act
             bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+            IReadOnlyCollection<string> messages = await client.CloseAsync().ConfigureAwait(true);
 
             // Assert: the refusal reported, and nothing ended
             Assert.True(result);
-            Assert.Contains(client.Messages, message => message.StartsWith($"Failed to ask window [{refusing}] for process [{refusing}] to close: ", StringComparison.Ordinal));
+            Assert.Contains(messages, message => message.StartsWith($"Failed to ask window [{refusing}] for process [{refusing}] to close: ", StringComparison.Ordinal));
             Assert.True(refusingProcess.IsStillRunning());
             Assert.True(windowlessProcess.IsStillRunning());
         }
