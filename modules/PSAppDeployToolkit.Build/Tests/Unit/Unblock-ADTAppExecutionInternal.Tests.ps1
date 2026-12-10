@@ -261,7 +261,7 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         }
 
         It 'Removes a key the toolkit wrote from a module whose path does not name it' {
-            # The current debugger names the toolkit's launcher and no registry key, so only its file name is certain.
+            # The current debugger names the toolkit's launcher and no registry key. Only its file name is certain.
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty -ParameterFilter { $null -ne $Path } -MockWith {
                 [pscustomobject]@{
                     Debugger = '"C:\Deploy\Toolkit\lib\PSADT.ClientServer.Client.Launcher.Compatible.exe" /ShowModalDialog -BlockExecution True'
