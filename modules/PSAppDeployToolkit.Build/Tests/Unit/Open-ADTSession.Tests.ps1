@@ -87,7 +87,7 @@ Describe 'Open-ADTSession' {
             @{ Given = 'left out'; Splat = @{} }
             @{ Given = 'given as $false'; Splat = @{ NoProcessDetection = $false } }
         ) {
-            # Auto mode settles on Silent with nothing running, so no dialog is shown.
+            # Auto mode settles on Silent with nothing running. No dialog is shown.
             $name = "PSADTNotRunning$([System.Guid]::NewGuid().ToString('N'))"
             $session = Open-Probe -Splat (@{ AppName = 'ClosureProbe'; DeployMode = 'Auto'; AppProcessesToClose = $name } + $Splat)
             $log = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($session.LogPath.FullName, $session.LogName))
