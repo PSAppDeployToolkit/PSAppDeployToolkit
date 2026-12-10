@@ -31,10 +31,12 @@ Describe 'Get-ADTStringLanguage' {
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $config = Get-ADTConfig -ErrorAction Stop
                 $original = $config.UI.LanguageOverride
+                $seated = (Get-ADTModuleState -ErrorAction Stop).Language
                 try
                 {
-                    $config.UI.LanguageOverride = 'de-DE'
-                    Get-ADTStringLanguage -ErrorAction Stop | Should -Be (Get-ADTModuleState -ErrorAction Stop).Language
+                    # An override the module wasn't initialized with.
+                    $config.UI.LanguageOverride = $(if ($seated.Name -eq 'de-DE') { 'fr-FR' } else { 'de-DE' })
+                    Get-ADTStringLanguage -ErrorAction Stop | Should -Be $seated
                 }
                 finally
                 {
