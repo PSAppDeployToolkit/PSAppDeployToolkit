@@ -356,7 +356,7 @@ namespace PSADT.ClientServer
                         }
                     }
 
-                    // Continuously loop until the end. When we receive null, the server has closed the pipe, so we should break and exit.
+                    // Continuously loop until EndOfStreamException says the server closed the pipe.
                     CloseAppsDialogStateManager closeAppsDialogStateManager = new();
                     await using (closeAppsDialogStateManager.ConfigureAwait(false))
                     {
@@ -367,10 +367,6 @@ namespace PSADT.ClientServer
                                 // Read and decrypt the request: [1-byte command][serialized payload]. The wait lasts until the server's
                                 // next command, so it is made on a thread of its own rather than parking one of the default pool's.
                                 byte[] requestBytes = await ioEncryption.ReadEncryptedOnOwnThreadAsync(inputPipeClient).ConfigureAwait(false);
-                                if (requestBytes.Length is 0)
-                                {
-                                    throw new ClientException("Received empty request from server.", ClientExitCode.InvalidRequest);
-                                }
                                 PipeCommand command = (PipeCommand)requestBytes[0]; const int payloadOffset = 1;
                                 try
                                 {

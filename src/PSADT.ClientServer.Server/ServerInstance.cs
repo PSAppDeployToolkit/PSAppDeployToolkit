@@ -949,7 +949,7 @@ namespace PSADT.ClientServer
             byte[] decrypted = readFrame();
             try
             {
-                if (decrypted is { Length: > 0 } && ModuleDatabase.IsDeploymentSessionActive())
+                if (ModuleDatabase.IsDeploymentSessionActive())
                 {
                     // Deserialize the log message DTO.
                     LogMessagePayload logMessage = DataSerialization.DeserializeFromBytes<LogMessagePayload>(decrypted);

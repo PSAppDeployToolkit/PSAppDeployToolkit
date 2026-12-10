@@ -552,39 +552,6 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
-        /// Verifies that an empty frame is read but written nowhere.
-        /// </summary>
-        /// <remarks>
-        /// A frame with nothing in it carries no log message to deserialize, so there is nothing to write and
-        /// attempting it would fail rather than do nothing. Asserted with a session present, since without one
-        /// nothing would be written whatever the frame held.
-        /// </remarks>
-        [Fact]
-        public void ReadLogFrame_WritesNothingForAnEmptyFrame()
-        {
-            // Arrange
-            using IDisposable scope = powerShell.Enter();
-            DirectoryInfo temp = NewScratchDirectory();
-            try
-            {
-                using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(ScratchConfiguration(temp), powerShell.NewEnvironmentTable());
-                DeploymentSession session = NewSession();
-                database.Sessions.Add(session);
-                int written = session.GetLogBuffer().Count;
-
-                // Act
-                ReadLogFrame(static () => []);
-
-                // Assert
-                Assert.Equal(written, session.GetLogBuffer().Count);
-            }
-            finally
-            {
-                temp.Delete(recursive: true);
-            }
-        }
-
-        /// <summary>
         /// Verifies that a frame which reads cleanly but is not a log message faults when there is a session
         /// to write it to, and is dropped when there is not.
         /// </summary>
