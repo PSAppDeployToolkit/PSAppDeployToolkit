@@ -301,7 +301,7 @@ Describe 'New-ADTTemplate' {
         }
 
         It 'Writes the AppScriptDate as a Gregorian date under a culture with another calendar' {
-            # Open-ADTSession reads it back as Gregorian, which Thai's Buddhist calendar would put 543 years ahead.
+            # Open-ADTSession reads it back as Gregorian. Thai's Buddhist calendar would put it 543 years ahead.
             $culture = [System.Threading.Thread]::CurrentThread.CurrentCulture
             try
             {
