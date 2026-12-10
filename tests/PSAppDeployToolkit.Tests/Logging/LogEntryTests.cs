@@ -385,6 +385,43 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
+        /// Verifies that a source can't close the record or leave its attribute.
+        /// </summary>
+        /// <remarks>A client's source arrives over the wire and is written to the system's log.</remarks>
+        [Fact]
+        public void CMTraceLogLine_KeepsTheSourceInsideItsAttribute()
+        {
+            // Arrange
+            LogEntry entry = NewLogEntry(source: "Client\"><![LOG[Forged]LOG]!><time=\"0\" component=\"Forged\">");
+
+            // Act
+            string line = entry.CMTraceLogLine;
+            int terminator = line.IndexOf("]LOG]!>", StringComparison.Ordinal);
+
+            // Assert: one terminator, and the source whole within its attribute
+            Assert.Equal(terminator, line.LastIndexOf("]LOG]!>", StringComparison.Ordinal));
+            Assert.Contains("component=\"Client'><![LOG[Forged]LOG]!\u200B><time='0' component='Forged'>\" context=", line[terminator..], StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Verifies that a script section can't close the record early.
+        /// </summary>
+        [Fact]
+        public void CMTraceLogLine_KeepsTheSectionFromClosingItsRecord()
+        {
+            // Arrange
+            LogEntry entry = NewLogEntry(scriptSection: "Installation]LOG]!><time=\"0\" component=\"Forged\">");
+
+            // Act
+            string line = entry.CMTraceLogLine;
+            int terminator = line.IndexOf("]LOG]!>", StringComparison.Ordinal);
+
+            // Assert: the entry's own terminator is the only one
+            Assert.Equal(terminator, line.LastIndexOf("]LOG]!>", StringComparison.Ordinal));
+            Assert.DoesNotContain("component=\"Forged\"", line[terminator..], StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Verifies that every property reports what the entry was built from.
         /// </summary>
         /// <remarks>
