@@ -31,7 +31,7 @@ Describe 'Get-ADTFileVersion' {
             Push-Location -LiteralPath $TestDrive
             try
             {
-                Get-ADTFileVersion -File 'relative.exe' -ErrorAction Stop | Should -BeExactly (Get-ADTFileVersion -File $script:Notepad -ErrorAction Stop)
+                Get-ADTFileVersion -File 'relative.exe' -ErrorAction Stop | Should -BeExactly ([System.Diagnostics.FileVersionInfo]::GetVersionInfo("$TestDrive\relative.exe").FileVersion)
             }
             finally
             {
