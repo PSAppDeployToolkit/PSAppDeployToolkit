@@ -202,6 +202,7 @@ function Private:Invoke-ADTClientServerOperation
     function Get-ADTClientServerProcessException
     {
         [CmdletBinding()]
+        [OutputType([System.Exception])]
         param
         (
             [Parameter(Mandatory = $true)]
