@@ -215,10 +215,9 @@ namespace PSADT.UserInterface.Interfaces.Classic
         }
 
         /// <summary>
-        /// Handles the FormClosed event by disposing the countdown timer and unhooking event handlers.
+        /// Handles the FormClosed event by stopping the countdown timer and unhooking event handlers.
         /// </summary>
-        /// <remarks>Disposes managed resources that must be released before the designer-generated
-        /// Dispose method runs.</remarks>
+        /// <remarks>The form's own disposal then releases the timer.</remarks>
         /// <param name="sender">The source of the event.</param>
         /// <param name="e">The event data.</param>
         private protected override void Form_FormClosed(object? sender, FormClosedEventArgs e)
@@ -436,7 +435,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
         private readonly Stopwatch? countdownStopwatch;
 
         /// <summary>
-        /// The time span until the automatic restart is required.
+        /// The time span until the countdown runs out.
         /// </summary>
         private readonly TimeSpan? countdownDuration;
 

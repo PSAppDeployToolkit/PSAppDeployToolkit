@@ -124,7 +124,7 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// Instantiates a new CloseApps dialog.
         /// </summary>
         /// <param name="options">Mandatory options needed to construct the window.</param>
-        /// <param name="state">Optional state values for the dialog.</param>
+        /// <param name="state">The dialog's state, including the processes it watches.</param>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD002:Avoid problematic synchronous waits", Justification = "Synchronous wait is necessary for constructor initialization.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls", Justification = "Synchronous wait is necessary for constructor initialization.")]
         internal CloseAppsDialog(CloseAppsDialogOptions options, CloseAppsDialogState state) : base(options, CloseAppsDialogResult.Timeout, options.CustomMessageText, options.CountdownDuration, countdownStopwatch: state.CountdownStopwatch)
@@ -251,9 +251,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// Handles the event that occurs when the list of processes to close is updated, refreshing the collection of
         /// applications to be closed.
         /// </summary>
-        /// <remarks>This method is invoked on the UI thread to ensure thread safety when updating the
-        /// user interface. It resets the collection of applications to close based on the latest process
-        /// information.</remarks>
+        /// <remarks>The service raises it on a thread of its own. It resets the collection of applications to close
+        /// through the dialog's dispatcher, from the latest process information.</remarks>
         /// <param name="sender">The source of the event, typically the service that monitors running processes.</param>
         /// <param name="e">An object containing event data, including the updated list of processes to close.</param>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD001:Avoid legacy thread switching APIs", Justification = "Standalone WPF STA thread; JoinableTaskFactory not applicable.")]
@@ -401,8 +400,7 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// determining the appropriate dialog result based on the current application state.
         /// </summary>
         /// <remarks>This method overrides the base timer tick behavior to implement custom logic for
-        /// handling countdown expiration in the dialog. It uses the Dispatcher to ensure that any UI updates, such as
-        /// setting the dialog result and closing the dialog, are performed on the main UI thread.</remarks>
+        /// handling countdown expiration in the dialog. The timer ticks on the dialog's own thread.</remarks>
         /// <param name="state">An optional state object associated with the timer tick event. This parameter can be used to provide
         /// additional context for the event handler, but may be null.</param>
         private protected override void CountdownTimer_Tick(object? state)
@@ -435,7 +433,7 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         private readonly string _closeAppsMessageText;
 
         /// <summary>
-        /// The text for the right button when there's no apps to close.
+        /// The text for the left button when there's no apps to close.
         /// </summary>
         private readonly string _buttonLeftNoProcessesText;
 

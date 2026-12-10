@@ -338,10 +338,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         }
 
         /// <summary>
-        /// Handles the timer tick event to restore the application window state.
+        /// Handles the expiry timer's tick by closing the dialog.
         /// </summary>
-        /// <remarks>This method is intended to be used as an event handler for a timer's Tick event,
-        /// ensuring the application window is restored at regular intervals.</remarks>
         /// <param name="sender">The source of the event, typically the timer that triggered the event.</param>
         /// <param name="e">An object that contains the event data.</param>
         private void ExpiryTimer_Tick(object? sender, EventArgs e)
@@ -947,7 +945,6 @@ namespace PSADT.UserInterface.Interfaces.Fluent
 
         /// <summary>
         /// Updates the countdown text display and adjusts text color based on remaining time.
-        /// Handles disabling the dismiss button for Restart dialogs based on `countdownNoMinimizeDuration`.
         /// </summary>
         private void UpdateCountdownDisplay()
         {
@@ -981,8 +978,9 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         }
 
         /// <summary>
-        /// Callback executed by the countdown timer every second. Decrements remaining time, updates display, and handles auto-action on timeout.
+        /// Callback executed by the countdown timer every second, updating the countdown display.
         /// </summary>
+        /// <remarks>A derived dialog acts on the time running out.</remarks>
         /// <param name="state">Timer state object (not used).</param>
         private protected virtual void CountdownTimer_Tick(object? state)
         {
@@ -1041,7 +1039,7 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         private protected readonly TimeSpan? _countdownWarningDuration;
 
         /// <summary>
-        /// The end date/time for the countdown duration, as determined during form load.
+        /// The time elapsed since the countdown started.
         /// </summary>
         private protected readonly Stopwatch _countdownStopwatch;
 

@@ -1955,7 +1955,7 @@ namespace PSAppDeployToolkit.Foundation
         private readonly LogStyle LogStyle;
 
         /// <summary>
-        /// Specifies the maximum number of log entries to retain in history.
+        /// Specifies the maximum number of previous log files or log archives to keep.
         /// </summary>
         private readonly int LogMaxHistory;
 

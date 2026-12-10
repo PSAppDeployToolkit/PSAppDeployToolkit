@@ -439,7 +439,7 @@ namespace PSADT.UserInterface.Interfaces
         }
 
         /// <summary>
-        /// Closes the currently open dialog, if any.
+        /// Closes the currently open progress dialog.
         /// </summary>
         /// <exception cref="InvalidOperationException">Thrown if no progress dialog is currently open. Ensure a progress dialog is displayed before attempting to close it.</exception>
         internal static Task CloseProgressDialogAsync()
@@ -627,8 +627,8 @@ namespace PSADT.UserInterface.Interfaces
         /// </summary>
         /// <param name="Title">The title text to display in the message box's title bar.</param>
         /// <param name="Prompt">The text to display in the message box.</param>
-        /// <param name="Options">A MESSAGEBOX_RESULT value that specifies the buttons and icons to display in the message box.</param>
-        /// <param name="Timeout">An optional <see cref="TimeSpan"/> value that specifies the duration after which the message box will automatically close. If not specified, the message box will remain open until the user interacts with it.</param>
+        /// <param name="Options">A MESSAGEBOX_STYLE value that specifies the buttons and icons to display in the message box.</param>
+        /// <param name="Timeout">The number of milliseconds after which the message box closes itself. Zero leaves it open until the user interacts with it.</param>
         /// <returns>A MESSAGEBOX_RESULT value that indicates which button the user clicked in the message box, or IDTIMEOUT if
         /// nobody answered in time.</returns>
         internal static Task<MESSAGEBOX_RESULT> ShowDialogBoxAsync(string Title, string Prompt, MESSAGEBOX_STYLE Options, uint Timeout = 0)
