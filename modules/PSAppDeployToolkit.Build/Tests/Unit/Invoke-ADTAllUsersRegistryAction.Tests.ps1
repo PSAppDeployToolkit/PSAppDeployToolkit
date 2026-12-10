@@ -96,13 +96,13 @@ Describe 'Invoke-ADTAllUsersRegistryAction' {
         }
 
         It 'Logs the failure as an error' {
-            # Caught for each profile so that the rest still run, so the log is the only place it is reported.
+            # Caught per profile to let the rest run. Only the log reports it.
             Invoke-ADTAllUsersRegistryAction -UserProfiles $script:BadHiveProfile -ScriptBlock { } -ErrorAction SilentlyContinue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -like "*Failed to modify the registry hive*$($script:BadHiveProfile.SID.Value)*" } -Times 1 -Exactly
         }
 
         It 'Says which hive it could not load' {
-            # In the error itself, as the reg.exe command line logged either side of the load names it too.
+            # Checked in the error itself. The reg.exe command lines logged around the load name it too.
             Invoke-ADTAllUsersRegistryAction -UserProfiles $script:BadHiveProfile -ScriptBlock { } -ErrorAction SilentlyContinue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' -and $Message -like "*$($script:BadHiveProfilePath.FullName)\NTUSER.DAT*" }
         }
