@@ -66,7 +66,7 @@ namespace PSADT.Interop
         /// <param name="phkResult">When this method returns, contains a SafeRegistryHandle representing the opened registry key. If the
         /// operation fails, this value is set to an invalid handle.</param>
         /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
-        internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_OPEN_CREATE_OPTIONS ulOptions, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
+        internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string lpSubKey, REG_OPEN_CREATE_OPTIONS ulOptions, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey);
             ArgumentException.ThrowIfNullOrWhiteSpace(lpSubKey);
@@ -87,7 +87,7 @@ namespace PSADT.Interop
         /// <param name="phkResult">When this method returns, contains a handle to the opened registry key if the operation succeeds; otherwise,
         /// contains an invalid handle.</param>
         /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
-        internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string? lpSubKey, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
+        internal static WIN32_ERROR RegOpenKeyEx(SafeRegistryHandle hKey, string lpSubKey, REG_SAM_FLAGS samDesired, out SafeRegistryHandle phkResult)
         {
             return RegOpenKeyEx(hKey, lpSubKey, REG_OPEN_CREATE_OPTIONS.REG_OPTION_RESERVED, samDesired, out phkResult);
         }
