@@ -125,6 +125,31 @@ Describe 'AppDeployToolkitMain.ps1' {
             & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -NoWait -ExitOnProcessFailure $ExitOnProcessFailure
             Should -Invoke $Target -Times 1 -Exactly -ParameterFilter { $NoWait -and !$PesterBoundParameters.ContainsKey('ExitOnProcessFailure') -and !$PesterBoundParameters.ContainsKey('ErrorAction') }
         }
+        It 'Only logs <Case>, as v3.10.2 did' -ForEach @(
+            @{ Case = 'exit code 1605 from msiexec'; Path = 'msiexec.exe'; Code = 1605 }
+            @{ Case = 'an update wusa finds not applicable'; Path = 'wusa.exe'; Code = -2145124329 }
+            @{ Case = 'exit code 17025 from fullfile'; Path = 'fullfile.exe'; Code = 17025 }
+        ) {
+            # A stand-in that fails the exit code without throwing.
+            Mock Start-ADTProcess { Write-Error -Message 'A failing exit code.'; [PSADT.ProcessManagement.ProcessResult]::new($Code) }
+            Mock Exit-Script { }
+            $result = @(Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -PassThru)
+            $result.Count | Should -Be 1
+            $result[0].ExitCode | Should -Be $Code
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Ends the deployment on any other failing exit code from <Path>, as v3.10.2 did' -ForEach @(
+            @{ Path = 'msiexec.exe' }
+            @{ Path = 'wusa.exe' }
+            @{ Path = 'fullfile.exe' }
+        ) {
+            Mock Start-ADTProcess { Write-Error -Message 'A failing exit code.'; [PSADT.ProcessManagement.ProcessResult]::new(1603) }
+            Mock Exit-Script { }
+            @(Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path))).Count | Should -Be 0
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1603 }
+        }
+
         It 'Ends the deployment with 60002 for a process it could not run, with both switches set' {
             Mock Start-ADTProcess { throw [System.ComponentModel.Win32Exception]::new(2) }
             Mock Exit-Script { }

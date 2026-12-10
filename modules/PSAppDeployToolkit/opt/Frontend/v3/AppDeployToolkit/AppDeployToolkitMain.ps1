@@ -2772,10 +2772,26 @@ function Execute-Process
         }
     }
 
+    # v3.10.2 only logged three failing exit codes, each for a path it matched as text.
+    $loggedExitCodes = $(
+        if ($FilePath -match 'msiexec') { 1605 }
+        if ($FilePath -match 'wusa') { -2145124329 }
+        if ($FilePath -match 'fullfile') { 17025 }
+    )
+    $judgeExitCode = !$NoWait -and $ExitOnProcessFailure -and $loggedExitCodes
+    $exitCodeFailure = $null
+
     # A launch nobody waits on has no exit code to judge.
     if (!$NoWait)
     {
-        if ($ExitOnProcessFailure)
+        if ($judgeExitCode)
+        {
+            # The shim judges the result itself, setting those three apart.
+            $PSBoundParameters.PassThru = [System.Management.Automation.SwitchParameter]::Present
+            $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+            $PSBoundParameters.ErrorVariable = 'exitCodeFailure'
+        }
+        elseif ($ExitOnProcessFailure)
         {
             # Like v3.10.2, a failing exit code ends the deployment by default.
             $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
@@ -2810,8 +2826,17 @@ function Execute-Process
         }
     }
 
+    # v3.10.2 ended the deployment on any other failing exit code.
+    if ($judgeExitCode -and $exitCodeFailure -and $output -and ($output.ExitCode -notin $loggedExitCodes))
+    {
+        Exit-Script -ExitCode $output.ExitCode
+    }
+
     # Write the result after the catch to let downstream failures through.
-    $output
+    if ($PassThru -or !$judgeExitCode)
+    {
+        $output
+    }
 }
 
 
