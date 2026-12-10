@@ -20,7 +20,7 @@ namespace PSADT.Tests.TestHelpers
         /// <param name="deletion">The handle to delete the file through. This now owns it.</param>
         internal static void Defer(SafeFileHandle deletion)
         {
-            Deletions.Enqueue(deletion);
+            _ = Deletions.TryAdd(deletion, 0);
         }
 
         /// <summary>
@@ -38,21 +38,24 @@ namespace PSADT.Tests.TestHelpers
         /// <remarks>Each item is tried once per call. The run's end makes the last call.</remarks>
         internal static void DeleteDeferred()
         {
-            int remaining = Deletions.Count;
-            while (remaining-- > 0 && Deletions.TryDequeue(out SafeFileHandle deletion))
+            foreach (SafeFileHandle deletion in Deletions.Keys)
             {
-                try
+                // Another call may have taken it already.
+                if (Deletions.TryRemove(deletion, out _))
                 {
-                    TempDirectory.DeleteThrough(deletion);
-                    deletion.Dispose();
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    Deletions.Enqueue(deletion);
+                    try
+                    {
+                        TempDirectory.DeleteThrough(deletion);
+                        deletion.Dispose();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _ = Deletions.TryAdd(deletion, 0);
+                    }
                 }
             }
-            remaining = Directories.Count;
-            while (remaining-- > 0 && Directories.TryDequeue(out DirectoryInfo directory))
+            int remaining = Directories.Count;
+            while (remaining-- > 0 && Directories.TryDequeue(out DirectoryInfo? directory))
             {
                 try
                 {
@@ -80,7 +83,7 @@ namespace PSADT.Tests.TestHelpers
         /// <summary>
         /// The handles to files that couldn't be deleted yet.
         /// </summary>
-        private static readonly ConcurrentQueue<SafeFileHandle> Deletions = new();
+        private static readonly ConcurrentDictionary<SafeFileHandle, byte> Deletions = new();
 
         /// <summary>
         /// The directories that couldn't be deleted yet.
