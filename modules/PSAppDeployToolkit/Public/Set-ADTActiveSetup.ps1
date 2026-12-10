@@ -565,7 +565,7 @@ function Set-ADTActiveSetup
                     if (Test-Path -LiteralPath $StubExeFile -PathType Leaf)
                     {
                         # This will overwrite the StubPath file if $StubExePath already exists on target.
-                        Copy-ADTFile -Path $StubExeFile -Destination ([PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables($StubExePath)) -ErrorAction Stop
+                        Copy-ADTFile -LiteralPath $StubExeFile -Destination ([PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables($StubExePath)) -ErrorAction Stop
                         $stubCopied = $true
                     }
                 }

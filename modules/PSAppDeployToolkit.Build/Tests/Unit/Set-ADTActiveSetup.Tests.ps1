@@ -161,6 +161,15 @@ Describe 'Set-ADTActiveSetup' {
             Test-Path -LiteralPath "$TestDrive\Expanded\Shipped.vbs" -PathType Leaf | Should -BeTrue
         }
 
+        It 'Copies a stub from a folder whose name holds brackets' {
+            # The copy read the shipped path as a wildcard, which matched nothing.
+            $script:BracketedFiles = (New-Item -Path "$TestDrive\Files [x64]" -ItemType Directory -Force).FullName
+            Set-Content -LiteralPath "$script:BracketedFiles\Bracketed.vbs" -Value "' a shipped stub"
+            Mock -ModuleName PSAppDeployToolkit Get-ADTSession { [pscustomobject]@{ InstallName = 'ShippedStub'; DirFiles = $script:BracketedFiles } }
+            Set-ADTActiveSetup -StubExePath "$TestDrive\Bracketed\Bracketed.vbs" -Key $script:Key -Description 'Test only' -NoExecute -ErrorAction Stop
+            Test-Path -LiteralPath "$TestDrive\Bracketed\Bracketed.vbs" -PathType Leaf | Should -BeTrue
+        }
+
         It 'Copies and registers nothing with -WhatIf, rather than failing' {
             # The copy honoured -WhatIf, then the check for the copied file failed.
             { Set-ADTActiveSetup -StubExePath "$TestDrive\WhatIf\Shipped.vbs" -Key $script:Key -Description 'Test only' -NoExecute -WhatIf -ErrorAction Stop } | Should -Not -Throw
