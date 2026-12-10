@@ -52,7 +52,7 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
 
-  <!-- Banned API analyzer -->
+  <!-- Analyzer packages -->
   <ItemGroup>
     <PackageReference Include="Meziantou.Analyzer">
       <PrivateAssets>all</PrivateAssets>
