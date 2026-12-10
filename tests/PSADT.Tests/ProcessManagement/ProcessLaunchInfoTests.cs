@@ -406,7 +406,7 @@ namespace PSADT.Tests.ProcessManagement
         public void Constructor_ClassifiesARealConsoleImageFromItsHeader()
         {
             // Arrange: the test host is a console application, so its own image is a known-good fixture
-            using System.Diagnostics.Process current = System.Diagnostics.Process.GetCurrentProcess();
+            using Process current = Process.GetCurrentProcess();
             string? testHost = current.MainModule?.FileName;
             Assert.NotNull(testHost);
             Assert.True(File.Exists(testHost));
@@ -439,7 +439,7 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert
             Assert.True(launchInfo.CreateNoWindow);
-            Assert.Equal(System.Diagnostics.ProcessWindowStyle.Hidden, launchInfo.WindowStyle);
+            Assert.Equal(ProcessWindowStyle.Hidden, launchInfo.WindowStyle);
         }
 
         /// <summary>
@@ -450,11 +450,11 @@ namespace PSADT.Tests.ProcessManagement
         public void Constructor_LetsAnExplicitWindowStyleOverrideCreateNoWindow()
         {
             // Act
-            ProcessLaunchInfo launchInfo = new(@"C:\app.exe", createNoWindow: true, windowStyle: System.Diagnostics.ProcessWindowStyle.Minimized);
+            ProcessLaunchInfo launchInfo = new(@"C:\app.exe", createNoWindow: true, windowStyle: ProcessWindowStyle.Minimized);
 
             // Assert
             Assert.True(launchInfo.CreateNoWindow);
-            Assert.Equal(System.Diagnostics.ProcessWindowStyle.Minimized, launchInfo.WindowStyle);
+            Assert.Equal(ProcessWindowStyle.Minimized, launchInfo.WindowStyle);
         }
 
         /// <summary>
