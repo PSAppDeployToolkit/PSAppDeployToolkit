@@ -35,5 +35,21 @@ Describe 'Start-ADTMspProcessAsUser' {
             $failure.Exception.GetType() | Should -Be ([System.Management.Automation.RuntimeException])
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
         }
+
+        It 'Hands -NoWait on' {
+            Start-ADTMspProcessAsUser -FilePath "$TestDrive\Probe.msp" -NoWait -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMspProcess -Times 1 -Exactly -ParameterFilter { $NoWait -and $RunAsActiveUser }
+        }
+
+        It 'Refuses -NoWait with -<Parameter> at its own call' -ForEach @(
+            @{ Parameter = 'SuccessExitCodes'; Value = 0 }
+            @{ Parameter = 'RebootExitCodes'; Value = 3010 }
+            @{ Parameter = 'IgnoreExitCodes'; Value = '1' }
+            @{ Parameter = 'ExitOnProcessFailure'; Value = $true }
+        ) {
+            $arguments = @{ FilePath = "$TestDrive\Probe.msp"; NoWait = $true; $Parameter = $Value }
+            { Start-ADTMspProcessAsUser @arguments -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMspProcessAsUser'
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMspProcess -Times 0 -Exactly
+        }
     }
 }

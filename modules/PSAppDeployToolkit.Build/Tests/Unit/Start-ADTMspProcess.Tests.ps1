@@ -39,4 +39,40 @@ Describe 'Start-ADTMspProcess' {
             $failure.FullyQualifiedErrorId | Should -BeExactly 'A downstream failure.'
         }
     }
+
+    Context 'Not waiting' {
+        BeforeAll {
+            # Start-ADTMsiProcess is stood in for. No patch is applied.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTMsiProcess { }
+        }
+
+        It 'Hands -NoWait on' {
+            Start-ADTMspProcess -FilePath "$TestDrive\Probe.msp" -NoWait -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 1 -Exactly -ParameterFilter { $NoWait }
+        }
+
+        It 'Refuses -NoWait with -<Parameter> at its own call' -ForEach @(
+            @{ Parameter = 'SuccessExitCodes'; Value = 0 }
+            @{ Parameter = 'RebootExitCodes'; Value = 3010 }
+            @{ Parameter = 'IgnoreExitCodes'; Value = '1' }
+            @{ Parameter = 'ExitOnProcessFailure'; Value = $true }
+        ) {
+            $arguments = @{ FilePath = "$TestDrive\Probe.msp"; NoWait = $true; $Parameter = $Value }
+            { Start-ADTMspProcess @arguments -ErrorAction Stop } | Should -Throw -ErrorId 'AmbiguousParameterSet,Start-ADTMspProcess'
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMsiProcess -Times 0 -Exactly
+        }
+
+        It 'Refuses -NoWait with -<Parameter> for another account' -ForEach @(
+            @{ Parameter = 'SuccessExitCodes'; Value = 0 }
+            @{ Parameter = 'RebootExitCodes'; Value = 3010 }
+            @{ Parameter = 'IgnoreExitCodes'; Value = '1' }
+            @{ Parameter = 'ExitOnProcessFailure'; Value = $true }
+        ) {
+            $command = Get-Command Start-ADTMspProcess
+            Test-ADTParameterSetSatisfied -Command $command -Parameter FilePath, RunAsActiveUser, NoWait | Should -BeTrue
+            Test-ADTParameterSetSatisfied -Command $command -Parameter FilePath, RunAsActiveUser, NoWait, $Parameter | Should -BeFalse
+            Test-ADTParameterSetSatisfied -Command $command -Parameter FilePath, UseUnelevatedToken, NoWait | Should -BeTrue
+            Test-ADTParameterSetSatisfied -Command $command -Parameter FilePath, UseUnelevatedToken, NoWait, $Parameter | Should -BeFalse
+        }
+    }
 }
