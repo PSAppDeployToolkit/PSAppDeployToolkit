@@ -66,7 +66,7 @@ Describe 'Update-ADTEnvironmentPsProvider' {
         }
 
         It 'Does not repeat an entry the path carries twice' -Skip:(!$script:PathRepeatsAnEntry) {
-            # Compared without regard to case, as the function compares them.
+            # Compared without regard to case, the way the function compares them.
             $env:PATH = 'C:\Nothing\Useful'
             Update-ADTEnvironmentPsProvider -ErrorAction Stop
             $entries = $env:PATH.Split([System.IO.Path]::PathSeparator, [System.StringSplitOptions]::RemoveEmptyEntries)
