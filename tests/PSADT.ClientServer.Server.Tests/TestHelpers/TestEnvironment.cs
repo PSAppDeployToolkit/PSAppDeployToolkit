@@ -38,11 +38,6 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         ];
 
         /// <summary>
-        /// Whether the caller is running elevated.
-        /// </summary>
-        public static bool IsElevated { get; } = GetIsElevated();
-
-        /// <summary>
         /// Whether the caller is the local system account, which cannot launch a client into its own
         /// session because it has none.
         /// </summary>
@@ -73,16 +68,6 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         /// must not be the local system account for the same reason.
         /// </remarks>
         public static bool CanLaunchClient { get; } = ClientServerExecutablesPresent && !IsLocalSystem && GetCallerIsLoggedOnUser();
-
-        /// <summary>
-        /// Determines whether the caller is running elevated.
-        /// </summary>
-        /// <returns><see langword="true"/> if it is; otherwise, <see langword="false"/>.</returns>
-        private static bool GetIsElevated()
-        {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        }
 
         /// <summary>
         /// Determines whether the caller is the local system account.
