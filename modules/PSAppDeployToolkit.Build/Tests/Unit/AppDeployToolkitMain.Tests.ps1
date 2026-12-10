@@ -68,6 +68,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             # Define Execute-Process and Execute-MSI to stand for every wrapper, with the Exit-Script they can end on.
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-Process') }, $false).Extent.Text))
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-MSI') }, $false).Extent.Text))
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-MSP') }, $false).Extent.Text))
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
 
             # Its deprecation warning reads a switch the front end defines.
@@ -76,6 +77,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Write-ADTLogEntry { }
             Mock Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0) }
             Mock Start-ADTMsiProcess { [PSADT.ProcessManagement.ProcessResult]::new(0) }
+            Mock Start-ADTMspProcess { }
         }
 
         It 'Hands Start-<Target> a call it binds for <Case>, as v3.10.2 settled it' -ForEach @(
@@ -108,15 +110,10 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ ContinueOnError = $true; ExitOnProcessFailure = $false }
         ) {
             # In v3.10.2 -ContinueOnError covered only a process that couldn't run.
+            Mock Start-ADTProcess { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new(1603))) }
+            Mock Exit-Script { }
             Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -ContinueOnError $ContinueOnError -ExitOnProcessFailure $ExitOnProcessFailure
-            if ($ExitOnProcessFailure)
-            {
-                Should -Invoke Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ExitOnProcessFailure -and !$PesterBoundParameters.ContainsKey('ErrorAction') }
-            }
-            else
-            {
-                Should -Invoke Start-ADTProcess -Times 1 -Exactly -ParameterFilter { !$ExitOnProcessFailure -and ($PesterBoundParameters['ErrorAction'] -eq 'SilentlyContinue') }
-            }
+            Should -Invoke Exit-Script -Times $(if ($ExitOnProcessFailure) { 1 } else { 0 }) -Exactly -ParameterFilter { $ExitCode -eq 1603 }
         }
 
         It 'Starts a <Command> -NoWait launch without judging its exit code, under -ExitOnProcessFailure <ExitOnProcessFailure>' -ForEach @(
@@ -135,7 +132,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Case = 'exit code 17025 from fullfile'; Path = 'fullfile.exe'; Code = 17025 }
         ) {
             # A stand-in that fails the exit code without throwing.
-            Mock Start-ADTProcess { Write-Error -Message 'A failing exit code.'; [PSADT.ProcessManagement.ProcessResult]::new($Code) }
+            Mock Start-ADTProcess { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new($Code))); [PSADT.ProcessManagement.ProcessResult]::new($Code) }
             Mock Exit-Script { }
             $result = @(Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -PassThru)
             $result.Count | Should -Be 1
@@ -148,10 +145,52 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Path = 'wusa.exe' }
             @{ Path = 'fullfile.exe' }
         ) {
-            Mock Start-ADTProcess { Write-Error -Message 'A failing exit code.'; [PSADT.ProcessManagement.ProcessResult]::new(1603) }
+            Mock Start-ADTProcess { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new(1603))) }
             Mock Exit-Script { }
             @(Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path))).Count | Should -Be 0
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1603 }
+        }
+
+        It 'Only logs exit code 1605 from <Command>, and ends the deployment on any other, as v3.10.2 did' -ForEach @(
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; Code = 1605; Times = 0 }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; Code = 1603; Times = 1 }
+            @{ Command = 'Execute-MSP'; Target = 'Start-ADTMspProcess'; Path = 'Patch.msp'; Code = 1605; Times = 0 }
+            @{ Command = 'Execute-MSP'; Target = 'Start-ADTMspProcess'; Path = 'Patch.msp'; Code = 1603; Times = 1 }
+        ) {
+            # The shims used to end the deployment on 1605 as well.
+            Mock $Target { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new($Code))) }
+            Mock Exit-Script { }
+            & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path))
+            Should -Invoke Exit-Script -Times $Times -Exactly -ParameterFilter { $ExitCode -eq $Code }
+        }
+
+        It 'Fails when <Command> could not run its process, under -ExitOnProcessFailure <ExitOnProcessFailure>' -ForEach @(
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'cmd.exe'; ExitOnProcessFailure = $true }
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'cmd.exe'; ExitOnProcessFailure = $false }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; ExitOnProcessFailure = $true }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; ExitOnProcessFailure = $false }
+        ) {
+            # A stand-in that fails before anything runs, as for a missing package.
+            Mock $Target { Write-Error -Message 'The file was not found.' }
+            Mock Exit-Script { }
+            { & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -ExitOnProcessFailure $ExitOnProcessFailure } | Should -Throw -ExpectedMessage 'The file was not found.'
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Fails when Execute-MSP could not run its patch, as v3.10.2 did' {
+            Mock Start-ADTMspProcess { Write-Error -Message 'The file was not found.' }
+            { Execute-MSP -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'Patch.msp')) } | Should -Throw -ExpectedMessage 'The file was not found.'
+        }
+
+        It 'Ends the deployment with 60002 when <Command> could not run its process, with both switches set' -ForEach @(
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'cmd.exe' }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi' }
+        ) {
+            # The failure arrives without throwing, as the shim asks for.
+            Mock $Target { Write-Error -Message 'The file was not found.' }
+            Mock Exit-Script { }
+            & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -ContinueOnError $true -ExitOnProcessFailure $true
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
         }
 
         It 'Ends the deployment with 60002 for a process it could not run, with both switches set' {

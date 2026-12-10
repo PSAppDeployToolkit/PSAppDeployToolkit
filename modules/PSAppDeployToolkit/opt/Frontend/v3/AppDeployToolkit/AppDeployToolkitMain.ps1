@@ -2787,29 +2787,14 @@ function Execute-Process
         if ($FilePath -match 'wusa') { -2145124329 }
         if ($FilePath -match 'fullfile') { 17025 }
     )
-    $judgeExitCode = !$NoWait -and $ExitOnProcessFailure -and $loggedExitCodes
-    $exitCodeFailure = $null
+    $failure = $null
 
     # A launch nobody waits on has no exit code to judge.
     if (!$NoWait)
     {
-        if ($judgeExitCode)
-        {
-            # The shim judges the result itself, setting those three apart.
-            $PSBoundParameters.PassThru = [System.Management.Automation.SwitchParameter]::Present
-            $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
-            $PSBoundParameters.ErrorVariable = 'exitCodeFailure'
-        }
-        elseif ($ExitOnProcessFailure)
-        {
-            # Like v3.10.2, a failing exit code ends the deployment by default.
-            $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
-        }
-        else
-        {
-            # Otherwise v3.10.2 passed over a failing exit code.
-            $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
-        }
+        # The shim judges any failure itself, by v3.10.2's rules.
+        $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        $PSBoundParameters.ErrorVariable = 'failure'
     }
     else
     {
@@ -2835,17 +2820,26 @@ function Execute-Process
         }
     }
 
-    # v3.10.2 ended the deployment on any other failing exit code.
-    if ($judgeExitCode -and $exitCodeFailure -and $output -and ($output.ExitCode -notin $loggedExitCodes))
+    # A failure other than an exit code means the process never ran.
+    if ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
     {
-        Exit-Script -ExitCode $output.ExitCode
+        if (!$ContinueOnError)
+        {
+            $PSCmdlet.ThrowTerminatingError($failure[0])
+        }
+        if ($ExitOnProcessFailure)
+        {
+            Exit-Script -ExitCode 60002
+        }
+    }
+    elseif ($failure -and $ExitOnProcessFailure -and ($failure[0].Exception.Result.ExitCode -notin $loggedExitCodes))
+    {
+        # v3.10.2 ended the deployment on any other failing exit code.
+        Exit-Script -ExitCode $failure[0].Exception.Result.ExitCode
     }
 
     # Write the result after the catch to let downstream failures through.
-    if ($PassThru -or !$judgeExitCode)
-    {
-        $output
-    }
+    $output
 }
 
 
@@ -2966,19 +2960,17 @@ function Execute-MSI
     }
     $null = $PSBoundParameters.Remove('ContinueOnError')
     $null = $PSBoundParameters.Remove('ExitOnProcessFailure')
+
+    # v3.10.2 only logged msiexec's 1605 among the failing exit codes.
+    $loggedExitCodes = 1605
+    $failure = $null
+
     # A launch nobody waits on has no exit code to judge.
     if (!$NoWait)
     {
-        if ($ExitOnProcessFailure)
-        {
-            # Like v3.10.2, a failing exit code ends the deployment by default.
-            $PSBoundParameters.ExitOnProcessFailure = [System.Management.Automation.SwitchParameter]::Present
-        }
-        else
-        {
-            # Otherwise v3.10.2 passed over a failing exit code.
-            $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
-        }
+        # The shim judges any failure itself, by v3.10.2's rules.
+        $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        $PSBoundParameters.ErrorVariable = 'failure'
     }
     else
     {
@@ -3002,6 +2994,24 @@ function Execute-MSI
         {
             Exit-Script -ExitCode 60002
         }
+    }
+
+    # A failure other than an exit code means the process never ran.
+    if ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    {
+        if (!$ContinueOnError)
+        {
+            $PSCmdlet.ThrowTerminatingError($failure[0])
+        }
+        if ($ExitOnProcessFailure)
+        {
+            Exit-Script -ExitCode 60002
+        }
+    }
+    elseif ($failure -and $ExitOnProcessFailure -and ($failure[0].Exception.Result.ExitCode -notin $loggedExitCodes))
+    {
+        # v3.10.2 ended the deployment on any other failing exit code.
+        Exit-Script -ExitCode $failure[0].Exception.Result.ExitCode
     }
 
     # Write the result after the catch to let downstream failures through.
@@ -3040,6 +3050,10 @@ function Execute-MSP
         $PSBoundParameters.Add('AdditionalArgumentList', $PSBoundParameters.AddParameters)
         $null = $PSBoundParameters.Remove('AddParameters')
     }
+    # v3.10.2 ran each patch as Execute-MSI does by default.
+    $PSBoundParameters.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+    $PSBoundParameters.ErrorVariable = 'failure'
+    $failure = $null
     $output = try
     {
         Start-ADTMspProcess @PSBoundParameters
@@ -3047,6 +3061,19 @@ function Execute-MSP
     catch
     {
         $PSCmdlet.ThrowTerminatingError($_)
+    }
+
+    # A patch that never ran fails, and only msiexec's 1605 is logged alone.
+    foreach ($record in $failure)
+    {
+        if ($record.Exception -isnot [PSADT.ProcessManagement.ProcessException])
+        {
+            $PSCmdlet.ThrowTerminatingError($record)
+        }
+        if ($record.Exception.Result.ExitCode -ne 1605)
+        {
+            Exit-Script -ExitCode $record.Exception.Result.ExitCode
+        }
     }
 
     # Write the result after the catch to let downstream failures through.
