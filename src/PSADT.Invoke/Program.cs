@@ -272,8 +272,8 @@ namespace PSADT.Invoke
         /// parameter. The list might be modified by this method.</param>
         /// <returns>A string containing the complete set of arguments to be supplied to PowerShell.exe, including the script
         /// path and any additional arguments.</returns>
-        /// <exception cref="ArgumentException">Thrown if the -Command parameter is present in the <paramref name="argv"/> list. Use the -File
-        /// parameter instead to ensure proper exit code handling.</exception>
+        /// <exception cref="ArgumentException">Thrown if the -Command parameter is present in the <paramref name="argv"/> list, or -File has no path
+        /// after it. Use the -File parameter instead of -Command to ensure proper exit code handling.</exception>
         /// <exception cref="FileNotFoundException">Thrown if the specified PowerShell script file cannot be found at the resolved path.</exception>
         private static string GetPowerShellArguments(List<string> argv)
         {
