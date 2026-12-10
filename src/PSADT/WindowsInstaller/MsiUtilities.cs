@@ -41,7 +41,8 @@ namespace PSADT.WindowsInstaller
         /// </summary>
         /// <remarks>The method applies any provided transform files before querying the database. If the
         /// table or columns specified do not exist, an exception is thrown. The returned dictionary is immutable and
-        /// will be null if the table contains no matching rows.</remarks>
+        /// will be null if the table contains no matching rows. An integer column's values are integers, and any other
+        /// column's are strings.</remarks>
         /// <param name="szDatabasePath">The path to the MSI database file to query.</param>
         /// <param name="table">The name of the table within the MSI database from which to retrieve properties.</param>
         /// <param name="keyColumn">The one-based number of the column to use as the key in the resulting dictionary.</param>
@@ -76,6 +77,7 @@ namespace PSADT.WindowsInstaller
             using (hView)
             {
                 _ = NativeMethods.MsiViewExecute(hView);
+                bool integerValues = IsIntegerColumn(hView, 2);
                 Dictionary<string, object> result = new(StringComparer.Ordinal);
                 string? repeatedKey = null;
                 while (true)
@@ -95,13 +97,10 @@ namespace PSADT.WindowsInstaller
                             repeatedKey = key;
                             break;
                         }
-                        if (GetRecordInteger(hRecord, 2) is int intValue)
+                        object? value = integerValues ? GetRecordInteger(hRecord, 2) : GetRecordString(hRecord, 2);
+                        if (value is not null)
                         {
-                            result[key] = intValue;
-                        }
-                        else if (GetRecordString(hRecord, 2) is string stringValue)
-                        {
-                            result[key] = stringValue;
+                            result[key] = value;
                         }
                     }
                 }
@@ -120,8 +119,8 @@ namespace PSADT.WindowsInstaller
         /// it.</param>
         /// <param name="szTransformFiles">An optional collection of transform files to apply when opening the database. If provided, transforms are
         /// applied in the order specified.</param>
-        /// <returns>A read-only list of strings containing the values from the specified column in the specified table. The list
-        /// will be empty if the table contains no rows.</returns>
+        /// <returns>A read-only list of the values from the specified column in the specified table. An integer column's values are
+        /// integers, and any other column's are strings. The list will be empty if the table contains no rows.</returns>
         /// <exception cref="InvalidDataException">Thrown if the specified table or column does not exist in the database.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         public static IReadOnlyList<object> GetMsiTableColumnValues(string szDatabasePath, string table, int column, IReadOnlyList<string>? szTransformFiles = null)
@@ -142,6 +141,7 @@ namespace PSADT.WindowsInstaller
             using (hView)
             {
                 _ = NativeMethods.MsiViewExecute(hView);
+                bool integerValues = IsIntegerColumn(hView, 1);
                 List<object> result = [];
                 while (true)
                 {
@@ -150,13 +150,10 @@ namespace PSADT.WindowsInstaller
                     {
                         break;
                     }
-                    if (GetRecordInteger(hRecord, 1) is int intValue)
+                    object? value = integerValues ? GetRecordInteger(hRecord, 1) : GetRecordString(hRecord, 1);
+                    if (value is not null)
                     {
-                        result.Add(intValue);
-                    }
-                    else if (GetRecordString(hRecord, 1) is string stringValue)
-                    {
-                        result.Add(stringValue);
+                        result.Add(value);
                     }
                 }
                 return result.AsReadOnly();
@@ -665,6 +662,22 @@ namespace PSADT.WindowsInstaller
             catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NO_MORE_ITEMS)
             {
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Determines whether a column of an executed view holds integers.
+        /// </summary>
+        /// <param name="hView">The handle to the view.</param>
+        /// <param name="field">The column's one-based number in the view.</param>
+        /// <returns><see langword="true"/> if the column holds integers; otherwise, <see langword="false"/>.</returns>
+        private static bool IsIntegerColumn(MsiCloseHandleSafeHandle hView, uint field)
+        {
+            _ = NativeMethods.MsiViewGetColumnInfo(hView, MSICOLINFO.MSICOLINFO_TYPES, out MsiCloseHandleSafeHandle hTypes);
+            using (hTypes)
+            {
+                // An integer column's type starts with i, or with j when temporary.
+                return GetRecordString(hTypes, field) is string type && char.ToLowerInvariant(type[0]) is 'i' or 'j';
             }
         }
 

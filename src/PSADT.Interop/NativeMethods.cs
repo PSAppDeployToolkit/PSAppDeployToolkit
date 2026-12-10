@@ -4568,6 +4568,23 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Returns a record naming or describing the columns of a view.
+        /// </summary>
+        /// <remarks>To avoid resource leaks, ensure that the record handle is released after use.</remarks>
+        /// <param name="hView">A handle to the view whose columns are described.</param>
+        /// <param name="eColumnInfo">Whether the record holds the columns' names or their definitions.</param>
+        /// <param name="phRecord">When this method returns, contains a handle to the record, with a field for each column.</param>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
+        internal static WIN32_ERROR MsiViewGetColumnInfo(MsiCloseHandleSafeHandle hView, MSICOLINFO eColumnInfo, out MsiCloseHandleSafeHandle phRecord)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hView); MSIHANDLE phRecordLocal = default;
+            WIN32_ERROR res = ((WIN32_ERROR)PInvoke.MsiViewGetColumnInfo(hView, eColumnInfo, ref phRecordLocal)).ThrowOnFailure();
+            InvalidOperationException.ThrowIfZeroOrInvalid((nint)phRecordLocal, "Failed to describe the view's columns.");
+            phRecord = new(phRecordLocal);
+            return res;
+        }
+
+        /// <summary>
         /// Modifies the specified view in a Windows Installer database using the provided modification mode and record.
         /// </summary>
         /// <remarks>This method wraps the native MsiViewModify function and throws an exception if the

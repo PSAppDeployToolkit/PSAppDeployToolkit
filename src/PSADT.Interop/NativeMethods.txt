@@ -229,6 +229,7 @@ MsiRecordSetString
 MsiSummaryInfoGetProperty
 MsiViewExecute
 MsiViewFetch
+MsiViewGetColumnInfo
 MsiViewModify
 MSV_SUB_AUTHENTICATION_FILTER
 NetApiBufferFree

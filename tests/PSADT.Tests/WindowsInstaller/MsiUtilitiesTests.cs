@@ -353,6 +353,45 @@ namespace PSADT.Tests.WindowsInstaller
         }
 
         /// <summary>
+        /// Verifies that a string column's digits read back as the strings they are.
+        /// </summary>
+        /// <remarks>Windows turns a digit string into an integer when asked for one.</remarks>
+        [Fact]
+        public void GetMsiTableDictionary_ReadsDigitsInAStringColumnAsStrings()
+        {
+            // Arrange: digits a version, a padded number and a number too wide for an integer hold
+            using TempDirectory temp = new();
+            string msiPath = temp.WriteFile("digits.msi", string.Empty);
+            WriteMsiWithProperties(msiPath, [("ProductVersion", "2024"), ("Padded", "007"), ("Wide", "99999999999")]);
+
+            // Act
+            IReadOnlyDictionary<string, object>? properties = MsiUtilities.GetMsiTableDictionary(msiPath, "Property", 1, 2);
+
+            // Assert
+            Assert.NotNull(properties);
+            Assert.Equal("2024", Assert.IsType<string>(properties["ProductVersion"]));
+            Assert.Equal("007", Assert.IsType<string>(properties["Padded"]));
+            Assert.Equal("99999999999", Assert.IsType<string>(properties["Wide"]));
+        }
+
+        /// <summary>
+        /// Verifies that an integer column's values read back as integers.
+        /// </summary>
+        [Fact]
+        public void GetMsiTableDictionary_ReadsAnIntegerColumnAsIntegers()
+        {
+            // Arrange
+            FileInfo package = TestEnvironment.TestMsiPackage;
+
+            // Act
+            IReadOnlyDictionary<string, object>? sequences = MsiUtilities.GetMsiTableDictionary(package.FullName, "InstallExecuteSequence", 1, 3);
+
+            // Assert
+            Assert.NotNull(sequences);
+            _ = Assert.IsType<int>(Assert.Contains("InstallFiles", sequences));
+        }
+
+        /// <summary>
         /// Verifies that a single column reads back as a list of values, which is the other shape callers
         /// ask the database for.
         /// </summary>
@@ -393,6 +432,42 @@ namespace PSADT.Tests.WindowsInstaller
             Assert.NotEmpty(conditions);
             Assert.Contains("VersionNT", conditions);
             Assert.All(conditions, static condition => Assert.False(string.IsNullOrWhiteSpace(condition as string), "Expected an empty field to be skipped rather than listed."));
+        }
+
+        /// <summary>
+        /// Verifies that a string column's digits read back as the strings they are.
+        /// </summary>
+        /// <remarks>Windows turns a digit string into an integer when asked for one.</remarks>
+        [Fact]
+        public void GetMsiTableColumnValues_ReadsDigitsInAStringColumnAsStrings()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string msiPath = temp.WriteFile("digits.msi", string.Empty);
+            WriteMsiWithProperties(msiPath, [("Padded", "007")]);
+
+            // Act
+            IReadOnlyList<object> values = MsiUtilities.GetMsiTableColumnValues(msiPath, "Property", 2);
+
+            // Assert
+            Assert.Equal("007", Assert.IsType<string>(Assert.Single(values)));
+        }
+
+        /// <summary>
+        /// Verifies that an integer column's values read back as integers.
+        /// </summary>
+        [Fact]
+        public void GetMsiTableColumnValues_ReadsAnIntegerColumnAsIntegers()
+        {
+            // Arrange
+            FileInfo package = TestEnvironment.TestMsiPackage;
+
+            // Act
+            IReadOnlyList<object> sequences = MsiUtilities.GetMsiTableColumnValues(package.FullName, "InstallExecuteSequence", 3);
+
+            // Assert
+            Assert.NotEmpty(sequences);
+            Assert.All(sequences, static sequence => _ = Assert.IsType<int>(sequence));
         }
 
         /// <summary>
