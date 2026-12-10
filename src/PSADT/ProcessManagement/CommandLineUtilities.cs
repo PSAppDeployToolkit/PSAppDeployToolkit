@@ -401,29 +401,25 @@ namespace PSADT.ProcessManagement
                 if (commandLine[position] == '"')
                 {
                     // This is a quoted value. We want to preserve the quotes as part of the argument.
-                    // We can use ParseSingleArgument to correctly find the end of the quoted value,
-                    // accounting for escaped quotes and other complexities.
                     int valueStartPosition = position;
+                    position = FindInstallerValueEnd(commandLine, position);
+                    ReadOnlySpan<char> quotedValue = commandLine[valueStartPosition..position];
 
-                    // Create a temporary copy of the position to be advanced by ParseSingleArgument.
-                    int tempPosition = position;
-
-                    // Rebuild the quoted value with proper escaping if needed.
-                    string quotedValue = ParseSingleArgument(commandLine, ref tempPosition);
-                    string convertedValue = ConvertPosixPathToWindows(quotedValue);
-                    if (!convertedValue.Equals(quotedValue, StringComparison.Ordinal))
+                    // A POSIX path is converted only in a value quoted once around.
+                    ReadOnlySpan<char> innerValue = quotedValue[1..];
+                    if (innerValue.Length > 0 && innerValue[^1] == '"' && innerValue[..^1].IndexOf('"') < 0)
                     {
-                        // The value was converted from POSIX, so we need to rebuild the quoted portion.
-                        _ = result.Append('"').Append(convertedValue).Append('"');
-                    }
-                    else
-                    {
-                        // Append the raw slice of the command line that represents the entire quoted value.
-                        string quotedPath = commandLine[valueStartPosition..tempPosition].ToString(); _ = result.Append(quotedPath);
+                        string plainValue = innerValue[..^1].ToString();
+                        string convertedValue = ConvertPosixPathToWindows(plainValue);
+                        if (!convertedValue.Equals(plainValue, StringComparison.Ordinal))
+                        {
+                            _ = result.Append('"').Append(convertedValue).Append('"');
+                            return result.ToString();
+                        }
                     }
 
-                    // Update the main position to continue parsing after this key-value pair.
-                    position = tempPosition;
+                    // Append the raw slice of the command line that represents the entire quoted value.
+                    string rawValue = quotedValue.ToString(); _ = result.Append(rawValue);
                 }
                 else
                 {
@@ -448,6 +444,37 @@ namespace PSADT.ProcessManagement
                 }
             }
             return result.ToString();
+        }
+
+        /// <summary>
+        /// Finds where a value starting with a quote ends, reading it as Windows Installer does.
+        /// </summary>
+        /// <remarks>A backslash is only itself, and two quotes inside a quoted part are one literal quote.</remarks>
+        /// <param name="commandLine">The command line span.</param>
+        /// <param name="position">The position of the value's opening quote.</param>
+        /// <returns>The position of the first white space outside quotes, or the line's end.</returns>
+        private static int FindInstallerValueEnd(ReadOnlySpan<char> commandLine, int position)
+        {
+            bool quoted = false;
+            while (position < commandLine.Length)
+            {
+                char c = commandLine[position];
+                if (c == '"')
+                {
+                    if (quoted && position + 1 < commandLine.Length && commandLine[position + 1] == '"')
+                    {
+                        position += 2;
+                        continue;
+                    }
+                    quoted = !quoted;
+                }
+                else if (!quoted && IsWhitespace(c))
+                {
+                    break;
+                }
+                position++;
+            }
+            return position;
         }
 
         /// <summary>

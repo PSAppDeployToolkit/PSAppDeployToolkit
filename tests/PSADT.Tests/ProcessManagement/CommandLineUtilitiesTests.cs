@@ -830,6 +830,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a quoted value ends at its closing quote, even right after a backslash.
+        /// </summary>
+        /// <remarks>Windows Installer reads a property that way, and a folder's path often ends in a backslash.</remarks>
+        /// <param name="commandLine">The command line string to parse.</param>
+        /// <param name="expected">The expected list of arguments resulting from parsing the command line.</param>
+        [Theory]
+        [InlineData("msiexec.exe /i \"C:\\Temp\\App Installer.msi\" INSTALLDIR=\"C:\\Program Files\\My App\\\" ALLUSERS=1 /qn",
+                   new[] { "msiexec.exe", "/i", "C:\\Temp\\App Installer.msi", "INSTALLDIR=\"C:\\Program Files\\My App\\\"", "ALLUSERS=1", "/qn" })]
+        [InlineData("INSTALLDIR=\"C:\\App\\\" /qn",
+                   new[] { "INSTALLDIR=\"C:\\App\\\"", "/qn" })]
+        [InlineData("PROPERTY=\"a \"\"quoted\"\" value\" NEXT=1",
+                   new[] { "PROPERTY=\"a \"\"quoted\"\" value\"", "NEXT=1" })]
+        public void CommandLineToArgumentList_EndsAQuotedValueAtItsQuoteAfterABackslash(string commandLine, IReadOnlyList<string> expected)
+        {
+            // Act
+            IReadOnlyList<string> result = CommandLineUtilities.CommandLineToArgumentList(commandLine);
+
+            // Assert
+            Assert.Equal(expected, result);
+        }
+
+        /// <summary>
         /// Tests ArgumentListToCommandLine with complex real-world scenarios.
         /// These test the reverse operation to ensure proper escaping for complex arguments.
         /// </summary>
