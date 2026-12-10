@@ -1298,7 +1298,7 @@ namespace PSADT.ClientServer
         /// Deserializes the specified byte span into an object of type <typeparamref name="T"/>.
         /// </summary>
         /// <typeparam name="T">The type of the object to deserialize.</typeparam>
-        /// <param name="input">The UTF-8 encoded byte span representation of the object to deserialize. Cannot be empty.</param>
+        /// <param name="input">The binary XML the serializer wrote for the object to deserialize. Cannot be empty.</param>
         /// <param name="offset">The zero-based byte offset in the input span where deserialization should begin.</param>
         /// <returns>An object of type <typeparamref name="T"/> deserialized from the input bytes.</returns>
         /// <exception cref="ClientException">Thrown if nothing follows <paramref name="offset"/>, or if an error occurs during deserialization, such as invalid input format or type mismatch.</exception>

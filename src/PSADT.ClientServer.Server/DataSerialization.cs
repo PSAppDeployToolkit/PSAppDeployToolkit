@@ -554,11 +554,10 @@ namespace PSADT.ClientServer
 
             /// <summary>
             /// Represents the type object for the internal ListDictionary implementation in the System.Collections
-            /// namespace, if available.
+            /// namespace.
             /// </summary>
             /// <remarks>This field is initialized using reflection to avoid a direct dependency on
-            /// the internal ListDictionary type. The value will be null if the type cannot be found in the current
-            /// runtime environment.</remarks>
+            /// the internal ListDictionary type. A runtime without that type fails to initialize this class.</remarks>
             private static readonly Type ListDictionaryInternalType = Type.GetType("System.Collections.ListDictionaryInternal") ?? throw new InvalidOperationException("Failed to initialize ListDictionaryInternalType.");
 
             /// <summary>

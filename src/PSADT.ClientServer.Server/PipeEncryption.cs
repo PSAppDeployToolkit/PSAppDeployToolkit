@@ -90,6 +90,8 @@ namespace PSADT.ClientServer
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
         /// <exception cref="CryptographicException">Thrown if the message fails its tag: altered, under another key, or not the next
         /// message in the far end's direction.</exception>
+        /// <exception cref="EndOfStreamException">Thrown if the stream ends before the prefix or the message has been read in full.</exception>
+        /// <exception cref="InvalidDataException">Thrown if the prefix is not a positive length within the size allowed.</exception>
         internal byte[] ReadEncryptedBlocking(Stream stream)
         {
             // Read and decrypt, holding the frame in a rented buffer only until it is decrypted.
@@ -113,7 +115,8 @@ namespace PSADT.ClientServer
         /// <remarks>An anonymous pipe has no overlapped mode, so an asynchronous read would only park a thread-pool thread in
         /// ReadFile until the message arrives. A dedicated thread costs the same and starves nothing.</remarks>
         /// <param name="stream">The stream to read the framed, encrypted message from.</param>
-        /// <returns>A task that completes with the decrypted message.</returns>
+        /// <returns>A task that completes with the decrypted message. It fails as <see cref="ReadEncryptedBlocking(Stream)"/> does,
+        /// with <see cref="EndOfStreamException"/> once the far end has gone.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="stream"/> is null.</exception>
         internal Task<byte[]> ReadEncryptedOnOwnThreadAsync(Stream stream)
         {

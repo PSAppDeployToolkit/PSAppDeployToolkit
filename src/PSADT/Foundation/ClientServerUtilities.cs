@@ -264,11 +264,10 @@ namespace PSADT.Foundation
         public static readonly FileInfo ClientCompatiblePath;
 
         /// <summary>
-        /// Gets the path to the client server executable, selecting a compatible version if the primary executable is
-        /// not Authenticode trusted.
+        /// Gets the path to the client server executable, choosing between the primary and compatible versions.
         /// </summary>
-        /// <remarks>The path is determined based on the trust status of the primary executable. If the
-        /// primary executable is not trusted, the compatible version is used instead.</remarks>
+        /// <remarks>The primary executable is chosen only while the Out-of-Box Experience is incomplete, and only if it is
+        /// Authenticode trusted. Otherwise the compatible version is used.</remarks>
         public static FileInfo ClientAutoPath => ClientAutoPathValue.Value;
 
         /// <summary>
@@ -293,11 +292,10 @@ namespace PSADT.Foundation
         public static readonly FileInfo ClientLauncherCompatiblePath;
 
         /// <summary>
-        /// Gets the path to the client server launcher executable, selecting a compatible version if the primary
-        /// executable is not Authenticode trusted.
+        /// Gets the path to the client server launcher executable, choosing between the primary and compatible versions.
         /// </summary>
-        /// <remarks>This path is determined based on the trust status of the primary launcher executable.
-        /// If the primary executable is not trusted, the compatible version will be used instead.</remarks>
+        /// <remarks>The primary launcher is chosen only while the Out-of-Box Experience is incomplete, and only if it is
+        /// Authenticode trusted. Otherwise the compatible version is used.</remarks>
         public static FileInfo ClientLauncherAutoPath => ClientLauncherAutoPathValue.Value;
 
         /// <summary>
