@@ -142,7 +142,7 @@ Describe 'Show-ADTInstallationWelcome' {
             Mock -ModuleName PSAppDeployToolkit Get-ADTFreeDiskSpace { 0 }
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { [PSADT.UserInterface.DialogResults.CustomDialogResult]::DefaultResult } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
 
-            # Called inside a loop, as the function breaks out of whatever loop encloses it once the prompt is done.
+            # Called inside a loop. The function breaks out of the enclosing loop when done.
             $output = foreach ($attempt in 1)
             {
                 Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Title 'Pester' -Subtitle 'Pester' -CheckDiskSpace -RequiredDiskSpace 1 -PassThru:$PassThru -ErrorAction Stop
