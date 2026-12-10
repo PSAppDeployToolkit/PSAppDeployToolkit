@@ -1901,7 +1901,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// Takes the lock over a block's arguments, skipping the test while a block's arguments are there.
         /// </summary>
         /// <remarks>Arguments there already belong to a block in place on this machine.</remarks>
-        /// <returns>The taken lock, which the test holds until it has finished with the key.</returns>
+        /// <returns>The taken lock. The test holds it until it has finished with the key.</returns>
         private static CrossRunLock TakeBlockArguments()
         {
             CrossRunLock? held = CrossRunLock.Take(BlockArgumentsLock);
@@ -1924,7 +1924,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// </summary>
         /// <remarks>Skips the test when a block's arguments are there already, as <see cref="TakeBlockArguments"/> does.</remarks>
         /// <param name="content">The arguments to write.</param>
-        /// <returns>The taken lock, which the test holds until it has removed the arguments.</returns>
+        /// <returns>The taken lock. The test holds it until it has removed the arguments.</returns>
         private static CrossRunLock WriteBlockArguments(string content)
         {
             CrossRunLock? held = TakeBlockArguments();
