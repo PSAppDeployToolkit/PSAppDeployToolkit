@@ -78,13 +78,50 @@ namespace PSADT.Invoke.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Verifies that the ping inherits no handle this process has open.
+        /// </summary>
+        [Fact]
+        public void StartPing_InheritsNoHandle()
+        {
+            // Arrange: an inheritable handle, as a launcher test holds one
+            string path = Path.GetTempFileName();
+            try
+            {
+                using FileStream held = new(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Inheritable);
+                using Process ping = StartPing();
+                held.Dispose();
+                try
+                {
+                    // Act: an open refusing to share fails while the ping holds a copy
+                    using FileStream alone = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+                    // Assert
+                    Assert.True(alone.CanWrite);
+                }
+                finally
+                {
+                    if (!ping.WaitForExit(0))
+                    {
+                        ping.Kill();
+                        _ = ping.WaitForExit(30_000);
+                    }
+                }
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
         /// Starts a ping that would run for two minutes, with no window.
         /// </summary>
+        /// <remarks>The shell starts it, so it inherits no handle another test has open.</remarks>
         /// <returns>The ping, which the caller must end and dispose of.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the ping did not start.</exception>
         private static Process StartPing()
         {
-            return Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "PING.EXE"), "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("The ping did not start.");
+            return Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "PING.EXE"), "-n 120 127.0.0.1") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden }) ?? throw new InvalidOperationException("The ping did not start.");
         }
     }
 }
