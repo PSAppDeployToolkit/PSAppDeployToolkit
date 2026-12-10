@@ -47,6 +47,8 @@ function Start-ADTMspProcess
     .PARAMETER ExpandEnvironmentVariables
         Specifies whether to expand any Windows/DOS-style environment variables in the specified `-FilePath` and `-AdditionalArgumentList` parameters.
 
+        The package is found and read with `-FilePath` expanded in the current process. The launch gets it as written and expands it where it runs, in the user's environment under `-RunAsActiveUser`.
+
     .PARAMETER LoggingOptions
         Overrides the default logging options specified in the `config.psd1` file.
 

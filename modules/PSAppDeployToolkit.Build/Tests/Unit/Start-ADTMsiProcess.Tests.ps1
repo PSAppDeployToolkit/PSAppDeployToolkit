@@ -200,6 +200,24 @@ Describe 'Start-ADTMsiProcess' {
             }
         }
 
+        It 'Finds a package named with a variable under -ExpandEnvironmentVariables, handing msiexec the path as written' {
+            # The lookup used to take the path unexpanded.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $null = New-Item -Path "$TestDrive\Expanded" -ItemType Directory -Force
+            $null = Copy-TestPackage -Destination "$TestDrive\Expanded\Package.msi" -NewProductCode
+            $variable = "ADTTestOnly$([System.Guid]::NewGuid().ToString('N'))"
+            [System.Environment]::SetEnvironmentVariable($variable, "$TestDrive\Expanded")
+            try
+            {
+                Start-ADTMsiProcess -Action Install -FilePath "%$variable%\Package.msi" -ExpandEnvironmentVariables -NoDesktopRefresh -ErrorAction Stop
+            }
+            finally
+            {
+                [System.Environment]::SetEnvironmentVariable($variable, $null)
+            }
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ExpandEnvironmentVariables -and ($ArgumentList[1] -eq "%$variable%\Package.msi") -and ($WorkingDirectory -eq "%$variable%") }
+        }
+
         It 'Hands the package to msiexec when not waiting' {
             # -NoWait selects its own parameter sets, which must still resolve the package rather than
             # handing msiexec an empty path.

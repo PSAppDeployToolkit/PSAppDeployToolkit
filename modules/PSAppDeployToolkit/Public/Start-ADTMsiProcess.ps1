@@ -79,6 +79,8 @@ function Start-ADTMsiProcess
     .PARAMETER ExpandEnvironmentVariables
         Specifies whether to expand any Windows/DOS-style environment variables in the specified `-FilePath`, `-ArgumentList`, and `-AdditionalArgumentList` parameters.
 
+        The package is found and read with `-FilePath` expanded in the current process. The launch gets it as written and expands it where it runs, in the user's environment under `-RunAsActiveUser`.
+
     .PARAMETER LoggingOptions
         Overrides the default logging options specified in the `config.psd1` file.
 
@@ -451,26 +453,36 @@ function Start-ADTMsiProcess
                 # Determine whether the input is a ProductCode or not.
                 Write-ADTLogEntry -Message "Executing MSI action [$Action]..."
 
+                # Expanded here only to find and read the package.
+                $packagePath = if ($ExpandEnvironmentVariables -and $PSCmdlet.ParameterSetName.Contains('FilePath'))
+                {
+                    [PSADT.Utilities.EnvironmentUtilities]::ExpandEnvironmentVariables($FilePath)
+                }
+                else
+                {
+                    $FilePath
+                }
+
                 # If the MSI is in the Files directory, set the full path to the MSI.
                 $msiProduct = switch ($PSCmdlet.ParameterSetName)
                 {
                     { $_.Contains('FilePath') }
                     {
-                        if (Test-Path -LiteralPath $FilePath -PathType Leaf)
+                        if (Test-Path -LiteralPath $packagePath -PathType Leaf)
                         {
-                            (Get-Item -LiteralPath $FilePath).FullName
+                            (Get-Item -LiteralPath $packagePath).FullName
                         }
-                        elseif ($adtSession -and ![System.String]::IsNullOrWhiteSpace($adtSession.DirFiles) -and (Test-Path -LiteralPath ($dirFilesPath = (Join-Path -Path $adtSession.DirFiles -ChildPath $FilePath).Trim()) -PathType Leaf))
+                        elseif ($adtSession -and ![System.String]::IsNullOrWhiteSpace($adtSession.DirFiles) -and (Test-Path -LiteralPath ($dirFilesPath = (Join-Path -Path $adtSession.DirFiles -ChildPath $packagePath).Trim()) -PathType Leaf))
                         {
                             $dirFilesPath
                         }
                         else
                         {
                             $naerParams = @{
-                                Exception = [System.IO.FileNotFoundException]::new("Failed to find the file [$FilePath].", $FilePath)
+                                Exception = [System.IO.FileNotFoundException]::new("Failed to find the file [$packagePath].", $packagePath)
                                 Category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
                                 ErrorId = 'FilePathNotFound'
-                                TargetObject = $FilePath
+                                TargetObject = $packagePath
                                 RecommendedAction = "Please confirm the path of the file and try again."
                             }
                             throw (New-ADTErrorRecord @naerParams)
@@ -839,8 +851,18 @@ function Start-ADTMsiProcess
                     }
                 }
 
+                # The launch expands a full path given with variables where it runs.
+                $msiLaunchPath = if ($packagePath -and !$packagePath.Equals($FilePath) -and [PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($packagePath))
+                {
+                    $FilePath
+                }
+                else
+                {
+                    $msiProduct
+                }
+
                 # Start building the MsiExec command line starting with the base action and file.
-                $msiArgs = [System.Collections.Generic.List[System.String]]@($option, $msiProduct)
+                $msiArgs = [System.Collections.Generic.List[System.String]]@($option, $msiLaunchPath)
 
                 # Add MST.
                 if ($msiTransforms)
@@ -928,7 +950,7 @@ function Start-ADTMsiProcess
                 # Run msiexec from the package's folder unless the caller named one.
                 if ($PSCmdlet.ParameterSetName.Contains('FilePath') -and !$PSBoundParameters.ContainsKey('WorkingDirectory'))
                 {
-                    $ExecuteProcessSplat.Add('WorkingDirectory', [System.IO.Path]::GetDirectoryName($msiProduct))
+                    $ExecuteProcessSplat.Add('WorkingDirectory', [System.IO.Path]::GetDirectoryName($msiLaunchPath))
                 }
             }
             catch

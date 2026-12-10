@@ -71,6 +71,8 @@ function Start-ADTMsiProcessAsUser
     .PARAMETER ExpandEnvironmentVariables
         Specifies whether to expand any Windows/DOS-style environment variables in the specified `-FilePath`, `-ArgumentList`, and `-AdditionalArgumentList` parameters.
 
+        The package is found and read with `-FilePath` expanded in the current process. The launch gets it as written and expands it in the user's environment.
+
     .PARAMETER DenyUserTermination
         Specifies that users cannot terminate the process started in their context.
 
