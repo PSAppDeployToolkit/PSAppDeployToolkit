@@ -556,6 +556,25 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
+        /// Verifies that with /Debug, a script path relative to a drive's current directory is taken from the launcher's
+        /// directory too, where it names no file, rather than from that drive.
+        /// </summary>
+        /// <remarks>The launcher starts in its own directory, and the script waits there under the same relative path. Taken from
+        /// the drive, the path would find the script and run it.</remarks>
+        [Fact(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
+        public static void Main_TakesADriveRelativeScriptPathFromItsOwnDirectory()
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            _ = Directory.CreateDirectory(Path.Join(temporaryDirectory.DirectoryPath, RelativeScriptDirectory));
+            File.WriteAllText(Path.Join(temporaryDirectory.DirectoryPath, RelativeScriptPath), GetExitScript(23), Encoding.UTF8);
+            string drive = temporaryDirectory.DirectoryPath[..2];
+
+            Assert.Equal(60010, RunDebugInvokerWithArguments(invokerPath, $"-File \"{drive}{RelativeScriptPath}\""));
+            Assert.Contains("Unable to find the deployment script file at", ReadDebugOutput(temporaryDirectory.DirectoryPath), StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Verifies that a script whose path holds single quotes, plain or typographic, still runs, as PowerShell would otherwise
         /// end the quoted path at the first of them.
         /// </summary>
