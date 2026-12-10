@@ -168,7 +168,7 @@ function Add-ADTFont
                             {
                                 $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
                             }
-                            # An unchanged font keeps its registration, which may name every face of a collection.
+                            # An unchanged font keeps the registration it already has.
                             if ($registered -and !$replaced)
                             {
                                 $regName = $registered.Name
