@@ -558,8 +558,7 @@ namespace PSADT.Invoke.Tests
         /// <summary>
         /// Verifies that with /Debug, a drive-relative script path is taken from the launcher's directory.
         /// </summary>
-        /// <remarks>The launcher starts in its own directory, and the script waits there under the same relative path. Taken from
-        /// the drive, the path would find the script and run it.</remarks>
+        /// <remarks>Resolved against the drive, the path would find the script and run it.</remarks>
         /// <param name="option">What comes before the path, -File or nothing.</param>
         [Theory(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
         [InlineData("-File ")]
