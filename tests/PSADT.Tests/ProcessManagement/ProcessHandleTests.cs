@@ -129,8 +129,8 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that awaiting the handle directly gives the same result as awaiting the task it
-        /// wraps, since the two are interchangeable to a caller.
+        /// Verifies that awaiting the handle gives the same result as awaiting the task it wraps, and that its
+        /// awaiter is the task's own, since the two are interchangeable to a caller.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -146,6 +146,7 @@ namespace PSADT.Tests.ProcessManagement
             // Assert: the same object, not merely an equal one
             Assert.Same(await handle.Task.ConfigureAwait(true), awaited);
             Assert.Equal(7, awaited.ExitCode);
+            Assert.Equal(handle.Task.GetAwaiter(), handle.GetAwaiter());
         }
 
         /// <summary>
