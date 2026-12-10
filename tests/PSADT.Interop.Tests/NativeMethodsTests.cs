@@ -741,7 +741,7 @@ namespace PSADT.Interop.Tests
             _ = NativeMethods.GetProcessAffinityMask(process, out nuint processAffinityMask, out nuint systemAffinityMask);
 
             // Assert: as addresses, keeping the top processor's bit
-            Assert.Equal(current.ProcessorAffinity, NativeMethods.ToAddress((void*)processAffinityMask));
+            Assert.Equal<nint>(current.ProcessorAffinity, NativeMethods.ToAddress((void*)processAffinityMask));
             Assert.Equal(processAffinityMask, processAffinityMask & systemAffinityMask);
         }
 
