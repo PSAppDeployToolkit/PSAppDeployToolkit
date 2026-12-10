@@ -198,6 +198,25 @@ function Private:Invoke-ADTClientServerOperation
         }
     }
 
+    # Internal worker function to read the client's failure from its standard error.
+    function Get-ADTClientServerProcessException
+    {
+        [CmdletBinding()]
+        param
+        (
+            [Parameter(Mandatory = $true)]
+            [ValidateNotNullOrEmpty()]
+            [PSADT.ProcessManagement.ProcessResult]$ProcessResult
+        )
+
+        # A client that died before reporting leaves the runtime's own text.
+        if ($clientException = [PSADT.ClientServer.DataSerialization]::DeserializeExceptionFromStdErr($ProcessResult))
+        {
+            return $clientException
+        }
+        return [System.Exception]::new(($ProcessResult.StdErr -join [System.Environment]::NewLine).Trim())
+    }
+
     # If the client/server process is instantiated but no longer running, clean up before continuing.
     if ((Test-ADTClientServerActive) -and !(Get-ADTClientServerInstance).IsRunning)
     {
@@ -253,7 +272,7 @@ function Private:Invoke-ADTClientServerOperation
                         $naerParams = @{
                             Exception = if ($clientServerProcessResult.StdErr.Count)
                             {
-                                [System.ApplicationException]::new("Failed to open the instantiated client/server process.", [PSADT.ClientServer.DataSerialization]::DeserializeExceptionFromStdErr($clientServerProcessResult))
+                                [System.ApplicationException]::new("Failed to open the instantiated client/server process.", (Get-ADTClientServerProcessException -ProcessResult $clientServerProcessResult))
                             }
                             else
                             {
@@ -351,7 +370,7 @@ function Private:Invoke-ADTClientServerOperation
                     $naerParams = @{
                         Exception = if ($clientServerProcessResult.StdErr.Count)
                         {
-                            [System.ApplicationException]::new("Failed to invoke the requested client/server command.", [PSADT.ClientServer.DataSerialization]::DeserializeExceptionFromStdErr($clientServerProcessResult))
+                            [System.ApplicationException]::new("Failed to invoke the requested client/server command.", (Get-ADTClientServerProcessException -ProcessResult $clientServerProcessResult))
                         }
                         else
                         {
@@ -637,7 +656,7 @@ function Private:Invoke-ADTClientServerOperation
             if ($return.StdErr.Count -ne 0)
             {
                 $naerParams = @{
-                    Exception = [System.ApplicationException]::new("Failed to invoke the requested client/server command.", [PSADT.ClientServer.DataSerialization]::DeserializeExceptionFromStdErr($return))
+                    Exception = [System.ApplicationException]::new("Failed to invoke the requested client/server command.", (Get-ADTClientServerProcessException -ProcessResult $return))
                     Category = [System.Management.Automation.ErrorCategory]::InvalidResult
                     ErrorId = 'ClientServerResultError'
                     TargetObject = $return

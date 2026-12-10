@@ -275,4 +275,45 @@ Describe 'Invoke-ADTClientServerOperation' {
             $clientServerProcessResult.Dispose()
         }
     }
+
+    Context 'Reporting what a client wrote' {
+        BeforeAll {
+            # The worker that reads it, from the file and run on its own.
+            $file = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($PSScriptRoot, '..', '..', '..', 'PSAppDeployToolkit', 'Private', 'Invoke-ADTClientServerOperation.ps1'))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'Ast', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+            $script:Ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Ast.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Get-ADTClientServerProcessException') }, $true).Extent.Text))
+        }
+
+        It 'Builds every failure from what the client wrote through the worker' {
+            @($script:Ast.FindAll({ ($args[0] -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) -and ($args[0].Extent.Text -like '`[System.ApplicationException`]::new(*Get-ADTClientServerProcessException*') }, $true)).Count | Should -Be 3
+        }
+
+        It 'Hands back the exception the client serialized' {
+            $result = [PSADT.ProcessManagement.ProcessResult]::new(1, $null, [System.String[]]@([PSADT.ClientServer.DataSerialization]::SerializeToString([System.Exception]::new('The client failed.'))), $null)
+            try
+            {
+                (Get-ADTClientServerProcessException -ProcessResult $result).Message | Should -BeExactly 'The client failed.'
+            }
+            finally
+            {
+                $result.Dispose()
+            }
+        }
+
+        It 'Hands back the text of a client that died before it could report' {
+            # The runtime's own report, as a client that can't load its error handling leaves it.
+            $result = [PSADT.ProcessManagement.ProcessResult]::new(-532462766, $null, [System.String[]]@('', 'Unhandled Exception: System.BadImageFormatException: Could not load file or assembly ''System.Collections.Immutable''.', '   at PSADT.ClientServer.ClientExecutable.Main(String[] argv)', ''), $null)
+            try
+            {
+                $failure = Get-ADTClientServerProcessException -ProcessResult $result
+                $failure.GetType() | Should -Be ([System.Exception])
+                $failure.Message | Should -BeExactly "Unhandled Exception: System.BadImageFormatException: Could not load file or assembly 'System.Collections.Immutable'.$([System.Environment]::NewLine)   at PSADT.ClientServer.ClientExecutable.Main(String[] argv)"
+            }
+            finally
+            {
+                $result.Dispose()
+            }
+        }
+    }
 }
