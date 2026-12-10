@@ -4751,7 +4751,7 @@ namespace PSADT.Tests.ProcessManagement
                     }
                 case "Start":
                     {
-                        // Asked of the base, refusing without closing anything.
+                        // Asked of the base, closing the handle before refusing.
                         Process asTheBase = process;
                         _ = Assert.Throws<InvalidOperationException>(() => asTheBase.Start());
                         break;
