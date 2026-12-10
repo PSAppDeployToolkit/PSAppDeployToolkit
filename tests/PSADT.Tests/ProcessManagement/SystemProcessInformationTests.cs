@@ -69,7 +69,7 @@ namespace PSADT.Tests.ProcessManagement
             {
                 Assert.True(entry.ProcessId > 0, "The idle process was reported, which has no image to describe.");
                 Assert.False(string.IsNullOrWhiteSpace(entry.ProcessName), $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no name.");
-                Assert.True(entry.CreateTime > DateTime.MinValue, $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no creation time.");
+                Assert.True(entry.CreateTimeUtc > DateTime.FromFileTimeUtc(0), $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no creation time.");
             });
         }
 
