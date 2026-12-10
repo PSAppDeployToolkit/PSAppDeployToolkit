@@ -23,7 +23,7 @@ Describe 'Get-ADTObjectProperty' {
         }
 
         It 'Unrolls what the property holds just the once' {
-            # A property holding one array inside another, which comes back as that inner array rather than its elements.
+            # A property holding one array inside another. It comes back as the inner array, not its elements.
             $entry = [System.Collections.DictionaryEntry]::new('Key', [System.Object[]]@(, [System.Object[]](1, 2)))
             $returned = @(Get-ADTObjectProperty -InputObject $entry -PropertyName 'Value' -ErrorAction Stop)
             $returned.Count | Should -Be 1
