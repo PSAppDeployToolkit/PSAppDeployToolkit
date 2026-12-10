@@ -266,7 +266,7 @@ namespace PSADT.Tests.Foundation
                 public static extern int RegOverridePredefKey(IntPtr hKey, IntPtr hNewHKey);
                 '@
                 $hive = [System.IntPtr]::Zero
-                if (($result = [PSADTTests.HiveRedirect]::RegLoadAppKeyW('{{directory.GetPath("User.dat").Replace("'", "''", StringComparison.Ordinal)}}', [ref]$hive, 0xF003F, 0, 0)))
+                if (($result = [PSADTTests.HiveRedirect]::RegLoadAppKeyW({{Wow64PowerShell.ToLiteral(directory.GetPath("User.dat"))}}, [ref]$hive, 0xF003F, 0, 0)))
                 {
                     throw "RegLoadAppKey failed with $result."
                 }
@@ -276,7 +276,7 @@ namespace PSADT.Tests.Foundation
                 }
                 foreach ($assembly in 'System.Collections.Immutable.dll', 'PSADT.Interop.dll', 'PSADT.dll')
                 {
-                    $null = [System.Reflection.Assembly]::UnsafeLoadFrom([System.IO.Path]::Combine('{{AppContext.BaseDirectory.Replace("'", "''", StringComparison.Ordinal)}}', $assembly))
+                    $null = [System.Reflection.Assembly]::UnsafeLoadFrom([System.IO.Path]::Combine({{Wow64PowerShell.ToLiteral(AppContext.BaseDirectory)}}, $assembly))
                 }
                 $null = [PSADT.Foundation.ClientServerUtilities].GetMethod('SetOperationSuccessFlag', [System.Reflection.BindingFlags]'NonPublic, Static').Invoke($null, $null)
                 $parent = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('SOFTWARE\PSAppDeployToolkit', $true)
