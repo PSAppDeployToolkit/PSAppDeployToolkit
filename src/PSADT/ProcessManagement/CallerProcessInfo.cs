@@ -10,7 +10,8 @@ namespace PSADT.ProcessManagement
     /// <summary>
     /// Facts about the current process that cannot change while it runs, each worked out once when first asked for.
     /// </summary>
-    /// <remarks>Worked out lazily rather than in a static constructor, so a failure stays with the caller that asked.</remarks>
+    /// <remarks>Each is worked out lazily rather than in a static constructor. A failure is kept and thrown again to every
+    /// later caller of that fact alone.</remarks>
     internal static class CallerProcessInfo
     {
         /// <summary>
