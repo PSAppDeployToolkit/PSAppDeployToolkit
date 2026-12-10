@@ -49,7 +49,7 @@ Describe 'Write-ADTLogEntry' {
         }
 
         It 'Writes a message as often as it is given' {
-            # A log can repeat a line, as a file read into it may.
+            # A log can repeat a line. A file read into it may.
             Write-ADTLogEntry -Message 'Copied 1 file.', 'Done.', 'Copied 1 file.' -LogFileDirectory "$TestDrive\Repeats" -LogFileName 'repeats.log' -ErrorAction Stop
             ([regex]::Matches((Get-LogText -Path "$TestDrive\Repeats\repeats.log"), 'Copied 1 file\.')).Count | Should -Be 2
         }
