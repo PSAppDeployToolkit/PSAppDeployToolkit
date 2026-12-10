@@ -417,7 +417,7 @@ function Show-ADTInstallationPrompt
                     }
                     $dialogOptions.MessageAlignment = $MessageAlignment
                 }
-                if ($Icon)
+                if ($PSBoundParameters.ContainsKey('Icon'))
                 {
                     if ($adtConfig.UI.DialogStyle -eq 'Fluent')
                     {

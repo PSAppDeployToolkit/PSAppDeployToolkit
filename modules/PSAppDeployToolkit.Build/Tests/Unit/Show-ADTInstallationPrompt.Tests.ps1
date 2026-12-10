@@ -70,6 +70,11 @@ Describe 'Show-ADTInstallationPrompt' {
             $result[0] | Should -Be ([PSADT.UserInterface.DialogResults.CustomDialogResult]::DefaultResult)
         }
 
+        It 'Hands the client the Application icon, whose value is zero' {
+            $null = Show-ADTInstallationPrompt -Message 'Pester' -Title 'Pester' -Subtitle 'Pester' -ButtonRightText 'OK' -Icon Application -NoExitOnTimeout -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 1 -Exactly -ParameterFilter { $Options.Icon -eq [PSADT.UserInterface.DialogSystemIcon]::Application }
+        }
+
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }
