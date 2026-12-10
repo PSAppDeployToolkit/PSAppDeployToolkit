@@ -37,7 +37,7 @@ namespace PSADT.ProcessManagement
         /// <exception cref="InvalidOperationException">Thrown if the polling task is already running.</exception>
         internal void Start()
         {
-            // Internal state check to ensure the polling task is active before attempting to stop it.
+            // Poll until stopped, raising the event when the processes to close change.
             async Task PollRunningProcessesAsync()
             {
                 if (_cancellationTokenSource is null)

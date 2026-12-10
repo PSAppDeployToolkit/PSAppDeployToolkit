@@ -33,7 +33,8 @@ namespace PSADT.ProcessManagement
         /// <param name="commandLine">The command line string to parse.</param>
         /// <param name="strict">If true, use strict escaping rules. If false, use compatible escaping rules.</param>
         /// <returns>An array of argument strings.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="commandLine"/> is null or whitespace.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="commandLine"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="commandLine"/> is empty or white space.</exception>
         /// <remarks>
         /// This method implements a unified parser that combines the behaviors of CommandLineToArgv(),
         /// msvcrt pre-2008, msvcrt post-2008, and other Windows standards into a single, comprehensive parser.

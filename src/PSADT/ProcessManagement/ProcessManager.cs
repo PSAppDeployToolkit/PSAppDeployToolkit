@@ -565,7 +565,8 @@ namespace PSADT.ProcessManagement
             /// <param name="pinnedValues">When this method returns, contains the pinned handles and extended flags the attributes point at.
             /// Dispose of it once the process is created.</param>
             /// <returns>A tuple containing the STARTUPINFOEXW structure and the SafeProcThreadAttributeListHandle.</returns>
-            /// <exception cref="InvalidOperationException">Thrown if no attributes are specified or if an error occurs during attribute list creation or updating.</exception>
+            /// <exception cref="InvalidOperationException">Thrown if no attributes are specified.</exception>
+            /// <exception cref="Win32Exception">Thrown if the attribute list can't be made or updated, or a more specific exception for its error.</exception>
             [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "MA0099:Use Explicit enum value instead of 0", Justification = "There is no zero value for the enums in question.")]
             private static (STARTUPINFOEXW, SafeProcThreadAttributeListHandle) CreateStartupInfoEx(in STARTUPINFOW startupInfo, List<nint> handlesToInherit, bool forceBreakaway, bool runAsInvoker, out SafePinnedGCHandle pinnedValues)
             {

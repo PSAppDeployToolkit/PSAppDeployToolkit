@@ -37,7 +37,7 @@ namespace PSADT.ProcessManagement
         /// provided.</param>
         /// <param name="workingDirectory">The working directory for the process. If null, the process uses the current directory.</param>
         /// <param name="runAsActiveUser">Specifies the user context under which to run the process. If null, the default user context is used.</param>
-        /// <param name="inheritEnvironmentVariables">true to inherit the current process's environment variables; otherwise, false.</param>
+        /// <param name="inheritEnvironmentVariables">true for a launch as another user to take this process's environment variables too; otherwise, false. A launch as the caller always inherits them.</param>
         /// <param name="expandEnvironmentVariables">true to expand environment variables in the file path and arguments before launching the process; otherwise,
         /// false.</param>
         /// <param name="denyUserTermination">true to prevent the user from terminating the process; otherwise, false.</param>
@@ -79,7 +79,7 @@ namespace PSADT.ProcessManagement
         /// provided.</param>
         /// <param name="workingDirectory">The working directory for the process. If null, the process uses the current directory.</param>
         /// <param name="runAsActiveUser">Specifies the user context under which to run the process. If null, the default user context is used.</param>
-        /// <param name="inheritEnvironmentVariables">true to inherit the current process's environment variables; otherwise, false.</param>
+        /// <param name="inheritEnvironmentVariables">true for a launch as another user to take this process's environment variables too; otherwise, false. A launch as the caller always inherits them.</param>
         /// <param name="expandEnvironmentVariables">true to expand environment variables in the file path and arguments before launching the process; otherwise,
         /// false.</param>
         /// <param name="denyUserTermination">true to prevent the user from terminating the process; otherwise, false.</param>
@@ -376,7 +376,7 @@ namespace PSADT.ProcessManagement
         public readonly ElevatedTokenType? ElevatedTokenType;
 
         /// <summary>
-        /// Gets a value indicating whether to inherit the environment variables of the current process.
+        /// Gets whether a launch as another user takes this process's environment variables too. A launch as the caller always inherits them.
         /// </summary>
         [DataMember]
         public readonly bool InheritEnvironmentVariables;
