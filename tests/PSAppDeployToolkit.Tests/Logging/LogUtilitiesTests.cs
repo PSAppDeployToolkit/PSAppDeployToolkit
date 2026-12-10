@@ -493,10 +493,13 @@ namespace PSAppDeployToolkit.Tests.Logging
             using ConsoleCapture console = new();
 
             // Act
-            IReadOnlyList<LogEntry> entries = Write(["a message"], HostLogStreamType.Host);
+            using PowerShell engine = RunWithVerboseOutput("$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a message'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Host, $false, $null, $nothing, $nothing, $nothing, $nothing, $null)");
 
-            // Assert
-            _ = Assert.Single(entries);
+            // Assert: the line is on the information stream alone
+            Assert.Empty(engine.Streams.Error);
+            Assert.EndsWith(":: a message", Assert.Single(engine.Streams.Information).MessageData.ToString(), StringComparison.Ordinal);
+            Assert.Empty(engine.Streams.Verbose);
+            Assert.Empty(engine.Streams.Warning);
             Assert.Empty(console.Output);
         }
 
@@ -515,14 +518,16 @@ namespace PSAppDeployToolkit.Tests.Logging
             using ConsoleCapture console = new();
 
             // Act
-            IReadOnlyList<LogEntry> informational = Write(["informational"], HostLogStreamType.Verbose);
-            IReadOnlyList<LogEntry> warning = Write(["a warning"], HostLogStreamType.Verbose, severity: LogSeverity.Warning);
-            IReadOnlyList<LogEntry> failure = Write(["a failure"], HostLogStreamType.Verbose, severity: LogSeverity.Error);
+            using PowerShell engine = RunWithVerboseOutput(
+                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('informational'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
+                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a warning'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
+                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a failure'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Error, $nothing, $nothing, $nothing, $nothing, $null)");
 
             // Assert
-            _ = Assert.Single(informational);
-            _ = Assert.Single(warning);
-            _ = Assert.Single(failure);
+            Assert.Empty(engine.Streams.Error);
+            Assert.Equal(["informational"], engine.Streams.Verbose.Select(static record => record.Message));
+            Assert.Equal(["a warning", "a failure"], engine.Streams.Warning.Select(static record => record.Message));
+            Assert.Empty(engine.Streams.Information);
             Assert.Empty(console.Output);
         }
 
@@ -535,25 +540,11 @@ namespace PSAppDeployToolkit.Tests.Logging
             // Arrange
             using IDisposable scope = powerShell.Enter();
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(new ModuleConfiguration());
-            using PowerShell engine = PowerShell.Create();
-            engine.Runspace = powerShell.Runspace;
-            _ = engine.AddScript("""
-                $previous = $global:VerbosePreference
-                $global:VerbosePreference = 'Continue'
-                try
-                {
-                    $nothing = [System.Management.Automation.Language.NullString]::Value
-                    $null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('one', 'two'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null)
-                    $null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('three', 'four'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null)
-                }
-                finally
-                {
-                    $global:VerbosePreference = $previous
-                }
-                """);
 
             // Act
-            _ = engine.Invoke();
+            using PowerShell engine = RunWithVerboseOutput(
+                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('one', 'two'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
+                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('three', 'four'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null)");
 
             // Assert
             Assert.Empty(engine.Streams.Error);
@@ -690,6 +681,42 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// <param name="logFileName">The file to write to, or <see langword="null"/> for none.</param>
         /// <param name="logStyle">The format, or <see langword="null"/> to take it from the configuration.</param>
         /// <returns>The entries written.</returns>
+        /// <summary>
+        /// Runs a script in the fixture's runspace with verbose output on, for its streams to be read.
+        /// </summary>
+        /// <remarks>The script can use <c language="powershell">$nothing</c> for a string argument left out.</remarks>
+        /// <param name="script">The script to run.</param>
+        /// <returns>The engine that ran it, which the caller disposes of.</returns>
+        private PowerShell RunWithVerboseOutput(string script)
+        {
+            PowerShell? engine = PowerShell.Create();
+            try
+            {
+                engine.Runspace = powerShell.Runspace;
+                _ = engine.AddScript($$"""
+                    $previous = $global:VerbosePreference
+                    $global:VerbosePreference = 'Continue'
+                    try
+                    {
+                        $nothing = [System.Management.Automation.Language.NullString]::Value
+                        {{script}}
+                    }
+                    finally
+                    {
+                        $global:VerbosePreference = $previous
+                    }
+                    """);
+                _ = engine.Invoke();
+                PowerShell ran = engine;
+                engine = null;
+                return ran;
+            }
+            finally
+            {
+                engine?.Dispose();
+            }
+        }
+
         private static IReadOnlyList<LogEntry> Write(
             IReadOnlyList<string> message,
             HostLogStreamType hostLogStreamType = HostLogStreamType.None,
