@@ -15,6 +15,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest-all</AnalysisLevel>
+    <!-- Microsoft.Extensions.StaticAnalysis resets AnalysisLevel to latest after this file. -->
+    <AnalysisMode>All</AnalysisMode>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Platforms>AnyCPU</Platforms>
     <EmbedAllSources>false</EmbedAllSources>

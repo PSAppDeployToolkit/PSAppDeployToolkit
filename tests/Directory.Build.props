@@ -29,11 +29,12 @@
 
   <!--
     CA1707 fires on the underscores that separate scenario from expectation in test method names.
-    Projects append their own suppressions by prefixing $(NoWarn), the same way
-    Directory.Build.targets does.
+    CA1515 asks an executable's public types to be internal. These projects are executables only
+    because xunit.v3 needs them to be. Projects append their own suppressions by prefixing
+    $(NoWarn), the same way Directory.Build.targets does.
   -->
   <PropertyGroup>
-    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <NoWarn>$(NoWarn);CA1707;CA1515</NoWarn>
   </PropertyGroup>
 
   <!--
