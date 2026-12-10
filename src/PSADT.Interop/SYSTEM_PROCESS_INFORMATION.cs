@@ -92,8 +92,9 @@ namespace PSADT.Interop
         internal readonly uint SessionId;
 
         /// <summary>
-        /// The address of the process's object, where the caller is allowed to be told it.
+        /// A field Microsoft documents only as reserved.
         /// </summary>
+        /// <remarks>Measured, Windows leaves it zero for this class and gives the process identifier for the extended one.</remarks>
         internal readonly nuint UniqueProcessKey;
 
         /// <summary>
