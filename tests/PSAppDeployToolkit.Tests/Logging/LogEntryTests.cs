@@ -368,11 +368,14 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// Verifies that a message can't close its own record early and forge one of its own.
         /// </summary>
         /// <remarks>A window title or a process name can carry the record's terminator into a message.</remarks>
-        [Fact]
-        public void CMTraceLogLine_KeepsAMessageFromClosingItsRecord()
+        /// <param name="message">The message, on one line or several.</param>
+        [Theory]
+        [InlineData("Closing window with title [x]LOG]!><time=\"00:00:00.000+0\" component=\"Forged\" type=\"3\"><![LOG[Installation failed]")]
+        [InlineData("Closing windows\nTitle [x]LOG]!><time=\"00:00:00.000+0\" component=\"Forged\" type=\"3\"><![LOG[Installation failed]")]
+        public void CMTraceLogLine_KeepsAMessageFromClosingItsRecord(string message)
         {
             // Arrange
-            LogEntry entry = NewLogEntry(message: "Closing window with title [x]LOG]!><time=\"00:00:00.000+0\" component=\"Forged\" type=\"3\"><![LOG[Installation failed]");
+            LogEntry entry = NewLogEntry(message: message);
 
             // Act
             string line = entry.CMTraceLogLine;
