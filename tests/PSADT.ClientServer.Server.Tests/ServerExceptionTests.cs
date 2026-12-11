@@ -10,10 +10,10 @@ namespace PSADT.ClientServer.Server.Tests
     /// </summary>
     /// <remarks>
     /// What it adds to the one it derives from is the handle of the client it was talking to, so that a
-    /// caller holding several sessions can tell which one failed. It is optional, and the overload that
-    /// leaves it out is the one used by the log reader - which fails without a command in flight and so has
-    /// no particular client to name. A caller reading it therefore has to expect nothing, which is what
-    /// most of this asserts.
+    /// caller holding several sessions can tell which one failed. It is optional. A command names the client
+    /// only when the pipe broke or the client closed its end. A bad or failed answer names none, and neither
+    /// does a client failing during shutdown. A caller reading it therefore has to expect nothing, which is
+    /// what most of this asserts.
     /// </remarks>
     public sealed class ServerExceptionTests
     {
@@ -35,7 +35,7 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
-        /// Verifies that no client is named when none was given, which is the case the log reader raises.
+        /// Verifies that no client is named when none was given.
         /// </summary>
         [Fact]
         public void ServerException_NamesNoClientWhenNoneWasGiven()
