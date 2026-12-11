@@ -328,7 +328,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             IReadOnlyList<LogEntry> withoutOverride = LogBufferOf(Configuration(temp));
 
             // Assert
-            Assert.Contains(withOverride, static entry => entry.Message.Contains("[en-AU]", StringComparison.Ordinal));
+            Assert.Contains(withOverride, static entry => entry.Message.Contains("override the detected primary UI language with the following UI language: [en-AU]", StringComparison.Ordinal));
             Assert.DoesNotContain(withoutOverride, static entry => entry.Message.Contains("override the detected primary UI language", StringComparison.Ordinal));
         }
 
