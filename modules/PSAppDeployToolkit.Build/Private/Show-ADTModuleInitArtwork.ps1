@@ -35,7 +35,9 @@ function Show-ADTModuleInitArtwork
                         # Note: Halting the thread via Start-Sleep or [System.Threading.Thread]::Sleep() is not precise enough here.
                         $stopwatch.Restart()
                         [System.Console]::Write($_)
-                        while ($stopwatch.Elapsed.Ticks -lt 20000) {}
+                        while ($stopwatch.Elapsed.Ticks -lt 20000)
+                        {
+                        }
                     })
                 [System.Console]::WriteLine()
             })
