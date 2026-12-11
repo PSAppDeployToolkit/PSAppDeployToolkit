@@ -451,13 +451,20 @@ namespace PSAppDeployToolkit.Tests.Logging
             using ConsoleCapture console = new();
 
             // Act
+            IReadOnlyList<LogEntry> success = Write(["a success"], HostLogStreamType.Console, severity: LogSeverity.Success);
             IReadOnlyList<LogEntry> informational = Write(["informational"], HostLogStreamType.Console);
+            IReadOnlyList<LogEntry> warning = Write(["a warning"], HostLogStreamType.Console, severity: LogSeverity.Warning);
             IReadOnlyList<LogEntry> failure = Write(["a failure"], HostLogStreamType.Console, severity: LogSeverity.Error);
 
             // Assert
+            Assert.Contains(Assert.Single(success).LegacyLogLine, console.Output, StringComparison.Ordinal);
             Assert.Contains(Assert.Single(informational).LegacyLogLine, console.Output, StringComparison.Ordinal);
+            Assert.Contains(Assert.Single(warning).LegacyLogLine, console.Output, StringComparison.Ordinal);
             Assert.Contains(Assert.Single(failure).LegacyLogLine, console.Error, StringComparison.Ordinal);
             Assert.DoesNotContain("a failure", console.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("a success", console.Error, StringComparison.Ordinal);
+            Assert.DoesNotContain("informational", console.Error, StringComparison.Ordinal);
+            Assert.DoesNotContain("a warning", console.Error, StringComparison.Ordinal);
         }
 
         /// <summary>
