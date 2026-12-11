@@ -19,19 +19,19 @@ namespace PSADT.Tests.Utilities
     /// with the test host, so setting one changes nothing that outlasts the run, and the machine scope is
     /// never written to at all.
     /// <para>
-    /// The exception is the pair of tests covering which scope an append or a remove reads from, at the
-    /// end of this file. That distinction cannot be observed within the process scope, where reading the
-    /// process is right by definition, so those two write a uniquely named variable to the user scope and
-    /// take it away again in a finally. They need no elevation, and a name no machine would carry means a
-    /// run that died between the two would leave nothing that could be mistaken for real configuration.
+    /// The exception is the tests that need the user scope itself, such as which scope an append or a remove
+    /// reads from. Reading the process is right by definition within the process scope. These tests write a
+    /// uniquely named variable to the user scope and take it away again in a finally. They need no elevation,
+    /// and a name no machine would carry means a run that died between the two would leave nothing that could
+    /// be mistaken for real configuration.
     /// Each name also carries the process that wrote it and when that process started. The first name a host
     /// asks for sweeps away what ended runs left, and leaves a live run's alone.
     /// </para>
     /// <para>
     /// The validation the user and machine scopes perform is still covered, because every one of those
     /// checks runs before anything is written. Each of those tests confirms afterwards that nothing was
-    /// left behind, so a reordering that let a write slip through would be caught rather than silently
-    /// altering the machine.
+    /// left behind. A reordering that let a write slip through fails the test, and a later run sweeps the
+    /// value away.
     /// </para>
     /// <para>
     /// This repository bans the framework's environment accessors in favour of the wrapper, and this class
