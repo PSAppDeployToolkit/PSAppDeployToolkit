@@ -317,7 +317,7 @@ namespace PSADT.Tests.FileSystem
         [Theory]
         [InlineData(" .exe")]
         [InlineData(".exe")]
-        public async Task GetOpenHandles_ReportsAProcessWhoseNameIsBlank(string imageName)
+        public async Task GetOpenHandles_ReportsAProcessWhoseNameIsBlankAsync(string imageName)
         {
             // Arrange: a copy of PING working in a folder of its own
             using TempDirectory temp = new();
