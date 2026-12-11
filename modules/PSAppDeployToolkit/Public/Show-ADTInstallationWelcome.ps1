@@ -1060,7 +1060,9 @@ function Show-ADTInstallationWelcome
                         if ($adtSession -and $DeferRunInterval)
                         {
                             Write-ADTLogEntry -Message "A DeferRunInterval of [$DeferRunInterval] is specified. Checking DeferRunIntervalLastTime."
-                            if ($deferHistoryRunIntervalLastTime -and (($deferRunIntervalNextTime = $deferHistoryRunIntervalLastTime.Add($DeferRunInterval)) -gt $currentDateTimeLocal))
+
+                            # The interval runs between instants, whatever the local clock does.
+                            if ($deferHistoryRunIntervalLastTime -and (($deferRunIntervalNextTime = $deferHistoryRunIntervalLastTime.ToUniversalTime().Add($DeferRunInterval)) -gt [System.DateTime]::UtcNow))
                             {
                                 # -AllowDefer always prompts unless -ContinueOnProcessClosure is specified, whereas -AllowDeferCloseProcesses only prompts when processes are running.
                                 if (!($AllowDeferCloseProcesses -or $ContinueOnProcessClosure) -or ($runningApps = Get-ADTRunningProcessesUserCanClose))

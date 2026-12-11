@@ -227,6 +227,22 @@ Describe 'Show-ADTInstallationWelcome' {
             Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
         }
 
+        It 'Exits gracefully while the deferral run interval has not passed since the last deferral' {
+            # The last deferral is compared as an instant, not as a local time.
+            $lastTime = [System.DateTime]::UtcNow.AddMinutes(-50)
+            $deferExitCode = (Get-ADTConfig -ErrorAction Stop).UI.DeferExitCode
+            Mock -ModuleName PSAppDeployToolkit Get-ADTDeferHistory { [PSAppDeployToolkit.Foundation.DeferHistory]::new($null, $null, $lastTime, $null) }.GetNewClosure()
+
+            # Closing the session breaks out of the nearest loop.
+            do
+            {
+                Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Subtitle 'Pester' -AllowDefer -DeferTimes 2 -DeferRunInterval ([System.TimeSpan]::FromHours(1)) -ErrorAction Stop
+            }
+            while ($false)
+            Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 1 -Exactly -ParameterFilter { $ExitCode -eq $deferExitCode }
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation -Times 0 -Exactly -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+        }
+
         It 'Logs that it skips the disk space check when the deployment has no files to size it from' {
             # A catch-all used to skip it without a word, along with any other failure on the way.
             Mock -ModuleName PSAppDeployToolkit Get-ADTSessionCacheScriptDirectory { throw [System.IO.DirectoryNotFoundException]::new('No Files folder.') }
