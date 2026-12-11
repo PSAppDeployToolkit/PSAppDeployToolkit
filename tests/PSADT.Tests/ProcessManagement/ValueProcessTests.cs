@@ -124,19 +124,22 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that a process refusing the right to wait on it is still opened, with only what it grants, where no rights
         /// are named, and that naming them asks for exactly those.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void GetProcessById_OpensWithOnlyWhatAProcessGrants()
         {
             // Arrange: a process that lets this caller query it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
             ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
 
+            // Without the debug privilege that opens every process fully.
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
             // Act
-            using ValueProcess opened = ValueProcess.GetProcessById(subject.Id);
+            using ValueProcess opened = WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessById(subject.Id));
 
             // Assert
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)));
         }
 
         /// <summary>
@@ -589,7 +592,7 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that the process a snapshot entry describes, refusing the right to wait on it, is still opened, with only
         /// what it grants, where no rights are named, and that naming them asks for exactly those.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void GetProcessBySystemProcessInformation_OpensWithOnlyWhatAProcessGrants()
         {
             // Arrange: a process that lets this caller query it and nothing more
@@ -597,12 +600,15 @@ namespace PSADT.Tests.ProcessManagement
             ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION);
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
+            // Without the debug privilege that opens every process fully.
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+
             // Act
-            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
+            using ValueProcess opened = WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessBySystemProcessInformation(entry));
 
             // Assert
             Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, ValueProcess.GetProcessAccessRights(opened.SafeHandle));
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessBySystemProcessInformation(entry, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE)));
         }
 
         /// <summary>
