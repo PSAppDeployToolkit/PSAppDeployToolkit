@@ -254,8 +254,8 @@ namespace PSADT.UserInterface.Interfaces.Tests
             table["ContinueOnProcessClosure"] = true;
             CloseAppsDialogOptions options = new(DeploymentType.Install, table);
 
-            // Act
-            CloseAppsDialogResult result = await DialogManager.ShowCloseAppsDialogAsync(DialogStyle.Fluent, options, state).ConfigureAwait(true);
+            // Act: a style no factory knows keeps any window from opening
+            CloseAppsDialogResult result = await DialogManager.ShowCloseAppsDialogAsync((DialogStyle)int.MaxValue, options, state).ConfigureAwait(true);
 
             // Assert: only the skip was logged
             Assert.Equal(CloseAppsDialogResult.Continue, result);
