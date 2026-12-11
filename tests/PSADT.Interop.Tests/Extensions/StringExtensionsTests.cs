@@ -170,10 +170,8 @@ namespace PSADT.Interop.Tests.Extensions
             {
                 _ = Directory.CreateDirectory(Path.Join(directory, "sub"));
                 File.WriteAllText(@"\\?\" + Path.Join(directory, "file\u00A0"), "a file");
-                string[] paths = [Path.Join(directory, "sub", "..", "file\u00A0"), directory.Replace('\\', '/') + "/file\u00A0", @"\\.\" + Path.Join(directory, "file\u00A0")];
-
                 // Act & Assert
-                foreach (string path in paths)
+                foreach (string path in new[] { Path.Join(directory, "sub", "..", "file\u00A0"), directory.Replace('\\', '/') + "/file\u00A0", @"\\.\" + Path.Join(directory, "file\u00A0") })
                 {
                     Assert.Same(path, path.ThrowIfFileDoesNotExist());
                 }
