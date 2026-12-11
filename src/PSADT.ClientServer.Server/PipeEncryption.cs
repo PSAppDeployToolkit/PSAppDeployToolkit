@@ -15,8 +15,7 @@ namespace PSADT.ClientServer
     /// Provides secure, authenticated encryption and key exchange for inter-process communication using Elliptic Curve
     /// Diffie-Hellman (ECDH) and AES-256-GCM.
     /// </summary>
-    /// <typeparam name="TSelf">The specific subclass type that implements the role-specific key exchange protocol. This allows for
-    /// fluent method chaining and type-safe operations within the subclass.</typeparam>
+    /// <typeparam name="TSelf">The subclass that implements the key exchange for one end of the channel.</typeparam>
     /// <remarks>
     /// <para>
     /// PipeEncryption manages the full lifecycle of key exchange and message encryption for secure communication
@@ -161,6 +160,7 @@ namespace PSADT.ClientServer
         /// <param name="stream">The stream to read from.</param>
         /// <returns>The message, without its length prefix.</returns>
         /// <exception cref="EndOfStreamException">Thrown if the stream ends before the prefix or the message has been read in full.</exception>
+        /// <exception cref="InvalidDataException">Thrown if the prefix is not a positive length within the size allowed.</exception>
         private protected byte[] ReadLengthPrefixedBytesBlocking(Stream stream)
         {
             byte[] data = new byte[ReadLengthPrefixBlocking(stream)];

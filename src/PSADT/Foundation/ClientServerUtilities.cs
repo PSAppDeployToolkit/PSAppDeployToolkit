@@ -95,7 +95,7 @@ namespace PSADT.Foundation
         /// created process.
         /// </summary>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
-        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as, or null for this process's own user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
         /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
@@ -113,7 +113,7 @@ namespace PSADT.Foundation
         /// client is told on its command line to read them.</remarks>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
         /// <param name="argumentsDictionary">The operation's arguments, as a serialized dictionary.</param>
-        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as, or null for this process's own user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
         /// <returns>A handle to the launched client process.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="argumentList"/> or <paramref name="argumentsDictionary"/> is null.</exception>
@@ -133,7 +133,7 @@ namespace PSADT.Foundation
         /// created process.
         /// </summary>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
-        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as, or null for this process's own user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
         /// <exception cref="InvalidOperationException">Thrown if another user's token can't be had for the client.</exception>
         /// <exception cref="NotSupportedException">Thrown if this process has no way to reach another user's token.</exception>
@@ -148,7 +148,7 @@ namespace PSADT.Foundation
         /// created process.
         /// </summary>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
-        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as, or null for this process's own user.</param>
         /// <param name="handlesToInherit">A collection of native handles to inherit by the client process. May be null if no handles are to be
         /// inherited.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
@@ -166,7 +166,7 @@ namespace PSADT.Foundation
         /// created process.
         /// </summary>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
-        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as, or null for this process's own user.</param>
         /// <param name="handlesToInherit">A collection of native handles to inherit by the client process. May be null if no handles are to be
         /// inherited.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the process launch operation. May be null.</param>
@@ -185,7 +185,7 @@ namespace PSADT.Foundation
         /// </summary>
         /// <param name="filePath">The file system path to the client executable to launch.</param>
         /// <param name="argumentList">The list of command-line arguments to pass to the client process.</param>
-        /// <param name="runAsActiveUser">If specified, determines whether the client process should be launched as the active user.</param>
+        /// <param name="runAsActiveUser">The user the client process runs as, or null for this process's own user.</param>
         /// <param name="elevatedTokenType">Specifies the elevation level to use when launching the client process.</param>
         /// <param name="standardInput">The lines to write to the client process's standard input. May be null if there are none.</param>
         /// <param name="handlesToInherit">A collection of native handles to inherit by the client process. May be null if no handles are to be

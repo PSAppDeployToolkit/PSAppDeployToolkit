@@ -126,7 +126,7 @@ namespace PSADT.Foundation
         }
 
         /// <summary>
-        /// Gets the path that contains this assembly (and all required client/server assembly files).
+        /// Every file under the client/server directory.
         /// </summary>
         private static readonly FrozenSet<FileInfo> _assemblies = ClientServerUtilities.ClientServerDirectory.GetFiles("*", SearchOption.AllDirectories).ToFrozenSet();
 

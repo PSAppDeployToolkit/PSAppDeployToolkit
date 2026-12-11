@@ -228,12 +228,10 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Enters client-server mode by establishing communication through input and output pipes.
+        /// Enters client-server mode by establishing communication through the input, output and log pipes.
         /// </summary>
-        /// <remarks>This method initializes anonymous pipe clients for input and output communication
-        /// using the provided pipe handles. If the required pipe handles are missing, invalid, or cannot be opened,
-        /// the method writes an error message to the standard error stream and terminates the process with an
-        /// appropriate exit code.</remarks>
+        /// <remarks>This method initializes anonymous pipe clients for the three pipes using the provided pipe handles. A
+        /// required pipe handle that is missing, invalid, or can't be opened throws a <see cref="ClientException"/>.</remarks>
         /// <param name="arguments">A read-only dictionary containing the pipe handles required for communication. The dictionary must include
         /// the keys <c language="text">"InputPipe"</c>, <c language="text">"OutputPipe"</c> and <c language="text">"LogPipe"</c>, each mapped to a valid,
         /// non-empty pipe handle string.</param>
