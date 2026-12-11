@@ -33,7 +33,8 @@ namespace PSADT.ClientServer.Client.Tests
     /// Little here changes machine state. Where a switch would, only the guards that reject bad
     /// arguments before it acts are exercised, which for <c language="text">/SilentRestart</c> means the options are
     /// never given content that reads. Closing applications is an exception: it is reached through a client spoken
-    /// to as the server would, on a desktop of its own, and only ever pointed at processes started for it.
+    /// to as the server would, on a desktop of its own, and only ever pointed at processes started for it. The help test
+    /// is another: showing the help ends the user's StartMenuExperienceHost for Windows to restart.
     /// </para>
     /// <para>
     /// The four tests that read a block's arguments are the others. Elevated, they write the arguments under the
@@ -844,7 +845,8 @@ namespace PSADT.ClientServer.Client.Tests
         /// and source revision, as a build made outside git has, then reports it was given none.
         /// </summary>
         /// <remarks>A copy of the compatible client is rewritten without the revision, beside copies of the assemblies it
-        /// loads. It runs on a desktop of its own, where nothing is ever shown.</remarks>
+        /// loads. It runs on a desktop of its own, where nothing is ever shown. Showing the help still ends the user's
+        /// StartMenuExperienceHost for Windows to restart.</remarks>
         /// <exception cref="InvalidOperationException">Thrown if the client has no informational version.</exception>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
         public void Client_ShowsItsHelpForAVersionWithoutASourceRevision()
