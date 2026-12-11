@@ -226,11 +226,18 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task LaunchAsync_PassesArgumentsThroughAsync()
         {
-            // Act: a value with a space in it, which is where quoting either works or does not
-            using ProcessResult result = await RunAsync("echo a value with spaces").ConfigureAwait(true);
+            // Arrange: a script that writes each argument it parsed on a line of its own
+            using TempDirectory temp = new();
+            string script = Path.Join(temp.Directory.FullName, "arguments.ps1");
+            File.WriteAllText(script, "$args | ForEach-Object { $_ }");
+            using CancellationTokenSource timeout = new(LaunchTimeout);
+            string powerShell = Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
 
-            // Assert
-            Assert.Equal("a value with spaces", Assert.Single(result.StdOut));
+            // Act: a value with a space in it, which is where quoting either works or does not
+            using ProcessResult result = await LaunchAsync(new(powerShell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "a value with spaces", "second"], createNoWindow: true, cancellationToken: timeout.Token)).ConfigureAwait(true);
+
+            // Assert: two arguments, the first kept whole
+            Assert.Equal(["a value with spaces", "second"], result.StdOut);
         }
 
         /// <summary>
