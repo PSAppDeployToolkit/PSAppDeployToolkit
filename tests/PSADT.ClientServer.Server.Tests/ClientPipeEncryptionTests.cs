@@ -94,8 +94,10 @@ namespace PSADT.ClientServer.Server.Tests
             using MemoryStream output = new();
             using MemoryStream input = new(KeyExchangeFrames.ServerPublicKey());
 
-            // Assert
+            // Assert: refused before the client reads or sends a key
             _ = Assert.Throws<InvalidOperationException>(() => pair.Client.PerformKeyExchangeBlocking(output, input));
+            Assert.Equal(0, input.Position);
+            Assert.Equal(0, output.Length);
         }
 
         /// <summary>
