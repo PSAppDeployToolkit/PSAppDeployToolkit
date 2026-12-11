@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -156,6 +157,10 @@ namespace PSADT.Tests.Foundation
         /// Verifies that the caller's own access is tested with the caller's own token, which needs no
         /// brokering and is exact for the session actually running.
         /// </summary>
+        /// <remarks>
+        /// An elevated caller's own token is the limited one linked to it. Without the TCB privilege that comes back as
+        /// an identification token. That is measured, not documented. A brokered token is a primary one.
+        /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
         public async Task RemediateAsync_AcceptsTheCallerWithoutBrokeringAsync()
@@ -163,8 +168,21 @@ namespace PSADT.Tests.Foundation
             // Arrange
             Assert.SkipUnless(CallerReachesTheClient, ClientAccessRequired);
 
-            // Act & Assert
+            // Act
             await ClientServerPermissions.RemediateAsync(AccountUtilities.CallerRunAsActiveUser).ConfigureAwait(true);
+            using SafeAccessTokenHandle? token = await GetEffectiveAccessTokenAsync(AccountUtilities.CallerRunAsActiveUser).ConfigureAwait(true);
+
+            // Assert: the same kind of token from the same logon, and this very token where it is the process's own
+            Assert.NotNull(token);
+            using SafeAccessTokenHandle expected = GetRemediationToken();
+            TOKEN_STATISTICS used = TokenUtilities.GetTokenInformation<TOKEN_STATISTICS>(token, TOKEN_INFORMATION_CLASS.TokenStatistics);
+            TOKEN_STATISTICS own = TokenUtilities.GetTokenInformation<TOKEN_STATISTICS>(expected, TOKEN_INFORMATION_CLASS.TokenStatistics);
+            Assert.Equal(own.TokenType, used.TokenType);
+            Assert.Equal(own.AuthenticationId, used.AuthenticationId);
+            if (own.TokenType is TOKEN_TYPE.TokenPrimary)
+            {
+                Assert.Equal(own.TokenId, used.TokenId);
+            }
         }
 
         /// <summary>
@@ -266,6 +284,22 @@ namespace PSADT.Tests.Foundation
 
             // Assert
             Assert.True(FileSystemUtilities.TestEffectiveAccess(extra, limited, FileSystemRights.ReadAndExecute));
+        }
+
+        /// <summary>
+        /// Gets the token remediation tests a user's access with, from the private method that picks it.
+        /// </summary>
+        /// <param name="runAsActiveUser">The user whose token is wanted.</param>
+        /// <returns>The token, or <see langword="null"/> where none can be had.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when ClientServerPermissions no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, and which token it picks is what the test checks.")]
+        private static async Task<SafeAccessTokenHandle?> GetEffectiveAccessTokenAsync(RunAsActiveUser runAsActiveUser)
+        {
+            MethodInfo method = typeof(ClientServerPermissions).GetMethod("GetEffectiveAccessTokenAsync", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("ClientServerPermissions no longer carries GetEffectiveAccessTokenAsync for the tests to call.");
+            return method.Invoke(obj: null, [runAsActiveUser, ElevatedTokenType.None]) is ValueTask<SafeAccessTokenHandle> pending
+                ? await pending.ConfigureAwait(true)
+                : throw new InvalidOperationException("GetEffectiveAccessTokenAsync no longer hands back a token.");
         }
 
         /// <summary>
