@@ -2731,7 +2731,7 @@ namespace PSADT.Interop
             {
                 fixed (char* pFileName = lpFileName, pBuffer = lpBuffer)
                 {
-                    uint res = PInvoke.GetFullPathName(pFileName, (uint)lpBuffer.Length, pBuffer, null);
+                    uint res = PInvoke.GetFullPathName(pFileName, (uint)lpBuffer.Length, pBuffer, lpFilePart: null);
                     return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
                 }
             }
