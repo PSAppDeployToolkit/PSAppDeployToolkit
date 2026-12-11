@@ -900,6 +900,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             {
                 DirectoryInfo created = Directory.CreateDirectory(Path.Join(appDirectory, previous[index]));
                 created.CreationTime = DateTime.Now.AddDays(index - previous.Length);
+
+                // Last-write times run the other way round.
+                created.LastWriteTime = DateTime.Now.AddDays(-index - 1);
             }
             Dictionary<string, object> parameters = MinimalParameters();
             parameters["AppVersion"] = "5.0.0";
@@ -1448,6 +1451,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 string path = Path.Join(logDirectory, existing[index]);
                 File.WriteAllText(path, existing[index]);
                 File.SetLastWriteTime(path, DateTime.Now.AddDays(index - existing.Length));
+
+                // Creation times run the other way round.
+                File.SetCreationTime(path, DateTime.Now.AddDays(-index - 1));
             }
             Dictionary<string, object> parameters = MinimalParameters();
             parameters.Add("LogName", "rotate.log");
@@ -1867,6 +1873,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 string path = Path.Join(archiveDirectory, existing[index]);
                 File.WriteAllText(path, existing[index]);
                 File.SetLastWriteTime(path, DateTime.Now.AddDays(index - existing.Length));
+
+                // Creation times run the other way round.
+                File.SetCreationTime(path, DateTime.Now.AddDays(-index - 1));
             }
 
             // Act
