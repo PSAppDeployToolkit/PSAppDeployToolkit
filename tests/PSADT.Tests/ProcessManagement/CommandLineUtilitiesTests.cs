@@ -9,9 +9,8 @@ using Xunit;
 namespace PSADT.Tests.ProcessManagement
 {
     /// <summary>
-    /// Comprehensive unit tests for the CommandLineUtilities class that verify strict adherence
-    /// to Microsoft's CommandLineToArgv(), msvcrt pre-2008, msvcrt post-2008, and other Windows
-    /// command line parsing standards.
+    /// Tests the CommandLineUtilities class against Windows' command line parsing rules. Some rows pin PSADT's
+    /// deliberate departures from them instead.
     /// </summary>
     public sealed class CommandLineUtilitiesTests
     {
