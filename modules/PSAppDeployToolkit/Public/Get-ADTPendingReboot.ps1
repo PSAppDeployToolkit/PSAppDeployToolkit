@@ -92,13 +92,13 @@ function Get-ADTPendingReboot
             {
                 # Determine if a Windows Vista/Server 2008 and above machine has a pending reboot from a Component Based Servicing (CBS) operation.
                 Write-ADTLogEntry -Message "Getting the pending reboot status on the local computer [$HostName]."
-                $IsCBServicingRebootPending = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+                $IsCBServicingRebootPending = Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
 
                 # Determine if there is a pending reboot from a Windows Update.
-                $IsWindowsUpdateRebootPending = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+                $IsWindowsUpdateRebootPending = Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
 
                 # Determine if there is a pending reboot from an App-V global Pending Task. (User profile based tasks will complete on logoff/logon).
-                $IsAppVRebootPending = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AppV\Client\PendingTasks'
+                $IsAppVRebootPending = Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\AppV\Client\PendingTasks'
 
                 # Get the value of PendingFileRenameOperations.
                 $IsFileRenameRebootPending = !!([System.String[]]$PendingFileRenameOperations = Get-ItemProperty -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager' | Select-Object -ExpandProperty PendingFileRenameOperations -ErrorAction Ignore)
@@ -128,7 +128,7 @@ function Get-ADTPendingReboot
                 }
 
                 # Determine Intune Management Extension reboot pending status.
-                $IsIntuneClientRebootPending = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\IntuneManagementExtension\RebootSettings\RebootFlag'
+                $IsIntuneClientRebootPending = Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\IntuneManagementExtension\RebootSettings\RebootFlag'
 
                 # Create a custom object containing pending reboot information for the system.
                 $PendingRebootInfo = [PSADT.DeviceManagement.RebootInfo]::new(

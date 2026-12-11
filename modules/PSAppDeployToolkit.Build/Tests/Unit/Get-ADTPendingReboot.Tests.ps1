@@ -70,14 +70,14 @@ Describe 'Get-ADTPendingReboot' {
         }
 
         It 'Reports a reboot pending from <Property> when its key is there' -ForEach @(
-            @{ Property = 'IsCBServicingRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'; System = $true }
-            @{ Property = 'IsWindowsUpdateRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'; System = $true }
-            @{ Property = 'IsAppVRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AppV\Client\PendingTasks'; System = $false }
-            @{ Property = 'IsIntuneClientRebootPending'; KeyPath = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\IntuneManagementExtension\RebootSettings\RebootFlag'; System = $false }
+            @{ Property = 'IsCBServicingRebootPending'; KeyPath = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'; System = $true }
+            @{ Property = 'IsWindowsUpdateRebootPending'; KeyPath = 'SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'; System = $true }
+            @{ Property = 'IsAppVRebootPending'; KeyPath = 'SOFTWARE\Microsoft\AppV\Client\PendingTasks'; System = $false }
+            @{ Property = 'IsIntuneClientRebootPending'; KeyPath = 'SOFTWARE\Microsoft\IntuneManagementExtension\RebootSettings\RebootFlag'; System = $false }
         ) {
-            # Only that key is stood in for, to keep out of HKLM.
-            Mock -ModuleName PSAppDeployToolkit Test-Path { Microsoft.PowerShell.Management\Test-Path @PesterBoundParameters }
-            Mock -ModuleName PSAppDeployToolkit Test-Path { $true } -ParameterFilter { $LiteralPath -eq $KeyPath }
+            # Only that key reads as present, to keep out of HKLM.
+            Mock -ModuleName PSAppDeployToolkit Test-ADTMachineRegistryKey { $false }
+            Mock -ModuleName PSAppDeployToolkit Test-ADTMachineRegistryKey { $true } -ParameterFilter { $Path -eq $KeyPath }
             $reboot = Get-ADTPendingReboot -ErrorAction Stop
             $reboot.$Property | Should -BeTrue
             $reboot.HasPendingReboot() | Should -BeTrue
