@@ -1310,18 +1310,6 @@ namespace PSAppDeployToolkit.Foundation
         }
 
         /// <summary>
-        /// Reads a stored deferral deadline, whichever version wrote it.
-        /// </summary>
-        /// <remarks>v3 and 4.0 wrote the deadline in the current culture's calendar.</remarks>
-        /// <param name="value">The stored deadline.</param>
-        /// <returns>The deadline in local time.</returns>
-        private static DateTime ParseDeferDeadline(string value)
-        {
-            // Later versions write the invariant round-trip form.
-            return DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime deadline) ? deadline : DateTime.Parse(value, CultureInfo.CurrentCulture);
-        }
-
-        /// <summary>
         /// Sets the deferral history.
         /// </summary>
         /// <param name="deferTimesRemaining">The deferral times remaining.</param>
@@ -1622,6 +1610,18 @@ namespace PSAppDeployToolkit.Foundation
         private void CreateDeferHistoryPath()
         {
             _ = ModuleDatabase.GetSessionState().InvokeProvider.Item.New([RegKeyDeferBase], InstallName, itemTypeName: null, content: null, force: true);
+        }
+
+        /// <summary>
+        /// Reads a stored deferral deadline, whichever version wrote it.
+        /// </summary>
+        /// <remarks>v3 and 4.0 wrote the deadline in the current culture's calendar.</remarks>
+        /// <param name="value">The stored deadline.</param>
+        /// <returns>The deadline in local time.</returns>
+        private static DateTime ParseDeferDeadline(string value)
+        {
+            // Later versions write the invariant round-trip form.
+            return DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime deadline) ? deadline : DateTime.Parse(value, CultureInfo.CurrentCulture);
         }
 
         /// <summary>
