@@ -1870,16 +1870,8 @@ namespace PSADT.Invoke.Tests
         private static string GetInvokerPath()
         {
             string outputPath = Path.Join(AppContext.BaseDirectory, InvokerFileName);
-            if (File.Exists(outputPath))
-            {
-                return outputPath;
-            }
-
-            DirectoryInfo baseDirectory = new(AppContext.BaseDirectory);
-            string configuration = baseDirectory.Parent?.Name ?? "Debug";
-            string projectOutputPath = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "..", "..", "..", "PSADT.Invoke", "bin", configuration, "net472", InvokerFileName));
-            return File.Exists(projectOutputPath)
-                ? projectOutputPath
+            return File.Exists(outputPath)
+                ? outputPath
                 : throw new FileNotFoundException("Unable to find the launcher executable in the test output directory.", outputPath);
         }
 
