@@ -744,7 +744,8 @@ function Start-ADTMsiProcess
                     }
                 }
 
-                # Build the log path to use.
+                # Build the log path to use. Its directory is made once the operation goes ahead.
+                $logDirectory = $null
                 $logPath = if ($logFile)
                 {
                     # Don't bother with a directory if the log file is fully qualified.
@@ -754,35 +755,22 @@ function Start-ADTMsiProcess
                         $logPathProperty = ('LogPath', 'LogPathNoAdminRights')[$PSBoundParameters.ContainsKey('RunAsActiveUser')]
                         if (![System.String]::IsNullOrWhiteSpace($adtConfig.MSI.$logPathProperty))
                         {
-                            # Create the Log directory if it doesn't already exist.
-                            if (!(Test-Path -LiteralPath $adtConfig.MSI.$logPathProperty -PathType Container))
-                            {
-                                $null = [System.IO.Directory]::CreateDirectory($adtConfig.MSI.$logPathProperty)
-                            }
-
                             # Build the log file path.
-                            (Join-Path -Path $adtConfig.MSI.$logPathProperty -ChildPath $logFile).Trim()
+                            $logDirectory = $adtConfig.MSI.$logPathProperty
+                            (Join-Path -Path $logDirectory -ChildPath $logFile).Trim()
                         }
                         elseif ($adtSession -and !$PSBoundParameters.ContainsKey('RunAsActiveUser'))
                         {
                             # Get the log directory from the session. This will factor in
                             # whether we're compressing logs, or logging to a subfolder.
-                            if (!(Test-Path -LiteralPath $adtSession.LogPath -PathType Container))
-                            {
-                                $null = [System.IO.Directory]::CreateDirectory($adtSession.LogPath)
-                            }
-                            (Join-Path -Path $adtSession.LogPath -ChildPath $logFile).Trim()
+                            $logDirectory = $adtSession.LogPath
+                            (Join-Path -Path $logDirectory -ChildPath $logFile).Trim()
                         }
                         else
                         {
                             # Fall back to the toolkit's LogPath.
-                            if (!(Test-Path -LiteralPath $adtConfig.Toolkit.$logPathProperty -PathType Container))
-                            {
-                                $null = [System.IO.Directory]::CreateDirectory($adtConfig.Toolkit.$logPathProperty)
-                            }
-
-                            # Build the log file path.
-                            (Join-Path -Path $adtConfig.Toolkit.$logPathProperty -ChildPath $logFile).Trim()
+                            $logDirectory = $adtConfig.Toolkit.$logPathProperty
+                            (Join-Path -Path $logDirectory -ChildPath $logFile).Trim()
                         }
                     }
                     else
@@ -985,9 +973,23 @@ function Start-ADTMsiProcess
             $output = try
             {
                 # Commence the MSI operation, then refresh Explorer as Windows does not consistently update environment variables created by MSIs.
-                if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath]" } else { "MSI ProductCode [$ProductCode]" }), $Action))
+                if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath]" } else { "MSI ProductCode [$msiProduct]" }), $Action))
                 {
                     return
+                }
+
+                # Make the log directory now that the operation is going ahead.
+                if ($logDirectory -and !(Test-Path -LiteralPath $logDirectory -PathType Container))
+                {
+                    try
+                    {
+                        $null = [System.IO.Directory]::CreateDirectory($logDirectory)
+                    }
+                    catch
+                    {
+                        Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
+                        return
+                    }
                 }
                 $result = Start-ADTProcess @ExecuteProcessSplat
                 if (!$NoDesktopRefresh)

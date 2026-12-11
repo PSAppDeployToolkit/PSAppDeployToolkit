@@ -337,6 +337,24 @@ Describe 'Start-ADTMsiProcess' {
             }
         }
 
+        It 'Makes no log folder when only asked what it would do' {
+            $config = Get-ADTConfig -ErrorAction Stop
+            $original = $config.MSI.LogPath
+            try
+            {
+                Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+                $config.MSI.LogPath = "$TestDrive\WhatIfLogs"
+                $package = Copy-TestPackage -Destination "$TestDrive\WhatIfLog.msi" -NewProductCode
+                Start-ADTMsiProcess -Action Install -FilePath $package -NoDesktopRefresh -WhatIf -ErrorAction Stop
+                Test-Path -LiteralPath $config.MSI.LogPath | Should -BeFalse
+                Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
+            }
+            finally
+            {
+                $config.MSI.LogPath = $original
+            }
+        }
+
         It 'Accepts the logging options it is given' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $package = Copy-TestPackage -Destination "$TestDrive\LoggingOptions.msi" -NewProductCode
@@ -431,6 +449,16 @@ Describe 'Start-ADTMsiProcess' {
             $logName = "$($application.DisplayName -replace '\s+')_$($application.DisplayVersion)_Uninstall"
             $application | Start-ADTMsiProcess -Action Uninstall -NoDesktopRefresh -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 1 -Exactly -ParameterFilter { $ArgumentList -like "*\$logName*.log" }
+        }
+
+        It 'Names the product code of an application it was handed when asking to go ahead' {
+            # There is no -ProductCode to name, so it has to come off the application.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
+            $application = Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
+            $application | Should -Not -BeNullOrEmpty
+            $records = $application | Start-ADTMsiProcess -Action Uninstall -NoDesktopRefresh -Verbose -ErrorAction Stop 4>&1
+            $target = [System.Text.RegularExpressions.Regex]::Escape("on target `"MSI ProductCode [$script:ProductCode]`"")
+            $records | Where-Object { ($_ -is [System.Management.Automation.VerboseRecord]) -and ($_.Message -match $target) } | Should -Not -BeNullOrEmpty
         }
 
         It 'Prepares a removal by product code' {
