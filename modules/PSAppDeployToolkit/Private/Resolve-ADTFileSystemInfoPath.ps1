@@ -21,6 +21,13 @@ function Private:Resolve-ADTFileSystemInfoPath
         return $InputObject.FullName
     }
 
-    # One made from text takes a relative path from PowerShell's location.
-    return [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $InputObject.ToString()))
+    # Only one made from relative text was resolved against the process's directory.
+    $text = $InputObject.ToString()
+    if ([System.IO.Path]::IsPathRooted($text) -or ([System.IO.Path]::GetFullPath($text) -ne $InputObject.FullName))
+    {
+        return $InputObject.FullName
+    }
+
+    # Such a path is taken from PowerShell's location instead.
+    return [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath, $text))
 }

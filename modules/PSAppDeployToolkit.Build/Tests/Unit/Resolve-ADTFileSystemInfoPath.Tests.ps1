@@ -48,6 +48,15 @@ Describe 'Resolve-ADTFileSystemInfoPath' {
         Resolve-Probe -InputObject (Get-Item -LiteralPath "$script:Items\$Name") | Should -BeExactly ([System.IO.Path]::GetFullPath("$script:Items\$Name"))
     }
 
+    It 'Takes the full path of a file .NET listed, not just its name' {
+        # Windows PowerShell's .NET gives a listed item only its name as text.
+        Resolve-Probe -InputObject ([System.IO.DirectoryInfo]::new($script:Items).GetFiles('Image.wim')[0]) | Should -BeExactly ([System.IO.Path]::GetFullPath("$script:Items\Image.wim"))
+    }
+
+    It 'Takes the full path of a directory .NET listed, not just its name' {
+        Resolve-Probe -InputObject ([System.IO.DirectoryInfo]::new($script:Items).GetDirectories('Mount')[0]) | Should -BeExactly ([System.IO.Path]::GetFullPath("$script:Items\Mount"))
+    }
+
     It 'Takes a relative <Kind> made from text from PowerShell''s location' -ForEach @(
         @{ Kind = 'file'; Value = [System.IO.FileInfo]'Sub\..\Image.wim'; Name = 'Image.wim' }
         @{ Kind = 'directory'; Value = [System.IO.DirectoryInfo]'.\Mount'; Name = 'Mount' }
