@@ -1,4 +1,15 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # The User target is removed for the user the module acts for.
+    # The test reads the caller's own hive, and skips unless the two match.
+    $target = InModuleScope -ModuleName PSAppDeployToolkit { Get-ADTClientServerUser -AllowSystemFallback -ErrorAction Stop }
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserTargetIsTheCallers', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserTargetIsTheCallers = ($null -ne $target) -and $target.SID.Equals((Get-ADTCallerSid))
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -21,7 +32,7 @@ Describe 'Remove-ADTEnvironmentVariable' {
             [System.Environment]::GetEnvironmentVariable($script:Variable) | Should -BeNullOrEmpty
         }
 
-        It 'Removes the variable from the nominated target alone' {
+        It 'Removes the variable from the nominated target alone' -Skip:(!$script:UserTargetIsTheCallers) {
             # The user's copy goes and this process's copy stays.
             [System.Environment]::SetEnvironmentVariable($script:Variable, 'user', [System.EnvironmentVariableTarget]::User)
             try
