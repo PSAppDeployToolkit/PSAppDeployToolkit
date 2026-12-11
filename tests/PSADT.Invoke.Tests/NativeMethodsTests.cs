@@ -61,7 +61,16 @@ namespace PSADT.Invoke.Tests
             _ = NativeMethods.CreateProcess(cmdPath, $"\"{cmdPath}\" /c exit 3\0".ToCharArray(), bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | PROCESS_CREATION_FLAGS.CREATE_SUSPENDED, Environment.SystemDirectory, in startupInfo, out PROCESS_INFORMATION pi);
             using SafeProcessHandle hProcess = new(pi.hProcess, ownsHandle: true);
             using SafeWaitHandle hThread = new(pi.hThread, ownsHandle: true);
-            HelperProcessJob.Add(hProcess);
+            try
+            {
+                HelperProcessJob.Add(hProcess);
+            }
+            catch (Win32Exception)
+            {
+                // A process outside the job would stay suspended.
+                _ = TerminateProcess(hProcess, 1);
+                throw;
+            }
             Assert.NotEqual(uint.MaxValue, ResumeThread(hThread));
 
             // A command line lost on the way would leave cmd waiting for input.
