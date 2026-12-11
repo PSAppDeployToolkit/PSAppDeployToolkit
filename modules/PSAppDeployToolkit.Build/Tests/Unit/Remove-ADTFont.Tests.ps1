@@ -4,6 +4,9 @@
     # A runtime skip rather than #Requires -RunAsAdministrator, which fails the whole container and so
     # fails the build on any session that is not elevated.
     $script:IsElevated = Test-ADTCallerElevated
+
+    # The test drive lives under the temporary folder.
+    $script:TempOnFontsDrive = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath()) -eq [System.IO.Path]::GetPathRoot("$env:SystemRoot\Fonts")
 }
 BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
@@ -400,6 +403,26 @@ Describe 'Remove-ADTFont' -Skip:(!$script:IsElevated) {
 
             # Cleanup
             Remove-TestFontForce -FileName $script:TestFonts[1].FileName
+        }
+    }
+
+    Context 'A registration naming a file outside the Fonts folder' {
+        It 'Leaves the file where it is' -Skip:(!$script:TempOnFontsDrive) {
+            # A relative name that climbs out of the Fonts folder.
+            $outside = New-Item -Path "$TestDrive\Outside.ttf" -ItemType File -Force
+            $root = [System.IO.Path]::GetPathRoot($script:FontsDir)
+            $climb = '..\' * $script:FontsDir.Substring($root.Length).Split('\').Count
+            $registryName = "PSADT Test Font Outside $([System.Guid]::NewGuid().ToString('N'))"
+            $null = New-ItemProperty -LiteralPath $script:FontRegKey -Name $registryName -Value ($climb + $outside.FullName.Substring($root.Length)) -PropertyType String -Force
+            try
+            {
+                Remove-ADTFont -Name $registryName -ErrorAction Stop
+                $outside.FullName | Should -Exist
+            }
+            finally
+            {
+                Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $registryName -ErrorAction SilentlyContinue
+            }
         }
     }
 

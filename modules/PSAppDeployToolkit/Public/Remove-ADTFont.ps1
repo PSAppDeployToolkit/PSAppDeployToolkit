@@ -145,7 +145,7 @@ function Remove-ADTFont
                             }
                         }
                         # Only a file in the Fonts folder is deleted with the font.
-                        if ($fontFilePath.StartsWith("$fontsDir\", [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $fontFilePath -PathType Leaf))
+                        if ((Test-Path -LiteralPath $fontFilePath -PathType Leaf) -and [System.IO.Path]::GetFullPath($fontFilePath).StartsWith("$([System.IO.Path]::GetFullPath($fontsDir))\", [System.StringComparison]::OrdinalIgnoreCase))
                         {
                             Remove-Item -LiteralPath $fontFilePath -Force
                         }
