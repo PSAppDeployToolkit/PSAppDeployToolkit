@@ -15,6 +15,7 @@ using PSADT.ClientServer.Client.Tests.TestHelpers;
 using PSADT.Foundation;
 using PSADT.ProcessManagement;
 using PSADT.UserInterface;
+using PSADT.Utilities;
 using PSADT.WindowsRuntime.UI.Notifications;
 using PSADT.WindowsRuntime.UI.Shell;
 using PSAppDeployToolkit.Foundation;
@@ -1360,9 +1361,16 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_ReadsAnEnvironmentVariableWithoutChangingIt()
         {
+            // Arrange: the user's own value, as the client reads it
+            string? before = EnvironmentUtilities.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User);
+
+            // Act
             ClientResult result = await ClientProcess.RunAsync("/GetEnvironmentVariable", "-Variable", "PATH").ConfigureAwait(true);
+
+            // Assert: that value, or the sentinel for none, and the variable left as it was
             Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
-            Assert.NotEmpty(result.StandardOutput.Trim());
+            Assert.Equal(before ?? ServerInstance.SuccessSentinel, DataSerialization.DeserializeFromString<string>(result.StandardOutput.Trim()));
+            Assert.Equal(before, EnvironmentUtilities.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User));
         }
 
         /// <summary>
