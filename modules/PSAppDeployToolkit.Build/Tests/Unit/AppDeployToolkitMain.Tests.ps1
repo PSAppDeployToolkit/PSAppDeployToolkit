@@ -627,6 +627,8 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Case = '-ForceCloseAppsCountdown with deferral and without -CloseApps'; Arguments = @{ AllowDefer = $true; ForceCloseAppsCountdown = 60 }; Present = @('AllowDefer', 'ForceCountdown'); Absent = @('ForceCloseProcessesCountdown') }
             @{ Case = '-ForceCountdown and -DeferTimes without -AllowDefer'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; ForceCountdown = 60; DeferTimes = 3 }; Present = @('CloseProcesses'); Absent = @('ForceCountdown', 'DeferTimes') }
             @{ Case = 'a countdown of zero'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; CloseAppsCountdown = 0 }; Present = @('CloseProcesses'); Absent = @('CloseProcessesCountdown') }
+            @{ Case = 'deferral limits of zero'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; AllowDefer = $true; DeferDays = 0; DeferTimes = 0 }; Present = @('AllowDefer'); Absent = @('DeferDays', 'DeferTimes') }
+            @{ Case = 'deferral limits above zero'; Arguments = @{ CloseApps = 'ADTNoSuchProcess'; AllowDefer = $true; DeferDays = 1; DeferTimes = 2 }; Present = @('AllowDefer', 'DeferDays', 'DeferTimes'); Absent = @() }
         ) {
             # v4 keeps these in sets of their own, where v3.10.2 had no sets at all.
             Mock Show-ADTInstallationWelcome { }

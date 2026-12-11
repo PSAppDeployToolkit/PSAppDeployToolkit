@@ -1575,6 +1575,15 @@ function Show-InstallationWelcome
                 $null = $PSBoundParameters.Remove($name)
             }
         }
+
+        # v3 also took a zero deferral limit as none given.
+        foreach ($name in 'DeferTimes', 'DeferDays')
+        {
+            if ($PSBoundParameters.ContainsKey($name) -and ($PSBoundParameters.$name -eq 0))
+            {
+                $null = $PSBoundParameters.Remove($name)
+            }
+        }
         if (!$closesProcesses)
         {
             foreach ($name in 'CloseProcessesCountdown', 'ForceCloseProcessesCountdown', 'PromptToSave', 'BlockExecution')
