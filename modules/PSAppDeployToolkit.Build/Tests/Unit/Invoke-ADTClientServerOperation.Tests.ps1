@@ -251,7 +251,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             # The two failures built from the client's exit code, read from the file and run on their own.
             $file = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($PSScriptRoot, '..', '..', '..', 'PSAppDeployToolkit', 'Private', 'Invoke-ADTClientServerOperation.ps1'))
             [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'Builders', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
-            $script:Builders = @([System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null).FindAll({ ($args[0] -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) -and ($args[0].Extent.Text -like '`[System.ApplicationException`]::new(*Exit Code:*') }, $true))
+            $script:Builders = @([System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null).FindAll({ ($args[0] -is [System.Management.Automation.Language.StatementBlockAst]) -and ($args[0].Statements.Count -gt 0) -and $args[0].Statements[0].Extent.Text.StartsWith('$exitCodeText = ', [System.StringComparison]::Ordinal) }, $true))
         }
 
         It 'Builds both failures' {
@@ -269,7 +269,7 @@ Describe 'Invoke-ADTClientServerOperation' {
             $record = [System.Management.Automation.ErrorRecord]::new([System.Exception]::new('The operation failed.', [System.Exception]::new($Message)), 'ClientFailure', [System.Management.Automation.ErrorCategory]::NotSpecified, $null)
             foreach ($builder in $script:Builders)
             {
-                $failure = $record | ForEach-Object ([System.Management.Automation.ScriptBlock]::Create($builder.Extent.Text))
+                $failure = $record | ForEach-Object ([System.Management.Automation.ScriptBlock]::Create([System.String]::Join([System.Environment]::NewLine, $builder.Statements.Extent.Text)))
                 $failure.Message.Contains("Exit Code: [$ExitCode].") | Should -Be $Expected
             }
             $clientServerProcessResult.Dispose()
