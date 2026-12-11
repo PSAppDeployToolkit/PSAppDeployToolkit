@@ -292,8 +292,8 @@ namespace PSADT.Invoke
                 return escaped.ToString();
             }
 
-            // Check for the App Deploy Script file being specified.
-            if (argv.Exists(static x => x.StartsWith("-Command", StringComparison.OrdinalIgnoreCase)))
+            // Refuse PowerShell's own -Command, leaving a script's -CommandLine alone.
+            if (argv.Exists(static x => x.Equals("-Command", StringComparison.OrdinalIgnoreCase)))
             {
                 throw new ArgumentException("The [-Command] parameter was specified on the command line. Please use the [-File] parameter instead, which will properly handle exit codes with PowerShell 3.0 and higher.", nameof(argv));
             }

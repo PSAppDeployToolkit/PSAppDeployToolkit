@@ -390,6 +390,7 @@ namespace PSADT.Invoke.Tests
         /// <param name="expectedMessage">Part of the message expected for the failure.</param>
         [Theory(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
         [InlineData("-Command Get-Date", "The [-Command] parameter was specified on the command line.")]
+        [InlineData("-command Get-Date", "The [-Command] parameter was specified on the command line.")]
         [InlineData("-File", "The [-File] parameter was specified without a file path.")]
         [InlineData("", "Unable to find the deployment script file at")]
         [InlineData("/32 /Core", "The use of both [/32] and [/Core] on the command line is not supported.")]
@@ -685,6 +686,24 @@ namespace PSADT.Invoke.Tests
 
             Assert.Equal(0, process.ExitCode);
             string[] expectedArguments = ["-ConfigScript", "Settings.ps1"];
+            Assert.Equal(expectedArguments, ReadArgumentDump(temporaryDirectory.DirectoryPath));
+        }
+
+        /// <summary>
+        /// Verifies that a script's own parameter whose name starts with Command reaches the script.
+        /// </summary>
+        [Fact]
+        public static void Main_PassesAScriptParameterStartingWithCommandToTheScript()
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            File.WriteAllText(GetScriptPath(temporaryDirectory.DirectoryPath, DefaultMode), GetArgumentDumpScript(0), Encoding.UTF8);
+
+            using Process process = StartInvokerWithArguments(invokerPath, "-CommandLine value");
+            WaitForInvokerExit(process, "CommandLine");
+
+            Assert.Equal(0, process.ExitCode);
+            string[] expectedArguments = ["-CommandLine", "value"];
             Assert.Equal(expectedArguments, ReadArgumentDump(temporaryDirectory.DirectoryPath));
         }
 
