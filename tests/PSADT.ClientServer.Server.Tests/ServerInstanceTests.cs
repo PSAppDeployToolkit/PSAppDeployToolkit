@@ -309,7 +309,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
 
             // Act
             await instance.OpenAsync().ConfigureAwait(true);
@@ -335,7 +335,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act
@@ -357,7 +357,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Assert
@@ -387,7 +387,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act: a filter nothing can match, and no filter at all
@@ -419,7 +419,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act
@@ -863,7 +863,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange: the outer disposal only matters if an assertion fails first
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
             Assert.True(instance.IsRunning);
 
@@ -891,7 +891,7 @@ namespace PSADT.ClientServer.Server.Tests
             // Disposal is what is being asserted, and doing it twice is a no-op, so the outer one only guarantees
             // the instance is let go of if an assertion above it fails first.
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
             Assert.False(instance.IsRunning);
@@ -915,7 +915,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
 
@@ -938,7 +938,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
             await DisposeClientResultOfAsync(instance).ConfigureAwait(true);
@@ -958,7 +958,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
             await FailClientOfAsync(instance).ConfigureAwait(true);
             Assert.False(instance.IsRunning);
@@ -977,7 +977,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
 
             // Act
@@ -1001,7 +1001,7 @@ namespace PSADT.ClientServer.Server.Tests
         {
             // Arrange
             await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
-            ClientWatchdog.Watch(instance);
+            await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
             await DisposeClientResultOfAsync(instance).ConfigureAwait(true);
