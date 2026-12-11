@@ -304,9 +304,35 @@ namespace PSADT.Tests.FileSystem
             {
                 Assert.False(string.IsNullOrWhiteSpace(h.FilePath));
                 Assert.False(string.IsNullOrWhiteSpace(h.NtPath));
-                Assert.False(string.IsNullOrWhiteSpace(h.ProcessName));
+                Assert.NotNull(h.ProcessName);
                 Assert.Equal("File", h.HandleType);
             });
+        }
+
+        /// <summary>
+        /// Verifies that a process named with white space alone, or with nothing, is reported with its handle.
+        /// </summary>
+        /// <param name="imageName">The name the copy of PING runs under.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData(" .exe")]
+        [InlineData(".exe")]
+        public async Task GetOpenHandles_ReportsAProcessWhoseNameIsBlank(string imageName)
+        {
+            // Arrange: a copy of PING working in a folder of its own
+            using TempDirectory temp = new();
+            string folder = temp.CreateSubdirectory("held").FullName;
+            string image = temp.GetPath(imageName);
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            RunningPing.CopyMessageResources(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using RunningPing ping = await RunningPing.StartAsync(image, folder).ConfigureAwait(true);
+
+            // Act
+            FileHandleInfo found = Assert.Single(FileHandleManager.GetOpenHandles(folder));
+
+            // Assert
+            Assert.Equal(Path.GetFileNameWithoutExtension(imageName), found.ProcessName);
+            Assert.Equal(folder, found.FilePath, StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>

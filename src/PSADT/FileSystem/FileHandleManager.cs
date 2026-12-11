@@ -268,7 +268,7 @@ namespace PSADT.FileSystem
 
                     // Retrieve the owning process as the snapshot describes it, skipping to the next iteration if it has exited since the handles were read.
                     uint processId = (uint)sysHandle.UniqueProcessId;
-                    if (!runningProcesses.TryGetValue(processId, out SystemProcessInformation? processInfo) || processInfo.ProcessName.Length is 0)
+                    if (!runningProcesses.TryGetValue(processId, out SystemProcessInformation? processInfo))
                     {
                         continue;
                     }

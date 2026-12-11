@@ -57,15 +57,17 @@ namespace PSADT.Tests.TestHelpers
         /// Starts the given ping executable against the loopback address, for longer than any test runs.
         /// </summary>
         /// <param name="imagePath">The ping executable to run, which may be a copy under another name.</param>
+        /// <param name="workingDirectory">The folder the ping holds open as its working directory, or null for this process's.</param>
         /// <returns>The running ping.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the ping could not be started.</exception>
-        public static async Task<RunningPing> StartAsync(string imagePath)
+        public static async Task<RunningPing> StartAsync(string imagePath, string? workingDirectory = null)
         {
             RunningPing ping = new(Process.Start(new ProcessStartInfo(imagePath, "-n 120 127.0.0.1")
             {
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                WorkingDirectory = workingDirectory ?? string.Empty,
             }) ?? throw new InvalidOperationException($"Failed to start [{imagePath}]."));
             try
             {
