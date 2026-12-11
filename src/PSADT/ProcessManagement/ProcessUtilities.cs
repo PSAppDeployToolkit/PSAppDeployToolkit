@@ -320,7 +320,8 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>An open handle keeps the process object alive for the duration of the query, so unlike the
         /// process identifier overloads this cannot fail because the process has since exited. Only the
-        /// handle-based methods are attempted, as the kernel API used by those overloads takes an identifier.</remarks>
+        /// handle-based methods are attempted, as the kernel API used by those overloads takes an identifier. On .NET
+        /// Framework, a path ending in white space comes back in its \\?\ form.</remarks>
         /// <param name="hProcess">A handle to the process. The handle must have the PROCESS_QUERY_LIMITED_INFORMATION access right.</param>
         /// <param name="ntPathLookupTable">A read-only dictionary used to translate NT device paths to DOS drive letter paths. Built on demand when
         /// not supplied.</param>
@@ -433,7 +434,7 @@ namespace PSADT.ProcessManagement
             string result = buffer[..(int)requiredLength].ToString();
             return string.IsNullOrWhiteSpace(result)
                 ? throw new InvalidProgramException("The QueryFullProcessImageName() call returned a null or empty result.")
-                : new(result);
+                : new(result.KeepTrailingWhiteSpace());
         }
 
         /// <summary>
@@ -454,7 +455,7 @@ namespace PSADT.ProcessManagement
             string result = buffer[..(int)NativeMethods.GetProcessImageFileName(hProcess, buffer)].ToString();
             return string.IsNullOrWhiteSpace(result)
                 ? throw new InvalidProgramException("The GetProcessImageFileName() call returned a null or empty result.")
-                : new(TranslateNtPathToWin32Path(result, ntPathLookupTable));
+                : new(TranslateNtPathToWin32Path(result, ntPathLookupTable).KeepTrailingWhiteSpace());
         }
 
         /// <summary>

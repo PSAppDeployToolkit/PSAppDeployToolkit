@@ -384,6 +384,29 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that an image named with white space alone is named in full.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void FileName_NamesAnImageNamedWithWhiteSpaceAlone()
+        {
+            // Arrange: a copy of PING named with a no-break space alone
+            using TempDirectory directory = new();
+            string image = directory.GetPath("\u00A0");
+
+            // The prefix stops .NET Framework trimming the no-break space.
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), @"\\?\" + image);
+            directory.OpenForDeletion(@"\\?\" + image);
+            using LoadedProcess process = LoadedProcess.Start(image);
+
+            // Act
+            FileInfo found = ProcessVersionInfo.GetVersionInfo(process.Id).FileName;
+
+            // Assert
+            Assert.Equal("\u00A0", found.Name);
+            Assert.Equal(directory.Directory.Name, found.Directory?.Name);
+        }
+
+        /// <summary>
         /// Verifies that a version resource with no translation table is still read in full, through the language and code page
         /// pairs most version resources use, as the framework reads it.
         /// </summary>

@@ -516,8 +516,9 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>That path keeps the junction, short name or drive the process was started through. Recorded as a
         /// path and rebuilt on each read. A <see cref="FileInfo"/> does not override equality, so holding one directly
-        /// would make this record compare by reference and two descriptions of the same image would never match.</remarks>
-        public FileInfo FileName => new(FileNameValue);
+        /// would make this record compare by reference and two descriptions of the same image would never match. On .NET
+        /// Framework, a path ending in white space comes back in its \\?\ form.</remarks>
+        public FileInfo FileName => new(FileNameValue.KeepTrailingWhiteSpace());
 
         /// <summary>
         /// Gets the file private part number.

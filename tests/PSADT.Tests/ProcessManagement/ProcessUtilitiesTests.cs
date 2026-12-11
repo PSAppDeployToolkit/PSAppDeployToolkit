@@ -736,6 +736,38 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that each route the handle overload takes names an image named with white space alone in full.
+        /// </summary>
+        /// <param name="route">The route to call, by name.</param>
+        /// <exception cref="InvalidOperationException">Thrown if the route has been renamed.</exception>
+        [Theory]
+        [InlineData("QueryFullProcessImageName")]
+        [InlineData("GetProcessImageFileName")]
+        [InlineData("QueryProcessImageFileNameWin32")]
+        [InlineData("QueryProcessImageFileName")]
+        public void GetProcessImageName_NamesAnImageNamedWithWhiteSpaceAloneByEveryHandleRoute(string route)
+        {
+            // Arrange: a copy of PING named with a no-break space alone
+            using TempDirectory temp = new();
+            string image = temp.GetPath("\u00A0");
+
+            // The prefix stops .NET Framework trimming the no-break space.
+            System.IO.File.Copy(System.IO.Path.Join(Environment.SystemDirectory, "PING.EXE"), @"\\?\" + image);
+            temp.OpenForDeletion(@"\\?\" + image);
+            using SuspendedProcess process = SuspendedProcess.Start(image);
+            MethodInfo method = typeof(ProcessUtilities).GetMethod(route, BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException($"ProcessUtilities no longer carries {route} for the test to call.");
+            object?[] arguments = method.GetParameters().Length == 1 ? [process.Handle] : [process.Handle, FileSystemUtilities.MakeNtPathLookupTable()];
+
+            // Act
+            System.IO.FileInfo found = Assert.IsType<System.IO.FileInfo>(method.Invoke(null, arguments));
+
+            // Assert
+            Assert.Equal("\u00A0", found.Name);
+            Assert.Equal(temp.Directory.Name, found.Directory?.Name);
+        }
+
+        /// <summary>
         /// Verifies that a process the caller cannot open is still named, since the kernel query needs no handle and
         /// every route after it does.
         /// </summary>
