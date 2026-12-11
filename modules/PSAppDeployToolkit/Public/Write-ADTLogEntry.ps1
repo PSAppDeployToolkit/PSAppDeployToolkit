@@ -56,7 +56,7 @@ function Write-ADTLogEntry
     .OUTPUTS
         PSAppDeployToolkit.Logging.LogEntry
 
-        This function returns the provided output if `-PassThru` is specified.
+        This function returns the LogEntry objects written if `-PassThru` is specified.
 
     .EXAMPLE
         Write-ADTLogEntry -Message "Installing patch MS15-031" -Source 'Add-Patch'
