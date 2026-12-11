@@ -1171,9 +1171,9 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="logFileName">The log file name.</param>
         /// <param name="logStyle">The type of log.</param>
         /// <param name="hostLogStreamType">What stream to write the message to.</param>
-        /// <returns>The entries written, one for each message that isn't blank.</returns>
+        /// <returns>The entries written, one for each message that isn't blank. A debug message left unlogged gives none.</returns>
         /// <exception cref="ArgumentException">Thrown if source, scriptSection, logFileDirectory or logFileName is given but blank.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if every message is blank.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if every message is blank and would be logged.</exception>
         public IReadOnlyList<LogEntry> WriteLogEntry(IReadOnlyList<string> message, bool debugMessage, LogSeverity? severity = null, string? source = null, string? scriptSection = null, string? logFileDirectory = null, string? logFileName = null, LogStyle? logStyle = null, HostLogStreamType? hostLogStreamType = null)
         {
             if (source is not null)
