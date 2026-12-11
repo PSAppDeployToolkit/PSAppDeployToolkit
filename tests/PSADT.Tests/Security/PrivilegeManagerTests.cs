@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using Microsoft.Win32.SafeHandles;
 using PSADT.Interop;
 using PSADT.Security;
 using PSADT.Tests.TestHelpers;
@@ -126,17 +127,22 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
-        /// Verifies that enabling a privilege the caller already holds leaves it enabled, which is the
+        /// Verifies that enabling a privilege a token holds but has disabled leaves it enabled, which is the
         /// path every caller that needs a privilege takes.
         /// </summary>
+        /// <remarks>Done on a copy of this process's token with every privilege disabled, leaving the host's own alone.</remarks>
         [Fact]
-        public void EnablePrivilege_LeavesAHeldPrivilegeEnabled()
+        public void EnablePrivilege_EnablesAHeldPrivilegeThatIsDisabled()
         {
+            // Arrange
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+            Assert.False(HasPrivilege(token, SE_PRIVILEGE.SeChangeNotifyPrivilege, TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED));
+
             // Act
-            EnablePrivilege(SE_PRIVILEGE.SeChangeNotifyPrivilege);
+            EnablePrivilege(token, SE_PRIVILEGE.SeChangeNotifyPrivilege);
 
             // Assert
-            Assert.True(IsPrivilegeEnabled(SE_PRIVILEGE.SeChangeNotifyPrivilege));
+            Assert.True(HasPrivilege(token, SE_PRIVILEGE.SeChangeNotifyPrivilege, TOKEN_PRIVILEGES_ATTRIBUTES.SE_PRIVILEGE_ENABLED));
         }
 
         /// <summary>
@@ -192,16 +198,47 @@ namespace PSADT.Tests.Security
         }
 
         /// <summary>
+        /// Enables a privilege on a token through the private <c language="csharp">PrivilegeManager.EnablePrivilege</c>, raising what it
+        /// raises.
+        /// </summary>
+        /// <param name="token">The token to enable it on.</param>
+        /// <param name="privilege">The privilege to enable.</param>
+        /// <exception cref="InvalidOperationException">Thrown when PrivilegeManager no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, and the tests reach it this way.")]
+        private static void EnablePrivilege(SafeAccessTokenHandle token, SE_PRIVILEGE privilege)
+        {
+            MethodInfo method = typeof(PrivilegeManager).GetMethod("EnablePrivilege", BindingFlags.NonPublic | BindingFlags.Static, binder: null, [typeof(SafeAccessTokenHandle), typeof(SE_PRIVILEGE)], modifiers: null)
+                ?? throw new InvalidOperationException("PrivilegeManager no longer carries EnablePrivilege for a token for the tests to call.");
+            _ = Invoke(method, token, privilege);
+        }
+
+        /// <summary>
+        /// Asks the private <c language="csharp">PrivilegeManager.HasPrivilege</c> whether a token holds a privilege with the given attributes.
+        /// </summary>
+        /// <param name="token">The token to ask about.</param>
+        /// <param name="privilege">The privilege to ask about.</param>
+        /// <param name="attributes">The attributes it must have.</param>
+        /// <returns>Whether the token holds it with those attributes.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when PrivilegeManager no longer carries the method.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The method is private, and the tests reach it this way.")]
+        private static bool HasPrivilege(SafeAccessTokenHandle token, SE_PRIVILEGE privilege, TOKEN_PRIVILEGES_ATTRIBUTES attributes)
+        {
+            MethodInfo method = typeof(PrivilegeManager).GetMethod("HasPrivilege", BindingFlags.NonPublic | BindingFlags.Static, binder: null, [typeof(SafeAccessTokenHandle), typeof(SE_PRIVILEGE), typeof(TOKEN_PRIVILEGES_ATTRIBUTES?)], modifiers: null)
+                ?? throw new InvalidOperationException("PrivilegeManager no longer carries HasPrivilege for a token for the tests to call.");
+            return Invoke(method, token, privilege, attributes) is true;
+        }
+
+        /// <summary>
         /// Calls a static method by reflection and rethrows whatever it raised.
         /// </summary>
         /// <param name="method">The method to call.</param>
-        /// <param name="privilege">The privilege to pass it.</param>
+        /// <param name="arguments">The arguments to pass it.</param>
         /// <returns>Whatever the method returned.</returns>
-        private static object? Invoke(MethodInfo method, SE_PRIVILEGE privilege)
+        private static object? Invoke(MethodInfo method, params object?[] arguments)
         {
             try
             {
-                return method.Invoke(obj: null, [privilege]);
+                return method.Invoke(obj: null, arguments);
             }
             catch (TargetInvocationException ex) when (ex.InnerException is not null)
             {
