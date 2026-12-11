@@ -130,8 +130,8 @@ namespace PSADT.ClientServer.Server.Tests
         [Fact]
         public void DeserializeFromBytes_RefusesNothingAtAll()
         {
-            _ = Assert.Throws<ArgumentNullException>(static () => DataSerialization.DeserializeFromBytes<string>(null!));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(static () => DataSerialization.DeserializeFromBytes<string>([]));
+            Assert.Equal("bytes", Assert.Throws<ArgumentNullException>(static () => DataSerialization.DeserializeFromBytes<string>(null!)).ParamName);
+            Assert.Equal("bytes", Assert.Throws<ArgumentOutOfRangeException>(static () => DataSerialization.DeserializeFromBytes<string>([])).ParamName);
         }
 
         /// <summary>
@@ -170,9 +170,9 @@ namespace PSADT.ClientServer.Server.Tests
             // Arrange
             byte[] serialized = DataSerialization.SerializeToBytes("a value");
 
-            // Assert
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => DataSerialization.DeserializeFromBytes<string>(serialized, offset));
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => DataSerialization.DeserializeFromBytes<string>(serialized, serialized.Length));
+            // Assert: the stream behind the guards would name a parameter of its own
+            Assert.Equal("offset", Assert.Throws<ArgumentOutOfRangeException>(() => DataSerialization.DeserializeFromBytes<string>(serialized, offset)).ParamName);
+            Assert.Equal("offset", Assert.Throws<ArgumentOutOfRangeException>(() => DataSerialization.DeserializeFromBytes<string>(serialized, serialized.Length)).ParamName);
         }
 
         /// <summary>
