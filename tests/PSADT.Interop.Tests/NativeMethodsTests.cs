@@ -1227,8 +1227,8 @@ namespace PSADT.Interop.Tests
             char[] buffer = new char[size];
             uint length = NativeMethods.GetFullPathName(given, buffer);
 
-            // Assert
-            Assert.Equal((uint)expected.Length + 1, size);
+            // Assert: a size that holds the path, measured as the length given plus one
+            Assert.InRange(size, (uint)expected.Length + 1, (uint)given.Length + 1);
             Assert.Equal(expected, new string(buffer, 0, (int)length));
         }
 

@@ -2723,7 +2723,7 @@ namespace PSADT.Interop
         /// <param name="lpFileName">The path to make full.</param>
         /// <param name="lpBuffer">A span of characters that receives the full path. Pass an empty span to ask for the size.</param>
         /// <returns>The number of characters written to <paramref name="lpBuffer"/>, not including the null terminator. For a
-        /// span too small, the size it needs, including the null terminator.</returns>
+        /// span too small, a size that holds the path and its null terminator. Windows can ask for more than it needs.</returns>
         /// <exception cref="Win32Exception">Thrown if the call fails.</exception>
         internal static uint GetFullPathName(string lpFileName, Span<char> lpBuffer)
         {
