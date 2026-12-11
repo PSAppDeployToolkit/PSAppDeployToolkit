@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Security.Principal;
@@ -278,8 +279,9 @@ namespace PSADT.Tests.TerminalServices
             // Act
             string described = session.ToString();
 
-            // Assert
+            // Assert: the user, and the session on a line of its own
             Assert.Contains(session.UserName, described, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"SessionId           : {session.SessionId}{Environment.NewLine}"), described, StringComparison.Ordinal);
         }
 
         /// <summary>
