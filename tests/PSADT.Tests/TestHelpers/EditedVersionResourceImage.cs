@@ -11,9 +11,9 @@ using Windows.Win32.System.SystemServices;
 namespace PSADT.Tests.TestHelpers
 {
     /// <summary>
-    /// Writes copies of RUNDLL32 with their version resources edited, for a process created suspended from one to be read.
+    /// Writes copies of RUNDLL32 with their version resources edited, for a process started from one to be read.
     /// </summary>
-    /// <remarks>A copy is never run, so only its headers and resources need be sound.</remarks>
+    /// <remarks>The loader maps and lists a copy, but none of its own code runs.</remarks>
     internal static class EditedVersionResourceImage
     {
         /// <summary>
