@@ -179,9 +179,9 @@ namespace PSADT.WindowManagement
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(windowTitle);
             ArgumentException.ThrowIfNullOrWhiteSpace(parentProcess);
-            WindowTitle = windowTitle;
+            WindowTitle = windowTitle.ReplaceUnpairedSurrogates();
             WindowHandle = windowHandle;
-            ParentProcess = parentProcess;
+            ParentProcess = parentProcess.ReplaceUnpairedSurrogates();
             ParentProcessId = parentProcessId;
             ParentProcessMainWindowHandle = parentProcessMainWindowHandle;
         }

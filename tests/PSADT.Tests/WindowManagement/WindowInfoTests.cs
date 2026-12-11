@@ -234,6 +234,26 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
+        /// Verifies that a title holding an unpaired surrogate is reported with U+FFFD in its place.
+        /// </summary>
+        /// <remarks>The binary XML writer refuses an unpaired surrogate.</remarks>
+        [Fact]
+        public void Get_ReplacesAnUnpairedSurrogateInATitle()
+        {
+            PrivateDesktop.Run(static () =>
+            {
+                // Arrange: a title cut inside an emoji's pair
+                HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT \uD83D window");
+
+                // Act
+                WindowInfo window = Assert.Single(WindowInfo.Get(windowHandleFilter: [(nint)main]));
+
+                // Assert
+                Assert.Equal("PSADT \uFFFD window", window.WindowTitle);
+            });
+        }
+
+        /// <summary>
         /// Verifies that narrowing by process name reports only that process's windows, so a caller asking
         /// about one application is not shown another's.
         /// </summary>

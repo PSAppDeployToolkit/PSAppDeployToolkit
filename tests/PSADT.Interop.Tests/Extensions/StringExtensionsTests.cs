@@ -311,5 +311,36 @@ namespace PSADT.Interop.Tests.Extensions
             DriveNotFoundException exception = Assert.Throws<DriveNotFoundException>(path.ThrowIfPathIsNotFullyQualified);
             Assert.Contains(path, exception.Message, StringComparison.Ordinal);
         }
+
+        /// <summary>
+        /// Verifies that each unpaired surrogate becomes U+FFFD and a pair stays whole.
+        /// </summary>
+        /// <param name="value">The text to check.</param>
+        /// <param name="expected">The text expected back.</param>
+        [Theory]
+        [InlineData("Report \uD83D draft", "Report \uFFFD draft")]
+        [InlineData("\uDE00 draft", "\uFFFD draft")]
+        [InlineData("draft \uD83D", "draft \uFFFD")]
+        [InlineData("\uDE00\uD83D", "\uFFFD\uFFFD")]
+        [InlineData("\uD83D\uDE00 \uD83D", "\uD83D\uDE00 \uFFFD")]
+        public void ReplaceUnpairedSurrogates_ReplacesEachUnpairedSurrogate(string value, string expected)
+        {
+            // Act & Assert
+            Assert.Equal(expected, value.ReplaceUnpairedSurrogates());
+        }
+
+        /// <summary>
+        /// Verifies that text without an unpaired surrogate comes back as the same string.
+        /// </summary>
+        /// <param name="value">The text to check.</param>
+        [Theory]
+        [InlineData("Report draft")]
+        [InlineData("Report \uD83D\uDE00 draft")]
+        [InlineData("")]
+        public void ReplaceUnpairedSurrogates_GivesTextWithoutOneBackAsItIs(string value)
+        {
+            // Act & Assert
+            Assert.Same(value, value.ReplaceUnpairedSurrogates());
+        }
     }
 }

@@ -98,6 +98,34 @@ internal static class StringExtensions
     }
 
     /// <summary>
+    /// Gives a string with each unpaired surrogate replaced by U+FFFD.
+    /// </summary>
+    /// <remarks>Text that holds none comes back as it is.</remarks>
+    /// <param name="value">The string to check.</param>
+    /// <returns>The string, with each unpaired surrogate replaced.</returns>
+    internal static string ReplaceUnpairedSurrogates(this string value)
+    {
+        // A copy is made only once one turns up.
+        char[]? chars = null;
+        int index = 0;
+        while (index < value.Length)
+        {
+            if (char.IsSurrogatePair(value, index))
+            {
+                index += 2;
+                continue;
+            }
+            if (char.IsSurrogate(value[index]))
+            {
+                chars ??= value.ToCharArray();
+                chars[index] = '\uFFFD';
+            }
+            index++;
+        }
+        return chars is null ? value : new(chars);
+    }
+
+    /// <summary>
     /// Gives a path as Windows would open it, in a form .NET Framework keeps whole.
     /// </summary>
     /// <remarks>Windows trims trailing spaces and periods from a plain path, and .NET Framework trims other white space too.

@@ -339,7 +339,7 @@ namespace PSADT.ClientServer
                         try
                         {
                             // Frames are written one at a time, each numbered as it is encrypted.
-                            SerializeTo(data, new LogMessagePayload(message, severity, source));
+                            SerializeTo(data, new LogMessagePayload(message.ReplaceUnpairedSurrogates(), severity, source));
                             await logWriteLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
                             try
                             {
@@ -1389,7 +1389,7 @@ namespace PSADT.ClientServer
             {
                 DataSerialization.SerializeTo(stream, exception);
             }
-            catch (System.Runtime.Serialization.SerializationException)
+            catch (Exception ex) when (ex is System.Runtime.Serialization.SerializationException or System.Text.EncoderFallbackException)
             {
                 // Drop whatever the refused exception left before writing its stand-in.
                 stream.SetLength(start);
@@ -1409,7 +1409,7 @@ namespace PSADT.ClientServer
             {
                 return DataSerialization.SerializeToString(exception);
             }
-            catch (System.Runtime.Serialization.SerializationException)
+            catch (Exception ex) when (ex is System.Runtime.Serialization.SerializationException or System.Text.EncoderFallbackException)
             {
                 return SerializeToString(GetStandInException(exception));
             }
@@ -1418,12 +1418,13 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Gets an exception of a type the serializer knows, carrying all another can say.
         /// </summary>
-        /// <remarks>Its message is the original's full text, which names its type and holds its stack.</remarks>
+        /// <remarks>Its message is the original's full text, which names its type and holds its stack. An unpaired surrogate in
+        /// it becomes U+FFFD.</remarks>
         /// <param name="exception">The exception the serializer refused.</param>
         /// <returns>The stand-in, typed as <see cref="Exception"/> so the serializer records its own type.</returns>
         private static Exception GetStandInException(Exception exception)
         {
-            return new InvalidOperationException(exception.ToString());
+            return new InvalidOperationException(exception.ToString().ReplaceUnpairedSurrogates());
         }
 
         /// <summary>

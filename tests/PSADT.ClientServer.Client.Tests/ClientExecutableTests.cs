@@ -656,6 +656,44 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms an exception whose text the writer refuses reaches a stream as a stand-in with U+FFFD in its place.
+        /// </summary>
+        [Fact]
+        public void SerializeExceptionTo_WritesAStandInForTextTheWriterRefuses()
+        {
+            // Arrange
+            using MemoryStream stream = new();
+
+            // Act
+            NonPublic.CallStatic(Subject, "SerializeExceptionTo", stream, new InvalidOperationException("Report \uD83D draft"));
+
+            // Assert
+            InvalidOperationException standIn = Assert.IsType<InvalidOperationException>(DataSerialization.DeserializeFromBytes<Exception>(stream.ToArray()));
+            Assert.StartsWith($"{typeof(InvalidOperationException).FullName}: Report \uFFFD draft", standIn.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Confirms an exception whose text the writer refuses reaches standard error as a stand-in with U+FFFD in its place.
+        /// </summary>
+        [Fact]
+        public void InvokeMainErrorHandler_WritesAStandInForTextTheWriterRefuses()
+        {
+            TextWriter original = Console.Error;
+            using StringWriter captured = new(CultureInfo.InvariantCulture);
+            try
+            {
+                Console.SetError(captured);
+                _ = InvokeMainErrorHandler(new InvalidOperationException("Report \uD83D draft"), ClientExitCode.Unknown);
+            }
+            finally
+            {
+                Console.SetError(original);
+            }
+            InvalidOperationException standIn = Assert.IsType<InvalidOperationException>(DataSerialization.DeserializeFromString<Exception>(captured.ToString().Trim()));
+            Assert.StartsWith($"{typeof(InvalidOperationException).FullName}: Report \uFFFD draft", standIn.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Confirms the test host is not mistaken for the launcher, as the handler would end the host at once rather than
         /// report a failure.
         /// </summary>
