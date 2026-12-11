@@ -27,6 +27,18 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Makes a zone ten hours ahead of UTC that keeps daylight saving for a season around this month.
+        /// </summary>
+        /// <remarks>Its transitions are a month or more away, whichever clock reads the date.</remarks>
+        /// <returns>The zone.</returns>
+        public static TimeZoneInfo DaylightAroundNow()
+        {
+            // The season runs from the first of two months back to the first of two months on.
+            int month = DateTime.UtcNow.Month;
+            return Daylight("PSAppDeployToolkit.Tests.DaylightAroundNow", ((month + 9) % 12) + 1, ((month + 1) % 12) + 1);
+        }
+
+        /// <summary>
         /// Puts the machine's own zone back, which clearing the cache does.
         /// </summary>
         public void Dispose()
@@ -70,11 +82,6 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
         /// Gets a zone ten hours ahead of UTC that keeps daylight saving from April to October.
         /// </summary>
         public static TimeZoneInfo NorthernDaylight { get; } = Daylight("PSAppDeployToolkit.Tests.NorthernDaylight", 4, 10);
-
-        /// <summary>
-        /// Gets a zone ten hours ahead of UTC that keeps daylight saving from October to April.
-        /// </summary>
-        public static TimeZoneInfo SouthernDaylight { get; } = Daylight("PSAppDeployToolkit.Tests.SouthernDaylight", 10, 4);
 
         /// <summary>
         /// Gets a zone two hours and seventeen minutes ahead of UTC, an offset no machine keeps.

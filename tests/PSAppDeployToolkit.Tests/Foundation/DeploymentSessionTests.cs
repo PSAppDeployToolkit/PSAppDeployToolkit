@@ -3200,9 +3200,8 @@ namespace PSAppDeployToolkit.Tests.Foundation
             [Fact]
             public void CurrentTimeZoneBias_IsTheLocalOffsetWhenTheSessionBegan()
             {
-                // Arrange: whichever of the two zones keeps daylight saving now
-                TimeZoneInfo daylight = CachedLocalTimeZone.NorthernDaylight.IsDaylightSavingTime(DateTime.UtcNow) ? CachedLocalTimeZone.NorthernDaylight : CachedLocalTimeZone.SouthernDaylight;
-                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(daylight);
+                // Arrange: a zone keeping daylight saving for a season around this month
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.DaylightAroundNow());
                 using IDisposable scope = powerShell.Enter();
                 using TempDirectory temp = new();
                 using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
