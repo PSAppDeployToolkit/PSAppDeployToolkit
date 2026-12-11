@@ -797,6 +797,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
                 Assert.Equal(2, dialog.ActionButtons.ColumnDefinitions.Count);
                 Assert.Equal(1, Grid.GetColumn(dialog.ButtonRight));
                 Assert.True(dialog.ButtonRight.IsDefault);
+                Assert.Equal(Fluence.Wpf.ControlAppearance.Accent, dialog.ButtonRight.Appearance);
             });
         }
 
@@ -812,6 +813,10 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
             // Act & Assert
             WithDialog(SampleOptions.CustomDialog(), dialog =>
             {
+                // A column no layout gives, so each one has to be set.
+                Grid.SetColumn(dialog.ButtonLeft, 3);
+                Grid.SetColumn(dialog.ButtonMiddle, 3);
+                Grid.SetColumn(dialog.ButtonRight, 3);
                 dialog.ButtonLeft.Visibility = Visibility.Visible;
                 dialog.ButtonMiddle.Visibility = count > 2 ? Visibility.Visible : Visibility.Collapsed;
                 dialog.ButtonRight.Visibility = Visibility.Visible;
@@ -819,6 +824,9 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
 
                 Assert.Equal(count, dialog.ActionButtons.ColumnDefinitions.Count);
                 Assert.All(dialog.ActionButtons.ColumnDefinitions, static c => Assert.Equal(GridUnitType.Star, c.Width.GridUnitType));
+                Assert.Equal(0, Grid.GetColumn(dialog.ButtonLeft));
+                Assert.Equal(count > 2 ? 1 : 3, Grid.GetColumn(dialog.ButtonMiddle));
+                Assert.Equal(count - 1, Grid.GetColumn(dialog.ButtonRight));
             });
         }
 
