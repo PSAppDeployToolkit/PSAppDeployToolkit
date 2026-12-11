@@ -34,7 +34,9 @@ namespace PSADT.PowerShellTestFixture
         /// <param name="environment">The environment table the state is built around, where there is state.</param>
         /// <param name="defaults">The configuration the module ships, which readers fall back to before it is
         /// initialized, or <see langword="null"/> for the shipped values unaltered.</param>
-        internal ModuleDatabaseScope(ModuleConfiguration? configuration, SessionState sessionState, PSModuleInfo moduleInfo, EnvironmentTable? environment, ModuleConfiguration? defaults = null)
+        /// <param name="compiled">Whether the database records the module as compiled.</param>
+        /// <param name="signed">Whether the database's signature is a valid one.</param>
+        internal ModuleDatabaseScope(ModuleConfiguration? configuration, SessionState sessionState, PSModuleInfo moduleInfo, EnvironmentTable? environment, ModuleConfiguration? defaults = null, bool compiled = false, bool signed = false)
         {
             // A database carries what the module knows before it is initialized, and the defaults are part of that.
             // They have to be readable rather than merely present: the module ships them as script blocks whose
@@ -49,8 +51,8 @@ namespace PSADT.PowerShellTestFixture
                 new Hashtable { { "ModuleVersion", "4.0.0" } },
                 moduleInfo,
                 new ReadOnlyCollection<FileInfo>([new(typeof(ModuleDatabase).Assembly.Location)]),
-                UnsignedSignature(),
-                compiled: false);
+                signed ? ValidSignature() : UnsignedSignature(),
+                compiled);
 
             // The state is what Initialize-ADTModule seats, so a scope carrying one stands for an initialized module
             // and a scope without one stands for a module that has been imported and nothing more.
@@ -149,6 +151,15 @@ namespace PSADT.PowerShellTestFixture
         }
 
         /// <summary>
+        /// Builds a signature reporting the module as validly signed.
+        /// </summary>
+        /// <returns>A signature whose status is valid.</returns>
+        private static Signature ValidSignature()
+        {
+            return (Signature)SignatureConstructor.Invoke([typeof(ModuleDatabaseScope).Assembly.Location, NoError]);
+        }
+
+        /// <summary>
         /// The string tables the module ships, one per locale plus the neutral one every lookup falls back to.
         /// </summary>
         /// <remarks>
@@ -170,6 +181,11 @@ namespace PSADT.PowerShellTestFixture
         /// TRUST_E_NOSIGNATURE, which is what a signature reports for a file carrying none.
         /// </summary>
         private const uint TrustENoSignature = 0x800B0100;
+
+        /// <summary>
+        /// ERROR_SUCCESS, which a signature reports when it verifies.
+        /// </summary>
+        private const uint NoError = 0;
 
         /// <summary>
         /// The signature constructor taking a path and a Win32 error, which is the only way to build one.

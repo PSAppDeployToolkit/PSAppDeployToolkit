@@ -518,6 +518,24 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that the database reports a compiled module and a signed one as such, each apart from the other.
+        /// </summary>
+        /// <param name="compiled">Whether the module is compiled.</param>
+        /// <param name="signed">Whether its signature is valid.</param>
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void Constructor_ReportsWhetherTheModuleIsCompiledAndSigned(bool compiled, bool signed)
+        {
+            // Arrange
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabaseWithoutState(compiled: compiled, signed: signed);
+
+            // Assert
+            Assert.Equal(compiled, database.Database.Compiled);
+            Assert.Equal(signed, database.Database.Signed);
+        }
+
+        /// <summary>
         /// Verifies that a database cannot be built without the parts every reader assumes are there.
         /// </summary>
         /// <remarks>

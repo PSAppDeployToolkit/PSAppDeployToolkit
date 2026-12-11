@@ -168,10 +168,12 @@ namespace PSADT.PowerShellTestFixture
         /// </remarks>
         /// <param name="defaults">The configuration the module ships, which is all a database with no state has to
         /// answer from.</param>
+        /// <param name="compiled">Whether the database records the module as compiled.</param>
+        /// <param name="signed">Whether the database's signature is a valid one.</param>
         /// <returns>A scope that puts back whatever database was seated before.</returns>
-        public ModuleDatabaseScope SeatModuleDatabaseWithoutState(ModuleConfiguration? defaults = null)
+        public ModuleDatabaseScope SeatModuleDatabaseWithoutState(ModuleConfiguration? defaults = null, bool compiled = false, bool signed = false)
         {
-            return new ModuleDatabaseScope(configuration: null, ModuleSessionState, FixtureModuleInfo, environment: null, defaults);
+            return new ModuleDatabaseScope(configuration: null, ModuleSessionState, FixtureModuleInfo, environment: null, defaults, compiled, signed);
         }
 
         /// <summary>
