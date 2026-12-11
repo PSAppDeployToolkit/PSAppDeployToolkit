@@ -185,53 +185,41 @@ namespace PSADT.Interop.Tests.Extensions
         /// <summary>
         /// Verifies that a null path is reported as a missing file, as it was before the \\?\ form.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void ThrowIfFileDoesNotExist_ReportsANullPathAsMissing()
         {
-            // Arrange
-            string path = null!;
-
-            // Act & Assert
-            _ = Assert.Throws<FileNotFoundException>(() => path.ThrowIfFileDoesNotExist());
+            _ = Assert.Throws<FileNotFoundException>(static () => ((string)null!).ThrowIfFileDoesNotExist());
         }
 
         /// <summary>
         /// Verifies that a null path is reported as a missing directory.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void ThrowIfDirectoryDoesNotExist_ReportsANullPathAsMissing()
         {
-            // Arrange
-            string path = null!;
-
-            // Act & Assert
-            _ = Assert.Throws<DirectoryNotFoundException>(() => path.ThrowIfDirectoryDoesNotExist());
+            _ = Assert.Throws<DirectoryNotFoundException>(static () => ((string)null!).ThrowIfDirectoryDoesNotExist());
         }
 
         /// <summary>
         /// Verifies that a null path is reported as having no directory.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void ThrowIfFileDirectoryDoesNotExist_ReportsANullPathAsMissing()
         {
-            // Arrange
-            string path = null!;
-
-            // Act & Assert
-            _ = Assert.Throws<DirectoryNotFoundException>(() => path.ThrowIfFileDirectoryDoesNotExist());
+            _ = Assert.Throws<DirectoryNotFoundException>(static () => ((string)null!).ThrowIfFileDirectoryDoesNotExist());
         }
 
         /// <summary>
         /// Verifies that the exact form hands a null path back.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void KeepTrailingWhiteSpace_GivesANullPathBack()
         {
-            // Arrange
-            string path = null!;
-
-            // Act & Assert
-            Assert.Null(path.KeepTrailingWhiteSpace());
+            Assert.Null(((string)null!).KeepTrailingWhiteSpace());
         }
 
         /// <summary>
