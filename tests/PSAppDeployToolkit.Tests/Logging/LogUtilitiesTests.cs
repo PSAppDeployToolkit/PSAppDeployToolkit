@@ -400,9 +400,9 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// Verifies that a configuration missing the parts this reads is named rather than dereferenced.
         /// </summary>
         /// <remarks>
-        /// Both are reachable from a hand-edited <c language="text">config.psd1</c>, and both used to pass silently:
-        /// a missing section left every setting unread, and a missing format fell back. They fail here instead,
-        /// which is a worthwhile trade only because the message says which part is missing.
+        /// A hand-edited <c language="text">config.psd1</c> can't lose either. The shipped defaults fill in what it leaves
+        /// out. A script can still remove either from the configuration it reads back, and the message names the part it
+        /// removed.
         /// </remarks>
         [Fact]
         public void WriteLogEntry_NamesThePartOfTheConfigurationThatIsMissing()
@@ -422,7 +422,7 @@ namespace PSAppDeployToolkit.Tests.Logging
             ModuleDatabase.GetConfig().Remove("Toolkit");
             Assert.Contains(
                 "'Toolkit'",
-                Assert.Throws<InvalidProgramException>(static () => Write(["a message"])).Message,
+                Assert.Throws<InvalidOperationException>(static () => Write(["a message"])).Message,
                 StringComparison.Ordinal);
         }
 

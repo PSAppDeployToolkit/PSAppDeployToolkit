@@ -41,8 +41,8 @@ namespace PSAppDeployToolkit.Logging
         /// <returns>The entries written, one for each message that isn't blank. A debug message left unlogged gives none.</returns>
         /// <exception cref="ArgumentException">Thrown if source, scriptSection, logFileDirectory or logFileName is given but blank.</exception>
         /// <exception cref="InvalidProgramException">Thrown when the logging operation encounters an unexpected state.</exception>
-        /// <exception cref="InvalidOperationException">Thrown if every message is blank and would be logged, or if no log style is given and
-        /// the configuration names none.</exception>
+        /// <exception cref="InvalidOperationException">Thrown if every message is blank and would be logged, or if the configuration has no
+        /// Toolkit section or no log style to use.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Critical Code Smell", "S2302:\"nameof\" should be used", Justification = "This is a false positive.")]
         public static IReadOnlyList<LogEntry> WriteLogEntry(IReadOnlyList<string> message, HostLogStreamType hostLogStreamType, bool debugMessage, LogSeverity? severity = null, string? source = null, string? scriptSection = null, string? logFileDirectory = null, string? logFileName = null, LogStyle? logStyle = null)
         {
@@ -67,7 +67,7 @@ namespace PSAppDeployToolkit.Logging
             // Perform early return checks before wasting time.
             DateTime dateNow = DateTime.Now;
             bool canLogToDisk = !string.IsNullOrWhiteSpace(logFileDirectory) && !string.IsNullOrWhiteSpace(logFileName);
-            IDictionary configToolkit = (!ModuleDatabase.IsInitialized() ? ModuleDatabase.GetDefaultConfig() : ModuleDatabase.GetConfig())["Toolkit"] as IDictionary ?? throw new InvalidProgramException("Failed to retrieve the 'Toolkit' configuration.");
+            IDictionary configToolkit = (!ModuleDatabase.IsInitialized() ? ModuleDatabase.GetDefaultConfig() : ModuleDatabase.GetConfig())["Toolkit"] as IDictionary ?? throw new InvalidOperationException("Failed to retrieve the 'Toolkit' configuration.");
             if (debugMessage && configToolkit["LogDebugMessage"] is not true)
             {
                 return new ReadOnlyCollection<LogEntry>([]);
