@@ -1091,10 +1091,9 @@ namespace PSADT.ClientServer.Client.Tests
         /// shown.
         /// </summary>
         /// <remarks>
-        /// Reaching the exit code at all depends on the exception being serializable: the error handler
-        /// reports by serializing, and aborts on <c language="csharp">FailFast</c> if that throws. Failures out of
-        /// <c language="csharp">ReadObject</c> carry an <c language="csharp">XmlException</c>, whose own message arguments are a
-        /// <c language="csharp">string[]</c>, so this test also covers that type staying in the serializer's known types.
+        /// The error handler reports by serializing the exception. One the serializer refuses arrives as a stand-in naming
+        /// it, so the exit code is reached either way. Whether a <c language="csharp">string[]</c> stays among the
+        /// serializer's known types is <c language="csharp">Exception_FromUnreadableInputIsItselfSerializable</c>'s to check.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]

@@ -484,8 +484,7 @@ namespace PSADT.ClientServer
                 // Used within Payloads.InitCloseAppsDialogPayload class.
                 typeof(Collections.EquatableList<ProcessManagement.ProcessDefinition>),
 
-                // XmlException serializes its own message arguments, so without this every failure out of
-                // ReadObject fails here instead, and the client aborts on its error handler's FailFast.
+                // XmlException serializes its own message arguments as one of these.
                 typeof(string[]),
 
                 // AggregateException puts its InnerExceptions on the wire as one of these, so without it the
