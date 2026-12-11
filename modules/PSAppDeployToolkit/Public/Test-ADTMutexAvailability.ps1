@@ -21,7 +21,7 @@ function Test-ADTMutexAvailability
     .PARAMETER MutexWaitTime
         The amount of time the current thread should wait to acquire an exclusive lock of a named mutex. Accepts TimeSpan objects, but also interprets numerical values as seconds.
 
-        A wait time of -1 milliseconds means to wait indefinitely. A wait time of zero tests the mutex and returns immediately. Any lock taken while testing is released before the function returns.
+        A wait time of -1 milliseconds means to wait indefinitely, and any other negative wait time is refused. A wait time of zero tests the mutex and returns immediately. Any lock taken while testing is released before the function returns.
 
     .INPUTS
         None
@@ -71,6 +71,13 @@ function Test-ADTMutexAvailability
         [Parameter(Mandatory = $false)]
         [PSAppDeployToolkit.Attributes.TimeSpanTransformation()]
         [ValidateNotNullOrEmpty()]
+        [ValidateScript({
+                if (($_ -lt [System.TimeSpan]::Zero) -and ($_ -ne [System.Threading.Timeout]::InfiniteTimeSpan))
+                {
+                    $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName MutexWaitTime -ProvidedValue $_ -ExceptionMessage 'The specified wait time is negative, and only -1 milliseconds waits indefinitely.'))
+                }
+                return $true
+            })]
         [System.TimeSpan]$MutexWaitTime = [System.TimeSpan]::FromMilliseconds(1)
     )
 

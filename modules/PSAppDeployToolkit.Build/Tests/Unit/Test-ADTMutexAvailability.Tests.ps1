@@ -253,6 +253,19 @@ Describe 'Test-ADTMutexAvailability' {
             { Test-ADTMutexAvailability -MutexName ('A' * 260) -ErrorAction Stop } | Should -Not -Throw
             { Test-ADTMutexAvailability -MutexName ('A' * 261) -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentValidationError,Test-ADTMutexAvailability'
         }
+        It 'Refuses a negative wait time of <Case>' -ForEach @(
+            @{ Case = 'a number, read as seconds'; Wait = -1 }
+            @{ Case = 'two milliseconds'; Wait = [System.TimeSpan]::FromMilliseconds(-2) }
+        ) {
+            # A held mutex used to be reported free.
+            { Test-ADTMutexAvailability -MutexName 'test' -MutexWaitTime $Wait -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidMutexWaitTimeParameterValue,Test-ADTMutexAvailability'
+        }
+
+        It 'Accepts -1 milliseconds as an indefinite wait' {
+            # Nothing holds a mutex of this name, so the wait ends at once.
+            Test-ADTMutexAvailability -MutexName "ADTNoSuchMutex$([System.Guid]::NewGuid().ToString('N'))" -MutexWaitTime ([System.Threading.Timeout]::InfiniteTimeSpan) -ErrorAction Stop | Should -BeTrue
+        }
+
         It 'Should validate that MutexWaitTime is not null' {
             { Test-ADTMutexAvailability -MutexName 'test' -MutexWaitTime $null -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.ParameterBindingException]) -ErrorId 'ParameterArgumentTransformationError,Test-ADTMutexAvailability'
         }
