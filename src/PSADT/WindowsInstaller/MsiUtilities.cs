@@ -549,8 +549,7 @@ namespace PSADT.WindowsInstaller
         /// open.</param>
         /// <param name="propertyId">The identifier of the summary property to retrieve. This should correspond to a string property in the
         /// summary information.</param>
-        /// <returns>A string containing the value of the specified summary property. Returns an empty string if the property is
-        /// not set.</returns>
+        /// <returns>A string containing the value of the specified summary property, or null if the property is not set.</returns>
         internal static string? GetSummaryInfoStringProperty(MsiCloseHandleSafeHandle hSummaryInfo, MSI_PROPERTY_ID propertyId)
         {
             // On the heap, as the length comes from the file's own content and nothing bounds it.
@@ -690,7 +689,7 @@ namespace PSADT.WindowsInstaller
         /// Retrieves the integer value of the specified field from a Windows Installer record handle.
         /// </summary>
         /// <param name="hRecord">The handle to the record from which to obtain the integer value. This handle must be valid and not closed.</param>
-        /// <param name="field">The zero-based index of the field within the record whose integer value is to be retrieved.</param>
+        /// <param name="field">The field whose integer value is to be retrieved, where 1 is the first column and 0 the record's template.</param>
         /// <returns>The integer value of the specified field if it exists; otherwise, null if the field is empty or not found.</returns>
         private static int? GetRecordInteger(MsiCloseHandleSafeHandle hRecord, uint field)
         {
@@ -703,7 +702,7 @@ namespace PSADT.WindowsInstaller
         /// <remarks>If the required size for the string is zero, the method returns null. The returned
         /// string is trimmed of any leading or trailing whitespace.</remarks>
         /// <param name="hRecord">The handle to the record from which to obtain the string value. This handle must be valid and not closed.</param>
-        /// <param name="field">The zero-based index of the field within the record whose string value is to be retrieved.</param>
+        /// <param name="field">The field whose string value is to be retrieved, where 1 is the first column and 0 the record's template.</param>
         /// <returns>The string value of the specified field if it exists; otherwise, null if the field is empty or not found.</returns>
         private static string? GetRecordString(MsiCloseHandleSafeHandle hRecord, uint field)
         {
