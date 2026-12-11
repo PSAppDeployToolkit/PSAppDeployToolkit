@@ -529,6 +529,28 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that every option the public constructor takes is the option read back.
+        /// </summary>
+        /// <remarks>
+        /// <c language="powershell">Start-ADTProcess</c> calls this constructor, which hands each option on by position. The test above
+        /// binds the internal constructor by name, so it can't see a transposition here.
+        /// </remarks>
+        [Fact]
+        public void ProcessLaunchInfo_KeepsEveryOptionSeparatelyThroughThePublicConstructor()
+        {
+            Assert.Equal(@"C:\Work", ThroughThePublicConstructor(workingDirectory: @"C:\Work").WorkingDirectory?.FullName);
+            Assert.True(ThroughThePublicConstructor(inheritEnvironmentVariables: true).InheritEnvironmentVariables);
+            Assert.True(ThroughThePublicConstructor(expandEnvironmentVariables: true).ExpandEnvironmentVariables);
+            Assert.True(ThroughThePublicConstructor(denyUserTermination: true).DenyUserTermination);
+            Assert.True(ThroughThePublicConstructor(useShellExecute: true).UseShellExecute);
+            Assert.Equal("open", ThroughThePublicConstructor(verb: "open").Verb);
+            Assert.True(ThroughThePublicConstructor(createNoWindow: true).CreateNoWindow);
+            Assert.True(ThroughThePublicConstructor(waitForChildProcesses: true).WaitForChildProcesses);
+            Assert.True(ThroughThePublicConstructor(killChildProcessesWithParent: true).KillChildProcessesWithParent);
+            Assert.True(ThroughThePublicConstructor(noTerminateOnTimeout: true).NoTerminateOnTimeout);
+        }
+
+        /// <summary>
         /// Verifies that a launch asking for nothing in particular has none of those options set.
         /// </summary>
         [Fact]
@@ -632,6 +654,25 @@ namespace PSADT.Tests.ProcessManagement
             Assert.NotEqual(left, new ProcessLaunchInfo(@"C:\app.exe", ["/quiet"], standardInput: ["first", "second"]));
             Assert.NotEqual(left, new ProcessLaunchInfo(@"C:\app.exe", ["/quiet", "/norestart"], standardInput: ["first"]));
             Assert.NotEqual(left, new ProcessLaunchInfo(@"C:\app.exe", ["/norestart", "/quiet"], standardInput: ["first", "second"]));
+        }
+
+        /// <summary>
+        /// Builds a launch through the public constructor, passing every argument by position as PowerShell does.
+        /// </summary>
+        /// <param name="workingDirectory">The working directory to give.</param>
+        /// <param name="inheritEnvironmentVariables">Whether to inherit environment variables.</param>
+        /// <param name="expandEnvironmentVariables">Whether to expand environment variables.</param>
+        /// <param name="denyUserTermination">Whether to deny the user termination.</param>
+        /// <param name="useShellExecute">Whether to start through the shell.</param>
+        /// <param name="verb">The verb to give.</param>
+        /// <param name="createNoWindow">Whether to create no window.</param>
+        /// <param name="waitForChildProcesses">Whether to wait for child processes.</param>
+        /// <param name="killChildProcessesWithParent">Whether to kill child processes with the parent.</param>
+        /// <param name="noTerminateOnTimeout">Whether to leave the process running on a timeout.</param>
+        /// <returns>The launch.</returns>
+        private static ProcessLaunchInfo ThroughThePublicConstructor(string? workingDirectory = null, bool inheritEnvironmentVariables = false, bool expandEnvironmentVariables = false, bool denyUserTermination = false, bool useShellExecute = false, string? verb = null, bool createNoWindow = false, bool waitForChildProcesses = false, bool killChildProcessesWithParent = false, bool noTerminateOnTimeout = false)
+        {
+            return new(@"C:\app.exe", null, workingDirectory, null, inheritEnvironmentVariables, expandEnvironmentVariables, denyUserTermination, null, null, useShellExecute, verb, createNoWindow, waitForChildProcesses, killChildProcessesWithParent, null, null, null, null, noTerminateOnTimeout);
         }
     }
 }
