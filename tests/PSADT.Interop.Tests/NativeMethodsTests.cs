@@ -1448,6 +1448,33 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a section longer than the buffer is raised as a buffer too small.
+        /// </summary>
+        /// <remarks>Windows sets no error for it. That is measured, not documented.</remarks>
+        [Fact]
+        public void GetPrivateProfileSection_RaisesASectionLongerThanTheBuffer()
+        {
+            // Arrange: two entries and a buffer with room for one
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Section]\r\nA=1\r\nB=2\r\n");
+                char[] buffer = new char[6];
+
+                // Act
+                Win32Exception exception = Assert.Throws<Win32Exception>(() => NativeMethods.GetPrivateProfileSection("Section", buffer, path));
+
+                // Assert
+                Assert.Equal((int)WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER, exception.NativeErrorCode);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a path that isn't fully qualified is refused.
         /// </summary>
         /// <remarks>Windows would look for such a file in its own directory, not the current one.</remarks>
