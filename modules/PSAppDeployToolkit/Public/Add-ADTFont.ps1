@@ -133,6 +133,12 @@ function Add-ADTFont
                             {
                                 # The old font has to be unloaded before its file can go.
                                 Write-ADTLogEntry -Message "Replacing the different font file [$destPath]."
+
+                                # Unregistered first, so nothing can load it again from there.
+                                if ($registered)
+                                {
+                                    Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
+                                }
                                 $loaded = $true
                                 while ($loaded)
                                 {
@@ -176,11 +182,6 @@ function Add-ADTFont
                             else
                             {
                                 $regName = "$([PSADT.Utilities.FontUtilities]::GetFontTitle($destPath))$($fontTypes[$extension])"
-                                if ($registered -and ($registered.Name -ne $regName))
-                                {
-                                    # The old font's name no longer names this file.
-                                    Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
-                                }
                                 Set-ADTRegistryKey -LiteralPath $fontsRegKeyPath -Name $regName -Value $fileItem.Name -InformationAction SilentlyContinue
                             }
                             Write-ADTLogEntry -Message "Successfully installed font [$($fileItem.Name)] as [$regName]."

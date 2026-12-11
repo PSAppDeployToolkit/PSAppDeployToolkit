@@ -291,6 +291,34 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $failure | Should -Not -BeNullOrEmpty -Because 'the old font should have been unloaded'
         }
 
+        It 'Unregisters the old font before unloading it when replacing it' {
+            # Nothing can then reload it from its registration.
+            $testFont = New-TestFontFile -Extension '.ttf'
+            $script:InstalledFontFile = Split-Path $testFont -Leaf
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+            $script:ReplacedFontPath = Join-Path $script:FontsDir $script:InstalledFontFile
+            $newFont = Join-Path (New-Item -Path "$TestDrive\Third" -ItemType Directory -Force).FullName $script:InstalledFontFile
+            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf" -Destination $newFont
+            Mock -ModuleName PSAppDeployToolkit Remove-ADTRegistryKey {
+                # Unloading succeeds only if the old font is still loaded.
+                try
+                {
+                    [PSADT.Utilities.FontUtilities]::RemoveFont($script:ReplacedFontPath)
+                }
+                catch [System.ComponentModel.Win32Exception]
+                {
+                    throw 'The old font was unloaded before its registration was removed.'
+                }
+                Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $Name -Force
+            }
+
+            Add-ADTFont -Path $newFont -ErrorAction Stop
+
+            Should -Invoke -ModuleName PSAppDeployToolkit Remove-ADTRegistryKey -Times 1 -Exactly
+            $regKey = Get-Item -LiteralPath $script:FontRegKey
+            @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile }).Count | Should -Be 1
+        }
+
         It 'Should skip unsupported file types with exception' {
             # A name the sweep takes, in case a regression copies the file.
             $unsupportedName = "PesterTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).txt"
