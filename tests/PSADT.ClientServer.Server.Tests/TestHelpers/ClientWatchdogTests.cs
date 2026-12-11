@@ -29,8 +29,11 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
             bool ended = false;
             TimeoutException failure = await Assert.ThrowsAsync<TimeoutException>(async () =>
             {
-                await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance, TimeSpan.FromMilliseconds(50));
-                ended = client.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+                ClientWatchdog watchdog = ClientWatchdog.Watch(instance, TimeSpan.FromMilliseconds(50));
+                await using (watchdog.ConfigureAwait(true))
+                {
+                    ended = client.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+                }
             }).ConfigureAwait(true);
 
             // Assert
