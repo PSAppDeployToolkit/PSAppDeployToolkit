@@ -398,8 +398,8 @@ namespace PSADT.UserInterface.Interfaces.Fluent
         /// formatted content.
         /// </summary>
         /// <remarks>This method processes the message for formatting tags and applies the corresponding
-        /// styles, including hyperlinks, to the TextBlock. Nested and combined formatting tags are supported. The
-        /// method does not perform any action if the message is null or whitespace.</remarks>
+        /// styles, including hyperlinks, to the TextBlock. Nested and combined formatting tags are supported. A null or
+        /// white-space message leaves the TextBlock empty.</remarks>
         /// <param name="textBlock">The TextBlock control to which the formatted message will be applied. This control is cleared before new
         /// content is added.</param>
         /// <param name="message">The message string containing text and formatting tags to be processed. If the message is null or consists
