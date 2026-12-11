@@ -2,9 +2,6 @@
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
-    Mock -ModuleName PSAppDeployToolkit Exit-ADTInvocation { }
-    Initialize-ADTTestModule -Path $TestDrive
-
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 }
@@ -32,6 +29,12 @@ Describe 'Block-ADTAppExecution' {
     }
 
     Context 'Cleaning up a previous block' {
+        BeforeAll {
+            # Only these tests open a session, which needs the module initialized.
+            Mock -ModuleName PSAppDeployToolkit Exit-ADTInvocation { }
+            Initialize-ADTTestModule -Path $TestDrive
+        }
+
         BeforeEach {
             $deploy = "$TestDrive\Deploy$([System.Guid]::NewGuid().ToString('N'))"
             $null = New-Item -Path "$deploy\Files" -ItemType Directory -Force
