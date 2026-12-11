@@ -669,11 +669,11 @@ namespace PSAppDeployToolkit.Tests.Logging
         }
 
         /// <summary>
-        /// Runs a script in the fixture's runspace with verbose output on, for its streams to be read.
+        /// Runs a script in the fixture's runspace with verbose output on.
         /// </summary>
         /// <remarks>The script can use <c language="powershell">$nothing</c> for a string argument left out.</remarks>
         /// <param name="script">The script to run.</param>
-        /// <returns>The engine that ran it, which the caller disposes of.</returns>
+        /// <returns>The engine that ran the script.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "PowerShell parses the script with either line ending.")]
         private PowerShell RunWithVerboseOutput(string script)
         {
