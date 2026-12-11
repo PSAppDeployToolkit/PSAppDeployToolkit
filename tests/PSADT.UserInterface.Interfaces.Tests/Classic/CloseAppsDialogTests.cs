@@ -765,6 +765,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// </summary>
         /// <param name="logAction">The action the state logs through.</param>
         /// <returns>The state, which the caller owns.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the test host has no main module.</exception>
         private static CloseAppsDialogState SomethingRunning(Func<string, LogSeverity, string, ValueTask> logAction)
         {
             // Its full path leaves out any other copy of the host.
