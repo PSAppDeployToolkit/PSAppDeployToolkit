@@ -90,7 +90,6 @@ namespace PSADT.Tests.SMBIOS
         /// <remarks>This test ensures that fields containing only empty strings or whitespace are treated
         /// as null values by the SystemInformation.Get method, matching expected normalization behavior for SMBIOS
         /// string fields.</remarks>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void Get_NormalizesEmptyStrings()
         {
@@ -104,17 +103,16 @@ namespace PSADT.Tests.SMBIOS
             formatted[21] = 5; // SKU index
             formatted[22] = 6; // Family index
 
+            // White space alone in every string the set holds. The last two indexes point past the set.
             byte[] buffer = SmbiosTestDataBuilder.BuildRawSmbios(
                 new SmbiosTestDataBuilder.SmbiosStructure(
                     SmbiosType.SystemInformation,
                     0x1000,
                     formatted,
                     " ",
-                    null!,
-                    string.Empty,
                     " \t",
-                    string.Empty,
-                    "  "));
+                    "  ",
+                    "\t"));
 
             SystemInformation info = SystemInformation.Get(buffer);
             Assert.Null(info.Manufacturer);
