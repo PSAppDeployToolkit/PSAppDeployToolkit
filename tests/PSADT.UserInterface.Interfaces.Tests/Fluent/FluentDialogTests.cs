@@ -760,8 +760,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// </summary>
         /// <remarks>
         /// The window disposes itself when it closes, and the caller that built it disposes it too. Both
-        /// happen in the ordinary course of showing a dialog, so the second has to be a no-op rather
-        /// than a second round of detaching handlers.
+        /// happen in the ordinary course of showing a dialog. The second must not throw, and the dialog stays
+        /// disposed.
         /// </remarks>
         [Fact]
         public void Dispose_IsHarmlessASecondTime()
