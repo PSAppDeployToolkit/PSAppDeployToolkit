@@ -2609,14 +2609,15 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that a process disposed of is not walked up from, since its parent is read through the handle.
+        /// Verifies that a process disposed of is not walked up from, even where its parent is known without the handle.
         /// </summary>
         [Fact]
         public void GetParents_RefusesADisposedProcess()
         {
-            // Arrange
+            // Arrange: opened from a snapshot entry, which knows the parent
             using Process current = Process.GetCurrentProcess();
-            ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)current.Id);
+            ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Act
             opened.Dispose();
