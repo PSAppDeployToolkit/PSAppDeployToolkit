@@ -51,8 +51,8 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that the whole chain of entries is walked rather than a prefix of it, and that each one is
-        /// described rather than left blank, which is what a wrong stride through the answer would produce.
+        /// Verifies that every entry read is described and none is reported twice. A wrong stride through the answer
+        /// would leave entries blank.
         /// </summary>
         /// <remarks>The idle process is dropped as the entries are read, having an identifier of zero and no image
         /// at all, so every entry that survives to a caller is expected to describe something.</remarks>
