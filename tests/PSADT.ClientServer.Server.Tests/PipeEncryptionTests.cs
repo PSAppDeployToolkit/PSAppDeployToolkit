@@ -469,9 +469,9 @@ namespace PSADT.ClientServer.Server.Tests
 
             // Assert
             _ = Assert.Throws<ArgumentNullException>(() => pair.Server.ReadEncryptedBlocking(null!));
-            _ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await pair.Server.ReadEncryptedOnOwnThreadAsync(null!).ConfigureAwait(true)).ConfigureAwait(true);
-            _ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await pair.Server.WriteEncryptedAsync(null!, [1]).ConfigureAwait(true)).ConfigureAwait(true);
-            _ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await pair.Server.WriteEncryptedAsync(wire, null!).ConfigureAwait(true)).ConfigureAwait(true);
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => pair.Server.ReadEncryptedOnOwnThreadAsync(null!)));
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => pair.Server.WriteEncryptedAsync(null!, [1]).AsTask()));
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => pair.Server.WriteEncryptedAsync(wire, null!).AsTask()));
         }
 
         /// <summary>

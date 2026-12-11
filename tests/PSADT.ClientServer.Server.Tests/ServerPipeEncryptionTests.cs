@@ -204,10 +204,9 @@ namespace PSADT.ClientServer.Server.Tests
         /// <summary>
         /// Verifies that nothing at all is refused for either stream.
         /// </summary>
-        /// <returns>A task that represents the asynchronous test.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
-        public async Task PerformKeyExchange_RefusesNothingAtAll()
+        public void PerformKeyExchange_RefusesNothingAtAll()
         {
             // Arrange
             using ServerPipeEncryption server = new();
@@ -216,8 +215,8 @@ namespace PSADT.ClientServer.Server.Tests
             // Assert
             _ = Assert.Throws<ArgumentNullException>(() => server.PerformKeyExchangeBlocking(null!, stream));
             _ = Assert.Throws<ArgumentNullException>(() => server.PerformKeyExchangeBlocking(stream, null!));
-            _ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await server.PerformKeyExchangeOnOwnThreadAsync(null!, stream).ConfigureAwait(true)).ConfigureAwait(true);
-            _ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await server.PerformKeyExchangeOnOwnThreadAsync(stream, null!).ConfigureAwait(true)).ConfigureAwait(true);
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => server.PerformKeyExchangeOnOwnThreadAsync(null!, stream)));
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => server.PerformKeyExchangeOnOwnThreadAsync(stream, null!)));
         }
 
         /// <summary>
