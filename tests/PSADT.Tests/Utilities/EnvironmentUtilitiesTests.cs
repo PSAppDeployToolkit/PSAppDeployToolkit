@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -22,6 +24,8 @@ namespace PSADT.Tests.Utilities
     /// process is right by definition, so those two write a uniquely named variable to the user scope and
     /// take it away again in a finally. They need no elevation, and a name no machine would carry means a
     /// run that died between the two would leave nothing that could be mistaken for real configuration.
+    /// Each name also carries the process that wrote it and when that process started. The first name a host
+    /// asks for sweeps away what ended runs left, and leaves a live run's alone.
     /// </para>
     /// <para>
     /// The validation the user and machine scopes perform is still covered, because every one of those
@@ -1349,7 +1353,77 @@ namespace PSADT.Tests.Utilities
         /// <returns>A unique variable name.</returns>
         private static string NewVariableName()
         {
-            return $"PSADT_TESTS_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
+            return RunPrefix + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         }
+
+        /// <summary>
+        /// Gets the text this run's variable names start with, once ended runs' user-scope variables are swept away.
+        /// </summary>
+        /// <remarks>A host that died mid-test left its user-scope variables behind.</remarks>
+        /// <returns>The text, naming this process and when it started.</returns>
+        private static string GetRunPrefix()
+        {
+            string runPrefix;
+            using (Process current = Process.GetCurrentProcess())
+            {
+                runPrefix = string.Create(CultureInfo.InvariantCulture, $"{VariablePrefix}{current.Id}_{current.StartTime.ToFileTimeUtc():x}_");
+            }
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey("Environment", writable: true);
+            if (key is not null)
+            {
+                foreach (string name in key.GetValueNames())
+                {
+                    if (name.StartsWith(VariablePrefix, StringComparison.OrdinalIgnoreCase) && !name.StartsWith(runPrefix, StringComparison.OrdinalIgnoreCase) && !IsWriterRunning(name))
+                    {
+                        key.DeleteValue(name, throwOnMissingValue: false);
+                    }
+                }
+            }
+            return runPrefix;
+        }
+
+        /// <summary>
+        /// Determines whether the run that named a variable is still going.
+        /// </summary>
+        /// <param name="name">The variable's name, holding its writer's identifier and start time after the prefix.</param>
+        /// <returns>True if the writer is still running or can't be read; otherwise, false.</returns>
+        private static bool IsWriterRunning(string name)
+        {
+            string[] parts = name[VariablePrefix.Length..].Split('_');
+            if (parts.Length < 3 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int processId) || !long.TryParse(parts[1], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long startTime))
+            {
+                return false;
+            }
+            try
+            {
+                using Process writer = Process.GetProcessById(processId);
+                return writer.StartTime.ToFileTimeUtc() == startTime;
+            }
+            catch (ArgumentException)
+            {
+                // Nothing runs under that identifier now.
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                // It ended while being read.
+                return false;
+            }
+            catch (Win32Exception)
+            {
+                // A start time this run can't read keeps the variable.
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// The text every variable name these tests invent starts with.
+        /// </summary>
+        private const string VariablePrefix = "PSADT_TESTS_";
+
+        /// <summary>
+        /// The text this run's variable names start with, naming this process and when it started.
+        /// </summary>
+        private static readonly string RunPrefix = GetRunPrefix();
     }
 }
