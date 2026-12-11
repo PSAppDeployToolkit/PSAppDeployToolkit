@@ -146,16 +146,19 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that a process refusing the right to query it is refused where no rights are named, though it may be
         /// waited on, as the query is the least that is asked for.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void GetProcessById_RefusesAProcessThatRefusesTheQuery()
         {
             // Arrange: a process that lets this caller wait on it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
             ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
-            NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
+
+            // Without the debug privilege that opens every process fully.
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+            WindowsIdentity.RunImpersonated(token, () => NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose());
 
             // Act & Assert
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(subject.Id));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessById(subject.Id)));
         }
 
         /// <summary>
@@ -615,17 +618,20 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that the process a snapshot entry describes, refusing the right to query it, is refused where no rights
         /// are named, though it may be waited on, as the query is the least that is asked for.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void GetProcessBySystemProcessInformation_RefusesAProcessThatRefusesTheQuery()
         {
             // Arrange: a process that lets this caller wait on it and nothing more
             using SuspendedProcess subject = SuspendedProcess.Start();
             ProcessAccessList.GrantOnly(subject.Handle, PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
-            NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose();
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == subject.Id);
 
+            // Without the debug privilege that opens every process fully.
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+            WindowsIdentity.RunImpersonated(token, () => NativeMethods.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, bInheritHandle: false, subject.Id).Dispose());
+
             // Act & Assert
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessBySystemProcessInformation(entry));
+            _ = Assert.Throws<UnauthorizedAccessException>(() => WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessBySystemProcessInformation(entry)));
         }
 
         /// <summary>
