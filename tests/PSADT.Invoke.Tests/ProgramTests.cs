@@ -20,6 +20,7 @@ namespace PSADT.Invoke.Tests
     /// <summary>
     /// Tests <see cref="Program"/> by running the built launcher against scripts.
     /// </summary>
+    [Collection(InheritedHandleCollection.Name)]
     public sealed class ProgramTests
     {
         /// <summary>

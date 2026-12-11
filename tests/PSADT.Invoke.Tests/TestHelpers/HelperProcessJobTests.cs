@@ -15,6 +15,7 @@ namespace PSADT.Invoke.Tests.TestHelpers
     /// same way is shown to end what it holds once it is closed, as the host going closes this one. The subject is a ping,
     /// which runs long enough to be looked at and is ended here either way.
     /// </remarks>
+    [Collection(InheritedHandleCollection.Name)]
     public sealed class HelperProcessJobTests
     {
         /// <summary>
