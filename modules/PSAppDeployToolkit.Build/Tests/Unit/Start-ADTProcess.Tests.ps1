@@ -530,6 +530,20 @@ Describe 'Start-ADTProcess' {
             $script:Session.IsClosed() | Should -BeTrue
             Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 9 }
         }
+
+        It 'Closes the session with the exit code under -ExitOnProcessFailure and the caller''s own -<Parameter>' -ForEach @(
+            @{ Parameter = 'SuccessExitCodes'; Codes = 0 }
+            @{ Parameter = 'RebootExitCodes'; Codes = 3010 }
+        ) {
+            $declaration = @{ $Parameter = $Codes }
+            do
+            {
+                Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 1603' -CreateNoWindow -ExitOnProcessFailure -ErrorAction Stop @declaration
+            }
+            while ($false)
+            $script:Session.IsClosed() | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1603 }
+        }
     }
 
     Context 'Logging a failure to start' {
