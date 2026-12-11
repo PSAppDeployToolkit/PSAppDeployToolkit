@@ -11,7 +11,7 @@ function Show-ADTDialogBox
         Display a custom dialog box with optional title, buttons, icon, and timeout.
 
     .DESCRIPTION
-        The `Show-ADTDialogBox` function displays a custom dialog box with optional title, buttons, icon, and timeout. The default button is "OK", the default Icon is "None", and the default Timeout is the `UI.DefaultTimeout` configuration value.
+        The `Show-ADTDialogBox` function displays a custom dialog box with optional title, buttons, icon, and timeout. The default button is "OK", no icon is shown unless one is given, and the default Timeout is the `UI.DefaultTimeout` configuration value.
 
         `Show-ADTInstallationPrompt` is recommended over this function as it provides more customization and uses consistent branding with the other UI components.
 
@@ -25,7 +25,7 @@ function Show-ADTDialogBox
         The Default button that is selected. Valid values for this parameter are: `First`, `Second`, `Third`.
 
     .PARAMETER Icon
-        Icon to display on the dialog box. Valid values for this parameter are: `None`, `Stop`, `Question`, `Exclamation`, `Information`.
+        Icon to display on the dialog box. Valid values for this parameter are: `Stop`, `Question`, `Exclamation`, `Information`. Leave it out for no icon.
 
     .PARAMETER NoWait
         Presents the dialog in a separate, independent thread so that the main process isn't stalled waiting for a response.
