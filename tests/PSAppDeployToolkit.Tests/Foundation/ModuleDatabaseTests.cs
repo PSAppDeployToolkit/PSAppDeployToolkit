@@ -121,16 +121,18 @@ namespace PSAppDeployToolkit.Tests.Foundation
         [Fact]
         public void GetConfigValue_HandsBackTheValueAtTheSectionAndKey()
         {
-            // Arrange
-            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(new ModuleConfiguration { LogStyle = "Legacy", LogMaxSize = 25, LogAppend = true, DeferExitCode = 60012 });
+            // Arrange: the same key in the other section, with another value
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(new ModuleConfiguration { LogStyle = "Legacy", LogMaxSize = 25, LogAppend = true, DeferExitCode = 60102 });
+            Assert.IsType<IDictionary>(ModuleDatabase.GetConfig()["Toolkit"], exactMatch: false)["DeferExitCode"] = 60103;
 
             // Assert
             Assert.Equal("Legacy", ModuleDatabase.GetConfigValue<string>("Toolkit", "LogStyle"));
             Assert.Equal(25, ModuleDatabase.GetConfigValue<int>("Toolkit", "LogMaxSize"));
             Assert.True(ModuleDatabase.GetConfigValue<bool>("Toolkit", "LogAppend"));
 
-            // Assert: the section is named rather than searched for, so the same key in the other one is a different value.
-            Assert.Equal(60012, ModuleDatabase.GetConfigValue<int>("UI", "DeferExitCode"));
+            // Assert: each section answers with its own value for the same key.
+            Assert.Equal(60102, ModuleDatabase.GetConfigValue<int>("UI", "DeferExitCode"));
+            Assert.Equal(60103, ModuleDatabase.GetConfigValue<int>("Toolkit", "DeferExitCode"));
         }
 
         /// <summary>
