@@ -69,4 +69,39 @@ catch
             }
         }
     }
+
+    Context 'Silent restart' {
+        It 'Logs a failed restart and exits with the code it was given' {
+            # The exit sets this process's exit codes, so they're put back.
+            $exitCode = [System.Environment]::ExitCode
+            $lastExitCode = $Global:LASTEXITCODE
+            try
+            {
+                InModuleScope -ModuleName PSAppDeployToolkit {
+                    Mock Get-ADTModuleCallback { }
+                    Mock Test-ADTClientServerActive { $false }
+                    Mock Test-ADTModuleInitialized { $true }
+                    Mock Get-ADTModuleState { [pscustomobject]@{ RestartOnExitOptions = 'options' } }
+                    Mock Invoke-ADTClientServerOperation { throw 'The restart failed.' }
+                    Mock Reset-ADTModuleState { }
+                    Mock Write-ADTLogEntry { }
+
+                    # Without a shell exit the call breaks out of the nearest loop.
+                    do
+                    {
+                        Exit-ADTInvocation -ExitCode 3010 -NoShellExit
+                    }
+                    while ($false)
+                    Should -Invoke Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { ($Severity -eq 'Error') -and ($Message -like '*The restart failed.*') }
+                    Should -Invoke Reset-ADTModuleState -Times 1 -Exactly
+                    $Global:LASTEXITCODE | Should -Be 3010
+                }
+            }
+            finally
+            {
+                [System.Environment]::ExitCode = $exitCode
+                $Global:LASTEXITCODE = $lastExitCode
+            }
+        }
+    }
 }

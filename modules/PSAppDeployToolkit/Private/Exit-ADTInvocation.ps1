@@ -77,7 +77,15 @@ function Private:Exit-ADTInvocation
             Options = $restartOnExitData
             NoWait = $true
         }
-        Invoke-ADTClientServerOperation @icsoParams
+        try
+        {
+            Invoke-ADTClientServerOperation @icsoParams
+        }
+        catch
+        {
+            # A failed restart leaves the deployment's outcome as it was.
+            Write-ADTLogEntry -Message "Failed to invoke the silent restart.`n$(Resolve-ADTErrorRecord -ErrorRecord $_)" -Severity Error
+        }
     }
 
     # Flag the module as uninitialized upon last session closure.
