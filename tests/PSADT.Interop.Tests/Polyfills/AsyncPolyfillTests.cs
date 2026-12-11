@@ -49,8 +49,12 @@ namespace PSADT.Interop.Tests.Polyfills
             await source.CancelAsync().ConfigureAwait(true);
             TaskCompletionSource<bool> pending = new();
 
-            // Act & Assert
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.Task.WaitAsync(source.Token)).ConfigureAwait(true);
+            // Act
+            Task wait = pending.Task.WaitAsync(source.Token);
+
+            // Assert
+            await AssertFinishesInTimeAsync(wait).ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait).ConfigureAwait(true);
         }
 
         /// <summary>
@@ -70,6 +74,7 @@ namespace PSADT.Interop.Tests.Polyfills
             await source.CancelAsync().ConfigureAwait(true);
 
             // Assert
+            await AssertFinishesInTimeAsync(wait).ConfigureAwait(true);
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait).ConfigureAwait(true);
         }
 
@@ -90,6 +95,7 @@ namespace PSADT.Interop.Tests.Polyfills
             pending.SetResult(true);
 
             // Assert
+            await AssertFinishesInTimeAsync(wait).ConfigureAwait(true);
             Assert.Null(await Record.ExceptionAsync(() => wait).ConfigureAwait(true));
         }
 
@@ -109,6 +115,7 @@ namespace PSADT.Interop.Tests.Polyfills
             pending.SetException(new InvalidTimeZoneException("expected"));
 
             // Assert
+            await AssertFinishesInTimeAsync(wait).ConfigureAwait(true);
             InvalidTimeZoneException exception = await Assert.ThrowsAsync<InvalidTimeZoneException>(() => wait).ConfigureAwait(true);
             Assert.Equal("expected", exception.Message);
         }
@@ -229,6 +236,16 @@ namespace PSADT.Interop.Tests.Polyfills
             // Act & Assert
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await reader.ReadLineAsync(source.Token).ConfigureAwait(true)).ConfigureAwait(true);
             Assert.Equal(0, stream.Position);
+        }
+
+        /// <summary>
+        /// Fails the test unless a wait finishes within ten seconds.
+        /// </summary>
+        /// <param name="wait">The wait that should finish.</param>
+        /// <returns>A task that represents the asynchronous check.</returns>
+        private static async Task AssertFinishesInTimeAsync(Task wait)
+        {
+            Assert.Same(wait, await Task.WhenAny(wait, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true));
         }
     }
 }
