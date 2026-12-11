@@ -295,9 +295,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Arrange
             using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(new ModuleConfiguration { LogMaxSize = 0 });
 
-            // Assert: a configured zero is a value, not an omission. The type argument is inferred here and named
-            // explicitly for a string, since inferring one from an `out string?` would give a type the constraint
-            // refuses.
+            // Assert: a configured zero is a value, not an omission.
             Assert.True(ModuleDatabase.TryGetConfigValue("Toolkit", "LogMaxSize", out int configured));
             Assert.Equal(0, configured);
 
