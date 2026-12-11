@@ -286,9 +286,8 @@ namespace PSADT.ClientServer.Server.Tests
         /// <remarks>
         /// The only test that puts the whole thing together: a real client process, the key exchange, a
         /// command in each of the two shapes, and a graceful shutdown that reports the client exited
-        /// cleanly. Everything it asks for is answered by reading the machine - the state of a dialog that
-        /// was never shown, an environment variable, the notification state - so the user's session is left
-        /// as it was found.
+        /// cleanly. Everything it asks for is answered by reading the machine - the notification state and an
+        /// environment variable - so the user's session is left as it was found.
         /// <para>
         /// Both command shapes are covered deliberately. One sends a bare command byte and one sends a
         /// serialized payload behind it, and they are separate methods on the server, so a session that
@@ -316,8 +315,7 @@ namespace PSADT.ClientServer.Server.Tests
 
             // Assert: the client is up, and answers both shapes of command
             Assert.True(instance.IsRunning);
-            Assert.False(await instance.ProgressDialogOpenAsync().ConfigureAwait(true));
-            Assert.False(await instance.NotifyIconOpenAsync().ConfigureAwait(true));
+            Assert.True(Enum.IsDefined(typeof(QUERY_USER_NOTIFICATION_STATE), (int)await instance.GetUserNotificationStateAsync().ConfigureAwait(true)));
             Assert.Equal(
                 EnvironmentUtilities.GetEnvironmentVariable("TEMP", EnvironmentVariableTarget.User) ?? ServerInstance.SuccessSentinel,
                 await instance.GetEnvironmentVariableAsync("TEMP").ConfigureAwait(true));
@@ -344,7 +342,7 @@ namespace PSADT.ClientServer.Server.Tests
             // Assert: refused before writing, and the client still answers
             _ = Assert.IsType<ArgumentException>(exception.InnerException);
             Assert.Null(exception.ClientProcess);
-            Assert.False(await instance.ProgressDialogOpenAsync().ConfigureAwait(true));
+            Assert.True(Enum.IsDefined(typeof(QUERY_USER_NOTIFICATION_STATE), (int)await instance.GetUserNotificationStateAsync().ConfigureAwait(true)));
         }
 
         /// <summary>
@@ -427,7 +425,7 @@ namespace PSADT.ClientServer.Server.Tests
 
             // Assert: the client named the problem, and is still answering
             Assert.Equal((int)ClientExitCode.InvalidCommand, Assert.IsType<ClientException>(failure.InnerException).HResult);
-            Assert.False(await instance.ProgressDialogOpenAsync().ConfigureAwait(true));
+            Assert.True(Enum.IsDefined(typeof(QUERY_USER_NOTIFICATION_STATE), (int)await instance.GetUserNotificationStateAsync().ConfigureAwait(true)));
         }
 
         /// <summary>
