@@ -1213,6 +1213,26 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that the full path resolves relative segments and trims what Windows ignores, keeping a no-break space.
+        /// </summary>
+        [Fact]
+        public void GetFullPathName_GivesThePathWindowsOpens()
+        {
+            // Arrange
+            const string given = "C:\\Folder\\Sub\\..\\Name\u00A0 . ";
+            const string expected = "C:\\Folder\\Name\u00A0";
+
+            // Act
+            uint size = NativeMethods.GetFullPathName(given, []);
+            char[] buffer = new char[size];
+            uint length = NativeMethods.GetFullPathName(given, buffer);
+
+            // Assert
+            Assert.Equal((uint)expected.Length + 1, size);
+            Assert.Equal(expected, new string(buffer, 0, (int)length));
+        }
+
+        /// <summary>
         /// Verifies that information the call accepts is set. Clearing the delete disposition of a file that was
         /// never marked for deletion changes nothing, so it exercises the success path without side effects.
         /// </summary>

@@ -58,6 +58,7 @@ GetExitCodeProcess
 GetExitCodeThread
 GetFocus
 GetForegroundWindow
+GetFullPathName
 GetLastInputInfo
 GetModuleFileNameEx
 GetNamedSecurityInfo

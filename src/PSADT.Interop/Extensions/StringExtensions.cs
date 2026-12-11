@@ -23,7 +23,7 @@ internal static class StringExtensions
     [StackTraceHidden]
     internal static string ThrowIfDirectoryDoesNotExist(this string value)
     {
-        return !Directory.Exists(value.KeepTrailingWhiteSpace())
+        return !Directory.Exists(value.ToPathWindowsOpens())
             ? throw new DirectoryNotFoundException($"The specified directory '{value}' does not exist.")
             : value;
     }
@@ -41,7 +41,7 @@ internal static class StringExtensions
     [StackTraceHidden]
     internal static string ThrowIfFileDoesNotExist(this string value)
     {
-        return !File.Exists(value.KeepTrailingWhiteSpace())
+        return !File.Exists(value.ToPathWindowsOpens())
             ? throw new FileNotFoundException($"The specified file '{value}' does not exist.", value)
             : value;
     }
@@ -58,16 +58,16 @@ internal static class StringExtensions
     [StackTraceHidden]
     internal static string ThrowIfFileDirectoryDoesNotExist(this string value)
     {
-        return !File.Exists(value.KeepTrailingWhiteSpace()) && (Path.GetDirectoryName(value) is not string directory || !Directory.Exists(directory.KeepTrailingWhiteSpace()))
+        return !File.Exists(value.ToPathWindowsOpens()) && (Path.GetDirectoryName(value) is not string directory || !Directory.Exists(directory.ToPathWindowsOpens()))
             ? throw new DirectoryNotFoundException($"The specified directory for path '{value}' does not exist.")
             : value;
     }
 
     /// <summary>
-    /// Gives a path ending in white space in its \\?\ form on .NET Framework.
+    /// Gives an exact path ending in white space in its \\?\ form on .NET Framework.
     /// </summary>
-    /// <remarks>.NET Framework trims white space from the end of a plain path. Other paths come back unchanged. So does
-    /// every path on .NET.</remarks>
+    /// <remarks>For a path Windows gave whole, such as an image name. .NET Framework trims white space from the end of a plain
+    /// path. Every other path comes back unchanged, on .NET too.</remarks>
     /// <param name="value">The path to keep whole.</param>
     /// <returns>A path naming the same file or directory.</returns>
     internal static string KeepTrailingWhiteSpace(this string value)
@@ -95,5 +95,36 @@ internal static class StringExtensions
         return !Path.IsPathFullyQualified(value)
             ? throw new DriveNotFoundException($"The specified path '{value}' is not fully qualified.")
             : value;
+    }
+
+    /// <summary>
+    /// Gives a path as Windows would open it, in a form .NET Framework keeps whole.
+    /// </summary>
+    /// <remarks>Windows trims trailing spaces and periods from a plain path, and .NET Framework trims other white space too.
+    /// Every path on .NET comes back unchanged.</remarks>
+    /// <param name="value">The path a caller gave.</param>
+    /// <returns>A path naming what Windows would open for <paramref name="value"/>.</returns>
+    private static string ToPathWindowsOpens(this string value)
+    {
+#if NETFRAMEWORK
+        if (string.IsNullOrWhiteSpace(value) || !char.IsWhiteSpace(value[^1]) || value.StartsWith(@"\\?\", System.StringComparison.Ordinal) || !Path.IsPathFullyQualified(value))
+        {
+            return value;
+        }
+
+        // Windows resolves the path's segments and trims what it ignores.
+        char[] buffer = new char[PSADT.Interop.NativeMethods.GetFullPathName(value, [])];
+        string full = new(buffer, 0, (int)PSADT.Interop.NativeMethods.GetFullPathName(value, buffer));
+        if (!char.IsWhiteSpace(full[^1]))
+        {
+            return value;
+        }
+
+        // A device path takes the same form, and a share keeps its own.
+        string tail = full.StartsWith(@"\\.\", System.StringComparison.Ordinal) ? full[4..] : full;
+        return tail.StartsWith(@"\\", System.StringComparison.Ordinal) ? @"\\?\UNC\" + tail[2..] : @"\\?\" + tail;
+#else
+        return value;
+#endif
     }
 }

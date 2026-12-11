@@ -2716,6 +2716,28 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Retrieves the full path Windows makes of a path, as its file calls would open it.
+        /// </summary>
+        /// <remarks>Windows resolves relative segments and trims trailing spaces and periods. A relative path is taken from
+        /// the process's current directory.</remarks>
+        /// <param name="lpFileName">The path to make full.</param>
+        /// <param name="lpBuffer">A span of characters that receives the full path. Pass an empty span to ask for the size.</param>
+        /// <returns>The number of characters written to <paramref name="lpBuffer"/>, not including the null terminator. For a
+        /// span too small, the size it needs, including the null terminator.</returns>
+        /// <exception cref="Win32Exception">Thrown if the call fails.</exception>
+        internal static uint GetFullPathName(string lpFileName, Span<char> lpBuffer)
+        {
+            unsafe
+            {
+                fixed (char* pFileName = lpFileName, pBuffer = lpBuffer)
+                {
+                    uint res = PInvoke.GetFullPathName(pFileName, (uint)lpBuffer.Length, pBuffer, null);
+                    return res == 0 ? throw ExceptionUtilities.GetExceptionForLastWin32Error() : res;
+                }
+            }
+        }
+
+        /// <summary>
         /// Sets information for the file open on the specified handle using the provided information class and data.
         /// </summary>
         /// <param name="hFile">A handle to the file, opened with the access the information class requires.</param>

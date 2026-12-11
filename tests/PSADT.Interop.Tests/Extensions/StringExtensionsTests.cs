@@ -113,6 +113,78 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a file given with the trailing spaces and periods Windows ignores is found.
+        /// </summary>
+        [Fact]
+        public void ThrowIfFileDoesNotExist_FindsAFileGivenWithWhatWindowsIgnores()
+        {
+            // Arrange
+            string directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}")).FullName;
+            try
+            {
+                File.WriteAllText(Path.Join(directory, "setup.exe"), "a file");
+                string spaced = Path.Join(directory, "setup.exe ");
+                string dotted = Path.Join(directory, "setup.exe . ");
+
+                // Act & Assert
+                Assert.Same(spaced, spaced.ThrowIfFileDoesNotExist());
+                Assert.Same(dotted, dotted.ThrowIfFileDoesNotExist());
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a file named with a trailing space is refused, since Windows can't open it by that plain path.
+        /// </summary>
+        [Fact]
+        public void ThrowIfFileDoesNotExist_RefusesWhatThePlainPathCannotOpen()
+        {
+            // Arrange: made through \\?\ to keep the space
+            string directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}")).FullName;
+            try
+            {
+                string named = Path.Join(directory, "named ");
+                File.WriteAllText(@"\\?\" + named, "a file");
+
+                // Act & Assert
+                _ = Assert.Throws<FileNotFoundException>(named.ThrowIfFileDoesNotExist);
+            }
+            finally
+            {
+                Directory.Delete(@"\\?\" + directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a name ending in a no-break space is found through relative segments, slashes and a device path.
+        /// </summary>
+        [Fact]
+        public void ThrowIfFileDoesNotExist_FindsAWhiteSpaceNameHoweverItsPathIsWritten()
+        {
+            // Arrange: made through \\?\ to keep the no-break space on .NET Framework
+            string directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}")).FullName;
+            try
+            {
+                _ = Directory.CreateDirectory(Path.Join(directory, "sub"));
+                File.WriteAllText(@"\\?\" + Path.Join(directory, "file\u00A0"), "a file");
+                string[] paths = [Path.Join(directory, "sub", "..", "file\u00A0"), directory.Replace('\\', '/') + "/file\u00A0", @"\\.\" + Path.Join(directory, "file\u00A0")];
+
+                // Act & Assert
+                foreach (string path in paths)
+                {
+                    Assert.Same(path, path.ThrowIfFileDoesNotExist());
+                }
+            }
+            finally
+            {
+                Directory.Delete(@"\\?\" + directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a missing file is reported as a file problem and names the file, which is what a
         /// caller needs to act on it.
         /// </summary>
