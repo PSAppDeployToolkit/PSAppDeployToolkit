@@ -672,7 +672,7 @@ namespace PSADT.Tests.ProcessManagement
         /// <returns>The launch.</returns>
         private static ProcessLaunchInfo ThroughThePublicConstructor(string? workingDirectory = null, bool inheritEnvironmentVariables = false, bool expandEnvironmentVariables = false, bool denyUserTermination = false, bool useShellExecute = false, string? verb = null, bool createNoWindow = false, bool waitForChildProcesses = false, bool killChildProcessesWithParent = false, bool noTerminateOnTimeout = false)
         {
-            return new(@"C:\app.exe", null, workingDirectory, null, inheritEnvironmentVariables, expandEnvironmentVariables, denyUserTermination, null, null, useShellExecute, verb, createNoWindow, waitForChildProcesses, killChildProcessesWithParent, null, null, null, null, noTerminateOnTimeout);
+            return new(@"C:\app.exe", argumentList: null, workingDirectory, runAsActiveUser: null, inheritEnvironmentVariables, expandEnvironmentVariables, denyUserTermination, elevatedTokenType: null, standardInput: null, useShellExecute, verb, createNoWindow, waitForChildProcesses, killChildProcessesWithParent, streamEncoding: null, windowStyle: null, priorityClass: null, cancellationToken: null, noTerminateOnTimeout);
         }
     }
 }
