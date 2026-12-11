@@ -170,7 +170,7 @@ namespace PSADT.ProcessManagement
                 return null;
             }
 
-            // Finalise the process creation. A failure ends the process only while it's still suspended.
+            // A failure ends the process only while it is still suspended.
             ValueProcess? process = null;
             try
             {
