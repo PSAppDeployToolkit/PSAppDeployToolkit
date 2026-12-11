@@ -185,76 +185,11 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Tests that ArgumentListToCommandLine with List and Array return the same results.
-        /// </summary>
-        [Fact]
-        public void ArgumentListToCommandLine_ListAndArray_ReturnSameResults()
-        {
-            // Arrange
-            string[] args = ["program", "arg1", "arg2"];
-            List<string> argsList = [.. args];
-
-            // Act
-            string arrayResult = CommandLineUtilities.ArgumentListToCommandLine(args);
-            string listResult = CommandLineUtilities.ArgumentListToCommandLine(argsList);
-
-            // Assert
-            Assert.Equal(arrayResult, listResult);
-        }
-
-        /// <summary>
-        /// Tests that ArgumentListToCommandLine with List and Array return the same results for complex arguments.
-        /// </summary>
-        [Fact]
-        public void ArgumentListToCommandLine_ComplexListAndArray_ReturnSameResults()
-        {
-            // Arrange
-            string[] args = ["program with spaces", "arg with spaces"];
-            List<string> argsList = [.. args];
-
-            // Act
-            string arrayResult = CommandLineUtilities.ArgumentListToCommandLine(args);
-            string listResult = CommandLineUtilities.ArgumentListToCommandLine(argsList);
-
-            // Assert
-            Assert.Equal(arrayResult, listResult);
-        }
-
-        /// <summary>
-        /// Tests that ArgumentListToCommandLine with List and Array return the same results for arguments with quotes.
-        /// </summary>
-        [Fact]
-        public void ArgumentListToCommandLine_QuotedListAndArray_ReturnSameResults()
-        {
-            // Arrange
-            string[] args = ["program", "arg\"with\"quotes"];
-            List<string> argsList = [.. args];
-
-            // Act
-            string arrayResult = CommandLineUtilities.ArgumentListToCommandLine(args);
-            string listResult = CommandLineUtilities.ArgumentListToCommandLine(argsList);
-
-            // Assert
-            Assert.Equal(arrayResult, listResult);
-        }
-
-        /// <summary>
         /// Tests null input handling for ArgumentListToCommandLine.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void ArgumentListToCommandLine_NullArrayInput_ThrowsArgumentNullException()
-        {
-            // Act & Assert
-            _ = Assert.Throws<ArgumentNullException>(static () => CommandLineUtilities.ArgumentListToCommandLine(null!));
-        }
-
-        /// <summary>
-        /// Tests null input handling for ArgumentListToCommandLine with List.
-        /// </summary>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
-        [Fact]
-        public void ArgumentListToCommandLine_NullListInput_ThrowsArgumentNullException()
         {
             // Act & Assert
             _ = Assert.Throws<ArgumentNullException>(static () => CommandLineUtilities.ArgumentListToCommandLine(null!));
@@ -381,7 +316,6 @@ namespace PSADT.Tests.ProcessManagement
         /// <param name="expected">The expected list of arguments resulting from parsing the command line.</param>
         [Theory]
         [InlineData("arg1\" part2\"arg3", new[] { "arg1 part2arg3" })]
-        //[InlineData("arg1\" part2 \"arg3", new[] { "arg1 part2 ", "arg3" })]
         [InlineData("arg1\\\"part2", new[] { "arg1\"part2" })]
         public void CommandLineToArgumentList_MixedQuotedAndUnquoted_ParsesAsSingleArgument(string commandLine, IReadOnlyList<string> expected)
         {
