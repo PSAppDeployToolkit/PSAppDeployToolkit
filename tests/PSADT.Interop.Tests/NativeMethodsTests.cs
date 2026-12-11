@@ -2155,6 +2155,9 @@ namespace PSADT.Interop.Tests
         [Fact]
         public void CreateProcess_FindsTheProgramFromTheCommandLineWhenGivenNoApplicationName()
         {
+            [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            static extern int TerminateProcess(SafeProcessHandle hProcess, uint uExitCode);
+
             // Arrange: a bare-named command prompt exiting at once with its own code
             Span<char> commandLine = "cmd /d /c exit 23\0".ToCharArray();
             STARTUPINFOW startupInfo = new() { cb = (uint)Unsafe.SizeOf<STARTUPINFOW>() };
@@ -2164,8 +2167,13 @@ namespace PSADT.Interop.Tests
             using SafeProcessHandle process = new(processInformation.hProcess, ownsHandle: true);
             using SafeWaitHandle thread = new(processInformation.hThread, ownsHandle: true);
 
-            // Assert
-            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, NativeMethods.WaitForSingleObject(process, 30_000));
+            // Assert: one still running when the wait runs out is ended
+            WAIT_EVENT waited = NativeMethods.WaitForSingleObject(process, 30_000);
+            if (waited is not WAIT_EVENT.WAIT_OBJECT_0)
+            {
+                _ = TerminateProcess(process, 1);
+            }
+            Assert.Equal(WAIT_EVENT.WAIT_OBJECT_0, waited);
             _ = NativeMethods.GetExitCodeProcess(process, out uint exitCode);
             Assert.Equal(23u, exitCode);
         }
