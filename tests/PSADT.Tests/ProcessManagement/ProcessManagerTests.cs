@@ -228,8 +228,7 @@ namespace PSADT.Tests.ProcessManagement
         {
             // Arrange: a script that writes each argument it parsed on a line of its own
             using TempDirectory temp = new();
-            string script = Path.Join(temp.Directory.FullName, "arguments.ps1");
-            File.WriteAllText(script, "$args | ForEach-Object { $_ }");
+            string script = temp.WriteFile("arguments.ps1", "$args | ForEach-Object { $_ }");
             using CancellationTokenSource timeout = new(LaunchTimeout);
             string powerShell = Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
 
