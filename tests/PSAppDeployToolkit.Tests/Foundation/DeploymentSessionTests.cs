@@ -3242,6 +3242,10 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 string appDirectory = Path.Join(configuration.LogPath, "Contoso", "TestApp");
                 Directory.CreateDirectory(Path.Join(appDirectory, "2.0.0")).CreationTimeUtc = new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc);
                 Directory.CreateDirectory(Path.Join(appDirectory, "1.0.0")).CreationTimeUtc = new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc);
+
+                // Last-write times run the other way round.
+                Directory.SetLastWriteTimeUtc(Path.Join(appDirectory, "2.0.0"), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+                Directory.SetLastWriteTimeUtc(Path.Join(appDirectory, "1.0.0"), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
                 Dictionary<string, object> parameters = MinimalParameters();
                 parameters["AppVersion"] = "3.0.0";
                 parameters.Add("AppVendor", "Contoso");
@@ -3281,6 +3285,10 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 File.SetLastWriteTimeUtc(Path.Join(logDirectory, Older), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
                 File.WriteAllText(Path.Join(logDirectory, Newer), Newer);
                 File.SetLastWriteTimeUtc(Path.Join(logDirectory, Newer), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+
+                // Creation times run the other way round.
+                File.SetCreationTimeUtc(Path.Join(logDirectory, Older), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+                File.SetCreationTimeUtc(Path.Join(logDirectory, Newer), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
                 Dictionary<string, object> parameters = MinimalParameters();
                 parameters.Add("LogName", "rotate.log");
 
@@ -3323,6 +3331,10 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 File.SetLastWriteTimeUtc(Path.Join(archiveDirectory, older), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
                 File.WriteAllText(Path.Join(archiveDirectory, newer), newer);
                 File.SetLastWriteTimeUtc(Path.Join(archiveDirectory, newer), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+
+                // Creation times run the other way round.
+                File.SetCreationTimeUtc(Path.Join(archiveDirectory, older), new(2020, 9, 30, 16, 10, 0, DateTimeKind.Utc));
+                File.SetCreationTimeUtc(Path.Join(archiveDirectory, newer), new(2020, 9, 30, 15, 50, 0, DateTimeKind.Utc));
 
                 // Act
                 try
