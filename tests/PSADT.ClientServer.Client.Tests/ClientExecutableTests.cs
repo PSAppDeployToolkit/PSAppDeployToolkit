@@ -15,6 +15,8 @@ using PSADT.ClientServer.Client.Tests.TestHelpers;
 using PSADT.Foundation;
 using PSADT.ProcessManagement;
 using PSADT.UserInterface;
+using PSADT.WindowsRuntime.UI.Notifications;
+using PSADT.WindowsRuntime.UI.Shell;
 using PSAppDeployToolkit.Foundation;
 using Xunit;
 
@@ -542,12 +544,16 @@ namespace PSADT.ClientServer.Client.Tests
         #region Read-only queries of machine state
 
         /// <summary>
-        /// Confirms focus mode is reported as active, inactive, or unavailable and nothing else.
+        /// Confirms focus mode is reported as the shell reports it, as active, inactive or unavailable.
         /// </summary>
         [Fact]
-        public void GetUserFocusModeState_ReportsActiveInactiveOrUnavailable()
+        public void GetUserFocusModeState_ReportsWhatTheShellReports()
         {
-            Assert.Contains(NonPublic.CallStatic<int>(Subject, "GetUserFocusModeState"), new[] { -1, 0, 1 });
+            // Arrange: the shell's answer, mapped as the client maps it
+            int expected = !ShellUtilities.TryGetFocusSessionActive(out bool? active) ? -1 : active.Value ? 1 : 0;
+
+            // Act & Assert
+            Assert.Equal(expected, NonPublic.CallStatic<int>(Subject, "GetUserFocusModeState"));
         }
 
         /// <summary>
@@ -560,15 +566,16 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the toast notification mode is a mode the platform defines, or unavailable.
+        /// Confirms the toast notification mode is the one the platform reports, or unavailable.
         /// </summary>
         [Fact]
-        public void GetUserToastNotificationMode_ReportsADefinedModeOrUnavailable()
+        public void GetUserToastNotificationMode_ReportsWhatThePlatformReports()
         {
-            int mode = NonPublic.CallStatic<int>(Subject, "GetUserToastNotificationMode");
-            Assert.True(
-                mode == -1 || Enum.IsDefined(typeof(Windows.UI.Notifications.ToastNotificationMode), mode),
-                string.Create(CultureInfo.InvariantCulture, $"[{mode}] is neither -1 nor a defined ToastNotificationMode."));
+            // Arrange: the platform's answer, mapped as the client maps it
+            int expected = !NotificationsUtilities.TryGetNotificationMode(out Windows.UI.Notifications.ToastNotificationMode? mode) ? -1 : (int)mode.Value;
+
+            // Act & Assert
+            Assert.Equal(expected, NonPublic.CallStatic<int>(Subject, "GetUserToastNotificationMode"));
         }
 
         #endregion Read-only queries of machine state
