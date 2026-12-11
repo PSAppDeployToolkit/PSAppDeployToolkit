@@ -301,9 +301,10 @@ namespace PSADT.Interop.Tests.Extensions
         /// <summary>
         /// Verifies that each unpaired surrogate becomes U+FFFD and a pair stays whole.
         /// </summary>
+        /// <remarks>The rows are read when the test runs. A lone surrogate doesn't survive a serialized row.</remarks>
         /// <param name="value">The text to check.</param>
         /// <param name="expected">The text expected back.</param>
-        [Theory]
+        [Theory(DisableDiscoveryEnumeration = true)]
         [InlineData("Report \uD83D draft", "Report \uFFFD draft")]
         [InlineData("\uDE00 draft", "\uFFFD draft")]
         [InlineData("draft \uD83D", "draft \uFFFD")]
