@@ -213,7 +213,8 @@ function Get-ADTRegistryKey
                                 }
                                 else
                                 {
-                                    return Get-ItemProperty -LiteralPath $_.PSPath | Select-Object -ExpandProperty $Name
+                                    # Read the value by its name, not as a wildcard.
+                                    return $_.GetValue($Name)
                                 }
                             }
                             elseif ($_.Property.Count -eq 0)

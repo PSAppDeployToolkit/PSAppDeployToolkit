@@ -88,6 +88,17 @@ Describe 'Get-ADTRegistryKey' {
             Get-ADTRegistryKey -LiteralPath $TestRegistry -Name 'DoesNotExist' -ErrorAction Stop | Should -BeNull
         }
 
+        It 'Reads a value named <Name> as written, beside <Decoy>' -ForEach @(
+            @{ Name = 'Foo[1]'; Decoy = 'Foo1' }
+            @{ Name = 'Star*'; Decoy = 'StarTwo' }
+        ) {
+            # The decoy is what the name matches as a wildcard.
+            $key = (New-Item -Path "$TestRegistry\Names$([System.Guid]::NewGuid().ToString('N'))" -ItemType Directory -Force).PSPath
+            $null = New-ItemProperty -LiteralPath $key -Name $Name -Value 'named'
+            $null = New-ItemProperty -LiteralPath $key -Name $Decoy -Value 'decoy'
+            Get-ADTRegistryKey -LiteralPath $key -Name $Name -ErrorAction Stop | Should -BeExactly 'named'
+        }
+
         It 'Hands back each key once when its first read fails part way' {
             # A read failing part way hands back none of its keys.
             $wild = (New-Item -Path "$TestRegistry\Wild" -ItemType Directory -Force).PSPath
