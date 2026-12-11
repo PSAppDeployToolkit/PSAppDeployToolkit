@@ -133,9 +133,10 @@ namespace PSADT.Tests.ProcessManagement
             // Arrange
             IList<SystemProcessInformation> entries = (IList<SystemProcessInformation>)SystemProcessInformation.Get();
 
-            // Act & Assert
+            // Act & Assert: an array would let an entry be replaced
             Assert.True(entries.IsReadOnly);
             _ = Assert.Throws<NotSupportedException>(() => entries.RemoveAt(0));
+            _ = Assert.Throws<NotSupportedException>(() => entries[0] = entries[1]);
         }
 
         /// <summary>
