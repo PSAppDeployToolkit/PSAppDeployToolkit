@@ -257,6 +257,23 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
+        /// Verifies that /32 runs the script in the x86 Windows PowerShell.
+        /// </summary>
+        [Fact]
+        public static void Main_Runs32BitWindowsPowerShellFor32()
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            string scriptPath = GetScriptPath(temporaryDirectory.DirectoryPath, FileX86Mode);
+            File.WriteAllText(scriptPath, Get32BitWindowsPowerShellScript(), Encoding.UTF8);
+
+            using Process process = StartInvoker(invokerPath, FileX86Mode, scriptPath);
+            WaitForInvokerExit(process, FileX86Mode);
+
+            Assert.Equal(0, process.ExitCode);
+        }
+
+        /// <summary>
         /// Verifies that /32 runs the script in the x86 Windows PowerShell even when PowerShell 7 started the launcher.
         /// </summary>
         [Fact(Skip = PowerShellCoreSkipReason, SkipUnless = nameof(IsPowerShellCoreAvailable))]
