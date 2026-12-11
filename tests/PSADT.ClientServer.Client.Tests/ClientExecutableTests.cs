@@ -617,7 +617,6 @@ namespace PSADT.ClientServer.Client.Tests
         /// <summary>
         /// Confirms an exception the serializer refuses still reaches standard error, as a stand-in naming it.
         /// </summary>
-        /// <remarks>The real failure used to be lost to the serializer's own.</remarks>
         [Fact]
         public void InvokeMainErrorHandler_WritesAStandInForAnExceptionTheSerializerRefuses()
         {
