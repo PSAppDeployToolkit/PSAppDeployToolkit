@@ -757,7 +757,7 @@ namespace PSADT.Tests.ProcessManagement
             using SuspendedProcess process = SuspendedProcess.Start(image);
             MethodInfo method = typeof(ProcessUtilities).GetMethod(route, BindingFlags.NonPublic | BindingFlags.Static)
                 ?? throw new InvalidOperationException($"ProcessUtilities no longer carries {route} for the test to call.");
-            object?[] arguments = method.GetParameters().Length == 1 ? [process.Handle] : [process.Handle, FileSystemUtilities.MakeNtPathLookupTable()];
+            object?[] arguments = method.GetParameters().Length is 1 ? [process.Handle] : [process.Handle, FileSystemUtilities.MakeNtPathLookupTable()];
 
             // Act
             System.IO.FileInfo found = Assert.IsType<System.IO.FileInfo>(method.Invoke(null, arguments));
