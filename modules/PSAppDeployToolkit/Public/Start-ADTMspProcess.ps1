@@ -70,7 +70,7 @@ function Start-ADTMspProcess
         Specifies priority class for the process. Options: `Idle`, `Normal`, `High`, `AboveNormal`, `BelowNormal`, `RealTime`.
 
     .PARAMETER ExitOnProcessFailure
-        Automatically closes the active deployment session via `Close-ADTSession` in the event the process exits with a non-success or non-ignored exit code.
+        Automatically closes the active deployment session via `Close-ADTSession` in the event the process exits with a non-success or non-ignored exit code. The session closes with that exit code, whatever `-ErrorAction` is.
 
     .PARAMETER NoDesktopRefresh
         If specified, doesn't refresh the desktop and environment after successful MSI installation.

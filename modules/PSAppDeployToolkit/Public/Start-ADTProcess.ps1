@@ -115,7 +115,7 @@ function Start-ADTProcess
         Specifies priority class for the process. Options: `Idle`, `Normal`, `High`, `AboveNormal`, `BelowNormal`, `RealTime`.
 
     .PARAMETER ExitOnProcessFailure
-        Automatically closes the active deployment session via `Close-ADTSession` in the event the process exits with a non-success or non-ignored exit code.
+        Automatically closes the active deployment session via `Close-ADTSession` in the event the process exits with a non-success or non-ignored exit code. The session closes with that exit code, whatever `-ErrorAction` is.
 
     .PARAMETER NoWait
         Immediately continue after executing the process.
@@ -1067,7 +1067,9 @@ function Start-ADTProcess
                     {
                         Set-ADTSessionExitCode -ExitCode $result.ExitCode
                     }
-                    if ($ExitOnProcessFailure -and !$PSBoundParameters.ContainsKey('ErrorAction'))
+
+                    # The switch closes the session, whatever the caller's error action.
+                    if ($ExitOnProcessFailure)
                     {
                         $iafehParams.ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
                     }
@@ -1077,7 +1079,7 @@ function Start-ADTProcess
                 Invoke-ADTFunctionErrorHandler @iafehParams -Silent
                 if ($ExitOnProcessFailure)
                 {
-                    Close-ADTSession -PassThru
+                    Close-ADTSession -ExitCode $result.ExitCode -PassThru
                 }
             }
             elseif (($_.Exception -is [System.TimeoutException]) -or ($_.Exception -is [System.OperationCanceledException]))

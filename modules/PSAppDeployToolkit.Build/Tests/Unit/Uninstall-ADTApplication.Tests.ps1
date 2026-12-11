@@ -263,6 +263,29 @@ Describe 'Uninstall-ADTApplication' {
             { Uninstall-ADTApplication -Name $name -NameMatch Exact -ErrorAction Stop } | Should -Throw -ErrorId 'ProcessExitCodeError,Uninstall-ADTApplication'
         }
 
+        It 'Ends the deployment with the uninstall program''s exit code under -ExitOnProcessFailure' {
+            # The v4 template runs with -ErrorAction Stop.
+            $name = New-ADTTestApplicationName
+            New-ADTTestApplicationEntry -Name $name -Values @{ QuietUninstallString = "$script:CmdPath /c exit 3" }
+            $deploy = "$TestDrive\Deploy$([System.Guid]::NewGuid().ToString('N'))"
+            $null = New-Item -Path "$deploy\Files" -ItemType Directory -Force
+            $session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'UninstallSession' -DeployMode Silent -ScriptDirectory $deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+            try
+            {
+                Uninstall-ADTApplication -Name $name -NameMatch Exact -ExitOnProcessFailure -ErrorAction Stop
+                $session.IsClosed() | Should -BeTrue
+                Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 3 }
+            }
+            finally
+            {
+                # A failed test can leave the session open.
+                if (Test-ADTSessionActive)
+                {
+                    Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+                }
+            }
+        }
+
         It 'Accepts an exit code the caller declared through -<Parameter>' -ForEach @(
             @{ Parameter = 'SuccessExitCodes' }
             @{ Parameter = 'RebootExitCodes' }

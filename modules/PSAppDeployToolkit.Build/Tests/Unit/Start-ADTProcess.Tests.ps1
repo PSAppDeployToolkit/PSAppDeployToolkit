@@ -500,6 +500,38 @@ Describe 'Start-ADTProcess' {
         }
     }
 
+    Context 'Ending the deployment on a failure' {
+        BeforeEach {
+            $script:Deploy = "$TestDrive\Deploy$([System.Guid]::NewGuid().ToString('N'))"
+            $null = New-Item -Path "$script:Deploy\Files" -ItemType Directory -Force
+            $script:Session = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ProcessSession' -DeployMode Silent -ScriptDirectory $script:Deploy -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+        }
+
+        AfterEach {
+            # A failed test can leave the session open.
+            if (Test-ADTSessionActive)
+            {
+                Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+            }
+        }
+
+        It 'Closes the session with the exit code under -ExitOnProcessFailure and -ErrorAction <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+            @{ Preference = 'SilentlyContinue' }
+            @{ Preference = 'Ignore' }
+        ) {
+            # Closing the session breaks out of the nearest loop.
+            do
+            {
+                Start-ADTProcess -FilePath cmd.exe -ArgumentList '/c', 'exit 9' -CreateNoWindow -ExitOnProcessFailure -ErrorAction $Preference
+            }
+            while ($false)
+            $script:Session.IsClosed() | Should -BeTrue
+            Should -Invoke -ModuleName PSAppDeployToolkit Exit-ADTInvocation -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 9 }
+        }
+    }
+
     Context 'Logging a failure to start' {
         It 'Resolves the failure into the log for a caller asking to <CallerAction><Arguments>' -ForEach @(
             @{ CallerAction = 'Continue'; Arguments = ''; ExtraParams = @{} }
