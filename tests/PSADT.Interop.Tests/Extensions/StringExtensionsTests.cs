@@ -299,17 +299,26 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Texts holding unpaired surrogates, each with the text expected back.
+        /// </summary>
+        /// <remarks>Built in code. An attribute stores its text as UTF-8, which can't hold a lone surrogate.</remarks>
+        public static TheoryData<string, string> UnpairedSurrogateTexts => new()
+        {
+            { "Report \uD83D draft", "Report \uFFFD draft" },
+            { "\uDE00 draft", "\uFFFD draft" },
+            { "draft \uD83D", "draft \uFFFD" },
+            { "\uDE00\uD83D", "\uFFFD\uFFFD" },
+            { "\uD83D\uDE00 \uD83D", "\uD83D\uDE00 \uFFFD" },
+        };
+
+        /// <summary>
         /// Verifies that each unpaired surrogate becomes U+FFFD and a pair stays whole.
         /// </summary>
-        /// <remarks>The rows are read when the test runs. A lone surrogate doesn't survive a serialized row.</remarks>
+        /// <remarks>The rows are read when the test runs. Nothing serializes the text first.</remarks>
         /// <param name="value">The text to check.</param>
         /// <param name="expected">The text expected back.</param>
         [Theory(DisableDiscoveryEnumeration = true)]
-        [InlineData("Report \uD83D draft", "Report \uFFFD draft")]
-        [InlineData("\uDE00 draft", "\uFFFD draft")]
-        [InlineData("draft \uD83D", "draft \uFFFD")]
-        [InlineData("\uDE00\uD83D", "\uFFFD\uFFFD")]
-        [InlineData("\uD83D\uDE00 \uD83D", "\uD83D\uDE00 \uFFFD")]
+        [MemberData(nameof(UnpairedSurrogateTexts))]
         public void ReplaceUnpairedSurrogates_ReplacesEachUnpairedSurrogate(string value, string expected)
         {
             // Act & Assert
