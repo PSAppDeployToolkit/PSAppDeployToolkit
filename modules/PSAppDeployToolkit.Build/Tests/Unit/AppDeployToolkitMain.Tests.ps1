@@ -186,7 +186,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'cmd.exe' }
             @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi' }
         ) {
-            # The failure arrives without throwing, as the shim asks for.
+            # The stand-in reports its failure without throwing.
             Mock $Target { Write-Error -Message 'The file was not found.' }
             Mock Exit-Script { }
             & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -ContinueOnError $true -ExitOnProcessFailure $true

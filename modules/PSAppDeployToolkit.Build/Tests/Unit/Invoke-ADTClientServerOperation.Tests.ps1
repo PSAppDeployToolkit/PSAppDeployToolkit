@@ -302,7 +302,7 @@ Describe 'Invoke-ADTClientServerOperation' {
         }
 
         It 'Hands back the text of a client that died before it could report' {
-            # The runtime's own report, as a client that can't load its error handling leaves it.
+            # The runtime's report from a client without its error handling.
             $result = [PSADT.ProcessManagement.ProcessResult]::new(-532462766, $null, [System.String[]]@('', 'Unhandled Exception: System.BadImageFormatException: Could not load file or assembly ''System.Collections.Immutable''.', '   at PSADT.ClientServer.ClientExecutable.Main(String[] argv)', ''), $null)
             try
             {

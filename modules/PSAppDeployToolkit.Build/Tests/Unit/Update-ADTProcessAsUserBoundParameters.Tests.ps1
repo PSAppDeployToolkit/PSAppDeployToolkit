@@ -6,7 +6,7 @@
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
 
-    # Any caller but LocalSystem is its own client/server user. Only one signed into its session has a session to find.
+    # Only a caller with a session of its own resolves by name.
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'CallerHasASession', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
     $script:CallerHasASession = (Get-ADTCallerSid).IsWellKnown([System.Security.Principal.WellKnownSidType]::LocalSystemSid) -or (Test-ADTCallerOwnsItsSession)
 }

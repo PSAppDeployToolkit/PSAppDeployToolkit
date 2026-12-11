@@ -122,7 +122,7 @@ Describe 'Get-ADTUserProfiles' {
         }
 
         It 'Reads the Default profile''s hive whatever -WhatIf says' {
-            # The read changes nothing, and an inherited -WhatIf used to decline it.
+            # Reading the Default profile's hive ignores -WhatIf.
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
             $null = Get-ADTUserProfiles -LoadProfilePaths -FilterScript { $_.SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) } -ErrorAction Stop
             Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 1 -Exactly -ParameterFilter { $UserProfiles[0].SID.IsWellKnown([System.Security.Principal.WellKnownSidType]::NullSid) -and $PesterBoundParameters.ContainsKey('WhatIf') -and !$PesterBoundParameters['WhatIf'] }
