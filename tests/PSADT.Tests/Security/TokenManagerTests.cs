@@ -423,8 +423,9 @@ namespace PSADT.Tests.Security
                     $null = $task.GetAwaiter().GetResult()
                     """, build).ConfigureAwait(true);
 
-            // Assert: refused before any task is registered
+            // Assert: refused before any task is registered, by the launcher's own message
             Assert.Equal(typeof(InvalidOperationException).FullName, result.ExceptionType);
+            Assert.Contains("isn't there", result.StandardOutput, StringComparison.Ordinal);
         }
 
         /// <summary>
