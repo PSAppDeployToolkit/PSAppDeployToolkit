@@ -89,7 +89,7 @@ function New-ADTMsiTransform
 
         [Parameter(Mandatory = $false)]
         [PSAppDeployToolkit.Attributes.ValidateNotNullOrWhiteSpace()]
-        [PSDefaultValue(Help = 'If `-ApplyTransformPath` was specified: `<ApplyTransformPath>.new.mst`; If only `-MsiPath` was specified: `<MsiPath>.mst`')]
+        [PSDefaultValue(Help = 'If `-ApplyTransformPath` was specified: its name with `.new` before its extension; If only `-MsiPath` was specified: its name with a `.mst` extension. Either way, in the folder of `-MsiPath`')]
         [System.String]$NewTransformPath,
 
         [Parameter(Mandatory = $true)]
