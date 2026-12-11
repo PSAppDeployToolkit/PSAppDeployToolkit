@@ -2510,6 +2510,28 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that an image mounted twice is recorded once.
+        /// </summary>
+        /// <remarks>Two entries for one image failed the dismount's duplicate check at close.</remarks>
+        [Fact]
+        public void AddMountedWimFile_RecordsAnImageOnce()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+            string image = temp.GetPath("Image.wim");
+
+            // Act: the second spelling differs only in case
+            session.AddMountedWimFile(new FileInfo(image));
+            session.AddMountedWimFile(new FileInfo(image.ToUpperInvariant()));
+
+            // Assert
+            Assert.Equal(image, Assert.Single(FieldOf<List<FileInfo>>(session, "MountedWimFiles")).FullName);
+        }
+
+        /// <summary>
         /// Verifies that closing a session hands back its exit code and marks it closed.
         /// </summary>
         [Fact]

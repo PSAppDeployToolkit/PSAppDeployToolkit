@@ -1492,9 +1492,20 @@ namespace PSAppDeployToolkit.Foundation
         /// <summary>
         /// Add the mounted WIM files.
         /// </summary>
+        /// <remarks>One dismount takes every mount of an image.</remarks>
         /// <param name="wimFile">The WIM file to add to the list for dismounting upon session closure.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="wimFile"/> is null.</exception>
         public void AddMountedWimFile(FileInfo wimFile)
         {
+            // An image already listed is listed once.
+            ArgumentNullException.ThrowIfNull(wimFile);
+            foreach (FileInfo mounted in MountedWimFiles)
+            {
+                if (mounted.FullName.Equals(wimFile.FullName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
             MountedWimFiles.Add(wimFile);
         }
 
