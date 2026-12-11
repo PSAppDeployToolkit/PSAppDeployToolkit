@@ -93,16 +93,16 @@ namespace PSADT.Interop.Tests.Utilities
         /// <summary>
         /// Verifies that a box with no timeout waits for its answer.
         /// </summary>
-        /// <remarks>The one button of a box with only OK has the identifier IDCANCEL.</remarks>
+        /// <remarks>A second button tells the answer given from a default one.</remarks>
         [Fact]
         public void Show_WaitsForAnAnswerWithoutATimeout()
         {
             // Act
             MESSAGEBOX_RESULT res = default;
-            OwnDesktop.Run(() => res = PressAfterAWhile((int)MESSAGEBOX_RESULT.IDCANCEL, static () => MessageBoxUtilities.Show(nameof(Show_WaitsForAnAnswerWithoutATimeout), nameof(MessageBoxUtilitiesTests), MESSAGEBOX_STYLE.MB_OK, 0)));
+            OwnDesktop.Run(() => res = PressAfterAWhile((int)MESSAGEBOX_RESULT.IDCANCEL, static () => MessageBoxUtilities.Show(nameof(Show_WaitsForAnAnswerWithoutATimeout), nameof(MessageBoxUtilitiesTests), MESSAGEBOX_STYLE.MB_OKCANCEL, 0)));
 
             // Assert
-            Assert.Equal(MESSAGEBOX_RESULT.IDOK, res);
+            Assert.Equal(MESSAGEBOX_RESULT.IDCANCEL, res);
         }
 
         /// <summary>
