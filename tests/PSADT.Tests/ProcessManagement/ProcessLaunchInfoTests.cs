@@ -102,12 +102,16 @@ namespace PSADT.Tests.ProcessManagement
         /// The message text is asserted because it is the only thing distinguishing six otherwise
         /// identical exceptions, and one of them previously named the wrong option.
         /// </remarks>
-        [Fact]
-        public void Constructor_RefusesShellExecuteWithAnElevatedTokenType()
+        /// <param name="elevatedTokenType">The token type asked for.</param>
+        [Theory]
+        [InlineData(ElevatedTokenType.None)]
+        [InlineData(ElevatedTokenType.HighestAvailable)]
+        [InlineData(ElevatedTokenType.HighestMandatory)]
+        public void Constructor_RefusesShellExecuteWithAnElevatedTokenType(ElevatedTokenType elevatedTokenType)
         {
-            // Act
+            // Act: the shell refuses None as well
             NotSupportedException exception = Assert.Throws<NotSupportedException>(
-                static () => new ProcessLaunchInfo(@"C:\app.exe", elevatedTokenType: ElevatedTokenType.HighestAvailable, useShellExecute: true));
+                () => new ProcessLaunchInfo(@"C:\app.exe", elevatedTokenType: elevatedTokenType, useShellExecute: true));
 
             // Assert
             Assert.Contains("UseShellExecute", exception.Message, StringComparison.Ordinal);
@@ -222,21 +226,6 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.True(launchInfo.BypassIfeo);
             Assert.True(launchInfo.UseShellExecute);
-        }
-
-        /// <summary>
-        /// Verifies that an elevated token type of none is not treated as a request for elevation, so it
-        /// remains combinable with shell execute.
-        /// </summary>
-        [Fact]
-        public void Constructor_AllowsShellExecuteWithNoElevation()
-        {
-            // Act
-            ProcessLaunchInfo launchInfo = new(@"C:\app.exe", elevatedTokenType: ElevatedTokenType.None, useShellExecute: true);
-
-            // Assert
-            Assert.True(launchInfo.UseShellExecute);
-            Assert.Equal(ElevatedTokenType.None, launchInfo.ElevatedTokenType);
         }
 
         /// <summary>

@@ -61,8 +61,8 @@ namespace PSADT.ProcessManagement
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
         /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, or if verb or workingDirectory is given but empty or white
         /// space.</exception>
-        /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser or
-        /// standardInput, or if no route can get the token needed to expand environment variables for another user.</exception>
+        /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser, any
+        /// elevatedTokenType or standardInput, or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
         /// <exception cref="InvalidEnumArgumentException">Thrown if priorityClass is not a priority class Windows defines.</exception>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3254:Default parameter values should not be passed as arguments", Justification = "This overload intentionally selects the internal constructor and must pass explicit defaults for the intermediate internal-only parameters.")]
@@ -114,8 +114,8 @@ namespace PSADT.ProcessManagement
         /// <exception cref="ArgumentNullException">Thrown if filePath is null.</exception>
         /// <exception cref="ArgumentException">Thrown if filePath is empty or white space, if verb or workingDirectory is given but empty or white
         /// space, or if commandLine is given but blank or alongside an argumentList.</exception>
-        /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser or
-        /// standardInput, if commandLine is combined with one that builds or reroutes a command line, such as useShellExecute or runAsActiveUser,
+        /// <exception cref="NotSupportedException">Thrown if useShellExecute is combined with an option it can't honour, such as runAsActiveUser, any
+        /// elevatedTokenType or standardInput, if commandLine is combined with one that builds or reroutes a command line, such as useShellExecute or runAsActiveUser,
         /// or if no route can get the token needed to expand environment variables for another user.</exception>
         /// <exception cref="DriveNotFoundException">Thrown if filePath is not a fully qualified path when required.</exception>
         /// <exception cref="InvalidEnumArgumentException">Thrown if priorityClass is not a priority class Windows defines.</exception>
@@ -144,7 +144,7 @@ namespace PSADT.ProcessManagement
                 {
                     throw new NotSupportedException("Cannot specify UseShellExecute while specifying a RunAsActiveUser.");
                 }
-                if (elevatedTokenType?.Equals(Security.ElevatedTokenType.None) is false)
+                if (elevatedTokenType is not null)
                 {
                     throw new NotSupportedException("Cannot specify UseShellExecute while specifying an ElevatedTokenType.");
                 }
