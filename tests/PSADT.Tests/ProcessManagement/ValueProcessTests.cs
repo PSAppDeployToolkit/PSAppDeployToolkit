@@ -343,16 +343,19 @@ namespace PSADT.Tests.ProcessManagement
         /// <summary>
         /// Verifies that a process this caller cannot open is passed over rather than ending the enumeration.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void GetProcesses_LeavesOutAProcessItCannotOpen()
         {
             // Arrange: csrss is always running, and refuses this caller
             using Process current = Process.GetCurrentProcess();
             uint csrssId = GetCsrssProcessId();
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ValueProcess.GetProcessById(csrssId));
+
+            // Without the debug privilege that opens every process fully.
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+            _ = Assert.Throws<UnauthorizedAccessException>(() => WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessById(csrssId)));
 
             // Act
-            using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(ValueProcess.GetProcesses());
+            using DisposableList<ValueProcess> processes = DisposableList<ValueProcess>.TakeOwnershipOf(WindowsIdentity.RunImpersonated(token, ValueProcess.GetProcesses));
 
             // Assert
             Assert.DoesNotContain(processes, process => process.Id == (int)csrssId);
@@ -420,14 +423,18 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that a process of the given name this caller cannot open is passed over rather than ending the
         /// search.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        [Fact]
         public void GetProcessesByName_LeavesOutAProcessItCannotOpen()
         {
             // Arrange: csrss is always running, and refuses this caller
-            _ = Assert.Throws<UnauthorizedAccessException>(static () => ValueProcess.GetProcessById(GetCsrssProcessId()));
+            uint csrssId = GetCsrssProcessId();
+
+            // Without the debug privilege that opens every process fully.
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
+            _ = Assert.Throws<UnauthorizedAccessException>(() => WindowsIdentity.RunImpersonated(token, () => ValueProcess.GetProcessById(csrssId)));
 
             // Act & Assert
-            Assert.Empty(ValueProcess.GetProcessesByName("csrss"));
+            Assert.Empty(WindowsIdentity.RunImpersonated(token, static () => ValueProcess.GetProcessesByName("csrss")));
         }
 
         /// <summary>
@@ -4808,11 +4815,6 @@ namespace PSADT.Tests.ProcessManagement
             ObjectDisposedException exception = await Assert.ThrowsAsync<ObjectDisposedException>(action).ConfigureAwait(true);
             Assert.Equal(typeof(ValueProcess).FullName, exception.ObjectName);
         }
-
-        /// <summary>
-        /// The reason the tests needing an unprivileged caller are gated, spelled once.
-        /// </summary>
-        private const string WithoutDebugPrivilegeSkipReason = "Requires a caller without the privilege to open every process.";
 
         /// <summary>
         /// The reason the tests opening a protected process are gated, spelled once.
