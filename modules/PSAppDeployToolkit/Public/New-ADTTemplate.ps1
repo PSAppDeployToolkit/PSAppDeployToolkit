@@ -354,7 +354,10 @@ function New-ADTTemplate
                         # Escaped in a statement of its own. Nesting this inside the double quoted string
                         # it builds meant the backticks were consumed as that string's own escapes, so the
                         # quotes went out bare and closed the value early.
-                        $escaped = [System.Text.RegularExpressions.Regex]::Replace($str, '(?<!`)"', '`"')
+                        $escaped = [System.Text.RegularExpressions.Regex]::Replace($str, '(?<!`)((?:``)*)(["\u201C\u201D\u201E])', '$1`$2')
+
+                        # A trailing backtick would escape the closing quote.
+                        $escaped = [System.Text.RegularExpressions.Regex]::Replace($escaped, '(?<!`)`(?:``)*$', '$0`')
                         return '"' + $escaped + '"'
                     }
                     return "'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($str))'"

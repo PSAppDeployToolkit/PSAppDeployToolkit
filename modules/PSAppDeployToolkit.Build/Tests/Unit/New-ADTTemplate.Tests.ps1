@@ -215,17 +215,29 @@ Describe 'New-ADTTemplate' {
     }
 
     Context 'A value carrying both a reference and a quote' {
-        It 'Escapes the quote so that the generated script still parses' {
-            $template = New-ADTTemplate -Destination "$TestDrive\Quoted" -Force -PassThru -SessionProperties @{ Quoted = '$envProgramFiles\Vendor "quoted"' } -ErrorAction Stop
+        It 'Escapes <Case> so that the generated script still parses' -ForEach @(
+            @{ Case = 'a straight quote'; Value = '$envProgramFiles\Vendor "quoted"' }
+            @{ Case = 'curly quotes'; Value = '$envProgramFiles\Contoso “Pro”' }
+            @{ Case = 'low and high quotes'; Value = '$envProgramFiles\Contoso „Pro“' }
+            @{ Case = 'an escaped backtick before a quote'; Value = '$envProgramFiles\Vendor ``"quoted"' }
+            @{ Case = 'a trailing backtick'; Value = '$envProgramFiles\Vendor`' }
+        ) {
+            $template = New-ADTTemplate -Destination "$TestDrive\Quoted$([System.Guid]::NewGuid().ToString('N'))" -Force -PassThru -SessionProperties @{ Quoted = $Value } -ErrorAction Stop
             $parseErrors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseInput([System.IO.File]::ReadAllText((Join-Path -Path $template.FullName -ChildPath 'Invoke-AppDeployToolkit.ps1')), [ref]$null, [ref]$parseErrors)
             $parseErrors | Should -BeNullOrEmpty
         }
 
-        It 'Leaves the value able to evaluate back to what was handed in' {
+        It 'Leaves <Case> able to evaluate back to what was handed in' -ForEach @(
+            @{ Case = 'a straight quote'; Value = '$envProgramFiles\Vendor "quoted"' }
+            @{ Case = 'curly quotes'; Value = '$envProgramFiles\Contoso “Pro”' }
+            @{ Case = 'low and high quotes'; Value = '$envProgramFiles\Contoso „Pro“' }
+            @{ Case = 'an escaped backtick before a quote'; Value = '$envProgramFiles\Vendor ``"quoted"' }
+            @{ Case = 'a trailing backtick'; Value = '$envProgramFiles\Vendor`' }
+        ) {
             # Escaping it is only half the job: what the generated script evaluates has to come back as
             # the original text, quotes and all.
-            $template = New-ADTTemplate -Destination "$TestDrive\QuotedValue" -Force -PassThru -SessionProperties @{ Quoted = '$envProgramFiles\Vendor "quoted"' } -ErrorAction Stop
+            $template = New-ADTTemplate -Destination "$TestDrive\QuotedValue$([System.Guid]::NewGuid().ToString('N'))" -Force -PassThru -SessionProperties @{ Quoted = $Value } -ErrorAction Stop
             $content = [System.IO.File]::ReadAllText((Join-Path -Path $template.FullName -ChildPath 'Invoke-AppDeployToolkit.ps1'))
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$null, [ref]$null)
             $literal = ($ast.Find({ param ($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true).KeyValuePairs | & {
@@ -237,7 +249,7 @@ Describe 'New-ADTTemplate' {
                         }
                     }
                 })
-            [System.Management.Automation.ScriptBlock]::Create("`$envProgramFiles = 'C:\Program Files'; $literal").Invoke() | Should -BeExactly 'C:\Program Files\Vendor "quoted"'
+            [System.Management.Automation.ScriptBlock]::Create("`$envProgramFiles = 'C:\Program Files'; $literal").Invoke() | Should -BeExactly ($Value.Replace('$envProgramFiles', 'C:\Program Files').Replace('``', '`'))
         }
     }
 
