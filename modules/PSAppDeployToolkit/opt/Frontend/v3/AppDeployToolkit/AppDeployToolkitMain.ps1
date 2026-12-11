@@ -554,23 +554,21 @@ function Remove-MSIApplications
     # Announce overall deprecation.
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Uninstall-ADTApplication]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
 
-    # Build out hashtable for splatting.
-    $uaaParams = Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -Exclude Exact, WildCard, FilterApplication, ExcludeFromUninstall, ContinueOnError
-    $uaaParams.ApplicationType = 'MSI'
-
-    # A failed removal ends the deployment, as v3's Execute-MSI did.
-    $uaaParams.ExitOnProcessFailure = $true
+    # Build out hashtables for splatting, one to find and one to remove.
+    $gaParams = Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -Include Name, IncludeUpdatesAndHotfixes
+    $gaParams.ApplicationType = 'MSI'
+    $uaaParams = Get-ADTBoundParametersAndDefaultValues -Invocation $MyInvocation -Exclude Name, Exact, WildCard, FilterApplication, ExcludeFromUninstall, IncludeUpdatesAndHotfixes, ContinueOnError
     if ($Exact)
     {
-        $uaaParams.NameMatch = 'Exact'
+        $gaParams.NameMatch = 'Exact'
     }
     elseif ($WildCard)
     {
-        $uaaParams.NameMatch = 'WildCard'
+        $gaParams.NameMatch = 'WildCard'
     }
     if (!$ContinueOnError)
     {
-        $uaaParams.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
+        $gaParams.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
 
     # Build out filterscript based on provided input.
@@ -642,13 +640,13 @@ function Remove-MSIApplications
     )
     if ($filterArray)
     {
-        $uaaParams.filterScript = [System.Management.Automation.ScriptBlock]::Create([System.String]::Join(' -and ', $filterArray))
+        $gaParams.FilterScript = [System.Management.Automation.ScriptBlock]::Create([System.String]::Join(' -and ', $filterArray))
     }
 
-    # Invoke execution.
-    $output = try
+    # Find the applications to remove.
+    $applications = try
     {
-        Uninstall-ADTApplication @uaaParams
+        Get-ADTApplication @gaParams
     }
     catch
     {
@@ -657,9 +655,65 @@ function Remove-MSIApplications
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
+    if (!$applications)
+    {
+        Write-ADTLogEntry -Message 'No applications found for removal.'
+        return
+    }
 
-    # Write the result after the catch to let downstream failures through.
-    $output
+    # v3.10.2 judged each removal before starting the next one.
+    $record = $null
+    $busy = $false
+    foreach ($application in $applications)
+    {
+        $failure = $null
+        $output = try
+        {
+            Uninstall-ADTApplication -InstalledApplication $application @uaaParams -ErrorAction SilentlyContinue -ErrorVariable failure
+        }
+        catch
+        {
+            $failure = @($_)
+        }
+
+        # Write the result after the catch to let downstream failures through.
+        $output
+
+        # Carry on past msiexec's 1605 and a busy installer under -ContinueOnError.
+        if ($failure)
+        {
+            $record = $failure[0]
+            $busy = ($record.Exception -is [System.ComponentModel.Win32Exception]) -and ($record.Exception.NativeErrorCode -eq 1618)
+            if ((($record.Exception -is [PSADT.ProcessManagement.ProcessException]) -and ($record.Exception.Result.ExitCode -eq 1605)) -or ($busy -and $ContinueOnError))
+            {
+                $record = $null
+                continue
+            }
+            break
+        }
+    }
+
+    # Exit-Script is called outside the loop to end the whole run.
+    if ($record)
+    {
+        if ($busy)
+        {
+            Exit-Script -ExitCode 1618
+        }
+        elseif ($record.Exception -is [PSADT.ProcessManagement.ProcessException])
+        {
+            Exit-Script -ExitCode $record.Exception.Result.ExitCode
+        }
+        elseif (!$ContinueOnError)
+        {
+            $PSCmdlet.ThrowTerminatingError($record)
+        }
+        else
+        {
+            # A removal that never ran ends with 60002 under -ContinueOnError.
+            Exit-Script -ExitCode 60002
+        }
+    }
 }
 
 #---------------------------------------------------------------------------

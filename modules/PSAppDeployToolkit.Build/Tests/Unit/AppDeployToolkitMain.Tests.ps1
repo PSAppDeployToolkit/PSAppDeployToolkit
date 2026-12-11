@@ -239,14 +239,80 @@ Describe 'AppDeployToolkitMain.ps1' {
     Context 'Remove-MSIApplications' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Remove-MSIApplications') }, $false).Extent.Text))
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
             Mock Write-ADTLogEntry { }
-            Mock Uninstall-ADTApplication { }
+
+            # Two products, so a test can tell whether the second removal went ahead.
+            $script:Products = 'PSADTTestFirst', 'PSADTTestSecond' | & {
+                process
+                {
+                    [PSADT.AppManagement.InstalledApplication]::new("Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE\$_", 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE', $_, $null, $null, $_, [NullString]::Value, [NullString]::Value, [NullString]::Value, $null, $null, $null, [NullString]::Value, $null, $null, $false, $false, $false, $null)
+                }
+            }
         }
 
-        It 'Has a failed removal end the deployment, as v3.10.2 did' {
+        BeforeEach {
+            Mock Get-ADTApplication { $script:Products }
+            Mock Uninstall-ADTApplication { }
+            Mock Exit-Script { }
+        }
+
+        It 'Finds the products first, then removes each one quietly' {
+            # v3.10.2's help gives a lone filter in this form.
+            Remove-MSIApplications -Name 'PSADTTest' -Exact -IncludeUpdatesAndHotfixes -FilterApplication @(, @('Publisher', 'PSADT', 'Exact'))
+            Should -Invoke Get-ADTApplication -Times 1 -Exactly -ParameterFilter { ($Name -eq 'PSADTTest') -and ($NameMatch -eq 'Exact') -and ($ApplicationType -eq 'MSI') -and $IncludeUpdatesAndHotfixes -and $FilterScript }
+            Should -Invoke Uninstall-ADTApplication -Times 2 -Exactly -ParameterFilter { $InstalledApplication -and !$PesterBoundParameters.ContainsKey('Name') -and !$PesterBoundParameters.ContainsKey('ExitOnProcessFailure') -and ($PesterBoundParameters['ErrorAction'] -eq 'SilentlyContinue') }
+        }
+
+        It 'Removes nothing when nothing matches' {
+            Mock Get-ADTApplication { }
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Uninstall-ADTApplication -Times 0 -Exactly
+            Should -Invoke Write-ADTLogEntry -Times 1 -Exactly -ParameterFilter { $Message -eq 'No applications found for removal.' }
+        }
+
+        It 'Ends the deployment on the first failing exit code, leaving the next product alone, as v3.10.2 did' {
             # v3.10.2's Execute-MSI exits on a failure by default.
-            Remove-MSIApplications -Name 'Pester'
-            Should -Invoke Uninstall-ADTApplication -Times 1 -Exactly -ParameterFilter { $ExitOnProcessFailure }
+            Mock Uninstall-ADTApplication { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new(1603))) }
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Uninstall-ADTApplication -Times 1 -Exactly
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1603 }
+        }
+
+        It 'Carries on past exit code 1605, as v3.10.2 did' {
+            Mock Uninstall-ADTApplication { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new(1605))) }
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Uninstall-ADTApplication -Times 2 -Exactly
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Takes a busy installer as 1618 under -ContinueOnError <ContinueOnError>, as v3.10.2 did' -ForEach @(
+            @{ ContinueOnError = $true; Removals = 2; Exits = 0 }
+            @{ ContinueOnError = $false; Removals = 1; Exits = 1 }
+        ) {
+            Mock Uninstall-ADTApplication { Write-Error -Exception ([PSADT.WindowsInstaller.MsiUtilities]::GetExceptionForMsiExitCode(1618)) }
+            Remove-MSIApplications -Name 'PSADTTest' -ContinueOnError $ContinueOnError
+            Should -Invoke Uninstall-ADTApplication -Times $Removals -Exactly
+            Should -Invoke Exit-Script -Times $Exits -Exactly -ParameterFilter { $ExitCode -eq 1618 }
+        }
+
+        It 'Fails when a removal could not run, without -ContinueOnError' {
+            Mock Uninstall-ADTApplication { Write-Error -Message 'The file was not found.' }
+            { Remove-MSIApplications -Name 'PSADTTest' -ContinueOnError $false } | Should -Throw -ExpectedMessage 'The file was not found.'
+            Should -Invoke Uninstall-ADTApplication -Times 1 -Exactly
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Ends the deployment with 60002 when a removal could not run, under -ContinueOnError' {
+            Mock Uninstall-ADTApplication { Write-Error -Message 'The file was not found.' }
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Uninstall-ADTApplication -Times 1 -Exactly
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
+        }
+
+        It 'Hands back each removal''s result under -PassThru' {
+            Mock Uninstall-ADTApplication { [PSADT.ProcessManagement.ProcessResult]::new(0) }
+            @(Remove-MSIApplications -Name 'PSADTTest' -PassThru).Count | Should -Be 2
         }
     }
 
