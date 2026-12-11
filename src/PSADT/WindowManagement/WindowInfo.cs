@@ -172,13 +172,13 @@ namespace PSADT.WindowManagement
         /// </summary>
         /// <param name="windowTitle">The title of the window.</param>
         /// <param name="windowHandle">The handle to the window.</param>
-        /// <param name="parentProcess">The name of the parent process that owns the window.</param>
+        /// <param name="parentProcess">The name of the parent process that owns the window, which can be blank.</param>
         /// <param name="parentProcessId">The ID of the parent process.</param>
         /// <param name="parentProcessMainWindowHandle">The handle to the main window of the parent process.</param>
         private WindowInfo(string windowTitle, nint windowHandle, string parentProcess, uint parentProcessId, nint parentProcessMainWindowHandle)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(windowTitle);
-            ArgumentException.ThrowIfNullOrWhiteSpace(parentProcess);
+            ArgumentNullException.ThrowIfNull(parentProcess);
             WindowTitle = windowTitle.ReplaceUnpairedSurrogates();
             WindowHandle = windowHandle;
             ParentProcess = parentProcess.ReplaceUnpairedSurrogates();

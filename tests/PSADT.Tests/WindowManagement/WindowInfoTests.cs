@@ -101,15 +101,15 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
-        /// Verifies that a window record rejects a blank owning process name.
+        /// Verifies that a window record keeps a blank owning process name, as an image named ".exe" gives.
         /// </summary>
-        /// <param name="parentProcess">The blank process name to reject.</param>
+        /// <param name="parentProcess">The blank process name to keep.</param>
         [Theory]
         [InlineData("")]
         [InlineData("   ")]
-        public void WindowInfo_RejectsABlankParentProcess(string parentProcess)
+        public void WindowInfo_KeepsABlankParentProcess(string parentProcess)
         {
-            _ = Assert.Throws<ArgumentException>(() => NewWindowInfo("Untitled - Notepad", 1, parentProcess, 100, 2));
+            Assert.Equal(parentProcess, NewWindowInfo("Untitled - Notepad", 1, parentProcess, 100, 2).ParentProcess);
         }
 
         /// <summary>
