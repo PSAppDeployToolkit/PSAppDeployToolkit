@@ -951,6 +951,9 @@ namespace PSADT.Tests.ProcessManagement
                 args[i] = $"argument {i.ToString(CultureInfo.InvariantCulture)} with spaces and \"quotes\" and \\backslashes";
             }
 
+            // Both calls run once first, so their compilation isn't timed.
+            _ = CommandLineUtilities.CommandLineToArgumentList(CommandLineUtilities.ArgumentListToCommandLine(args));
+
             // Act
             DateTime start = DateTime.UtcNow;
             string commandLine = CommandLineUtilities.ArgumentListToCommandLine(args);
