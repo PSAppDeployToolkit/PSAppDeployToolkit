@@ -1808,12 +1808,12 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task WaitForInputIdle_WaitsUntilSomethingEndsItWhenGivenNoTimeAsync()
         {
-            // Arrange: a graphical program that never runs, so is never idle
+            // Arrange: a graphical program that never runs and is never idle
             using SuspendedProcess subject = SuspendedProcess.Start();
             using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
             using ManualResetEventSlim begun = new();
 
-            // Act: the wait on a task of its own, still going half a second after it began, then the process ended
+            // Act: the process ends while the wait still runs on its own task
             Task<bool> waiting = Task.Run(() =>
             {
                 begun.Set();
@@ -1826,7 +1826,7 @@ namespace PSADT.Tests.ProcessManagement
             Task late = await Task.WhenAny(waiting, Task.Delay(30_000, TestContext.Current.CancellationToken)).ConfigureAwait(true);
             Assert.True(ReferenceEquals(late, waiting), "The wait went on after the process had been ended.");
 
-            // Assert: refused for the exit, which Windows reports as though the process were idle
+            // Assert: the exit is refused though Windows reports it like idleness
             _ = await Assert.ThrowsAsync<InvalidOperationException>(() => waiting).ConfigureAwait(true);
         }
 
@@ -1853,7 +1853,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void WaitForInputIdle_ReportsAGraphicalProcessThatHasYetToStartUpAsNotIdle()
         {
-            // Arrange: a graphical program that never runs, so is never idle
+            // Arrange: a graphical program that never runs and is never idle
             using SuspendedProcess subject = SuspendedProcess.Start();
             using ValueProcess opened = ValueProcess.GetProcessById(subject.Id, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE);
 

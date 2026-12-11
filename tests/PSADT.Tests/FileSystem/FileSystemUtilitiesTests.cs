@@ -1083,7 +1083,7 @@ namespace PSADT.Tests.FileSystem
             [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
             public void SetOwner_MakesAnotherAccountTheOwnerOfAFile()
             {
-                // Arrange: LocalService, which is never one of the caller's own groups
+                // Arrange: LocalService is never one of the caller's own groups
                 using TempDirectory temp = new();
                 FileInfo file = new(temp.WriteFile("owner.txt", "contents"));
                 SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);
@@ -1106,7 +1106,7 @@ namespace PSADT.Tests.FileSystem
             [Fact(Skip = "Requires the privileges to take ownership and to restore files.", SkipUnless = nameof(TestEnvironment.CanAssignAnyOwner), SkipType = typeof(TestEnvironment))]
             public void SetOwner_MakesAnotherAccountTheOwnerOfADirectory()
             {
-                // Arrange: LocalService, which is never one of the caller's own groups
+                // Arrange: LocalService is never one of the caller's own groups
                 using TempDirectory temp = new();
                 DirectoryInfo directory = temp.CreateSubdirectory("owner");
                 SecurityIdentifier localService = new(WellKnownSidType.LocalServiceSid, domainSid: null);

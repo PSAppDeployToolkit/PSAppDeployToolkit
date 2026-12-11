@@ -343,7 +343,7 @@ namespace PSADT.Tests.FileSystem
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
                 {
-                    // As in TempDirectory, a handle something else still holds must not fail a test that was otherwise passing.
+                    // A handle something else holds mustn't fail a passing test.
                 }
             }
         }
@@ -561,7 +561,7 @@ namespace PSADT.Tests.FileSystem
         [Fact]
         public async Task GetHandleNtPath_PassesOverAHandleWhoseTypeIsNotGivenInTimeAsync()
         {
-            // Arrange: a synchronous lock request waits on a redirected file, so asking its type waits on the request
+            // Arrange: asking the file's type waits behind a synchronous lock request
             [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
             static extern int LockFileEx(SafeFileHandle hFile, uint dwFlags, uint dwReserved, uint nNumberOfBytesToLockLow, uint nNumberOfBytesToLockHigh, ref NativeOverlapped lpOverlapped);
             [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -629,7 +629,7 @@ namespace PSADT.Tests.FileSystem
             }
             finally
             {
-                // Releasing the lock grants the request, which frees anything still asking.
+                // Releasing the lock grants the request and frees anything still asking.
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
                 if (naming is not null)
@@ -937,7 +937,7 @@ namespace PSADT.Tests.FileSystem
             }
             finally
             {
-                // Closing the lock's owner grants the request however late it began, and a close waiting behind it then finishes.
+                // Closing the lock's owner grants the request and lets the waiting close finish.
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
                 _ = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);
@@ -1065,7 +1065,7 @@ namespace PSADT.Tests.FileSystem
             }
             finally
             {
-                // Closing the lock's owner grants the request however late it began, and a close waiting behind it then finishes.
+                // Closing the lock's owner grants the request and lets the waiting close finish.
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
                 _ = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);
@@ -1164,7 +1164,7 @@ namespace PSADT.Tests.FileSystem
             }
             finally
             {
-                // Closing the lock's owner grants the request however late it began, and a close waiting behind it then finishes.
+                // Closing the lock's owner grants the request and lets the waiting close finish.
                 owner.Dispose();
                 _ = waiter.Join(TimeSpan.FromSeconds(30));
                 _ = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ConfigureAwait(true);

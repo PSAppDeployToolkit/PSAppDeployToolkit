@@ -780,7 +780,7 @@ namespace PSADT.Tests.Utilities
         [Fact]
         public void CreateFile_MakesAFileWindowsWritesAsUnicode()
         {
-            // Arrange: a check mark, which no ANSI code page holds
+            // Arrange: a check mark no ANSI code page holds
             using TempDirectory temp = new();
             string path = temp.GetPath("unicode.ini");
             const string value = "Checked ✓";

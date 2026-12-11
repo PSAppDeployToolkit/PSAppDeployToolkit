@@ -397,7 +397,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void DenyProcessTermination_LeavesItsOwnerNoRightToChangeTheAccessList()
         {
-            // Arrange: a suspended PING this host started, and so owned by this host's user or its administrators
+            // Arrange: a suspended PING owned by this host's user or its administrators
             using SuspendedProcess process = SuspendedProcess.Start(Path.Join(Environment.SystemDirectory, "PING.EXE"));
             using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 

@@ -71,7 +71,7 @@ namespace PSADT.Tests.Utilities
         [Fact]
         public void GetEnvironmentBlock_CarriesEveryValueSortedWithoutRegardToCase()
         {
-            // Arrange: a value of white space alone, which the wrapper reads as absent
+            // Arrange: a value of white space alone the wrapper reads as absent
             string name = NewVariableName();
             try
             {

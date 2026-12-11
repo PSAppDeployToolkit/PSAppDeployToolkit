@@ -461,7 +461,7 @@ namespace PSADT.Tests.ProcessManagement
             using Process ping = await FindChildAsync(handle.Process.Id, "PING").ConfigureAwait(true);
             try
             {
-                // Act: the launch times out and leaves the interpreter running, which is then ended
+                // Act: the launch times out and leaves the interpreter running
                 using ProcessResult result = await handle.Task.ConfigureAwait(true);
                 bool runningAfterTheTimeout = !handle.Process.HasExited;
                 handle.Process.Kill();
@@ -559,7 +559,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact(Skip = "Requires 32-bit Windows PowerShell beside a 64-bit .NET Framework test host.", SkipUnless = nameof(TestEnvironment.CanRunUnderWow64), SkipType = typeof(TestEnvironment))]
         public async Task LaunchAsync_GivesACommandLineItsCallersStandardOutputAsync()
         {
-            // Arrange: the constructor taking a command line is internal, so it is reached by reflection
+            // Arrange: the internal constructor taking a command line, reached by reflection
             const string body = """
                 $constructor = [PSADT.ProcessManagement.ProcessLaunchInfo].GetConstructors([System.Reflection.BindingFlags]'NonPublic, Instance') | Where-Object { $_.GetParameters().Name -contains 'commandLine' }
                 $values = [System.Collections.Generic.List[System.Object]]::new()
@@ -777,7 +777,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void LaunchAsync_ShellExecute_HandsAVerbToTheShellForAHiddenConsoleProgram()
         {
-            // Arrange: a verb nothing registers, which the shell refuses
+            // Arrange: a verb nothing registers and the shell refuses
             ProcessLaunchInfo launchInfo = new(CommandInterpreter, ["/c", "exit 3"], useShellExecute: true, verb: "PSADTNoSuchVerb", createNoWindow: true);
 
             // Act

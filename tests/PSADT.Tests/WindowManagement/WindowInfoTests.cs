@@ -281,7 +281,7 @@ namespace PSADT.Tests.WindowManagement
         {
             PrivateDesktop.Run(static () =>
             {
-                // Arrange: a main window and a window it owns, which sits above it
+                // Arrange: a main window and an owned window sitting above it
                 using Process current = Process.GetCurrentProcess();
                 HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
                 HWND owned = PrivateDesktop.CreateWindow(main, visible: true, "PSADT owned window");
@@ -371,7 +371,7 @@ namespace PSADT.Tests.WindowManagement
         {
             PrivateDesktop.Run(static () =>
             {
-                // Arrange: a main window and a window it owns, which sits above it
+                // Arrange: a main window and an owned window sitting above it
                 using Process current = Process.GetCurrentProcess();
                 HWND main = PrivateDesktop.CreateWindow(HWND.Null, visible: true, "PSADT main window");
                 HWND owned = PrivateDesktop.CreateWindow(main, visible: true, "PSADT owned window");
