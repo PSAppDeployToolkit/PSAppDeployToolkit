@@ -1,4 +1,10 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+
+    # Read before the tests are found, for the skip below.
+    $script:IsElevated = Test-ADTCallerElevated
+}
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -53,7 +59,7 @@ Describe 'Block-ADTAppExecution' {
         It 'Cleans up a previous block only when it may, under -WhatIf:<WhatIf>' -ForEach @(
             @{ WhatIf = $false; Times = 1 }
             @{ WhatIf = $true; Times = 0 }
-        ) -Skip:(!(Test-ADTCallerElevated)) {
+        ) -Skip:(!$script:IsElevated) {
             { Block-ADTAppExecution -Processes @{ Name = 'PSADTNoSuchProcess' } -WhatIf:$WhatIf -ErrorAction Stop } | Should -Throw -ExpectedMessage 'Stopped after the cleanup.'
             Should -Invoke -ModuleName PSAppDeployToolkit Unblock-ADTAppExecution -Times $Times -Exactly
         }
