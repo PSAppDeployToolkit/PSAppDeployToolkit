@@ -51,8 +51,8 @@ namespace PSADT.ClientServer
         /// Opens the client-server communication by starting the client process and initializing the connection.
         /// </summary>
         /// <remarks>This method launches the client process, performs key exchange for encrypted communication,
-        /// and ensures that the client process is ready to receive commands before returning. A client that takes longer
-        /// than <see cref="ClientServerUtilities.ClientOperationTimeout"/> over either step is ended.</remarks>
+        /// and ensures that the client process is ready to receive commands before returning. A client is ended if either key
+        /// exchange or the open takes longer than <see cref="ClientServerUtilities.ClientOperationTimeout"/>, each timed on its own.</remarks>
         /// <exception cref="ObjectDisposedException">Thrown if the server instance has been disposed of.</exception>
         /// <exception cref="InvalidOperationException">Thrown if the server instance already has an associated client process, or another user's
         /// token can't be had for the client.</exception>
