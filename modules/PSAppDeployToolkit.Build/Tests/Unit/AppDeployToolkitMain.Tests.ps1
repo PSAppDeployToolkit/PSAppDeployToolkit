@@ -193,6 +193,30 @@ Describe 'AppDeployToolkitMain.ps1' {
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
         }
 
+        It 'Takes a busy installer from <Command> as 1618 under -ContinueOnError <ContinueOnError> and -ExitOnProcessFailure <ExitOnProcessFailure>, as v3.10.2 did' -ForEach @(
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'msiexec.exe'; ContinueOnError = $false; ExitOnProcessFailure = $true; Exits = 1 }
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'msiexec.exe'; ContinueOnError = $true; ExitOnProcessFailure = $true; Exits = 0 }
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'msiexec.exe'; ContinueOnError = $false; ExitOnProcessFailure = $false; Exits = 0 }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; ContinueOnError = $false; ExitOnProcessFailure = $true; Exits = 1 }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; ContinueOnError = $true; ExitOnProcessFailure = $true; Exits = 0 }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi'; ContinueOnError = $false; ExitOnProcessFailure = $false; Exits = 0 }
+        ) {
+            # The failure carries no exit code, only the installer's error.
+            Mock $Target { Write-Error -Exception ([PSADT.WindowsInstaller.MsiUtilities]::GetExceptionForMsiExitCode(1618)) }
+            Mock Exit-Script { }
+            & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -ContinueOnError $ContinueOnError -ExitOnProcessFailure $ExitOnProcessFailure
+            Should -Invoke Exit-Script -Times $Exits -Exactly -ParameterFilter { $ExitCode -eq 1618 }
+            Should -Invoke Exit-Script -Times $Exits -Exactly
+        }
+
+        It 'Ends the deployment with 1618 for a busy installer from Execute-MSP, as v3.10.2 did' {
+            Mock Start-ADTMspProcess { Write-Error -Exception ([PSADT.WindowsInstaller.MsiUtilities]::GetExceptionForMsiExitCode(1618)) }
+            Mock Exit-Script { }
+            Execute-MSP -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'Patch.msp'))
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1618 }
+            Should -Invoke Exit-Script -Times 1 -Exactly
+        }
+
         It 'Ends the deployment with 60002 for a process it could not run, with both switches set' {
             Mock Start-ADTProcess { throw [System.ComponentModel.Win32Exception]::new(2) }
             Mock Exit-Script { }

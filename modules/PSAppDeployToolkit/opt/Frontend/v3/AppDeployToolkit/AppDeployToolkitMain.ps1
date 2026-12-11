@@ -2880,9 +2880,17 @@ function Execute-Process
         $failure = $null
     }
 
-    # A failure other than an exit code means the process never ran.
-    if ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    # A busy installer ends the deployment with 1618 under the default switches.
+    if ($failure -and ($failure[0].Exception -is [System.ComponentModel.Win32Exception]) -and ($failure[0].Exception.NativeErrorCode -eq 1618))
     {
+        if (!$ContinueOnError -and $ExitOnProcessFailure)
+        {
+            Exit-Script -ExitCode 1618
+        }
+    }
+    elseif ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    {
+        # A failure other than an exit code means the process never ran.
         if (!$ContinueOnError)
         {
             $PSCmdlet.ThrowTerminatingError($failure[0])
@@ -3059,9 +3067,17 @@ function Execute-MSI
         $failure = $null
     }
 
-    # A failure other than an exit code means the process never ran.
-    if ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    # A busy installer ends the deployment with 1618 under the default switches.
+    if ($failure -and ($failure[0].Exception -is [System.ComponentModel.Win32Exception]) -and ($failure[0].Exception.NativeErrorCode -eq 1618))
     {
+        if (!$ContinueOnError -and $ExitOnProcessFailure)
+        {
+            Exit-Script -ExitCode 1618
+        }
+    }
+    elseif ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    {
+        # A failure other than an exit code means the process never ran.
         if (!$ContinueOnError)
         {
             $PSCmdlet.ThrowTerminatingError($failure[0])
@@ -3129,11 +3145,16 @@ function Execute-MSP
     # A patch that never ran fails, and only msiexec's 1605 is logged alone.
     foreach ($record in $failure)
     {
-        if ($record.Exception -isnot [PSADT.ProcessManagement.ProcessException])
+        # A busy installer ends the deployment with 1618, as Execute-MSI's defaults do.
+        if (($record.Exception -is [System.ComponentModel.Win32Exception]) -and ($record.Exception.NativeErrorCode -eq 1618))
+        {
+            Exit-Script -ExitCode 1618
+        }
+        elseif ($record.Exception -isnot [PSADT.ProcessManagement.ProcessException])
         {
             $PSCmdlet.ThrowTerminatingError($record)
         }
-        if ($record.Exception.Result.ExitCode -ne 1605)
+        elseif ($record.Exception.Result.ExitCode -ne 1605)
         {
             Exit-Script -ExitCode $record.Exception.Result.ExitCode
         }
