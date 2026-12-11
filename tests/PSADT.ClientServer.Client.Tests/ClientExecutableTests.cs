@@ -877,7 +877,8 @@ namespace PSADT.ClientServer.Client.Tests
             // Act
             ClientResult result = await ClientProcess.RunAsync(client, "/GetUserNotificationState").ConfigureAwait(true);
 
-            // Assert
+            // Assert: Main's own handler reported it
+            Assert.Equal((int)ClientExitCode.Unknown, result.ExitCode);
             Assert.Contains("Fluence.Wpf", DataSerialization.DeserializeFromString<Exception>(result.StandardError.Trim()).ToString(), StringComparison.Ordinal);
         }
 
