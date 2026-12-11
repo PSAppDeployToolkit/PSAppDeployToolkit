@@ -30,10 +30,11 @@ BeforeAll {
             [System.String]$Sid
         )
 
+        # Only the item's own rules, not those it inherits from where the tests run.
         $matched = 0
-        foreach ($rule in (Get-Acl -LiteralPath $Path).Access)
+        foreach ($rule in (Get-Acl -LiteralPath $Path).GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier]))
         {
-            if ($rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value.Equals($Sid))
+            if ($rule.IdentityReference.Value.Equals($Sid))
             {
                 $matched++
             }
