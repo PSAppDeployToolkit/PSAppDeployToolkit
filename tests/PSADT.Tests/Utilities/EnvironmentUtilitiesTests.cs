@@ -693,6 +693,7 @@ namespace PSADT.Tests.Utilities
         /// Verifies that a name longer than the environment block allows is refused before anything is
         /// written.
         /// </summary>
+        /// <remarks>The process scope has no shorter limit of its own to refuse it first.</remarks>
         [Fact]
         public void SetEnvironmentVariable_RefusesAnOverlongName()
         {
@@ -700,8 +701,8 @@ namespace PSADT.Tests.Utilities
             string name = new('X', 1_025);
 
             // Act & Assert
-            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, "a value", EnvironmentVariableTarget.User, expandable: false, append: false, remove: false));
-            AssertNothingWasPersisted(name);
+            _ = Assert.Throws<ArgumentOutOfRangeException>(() => EnvironmentUtilities.SetEnvironmentVariable(name, "a value", EnvironmentVariableTarget.Process, expandable: false, append: false, remove: false));
+            Assert.Null(Environment.GetEnvironmentVariable(name));
         }
 
         /// <summary>
