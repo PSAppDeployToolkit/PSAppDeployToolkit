@@ -28,7 +28,15 @@ Describe 'New-ADTEnvironmentTable' {
             # A culture other than the thread's own shows whether the table reads it afresh.
             $thread = [System.Threading.Thread]::CurrentThread
             $culture, $uiCulture = $thread.CurrentCulture, $thread.CurrentUICulture
-            $other = [System.Globalization.CultureInfo]::GetCultureInfo($(if ($culture.Name -eq 'fr-FR') { 'de-DE' } else { 'fr-FR' }))
+            $otherName = if ($culture.Name -eq 'fr-FR')
+            {
+                'de-DE'
+            }
+            else
+            {
+                'fr-FR'
+            }
+            $other = [System.Globalization.CultureInfo]::GetCultureInfo($otherName)
             try
             {
                 $thread.CurrentCulture = $other

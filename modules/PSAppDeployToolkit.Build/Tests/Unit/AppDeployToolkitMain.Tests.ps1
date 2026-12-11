@@ -113,7 +113,15 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Start-ADTProcess { Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new(1603))) }
             Mock Exit-Script { }
             Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -ContinueOnError $ContinueOnError -ExitOnProcessFailure $ExitOnProcessFailure
-            Should -Invoke Exit-Script -Times $(if ($ExitOnProcessFailure) { 1 } else { 0 }) -Exactly -ParameterFilter { $ExitCode -eq 1603 }
+            $exits = if ($ExitOnProcessFailure)
+            {
+                1
+            }
+            else
+            {
+                0
+            }
+            Should -Invoke Exit-Script -Times $exits -Exactly -ParameterFilter { $ExitCode -eq 1603 }
         }
 
         It 'Starts a <Command> -NoWait launch without judging its exit code, under -ExitOnProcessFailure <ExitOnProcessFailure>' -ForEach @(

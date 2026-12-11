@@ -175,7 +175,10 @@ function Get-ADTMsiTableProperty
             {
                 # Resolve relative paths against PowerShell's location.
                 $packagePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LiteralPath)
-                [System.String[]]$transformPaths = $(foreach ($path in $TransformPath) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path) })
+                [System.String[]]$transformPaths = foreach ($path in $TransformPath)
+                {
+                    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+                }
 
                 # Get either the requested windows database table information or summary information.
                 if ($GetSummaryInformation)
@@ -200,7 +203,15 @@ function Get-ADTMsiTableProperty
         }
         catch
         {
-            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage $(if ($GetSummaryInformation) { 'Failed to get the MSI summary information.' } else { "Failed to get the MSI table [$Table]." })
+            $logMessage = if ($GetSummaryInformation)
+            {
+                'Failed to get the MSI summary information.'
+            }
+            else
+            {
+                "Failed to get the MSI table [$Table]."
+            }
+            Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_ -LogMessage $logMessage
         }
 
         # Write the result after the catches to let downstream failures through.

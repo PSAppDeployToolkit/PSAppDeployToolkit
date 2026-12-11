@@ -42,7 +42,15 @@ catch
 }
 '@
             $childScript = $childScript.Replace('<Helper>', [System.IO.Path]::GetFullPath("$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1").Replace("'", "''")).Replace('<Path>', $TestDrive.Replace("'", "''"))
-            $powerShell = [System.IO.Path]::Combine($PSHOME, $(if ($PSVersionTable.PSEdition.Equals('Core')) { 'pwsh.exe' } else { 'powershell.exe' }))
+            $powerShellName = if ($PSVersionTable.PSEdition.Equals('Core'))
+            {
+                'pwsh.exe'
+            }
+            else
+            {
+                'powershell.exe'
+            }
+            $powerShell = [System.IO.Path]::Combine($PSHOME, $powerShellName)
             $startInfo = [System.Diagnostics.ProcessStartInfo]::new($powerShell, "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $([System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript)))")
             $startInfo.UseShellExecute = $false
             $startInfo.RedirectStandardOutput = $true

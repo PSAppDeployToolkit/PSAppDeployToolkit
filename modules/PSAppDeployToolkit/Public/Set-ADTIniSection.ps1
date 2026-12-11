@@ -159,7 +159,11 @@ function Set-ADTIniSection
                 $sectionContent = [ordered]@{}
                 foreach ($entry in $Content.GetEnumerator())
                 {
-                    $sectionContent.Add($entry.Key, $(if ($null -ne $entry.Value) { $entry.Value.PSObject.BaseObject }))
+                    $entryValue = if ($null -ne $entry.Value)
+                    {
+                        $entry.Value.PSObject.BaseObject
+                    }
+                    $sectionContent.Add($entry.Key, $entryValue)
                 }
 
                 Write-ADTLogEntry -Message "$(('Writing', 'Overwriting')[$Overwrite.ToBool()]) INI section: [FilePath = $FilePath] [Section = $Section] Content:$($Content.GetEnumerator() | & { process { "`n$($_.Key)=$($_.Value)" } })"

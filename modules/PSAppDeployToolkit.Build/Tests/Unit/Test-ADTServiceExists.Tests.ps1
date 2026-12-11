@@ -52,7 +52,15 @@ Describe 'Test-ADTServiceExists' {
             @{ Case = 'exists'; Exists = $true; Expected = $true }
             @{ Case = 'does not exist'; Exists = $false; Expected = $false }
         ) {
-            $result = @(Test-ADTServiceExists -Name $(if ($Exists) { $realServiceName } else { $fakeServiceName }) -ErrorAction Stop)
+            $serviceName = if ($Exists)
+            {
+                $realServiceName
+            }
+            else
+            {
+                $fakeServiceName
+            }
+            $result = @(Test-ADTServiceExists -Name $serviceName -ErrorAction Stop)
             $result.Count | Should -Be 1
             $result[0] | Should -BeOfType ([System.Boolean])
             $result[0] | Should -Be $Expected

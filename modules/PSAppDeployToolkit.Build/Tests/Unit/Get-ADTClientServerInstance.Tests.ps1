@@ -25,7 +25,14 @@ Describe 'Get-ADTClientServerInstance' {
             # It is unreachable from outside the module, so anyone seeing it has found a bug rather than
             # made a mistake of their own.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                $record = try { Get-ADTClientServerInstance -ErrorAction Stop } catch { $_ }
+                $record = try
+                {
+                    Get-ADTClientServerInstance -ErrorAction Stop
+                }
+                catch
+                {
+                    $_
+                }
                 $record.Exception.Message | Should -BeLike '*no active client/server instance*'
             }
         }

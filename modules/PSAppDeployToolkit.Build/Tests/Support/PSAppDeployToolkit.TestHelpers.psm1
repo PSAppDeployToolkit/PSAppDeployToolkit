@@ -774,7 +774,11 @@ function New-ADTTestApplicationName
 
     # The prefix is what the cleanup matches on, so it has to be the leading text and never vary. A GUID in
     # 'N' form is hex, so appending one cannot introduce anything the update and hotfix filter looks for.
-    return "$script:ADTTestApplicationRunPrefix$([System.Guid]::NewGuid().ToString('N'))$(if ($PSBoundParameters.ContainsKey('Suffix')) { " $Suffix" })"
+    $suffixText = if ($PSBoundParameters.ContainsKey('Suffix'))
+    {
+        " $Suffix"
+    }
+    return "$script:ADTTestApplicationRunPrefix$([System.Guid]::NewGuid().ToString('N'))$suffixText"
 }
 
 

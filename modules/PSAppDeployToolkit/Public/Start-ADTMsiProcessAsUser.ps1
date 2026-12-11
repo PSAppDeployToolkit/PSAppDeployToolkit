@@ -360,7 +360,19 @@ function Start-ADTMsiProcessAsUser
         }
 
         # Just farm it out to Start-ADTMsiProcess as it can do it all.
-        if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath] as user [$($sampParams.RunAsActiveUser.NTAccount)]" } elseif ($ProductCode) { "MSI ProductCode [$ProductCode] as user [$($sampParams.RunAsActiveUser.NTAccount)]" } else { "MSI as user [$($sampParams.RunAsActiveUser.NTAccount)]" }), $Action))
+        $target = if ($FilePath)
+        {
+            "MSI/MSP [$FilePath] as user [$($sampParams.RunAsActiveUser.NTAccount)]"
+        }
+        elseif ($ProductCode)
+        {
+            "MSI ProductCode [$ProductCode] as user [$($sampParams.RunAsActiveUser.NTAccount)]"
+        }
+        else
+        {
+            "MSI as user [$($sampParams.RunAsActiveUser.NTAccount)]"
+        }
+        if (!$PSCmdlet.ShouldProcess($target, $Action))
         {
             return
         }

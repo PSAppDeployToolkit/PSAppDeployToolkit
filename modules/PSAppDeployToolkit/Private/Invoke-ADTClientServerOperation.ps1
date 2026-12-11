@@ -277,7 +277,15 @@ function Private:Invoke-ADTClientServerOperation
                             }
                             else
                             {
-                                [System.ApplicationException]::new("Failed to open the instantiated client/server process.$(if (!$clientServerProcessResult.ExitCode.Equals([PSADT.ProcessManagement.ProcessManager]::TimeoutExitCode) -and !$_.Exception.InnerException.Message.Contains($clientServerProcessResult.ExitCode.ToString([System.Globalization.CultureInfo]::InvariantCulture))) { " Exit Code: [$($clientServerProcessResult.ExitCode)]." })$(if ($clientServerProcessResult.StdOut) { " Console Output: [$([System.String]::Join([System.Environment]::NewLine, $clientServerProcessResult.StdOut))]" })", $_.Exception.InnerException)
+                                $exitCodeText = if (!$clientServerProcessResult.ExitCode.Equals([PSADT.ProcessManagement.ProcessManager]::TimeoutExitCode) -and !$_.Exception.InnerException.Message.Contains($clientServerProcessResult.ExitCode.ToString([System.Globalization.CultureInfo]::InvariantCulture)))
+                                {
+                                    " Exit Code: [$($clientServerProcessResult.ExitCode)]."
+                                }
+                                $outputText = if ($clientServerProcessResult.StdOut)
+                                {
+                                    " Console Output: [$([System.String]::Join([System.Environment]::NewLine, $clientServerProcessResult.StdOut))]"
+                                }
+                                [System.ApplicationException]::new("Failed to open the instantiated client/server process.$exitCodeText$outputText", $_.Exception.InnerException)
                             }
                             Category = [System.Management.Automation.ErrorCategory]::InvalidResult
                             ErrorId = 'ClientServerInstanceOpenFailure'
@@ -375,7 +383,15 @@ function Private:Invoke-ADTClientServerOperation
                         }
                         else
                         {
-                            [System.ApplicationException]::new("Failed to invoke the requested client/server command.$(if (!$clientServerProcessResult.ExitCode.Equals([PSADT.ProcessManagement.ProcessManager]::TimeoutExitCode) -and !$_.Exception.InnerException.Message.Contains($clientServerProcessResult.ExitCode.ToString([System.Globalization.CultureInfo]::InvariantCulture))) { " Exit Code: [$($clientServerProcessResult.ExitCode)]." })$(if ($clientServerProcessResult.StdOut) { " Console Output: [$([System.String]::Join([System.Environment]::NewLine, $clientServerProcessResult.StdOut))]" })", $_.Exception.InnerException)
+                            $exitCodeText = if (!$clientServerProcessResult.ExitCode.Equals([PSADT.ProcessManagement.ProcessManager]::TimeoutExitCode) -and !$_.Exception.InnerException.Message.Contains($clientServerProcessResult.ExitCode.ToString([System.Globalization.CultureInfo]::InvariantCulture)))
+                            {
+                                " Exit Code: [$($clientServerProcessResult.ExitCode)]."
+                            }
+                            $outputText = if ($clientServerProcessResult.StdOut)
+                            {
+                                " Console Output: [$([System.String]::Join([System.Environment]::NewLine, $clientServerProcessResult.StdOut))]"
+                            }
+                            [System.ApplicationException]::new("Failed to invoke the requested client/server command.$exitCodeText$outputText", $_.Exception.InnerException)
                         }
                         Category = [System.Management.Automation.ErrorCategory]::InvalidResult
                         ErrorId = 'ClientServerInstanceCommandFailure'

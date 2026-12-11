@@ -21,7 +21,12 @@ Describe 'New-ADTLogFileName' {
     Context 'With a session open' {
         BeforeAll {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppVendor 'Vend' -AppName 'Prod' -AppVersion '1.2' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
-            $script:ExpectedName = "Vend_Prod_1.2_Disc_Install$(if (!($adtEnv = Get-ADTEnvironmentTable -ErrorAction Stop).IsAdmin) { "_$($adtEnv.EnvUserName)" }).log"
+            $adtEnv = Get-ADTEnvironmentTable -ErrorAction Stop
+            $userSuffix = if (!$adtEnv.IsAdmin)
+            {
+                "_$($adtEnv.EnvUserName)"
+            }
+            $script:ExpectedName = "Vend_Prod_1.2_Disc_Install$userSuffix.log"
         }
 
         AfterAll {

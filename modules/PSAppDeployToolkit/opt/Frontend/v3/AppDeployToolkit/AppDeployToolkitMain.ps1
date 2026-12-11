@@ -2849,9 +2849,18 @@ function Execute-Process
 
     # v3.10.2 only logged three failing exit codes, each for a path it matched as text.
     $loggedExitCodes = $(
-        if ($FilePath -match 'msiexec') { 1605 }
-        if ($FilePath -match 'wusa') { -2145124329 }
-        if ($FilePath -match 'fullfile') { 17025 }
+        if ($FilePath -match 'msiexec')
+        {
+            1605
+        }
+        if ($FilePath -match 'wusa')
+        {
+            -2145124329
+        }
+        if ($FilePath -match 'fullfile')
+        {
+            17025
+        }
     )
     $failure = $null
 
@@ -5573,7 +5582,15 @@ function Get-PEFileArchitecture
                 {
                     # With -PassThru, v4 hands back the file with its machine type as BinaryType.
                     $result = $_
-                    $architecture = switch ([System.UInt16]$(if ($PassThru) { $result.BinaryType } else { $result }))
+                    $machineType = if ($PassThru)
+                    {
+                        $result.BinaryType
+                    }
+                    else
+                    {
+                        $result
+                    }
+                    $architecture = switch ([System.UInt16]$machineType)
                     {
                         0
                         {

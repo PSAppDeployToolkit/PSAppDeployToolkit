@@ -151,7 +151,11 @@ function Private:Import-ADTModuleDataFile
     {
         foreach ($cultureName in $cultureNames)
         {
-            if (!($sectionKeys = Get-ChildItem -LiteralPath "$policyKey\$section$(if ($cultureName.Length) { "\$cultureName" })" -ErrorAction Ignore))
+            $cultureSuffix = if ($cultureName.Length)
+            {
+                "\$cultureName"
+            }
+            if (!($sectionKeys = Get-ChildItem -LiteralPath "$policyKey\$section$cultureSuffix" -ErrorAction Ignore))
             {
                 continue
             }

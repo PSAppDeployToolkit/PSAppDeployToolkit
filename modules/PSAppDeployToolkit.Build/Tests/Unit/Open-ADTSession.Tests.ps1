@@ -405,7 +405,15 @@ exit $LASTEXITCODE
             $encode = { [System.Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($args[0])) }
             $sessionScript = $sessionScript.Replace('<Helper>', [System.IO.Path]::GetFullPath("$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1").Replace("'", "''")).Replace('<Path>', $TestDrive.Replace("'", "''"))
             $readyName = "Local\ADTNoParentCommandLine$([System.Guid]::NewGuid().ToString('N'))"
-            $parentScript = $parentScript.Replace('<PowerShell>', [System.IO.Path]::Combine($PSHOME, $(if ($PSVersionTable.PSEdition.Equals('Core')) { 'pwsh.exe' } else { 'powershell.exe' })).Replace("'", "''")).Replace('<Session>', (& $encode $sessionScript)).Replace('<Ready>', $readyName).Replace('<Edit>', $Edit)
+            $powerShellName = if ($PSVersionTable.PSEdition.Equals('Core'))
+            {
+                'pwsh.exe'
+            }
+            else
+            {
+                'powershell.exe'
+            }
+            $parentScript = $parentScript.Replace('<PowerShell>', [System.IO.Path]::Combine($PSHOME, $powerShellName).Replace("'", "''")).Replace('<Session>', (& $encode $sessionScript)).Replace('<Ready>', $readyName).Replace('<Edit>', $Edit)
 
             # Module paths inherited from PowerShell 7 can break Windows PowerShell, and the parent needs no module.
             $startInfo = [System.Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoLogo -NoProfile -NonInteractive -EncodedCommand $(& $encode $parentScript)")

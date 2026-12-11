@@ -196,7 +196,11 @@ function Start-ADTServiceAndDependencies
                         Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] has a status of [$($service.Status)]."
                     }
 
-                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Start service$(if (!$SkipDependentServices) { ' and dependencies' })"))
+                    $dependenciesText = if (!$SkipDependentServices)
+                    {
+                        ' and dependencies'
+                    }
+                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Start service$dependenciesText"))
                     {
                         continue
                     }

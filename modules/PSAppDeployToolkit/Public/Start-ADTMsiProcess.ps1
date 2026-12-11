@@ -422,7 +422,14 @@ function Start-ADTMsiProcess
 
     begin
     {
-        $adtConfig = if (!(Test-ADTModuleInitialized)) { Get-ADTDefaultConfig } else { Get-ADTConfig }
+        $adtConfig = if (!(Test-ADTModuleInitialized))
+        {
+            Get-ADTDefaultConfig
+        }
+        else
+        {
+            Get-ADTConfig
+        }
         $adtSession = if (Test-ADTSessionActive)
         {
             Get-ADTSession
@@ -538,7 +545,11 @@ function Start-ADTMsiProcess
                 # If the provided MSI was a file path, get the Property table and store it.
                 $msiPropertyTable = if ([System.IO.Path]::GetExtension($msiProduct) -eq '.msi')
                 {
-                    $gmtpParams = @{ Path = $msiProduct; Table = 'Property' }; if ($msiTransforms) { $gmtpParams.Add('TransformPath', $msiTransforms) }
+                    $gmtpParams = @{ Path = $msiProduct; Table = 'Property' }
+                    if ($msiTransforms)
+                    {
+                        $gmtpParams.Add('TransformPath', $msiTransforms)
+                    }
                     Get-ADTMsiTableProperty @gmtpParams -InformationAction SilentlyContinue
                 }
                 $msiPatchData = if ([System.IO.Path]::GetExtension($msiProduct) -eq '.msp')
@@ -666,7 +677,11 @@ function Start-ADTMsiProcess
         # Write the result after the catches to let downstream failures through.
         if ($null -ne $skipExitCode)
         {
-            return $(if ($PassThru) { [PSADT.ProcessManagement.ProcessResult]::new($skipExitCode) })
+            if ($PassThru)
+            {
+                return [PSADT.ProcessManagement.ProcessResult]::new($skipExitCode)
+            }
+            return
         }
 
         try

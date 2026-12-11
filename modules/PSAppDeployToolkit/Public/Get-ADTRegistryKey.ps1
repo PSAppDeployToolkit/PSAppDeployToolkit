@@ -205,7 +205,15 @@ function Get-ADTRegistryKey
                                 }
                                 if ($DoNotExpandEnvironmentNames)
                                 {
-                                    return $_.GetValue($(if ($Name -ne '(Default)') { $Name } else { [System.Management.Automation.Language.NullString]::Value }), $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                                    $valueName = if ($Name -ne '(Default)')
+                                    {
+                                        $Name
+                                    }
+                                    else
+                                    {
+                                        [System.Management.Automation.Language.NullString]::Value
+                                    }
+                                    return $_.GetValue($valueName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
                                 }
                                 elseif ($Name -like '(Default)')
                                 {

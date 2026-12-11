@@ -78,7 +78,15 @@ function Install-ADTMSUpdates
 
         # A relative path is taken from PowerShell's location, as its validation took it.
         $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LiteralPath)
-        if (!($updates = if ($pathIsDirectory = [System.IO.Directory]::Exists($fullPath)) { Get-ChildItem -LiteralPath $fullPath -Filter *.msu -Recurse -ErrorAction Ignore } else { Get-Item -LiteralPath $fullPath }))
+        $updates = if ($pathIsDirectory = [System.IO.Directory]::Exists($fullPath))
+        {
+            Get-ChildItem -LiteralPath $fullPath -Filter *.msu -Recurse -ErrorAction Ignore
+        }
+        else
+        {
+            Get-Item -LiteralPath $fullPath
+        }
+        if (!$updates)
         {
             $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName LiteralPath -ProvidedValue $LiteralPath -ExceptionMessage 'The specified path contains no updates.'))
         }

@@ -192,7 +192,11 @@ function Stop-ADTServiceAndDependencies
                         continue
                     }
 
-                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Stop service$(if (!$SkipDependentServices) { ' and dependencies' })"))
+                    $dependenciesText = if (!$SkipDependentServices)
+                    {
+                        ' and dependencies'
+                    }
+                    if (!$PSCmdlet.ShouldProcess($service.ServiceName, "Stop service$dependenciesText"))
                     {
                         continue
                     }

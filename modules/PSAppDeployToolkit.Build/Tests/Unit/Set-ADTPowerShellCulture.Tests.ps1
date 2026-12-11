@@ -17,7 +17,12 @@ Describe 'Set-ADTPowerShellCulture' {
 
             # The function also sets the cultures PowerShell's resolver caches on some releases.
             $resolver = [System.Reflection.Assembly]::Load('System.Management.Automation').GetType('Microsoft.PowerShell.NativeCultureResolver')
-            $script:ResolverFields = @(if ($resolver) { $resolver.GetFields([System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static).Where({ $_.Name -match '^m_(ui)?Culture$' }) })
+            $script:ResolverFields = @(
+                if ($resolver)
+                {
+                    $resolver.GetFields([System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static).Where({ $_.Name -match '^m_(ui)?Culture$' })
+                }
+            )
             $script:ResolverValues = @($script:ResolverFields | ForEach-Object { $_.GetValue($null) })
         }
 

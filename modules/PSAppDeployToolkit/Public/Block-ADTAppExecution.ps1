@@ -250,7 +250,15 @@ function Block-ADTAppExecution
                     {
                         foreach ($runningProcess in $runningProcesses)
                         {
-                            $null = $processNames.Add($(if ([PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($definition.Name)) { $runningProcess.FileName.FullName } else { [System.IO.Path]::GetFileNameWithoutExtension($runningProcess.FileName.Name) }))
+                            $processName = if ([PSADT.FileSystem.FileSystemUtilities]::IsPathFullyQualified($definition.Name))
+                            {
+                                $runningProcess.FileName.FullName
+                            }
+                            else
+                            {
+                                [System.IO.Path]::GetFileNameWithoutExtension($runningProcess.FileName.Name)
+                            }
+                            $null = $processNames.Add($processName)
                         }
                     }
                     finally
