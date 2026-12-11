@@ -3195,7 +3195,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// <summary>
             /// Verifies that a hierarchy prunes the older of two versions made in an hour that repeats.
             /// </summary>
-            /// <remarks>The newer one reads the earlier local time. Its name sorts first too.</remarks>
+            /// <remarks>The newer one's earlier local time sorts its name first.</remarks>
             [Fact]
             public void LogPath_PrunesTheOlderOfTwoVersionsMadeInAnHourThatRepeats()
             {
@@ -3229,7 +3229,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// <summary>
             /// Verifies that archiving a log prunes the older of two archives written in an hour that repeats.
             /// </summary>
-            /// <remarks>The newer one reads the earlier local time. Its name sorts first too.</remarks>
+            /// <remarks>The newer one's earlier local time sorts its name first.</remarks>
             [Fact]
             public void LogFile_ArchivingPrunesTheOlderOfTwoArchivesWrittenInAnHourThatRepeats()
             {
@@ -3267,7 +3267,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// <summary>
             /// Verifies that archiving the logs prunes the older of two archives written in an hour that repeats.
             /// </summary>
-            /// <remarks>The newer one reads the earlier local time. Its name sorts first too.</remarks>
+            /// <remarks>The newer one's earlier local time sorts its name first.</remarks>
             [Fact]
             public void Close_ArchivingTheLogsPrunesTheOlderOfTwoArchivesWrittenInAnHourThatRepeats()
             {
