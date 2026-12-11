@@ -507,6 +507,8 @@ namespace PSADT.ClientServer.Server.Tests
         [InlineData(72, 0)] // Right length, no coordinates at all.
         [InlineData(40, 16)] // Short blob, self-consistent but not P-256.
         [InlineData(136, 64)] // Long blob, self-consistent but not P-256.
+        [InlineData(71, 32)] // A byte short, with the size P-256 declares.
+        [InlineData(73, 32)] // A byte over, with the size P-256 declares.
         public void KeyExchange_RefusesAPublicKeyThatIsNotP256(int blobLength, int declaredKeySize)
         {
             // Arrange: a length-prefixed frame carrying the malformed blob, as the far half would send it
