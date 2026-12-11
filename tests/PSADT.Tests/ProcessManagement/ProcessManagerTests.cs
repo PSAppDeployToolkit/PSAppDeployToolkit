@@ -17,6 +17,7 @@ using PSADT.Security;
 using PSADT.ShortcutManagement;
 using PSADT.Tests.TestHelpers;
 using Windows.Win32.Foundation;
+using Windows.Win32.Security;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -268,8 +269,9 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task LaunchAsync_PassesTheCallersEnvironmentDownWhenDeElevatingAsync()
         {
-            // Arrange
-            Assert.SkipUnless(TestEnvironment.IsElevated && AccountUtilities.CallerIsLoggedOnUser, "Requires an elevated caller signed into its own session.");
+            // Arrange: an unsplit token would broker through a SYSTEM task
+            using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
+            Assert.SkipUnless(TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType) is TOKEN_ELEVATION_TYPE.TokenElevationTypeFull && AccountUtilities.CallerIsLoggedOnUser, "Requires an elevated caller whose token is split, signed into its own session.");
             string name = $"PSADT_TESTS_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             try
             {
