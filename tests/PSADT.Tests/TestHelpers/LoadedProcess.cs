@@ -62,9 +62,9 @@ namespace PSADT.Tests.TestHelpers
             LoadedProcess? process = new(in processInformation);
             try
             {
-                HelperProcessJob.Add(process.Handle);
                 try
                 {
+                    HelperProcessJob.Add(process.Handle);
                     process.Hold();
                 }
                 finally
