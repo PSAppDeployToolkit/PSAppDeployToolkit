@@ -169,7 +169,10 @@ namespace PSADT.FileSystem
         /// <returns>The new directory.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="path"/> or <paramref name="directorySecurity"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is empty or consists only of white space.</exception>
-        /// <exception cref="Win32Exception">Thrown if anything already exists at <paramref name="path"/>, or the directory can't be created.</exception>
+        /// <exception cref="DirectoryNotFoundException">Thrown if the parent directory doesn't exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the parent directory refuses the new one.</exception>
+        /// <exception cref="Win32Exception">Thrown if anything already exists at <paramref name="path"/>, or the directory can't be created for
+        /// another reason.</exception>
         internal static DirectoryInfo CreateNewDirectory(string path, DirectorySecurity directorySecurity)
         {
             // Hand the security descriptor to the call from its pinned array.
@@ -194,6 +197,7 @@ namespace PSADT.FileSystem
         /// <param name="destinationArchiveFileName">The path of the archive to create. Nothing may exist there yet.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="sourceDirectory"/> or <paramref name="destinationArchiveFileName"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="destinationArchiveFileName"/> is empty or consists only of white space.</exception>
+        /// <exception cref="IOException">Thrown if anything already exists at <paramref name="destinationArchiveFileName"/>.</exception>
         internal static void CreateZipFromDirectory(DirectoryInfo sourceDirectory, string destinationArchiveFileName)
         {
             // Internal helper to add a directory's files, then those of its subdirectories.
