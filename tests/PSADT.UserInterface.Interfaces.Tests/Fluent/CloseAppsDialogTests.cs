@@ -667,8 +667,9 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// <returns>The state, which the caller owns.</returns>
         private static CloseAppsDialogState SomethingRunning(Func<string, LogSeverity, string, ValueTask> logAction)
         {
+            // Its full path leaves out any other copy of the host.
             using Process current = Process.GetCurrentProcess();
-            return new([new ProcessDefinition(current.ProcessName, RunningApplicationDescription)], logAction);
+            return new([new ProcessDefinition(current.MainModule?.FileName ?? throw new InvalidOperationException("The test host has no main module."), RunningApplicationDescription)], logAction);
         }
 
         /// <summary>
