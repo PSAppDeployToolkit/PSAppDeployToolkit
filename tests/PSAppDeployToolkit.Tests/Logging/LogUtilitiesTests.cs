@@ -297,15 +297,17 @@ namespace PSAppDeployToolkit.Tests.Logging
         [Fact]
         public void WriteLogEntry_WritesNothingToDiskWithoutBothADirectoryAndAName()
         {
-            // Arrange
+            // Arrange: a name nothing else uses
             using TempDirectory temp = new();
+            string name = $"PSADT.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}.log";
 
             // Act
             _ = Write(["a message"], logFileDirectory: temp.FullName);
-            _ = Write(["a message"], logFileName: "test.log");
+            _ = Write(["a message"], logFileName: name);
 
-            // Assert
+            // Assert: nothing in the directory given, nor where a bare name would land
             Assert.Empty(Directory.GetFiles(temp.FullName));
+            Assert.False(File.Exists(Path.Join(Environment.CurrentDirectory, name)));
         }
 
         /// <summary>
