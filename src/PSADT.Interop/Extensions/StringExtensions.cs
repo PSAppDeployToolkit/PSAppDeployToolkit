@@ -73,7 +73,7 @@ internal static class StringExtensions
     internal static string KeepTrailingWhiteSpace(this string value)
     {
 #if NETFRAMEWORK
-        if (value.Length > 0 && char.IsWhiteSpace(value[^1]) && !value.StartsWith(@"\\?\", System.StringComparison.Ordinal) && Path.IsPathFullyQualified(value))
+        if (!string.IsNullOrWhiteSpace(value) && char.IsWhiteSpace(value[^1]) && !value.StartsWith(@"\\?\", System.StringComparison.Ordinal) && Path.IsPathFullyQualified(value))
         {
             return value.StartsWith(@"\\", System.StringComparison.Ordinal) ? @"\\?\UNC\" + value[2..] : @"\\?\" + value;
         }

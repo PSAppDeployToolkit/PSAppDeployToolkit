@@ -185,6 +185,58 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a null path is reported as a missing file, as it was before the \\?\ form.
+        /// </summary>
+        [Fact]
+        public void ThrowIfFileDoesNotExist_ReportsANullPathAsMissing()
+        {
+            // Arrange
+            string path = null!;
+
+            // Act & Assert
+            _ = Assert.Throws<FileNotFoundException>(() => path.ThrowIfFileDoesNotExist());
+        }
+
+        /// <summary>
+        /// Verifies that a null path is reported as a missing directory.
+        /// </summary>
+        [Fact]
+        public void ThrowIfDirectoryDoesNotExist_ReportsANullPathAsMissing()
+        {
+            // Arrange
+            string path = null!;
+
+            // Act & Assert
+            _ = Assert.Throws<DirectoryNotFoundException>(() => path.ThrowIfDirectoryDoesNotExist());
+        }
+
+        /// <summary>
+        /// Verifies that a null path is reported as having no directory.
+        /// </summary>
+        [Fact]
+        public void ThrowIfFileDirectoryDoesNotExist_ReportsANullPathAsMissing()
+        {
+            // Arrange
+            string path = null!;
+
+            // Act & Assert
+            _ = Assert.Throws<DirectoryNotFoundException>(() => path.ThrowIfFileDirectoryDoesNotExist());
+        }
+
+        /// <summary>
+        /// Verifies that the exact form hands a null path back.
+        /// </summary>
+        [Fact]
+        public void KeepTrailingWhiteSpace_GivesANullPathBack()
+        {
+            // Arrange
+            string path = null!;
+
+            // Act & Assert
+            Assert.Null(path.KeepTrailingWhiteSpace());
+        }
+
+        /// <summary>
         /// Verifies that a missing file is reported as a file problem and names the file, which is what a
         /// caller needs to act on it.
         /// </summary>
