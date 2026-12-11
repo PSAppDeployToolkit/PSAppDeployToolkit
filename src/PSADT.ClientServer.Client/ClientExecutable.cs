@@ -183,7 +183,6 @@ namespace PSADT.ClientServer
         /// The asynchronous main entry point for the application.
         /// </summary>
         /// <param name="argv">A string array containing the command-line arguments passed to the application.</param>
-        [STAThread]
         private static async Task<int> Main(string[] argv)
         {
             // Detect what mode the executable has been asked to run in.
