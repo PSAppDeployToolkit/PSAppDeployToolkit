@@ -102,8 +102,8 @@ namespace PSADT.Interop
         /// querying information.</param>
         /// <param name="lpClass">A buffer that receives the user-defined class name of the key. This buffer can be empty if the class name is
         /// not required.</param>
-        /// <param name="lpcchClass">On input, specifies the size of the lpClass buffer, in characters. On output, receives the number of
-        /// characters stored in lpClass, not including the terminating null character.</param>
+        /// <param name="lpcchClass">When this method returns, contains the number of characters stored in lpClass, not including the
+        /// terminating null character.</param>
         /// <param name="lpcSubKeys">When this method returns, contains the number of subkeys that are contained by the specified key.</param>
         /// <param name="lpcbMaxSubKeyLen">When this method returns, contains the length, in characters, of the longest subkey name.</param>
         /// <param name="lpcbMaxClassLen">When this method returns, contains the length, in characters, of the longest class string among the subkeys.</param>
@@ -332,8 +332,8 @@ namespace PSADT.Interop
         /// <param name="lpLuid">A reference to the LUID that uniquely identifies the privilege to look up.</param>
         /// <param name="lpName">A span of characters that receives the name of the privilege. The buffer must be large enough to receive the
         /// privilege name, including the terminating null character.</param>
-        /// <param name="cchName">On input, specifies the size of the lpName buffer, in characters. On output, receives the number of
-        /// characters written to lpName, not including the terminating null character.</param>
+        /// <param name="cchName">When this method returns, contains the number of characters written to lpName, not including the
+        /// terminating null character.</param>
         /// <returns>A value that indicates whether the operation succeeded. A failure throws instead.</returns>
         internal static BOOL LookupPrivilegeName(in LUID lpLuid, Span<char> lpName, out uint cchName)
         {
@@ -4504,8 +4504,8 @@ namespace PSADT.Interop
         /// <param name="iField">The zero-based index of the field within the record containing the string to retrieve.</param>
         /// <param name="szValueBuf">An optional buffer that receives the string value. If provided, it must be large enough to hold the string,
         /// including the terminating null character.</param>
-        /// <param name="pcchValueBuf">On entry, specifies the size of the buffer in characters. On exit, receives the length of the retrieved
-        /// string, not including the terminating null character. Zero is a value rather than a failure: a field holding
+        /// <param name="pcchValueBuf">When this method returns, contains the length of the retrieved string, not including the terminating
+        /// null character. Zero is a value rather than a failure: a field holding
         /// an empty string, or holding nothing at all, reports that length.</param>
         /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
         internal static WIN32_ERROR MsiRecordGetString(MsiCloseHandleSafeHandle hRecord, uint iField, [Optional] Span<char> szValueBuf, out uint pcchValueBuf)
