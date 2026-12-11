@@ -98,9 +98,9 @@ namespace PSADT.Tests.FileSystem
         [Fact]
         public void Get_RejectsAFileWithoutTheDosSignature()
         {
-            // Arrange
+            // Arrange: a complete image with its signature reversed
             using TempDirectory temp = new();
-            byte[] image = NewDosHeader();
+            byte[] image = NewCompleteImage(0x010B);
             image[0] = (byte)'Z';
             image[1] = (byte)'M';
             string path = WriteImage(temp, "baddos.bin", image);
@@ -116,10 +116,9 @@ namespace PSADT.Tests.FileSystem
         [Fact]
         public void Get_RejectsAFileWithoutThePortableExecutableSignature()
         {
-            // Arrange
+            // Arrange: a complete image with the old NE signature where the header points
             using TempDirectory temp = new();
-            byte[] image = new byte[DosHeaderSize + 4];
-            NewDosHeader().CopyTo(image, 0);
+            byte[] image = NewCompleteImage(0x010B);
             image[DosHeaderSize + 0] = (byte)'N';
             image[DosHeaderSize + 1] = (byte)'E';
             string path = WriteImage(temp, "badsig.bin", image);
@@ -139,9 +138,11 @@ namespace PSADT.Tests.FileSystem
         [InlineData((ushort)0x9999)]
         public void Get_RejectsAnUnknownOptionalHeaderMagic(ushort magic)
         {
-            // Arrange
+            // Arrange: an image long enough for either optional header, with its magic replaced
             using TempDirectory temp = new();
-            string path = WriteImage(temp, "badmagic.bin", NewImageWithOptionalHeaderMagic(magic));
+            byte[] image = NewCompleteImage(0x020B);
+            BitConverter.GetBytes(magic).CopyTo(image, DosHeaderSize + 4 + FileHeaderSize);
+            string path = WriteImage(temp, "badmagic.bin", image);
 
             // Act & Assert
             _ = Assert.Throws<BadImageFormatException>(() => ExecutableInfo.Get(path));
