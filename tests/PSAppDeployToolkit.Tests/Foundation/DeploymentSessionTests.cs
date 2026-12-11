@@ -1725,7 +1725,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Assert: the message reached the log with its braces intact and the outcome substituted around it.
             string log = File.ReadAllText(Path.Join(configuration.LogPath, "closing.log"));
             Assert.Contains("MSI {2FB2E3A0-1A2B-4C3D-9E4F-5A6B7C8D9E0F} returned {1603}", log, StringComparison.Ordinal);
-            Assert.Contains("completed", log, StringComparison.Ordinal);
+            Assert.Contains("completed in [", log, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -2639,9 +2639,9 @@ namespace PSAppDeployToolkit.Tests.Foundation
             // Act
             _ = session.Close(exitMessage: null);
 
-            // Assert
+            // Assert: the closing entry's own wording, not the word alone
             Assert.Contains(
-                outcome,
+                outcome + " in [",
                 string.Join(Environment.NewLine, session.GetLogBuffer().Select(static entry => entry.Message)),
                 StringComparison.Ordinal);
         }
