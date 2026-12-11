@@ -21,6 +21,9 @@ function Start-ADTMspProcessAsUser
     .PARAMETER AdditionalArgumentList
         Adds additional arguments to the default MSI InstallParams/SilentParams arguments, specified in the `config.psd1` file.
 
+    .PARAMETER SecureArgumentList
+        Hides all arguments passed to the MSP file from the toolkit log file.
+
     .PARAMETER Username
         A username to invoke the process as. Only supported while running as the SYSTEM account.
 
@@ -154,6 +157,9 @@ function Start-ADTMspProcessAsUser
         [PSAppDeployToolkit.Attributes.ValidateNotNullOrWhiteSpace()]
         [PSAppDeployToolkit.Attributes.ValidateUnique()]
         [System.String[]]$AdditionalArgumentList,
+
+        [Parameter(Mandatory = $false)]
+        [System.Management.Automation.SwitchParameter]$SecureArgumentList,
 
         [Parameter(Mandatory = $false)]
         [System.Management.Automation.SwitchParameter]$UseLinkedAdminToken,

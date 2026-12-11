@@ -41,6 +41,11 @@ Describe 'Start-ADTMspProcessAsUser' {
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMspProcess -Times 1 -Exactly -ParameterFilter { $NoWait -and $RunAsActiveUser }
         }
 
+        It 'Hands -SecureArgumentList on' {
+            Start-ADTMspProcessAsUser -FilePath "$TestDrive\Probe.msp" -SecureArgumentList -ErrorAction Stop
+            Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTMspProcess -Times 1 -Exactly -ParameterFilter { $SecureArgumentList -and $RunAsActiveUser }
+        }
+
         It 'Refuses -NoWait with -<Parameter> at its own call' -ForEach @(
             @{ Parameter = 'SuccessExitCodes'; Value = 0 }
             @{ Parameter = 'RebootExitCodes'; Value = 3010 }
