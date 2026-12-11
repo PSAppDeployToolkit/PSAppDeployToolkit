@@ -74,6 +74,18 @@ Describe 'Start-ADTServiceAndDependencies' {
             Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times ($script:DependentCount + 1) -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
+        It 'Stops on a service that won''t start under -ErrorAction Stop' {
+            # The caller's error action used to be overridden.
+            Mock Start-Service { throw 'The service would not start.' } -ModuleName PSAppDeployToolkit
+            { Start-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop } | Should -Throw -ExpectedMessage '*would not start*'
+        }
+
+        It 'Carries on from a service that won''t start under -ErrorAction SilentlyContinue' {
+            Mock Start-Service { throw 'The service would not start.' } -ModuleName PSAppDeployToolkit
+            Start-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction SilentlyContinue
+            Should -Invoke Start-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
+        }
+
         It 'Should return the specified service when -PassThru is provided' {
             $return = Start-ADTServiceAndDependencies -InputObject $script:Subject -PassThru -ErrorAction Stop
             $return | Should -HaveCount 1

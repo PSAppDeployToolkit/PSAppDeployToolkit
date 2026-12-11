@@ -82,6 +82,18 @@ Describe 'Stop-ADTServiceAndDependencies' {
             Should -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
         }
+        It 'Stops on a service that won''t stop under -ErrorAction Stop' {
+            # The caller's error action used to be overridden.
+            Mock Stop-Service { throw 'The service would not stop.' } -ModuleName PSAppDeployToolkit
+            { Stop-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction Stop } | Should -Throw -ExpectedMessage '*would not stop*'
+        }
+
+        It 'Carries on from a service that won''t stop under -ErrorAction SilentlyContinue' {
+            Mock Stop-Service { throw 'The service would not stop.' } -ModuleName PSAppDeployToolkit
+            Stop-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction SilentlyContinue
+            Should -Invoke Stop-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
+        }
+
         It 'Should return the specified service when -PassThru is provided' {
             $return = Stop-ADTServiceAndDependencies -InputObject $script:Subject -PassThru -ErrorAction Stop
             $return | Should -HaveCount 1

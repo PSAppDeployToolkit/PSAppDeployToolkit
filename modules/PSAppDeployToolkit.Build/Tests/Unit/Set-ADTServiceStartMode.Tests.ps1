@@ -115,6 +115,12 @@ Describe 'Set-ADTServiceStartMode' {
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*OpenService FAILED 5*' }
         }
 
+        It 'Stops on the failure under -ErrorAction Stop' {
+            # The caller's error action used to be overridden.
+            Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(5, $null, [System.String[]]('[SC] OpenService FAILED 5:'), [System.String[]]('[SC] OpenService FAILED 5:')) }
+            { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop } | Should -Throw -ErrorId 'ScConfigFailure,Set-ADTServiceStartMode'
+        }
+
         It 'Surfaces the failure to the caller' {
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(5, $null, [System.String[]]('[SC] OpenService FAILED 5:'), [System.String[]]('[SC] OpenService FAILED 5:')) }
             Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction SilentlyContinue -ErrorVariable scError
