@@ -292,10 +292,7 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                 {
                     return;
                 }
-                if (frame.Length > 0)
-                {
-                    messages.Enqueue(DataSerialization.DeserializeFromBytes<LogMessagePayload>(frame).Message);
-                }
+                messages.Enqueue(DataSerialization.DeserializeFromBytes<LogMessagePayload>(frame).Message);
             }
         }
 
