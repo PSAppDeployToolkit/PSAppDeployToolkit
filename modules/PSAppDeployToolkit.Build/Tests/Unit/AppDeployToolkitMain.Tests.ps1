@@ -334,6 +334,17 @@ Describe 'AppDeployToolkitMain.ps1' {
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
         }
 
+        It 'Compares a filter value holding <Case> as written' -ForEach @(
+            @{ Case = 'a curly apostrophe'; Value = "Bob$([char]0x2019)s Software" }
+            @{ Case = 'curly quotes around code'; Value = "x$([char]0x2019) -or `$true -or $([char]0x2019)" }
+        ) {
+            # v3.10.2 compared the value directly.
+            Mock Get-ADTApplication { $script:Filter = $FilterScript }
+            Remove-MSIApplications -Name 'PSADTTest' -FilterApplication @(, @('Publisher', $Value, 'Exact'))
+            @([pscustomobject]@{ Publisher = $Value } | Where-Object -FilterScript $script:Filter).Count | Should -Be 1
+            @([pscustomobject]@{ Publisher = 'Contoso' } | Where-Object -FilterScript $script:Filter).Count | Should -Be 0
+        }
+
         It 'Hands back each removal''s result under -PassThru' {
             Mock Uninstall-ADTApplication { [PSADT.ProcessManagement.ProcessResult]::new(0) }
             @(Remove-MSIApplications -Name 'PSADTTest' -PassThru).Count | Should -Be 2

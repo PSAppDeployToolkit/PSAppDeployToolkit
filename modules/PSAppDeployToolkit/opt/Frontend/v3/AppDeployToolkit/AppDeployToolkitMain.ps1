@@ -571,7 +571,7 @@ function Remove-MSIApplications
         $gaParams.ErrorAction = [System.Management.Automation.ActionPreference]::Stop
     }
 
-    # Build out filterscript based on provided input.
+    # Build out filterscript based on provided input, escaping every quote PowerShell reads as one.
     $filterArray = $(
         $filterApplication | & {
             process
@@ -581,25 +581,25 @@ function Remove-MSIApplications
                     if ($_.Count -eq 1 -and $_[0].Count -eq 3) { $_ = $_[0] } # Handle the case where input is of the form @(, @('Prop', 'Value', 'Exact'), @('Prop', 'Value', 'Exact'))
                     if ($_[2] -eq 'RegEx')
                     {
-                        "`$_.$($_[0]) -match '$($_[1] -replace "'","''")'"
+                        "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -match '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[1]))'"
                     }
                     elseif ($_[2] -eq 'Contains')
                     {
-                        "`$_.$($_[0]) -match '$([System.Text.RegularExpressions.Regex]::Escape(($_[1] -replace "'","''")))'"
+                        "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -match '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent([System.Text.RegularExpressions.Regex]::Escape($_[1])))'"
                     }
                     elseif ($_[2] -eq 'WildCard')
                     {
-                        "`$_.$($_[0]) -like '$($_[1] -replace "'","''")'"
+                        "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -like '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[1]))'"
                     }
                     elseif ($_[2] -eq 'Exact')
                     {
                         if ($_[1] -is [System.Boolean])
                         {
-                            "`$_.$($_[0]) -eq `$$($_[1].ToString().ToLowerInvariant())"
+                            "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -eq `$$($_[1].ToString().ToLowerInvariant())"
                         }
                         else
                         {
-                            "`$_.$($_[0]) -eq '$($_[1] -replace "'","''")'"
+                            "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[1]))'"
                         }
                     }
                 }
@@ -613,25 +613,25 @@ function Remove-MSIApplications
                     if ($_.Count -eq 1 -and $_[0].Count -eq 3) { $_ = $_[0] } # Handle the case where input is of the form @(, @('Prop', 'Value', 'Exact'), @('Prop', 'Value', 'Exact'))
                     if ($_[2] -eq 'RegEx')
                     {
-                        "`$_.$($_[0]) -notmatch '$($_[1] -replace "'","''")'"
+                        "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -notmatch '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[1]))'"
                     }
                     elseif ($_[2] -eq 'Contains')
                     {
-                        "`$_.$($_[0]) -notmatch '$([System.Text.RegularExpressions.Regex]::Escape(($_[1] -replace "'","''")))'"
+                        "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -notmatch '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent([System.Text.RegularExpressions.Regex]::Escape($_[1])))'"
                     }
                     elseif ($_[2] -eq 'WildCard')
                     {
-                        "`$_.$($_[0]) -notlike '$($_[1] -replace "'","''")'"
+                        "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -notlike '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[1]))'"
                     }
                     elseif ($_[2] -eq 'Exact')
                     {
                         if ($_[1] -is [System.Boolean])
                         {
-                            "`$_.$($_[0]) -ne `$$($_[1].ToString().ToLowerInvariant())"
+                            "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -ne `$$($_[1].ToString().ToLowerInvariant())"
                         }
                         else
                         {
-                            "`$_.$($_[0]) -ne '$($_[1] -replace "'","''")'"
+                            "`$_.'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[0]))' -ne '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_[1]))'"
                         }
                     }
                 }
