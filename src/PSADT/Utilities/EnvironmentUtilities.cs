@@ -107,7 +107,7 @@ namespace PSADT.Utilities
         /// Builds an environment block from the variables .NET lists for this process.
         /// </summary>
         /// <remarks>Each value is kept exactly. The names are sorted without regard to case, as Windows wants them. The hidden
-        /// entries such as <c>=C:</c> and <c>=ExitCode</c> are left out.</remarks>
+        /// entries such as <c language="text">=C:</c> and <c language="text">=ExitCode</c> are left out.</remarks>
         /// <returns>The block, a run of null-terminated strings ending at an empty one.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "The block has to carry every value exactly as this process holds it.")]
         internal static char[] GetEnvironmentBlock()
