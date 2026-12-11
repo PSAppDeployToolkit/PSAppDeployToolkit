@@ -222,7 +222,15 @@ function Set-ADTShortcut
                 }
 
                 # Return early if we shouldn't process.
-                if (!$PSCmdlet.ShouldProcess($LiteralPath, 'Modify shortcut'))
+                $action = if ($exists)
+                {
+                    'Modify shortcut'
+                }
+                else
+                {
+                    'Create shortcut file'
+                }
+                if (!$PSCmdlet.ShouldProcess($LiteralPath, $action))
                 {
                     return
                 }
@@ -234,10 +242,6 @@ function Set-ADTShortcut
                     $shortcut = if (!$exists)
                     {
                         Write-ADTLogEntry -Message "Creating shortcut [$LiteralPath]."
-                        if (!$PSCmdlet.ShouldProcess($LiteralPath, 'Create shortcut file'))
-                        {
-                            return
-                        }
                         [PSADT.ShortcutManagement.InternetShortcutFile]::Create($TargetPath)
                     }
                     else
@@ -328,10 +332,6 @@ function Set-ADTShortcut
                     $shortcut = if (!$exists)
                     {
                         Write-ADTLogEntry -Message "Creating shortcut [$LiteralPath]."
-                        if (!$PSCmdlet.ShouldProcess($LiteralPath, 'Create shortcut file'))
-                        {
-                            return
-                        }
                         [PSADT.ShortcutManagement.ShellLinkFile]::Create($TargetPath)
                     }
                     else

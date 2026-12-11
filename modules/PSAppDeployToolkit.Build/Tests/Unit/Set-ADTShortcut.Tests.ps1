@@ -50,6 +50,16 @@ Describe 'Set-ADTShortcut' {
                 [System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
             }
         }
+        It 'Asks once to create a <Extension> shortcut that is not there' -ForEach @(
+            @{ Extension = '.lnk'; TargetPath = "$env:SystemRoot\System32\cmd.exe" }
+            @{ Extension = '.url'; TargetPath = 'https://github.com/PSAppDeployToolkit' }
+        ) {
+            $records = Set-ADTShortcut -LiteralPath "$TestDrive\AskOnce$Extension" -TargetPath $TargetPath -Force -Verbose -ErrorAction Stop 4>&1
+            $asked = @($records | Where-Object { ($_ -is [System.Management.Automation.VerboseRecord]) -and ($_.Message -match '^Performing the operation "(Modify shortcut|Create shortcut file)"') })
+            $asked.Count | Should -Be 1
+            $asked[0].Message | Should -BeLike 'Performing the operation "Create shortcut file"*'
+        }
+
         It 'Should return a ShellLinkInfo when -PassThru is provided' {
             @(Set-ADTShortcut @shellLinkProperties -Force -ErrorAction Stop).Count | Should -Be 0
 
