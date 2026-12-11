@@ -2144,7 +2144,7 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Tests round-trip parsing for InstallShield-style arguments.
+        /// Tests that InstallShield-style arguments rebuild the command line they came from.
         /// </summary>
         /// <param name="originalCommandLine">The original command line string to parse and recreate.</param>
         [Theory]
@@ -2162,8 +2162,9 @@ namespace PSADT.Tests.ProcessManagement
             // Act - Parse again
             IReadOnlyList<string> reparsed = CommandLineUtilities.CommandLineToArgumentList(recreated);
 
-            // Assert - Should round-trip correctly
+            // Assert - Should round-trip correctly, text and all
             Assert.Equal(parsed, reparsed);
+            Assert.Equal(originalCommandLine, recreated);
         }
 
         /// <summary>
@@ -2322,6 +2323,10 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData("TRANSFORMS=\"a file.mst\"")]
         [InlineData("PROPERTY=\"a \"\"quoted\"\" value\"")]
         [InlineData("DIR=\"C:\\Program Files\\App\"")]
+        [InlineData("/v\"/qn\"")]
+        [InlineData("/v\"ALLUSERS=1 INSTALLDIR=C:\\ZEDPRO\"")]
+        [InlineData("-f2\"setup.log\"")]
+        [InlineData("-sfx_o\"Output Dir\"")]
         public void ArgumentListToCommandLine_LeavesAnAlreadyQuotedValueAlone(string argument)
         {
             // Act
