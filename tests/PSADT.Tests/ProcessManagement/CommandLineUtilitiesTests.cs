@@ -1618,6 +1618,8 @@ namespace PSADT.Tests.ProcessManagement
                    new[] { "/D=C:\\Program Files\\NSIS" })]
         [InlineData("setup.exe /S /D=C:\\Program Files\\My App",
                    new[] { "setup.exe", "/S", "/D=C:\\Program Files\\My App" })]
+        [InlineData("uninstaller.exe /S _?=C:\\Program Files\\NSIS",
+                   new[] { "uninstaller.exe", "/S", "_?=C:\\Program Files\\NSIS" })]
         public void CommandLineToArgumentList_NsisStyleParameter_PreservesUnquotedFormat(string commandLine, IReadOnlyList<string> expected)
         {
             // Act
@@ -1645,6 +1647,8 @@ namespace PSADT.Tests.ProcessManagement
                    "setup.exe /S -D=C:\\Program Files\\My App")]
         [InlineData(new[] { "setup.exe", "/D=\\\\server\\share\\My App" },
                    "setup.exe /D=\\\\server\\share\\My App")]
+        [InlineData(new[] { "uninstaller.exe", "/S", "_?=C:\\Program Files\\NSIS" },
+                   "uninstaller.exe /S _?=C:\\Program Files\\NSIS")]
         public void ArgumentListToCommandLine_NsisStyleKeyValue_PreservesUnquotedFormat(IReadOnlyList<string> args, string expected)
         {
             // Act
@@ -1656,7 +1660,7 @@ namespace PSADT.Tests.ProcessManagement
 
         /// <summary>
         /// Tests that key=value arguments whose value contains whitespace are quoted in their entirety.
-        /// The NSIS /D= exception only applies to NSIS's own documented parameter, so every other key=value
+        /// The NSIS /D= and _?= exception only applies to NSIS's own documented parameters, so every other key=value
         /// pair must be quoted, otherwise the receiving process splits the value across multiple arguments.
         /// </summary>
         /// <param name="args">The array of arguments to convert to a command line string.</param>
@@ -1678,6 +1682,10 @@ namespace PSADT.Tests.ProcessManagement
                    "\"/DP=C:\\Program Files\\App\"")]
         [InlineData(new[] { "/D=Program Files\\App" },
                    "\"/D=Program Files\\App\"")]
+        [InlineData(new[] { "_?=Program Files\\App" },
+                   "\"_?=Program Files\\App\"")]
+        [InlineData(new[] { "_X=C:\\Program Files\\App" },
+                   "\"_X=C:\\Program Files\\App\"")]
         public void ArgumentListToCommandLine_KeyValueWithWhitespace_QuotesEntireArgument(IReadOnlyList<string> args, string expected)
         {
             // Act

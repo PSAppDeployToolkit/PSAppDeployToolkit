@@ -818,13 +818,13 @@ namespace PSADT.ProcessManagement
         /// </summary>
         /// <remarks>This method ensures compatibility with parsers that handle quoted values in key-value
         /// pairs. If the value in a key-value pair is already quoted, it is assumed to be correctly formatted and
-        /// returned as-is, as is NSIS's <c language="text">/D=</c> parameter, which must never be quoted. All other key-value pairs
+        /// returned as-is, as are NSIS's <c language="text">/D=</c> and <c language="text">_?=</c>, which must never be quoted. All other key-value pairs
         /// are escaped so that a value containing whitespace survives being parsed back out of the command line.
         /// For all other cases, strict escaping is applied.</remarks>
         /// <param name="argument">The command-line argument to escape. Can be a key-value pair (e.g., "key=value") or a single value.</param>
         /// <returns>A string representing the escaped argument. If the argument is <see langword="null"/>, returns an empty
         /// quoted string (<c language="text">""</c>). If the argument is a key-value pair with an already quoted value, or is NSIS's
-        /// <c language="text">/D=</c> parameter, the original argument is returned unchanged. Otherwise, the argument is escaped using
+        /// <c language="text">/D=</c> or <c language="text">_?=</c>, the original argument is returned unchanged. Otherwise, the argument is escaped using
         /// strict escaping rules.</returns>
         private static string EscapeArgumentCompatible(string? argument)
         {
@@ -834,7 +834,7 @@ namespace PSADT.ProcessManagement
                 return "\"\"";
             }
 
-            // NSIS's /D= must never be quoted even with spaces in the path, and the installer reads the rest
+            // NSIS's /D= and _?= must never be quoted even with spaces in the path, and NSIS reads the rest
             // of the line itself, so it goes out as it stands whatever that would otherwise parse back as.
             int equalsPos = argument.IndexOf('=', StringComparison.Ordinal);
             if (equalsPos > 0 && equalsPos < argument.Length - 1 && IsNsisDestinationArgument(argument, equalsPos))
@@ -914,20 +914,21 @@ namespace PSADT.ProcessManagement
         }
 
         /// <summary>
-        /// Determines whether a key-value argument is NSIS's destination directory parameter.
+        /// Determines whether a key-value argument is one of NSIS's install directory parameters.
         /// </summary>
         /// <param name="argument">The key-value argument to test.</param>
         /// <param name="equalsPos">The index of the equals sign separating the key from the value.</param>
-        /// <returns>True if the argument is NSIS's /D= parameter with a fully qualified path, otherwise false.</returns>
+        /// <returns>True if the argument is the installer's /D= or the uninstaller's _?= with a fully qualified path, otherwise false.</returns>
         /// <remarks>
-        /// https://nsis.sourceforge.io/Docs/Chapter3.html states of /D=: "It must be the last parameter used in the
-        /// command line and must not contain any quotes, even if the path contains spaces. Only absolute paths are
-        /// supported." As NSIS takes the remainder of the raw command line rather than parsing it into arguments,
-        /// the argument has to be emitted verbatim, which can only be safely assumed for this one documented case.
+        /// https://nsis.sourceforge.io/Docs/Chapter3.html states of both /D= and _?=: "It must be the last parameter used in
+        /// the command line and must not contain any quotes, even if the path contains spaces." Of /D= it adds: "Only absolute
+        /// paths are supported." As NSIS takes the remainder of the raw command line rather than parsing it into arguments,
+        /// the argument has to be emitted verbatim, which can only be safely assumed for these two documented cases. Each is
+        /// taken only with a fully qualified path.
         /// </remarks>
         private static bool IsNsisDestinationArgument(string argument, int equalsPos)
         {
-            return equalsPos is 2 && argument[0] is '-' or '/' && argument[1] is 'D' or 'd' && FileSystemUtilities.IsPathFullyQualified(argument.AsSpan(equalsPos + 1));
+            return equalsPos is 2 && ((argument[0] is '-' or '/' && argument[1] is 'D' or 'd') || (argument[0] is '_' && argument[1] is '?')) && FileSystemUtilities.IsPathFullyQualified(argument.AsSpan(equalsPos + 1));
         }
 
         /// <summary>
