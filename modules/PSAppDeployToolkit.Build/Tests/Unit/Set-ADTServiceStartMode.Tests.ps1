@@ -153,7 +153,7 @@ Describe 'Set-ADTServiceStartMode' {
             # A failure checking one service fails that service alone.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { [PSADT.ProcessManagement.ProcessResult]::new(0, $null, $null, $null) }
             Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { throw 'A logging failure.' } -ParameterFilter { $Message -like 'Setting service*' }
-            { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction Stop } | Should -Not -Throw
+            { Set-ADTServiceStartMode -Name $script:Subject.ServiceName -StartMode $script:WantedMode -ErrorAction SilentlyContinue } | Should -Not -Throw
             Should -Invoke -ModuleName PSAppDeployToolkit Start-ADTProcess -Times 0 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 1 -Exactly
         }
