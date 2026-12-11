@@ -669,6 +669,7 @@ function Initialize-ADTTestModule
 
         # These are the module's defaults, whatever machine policy says.
         $toolkit.CompressLogs = $toolkit.LogDebugMessage = $false
+        $toolkit.LogToSubfolder = $toolkit.LogToHierarchy = $toolkit.PathsBasedOnSystemContext = $false
         $toolkit.LogStyle = 'CMTrace'
         $config.MSI.LogPath = $config.MSI.LogPathNoAdminRights = $null
 
