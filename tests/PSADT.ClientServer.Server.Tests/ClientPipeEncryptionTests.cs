@@ -221,8 +221,8 @@ namespace PSADT.ClientServer.Server.Tests
             // Assert
             _ = Assert.Throws<ArgumentNullException>(() => client.PerformKeyExchangeBlocking(null!, stream));
             _ = Assert.Throws<ArgumentNullException>(() => client.PerformKeyExchangeBlocking(stream, null!));
-            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => client.PerformKeyExchangeOnOwnThreadAsync(null!, stream)));
-            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => client.PerformKeyExchangeOnOwnThreadAsync(stream, null!)));
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => client.PerformKeyExchangeOnOwnThreadAsync(null!, Stream.Null)));
+            _ = Assert.Throws<ArgumentNullException>(SynchronousCall.Of(() => client.PerformKeyExchangeOnOwnThreadAsync(Stream.Null, null!)));
         }
 
         /// <summary>
