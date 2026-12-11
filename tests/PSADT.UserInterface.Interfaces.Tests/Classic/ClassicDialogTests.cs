@@ -210,11 +210,17 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         {
             // Arrange
             using ProbeDialog dialog = Build(SampleOptions.CustomDialog());
+            FormClosingEventArgs before = new(CloseReason.UserClosing, cancel: false);
+            FormClosingEventArgs after = new(CloseReason.UserClosing, cancel: false);
 
-            // Act & Assert
+            // Act & Assert: the closing handler cancels a close until the dialog is closed
             Assert.False(dialog.MayClose());
+            NonPublic.Call(dialog, "Form_FormClosing", dialog, before);
+            Assert.True(before.Cancel);
             DialogHost.Run(dialog.CloseDialog);
             Assert.True(dialog.MayClose());
+            NonPublic.Call(dialog, "Form_FormClosing", dialog, after);
+            Assert.False(after.Cancel);
         }
 
         /// <summary>
