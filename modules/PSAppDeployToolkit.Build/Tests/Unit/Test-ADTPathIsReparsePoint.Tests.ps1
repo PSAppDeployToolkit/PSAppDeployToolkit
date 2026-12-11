@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # Pester's test drive sits under the temporary folder.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'TempIsRedirected', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:TempIsRedirected = InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTPathIsReparsePoint -LiteralPath ([System.IO.Path]::GetTempPath()) -ErrorAction Stop }
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -48,25 +57,25 @@ Describe 'Test-ADTPathIsReparsePoint' {
             }
         }
 
-        It 'Does not report a real directory' {
+        It 'Does not report a real directory' -Skip:$script:TempIsRedirected {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:RealDirectory } {
                 Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
-        It 'Does not report the directory a junction points at' {
+        It 'Does not report the directory a junction points at' -Skip:$script:TempIsRedirected {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:LinkTarget } {
                 Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
-        It 'Does not report a file' {
+        It 'Does not report a file' -Skip:$script:TempIsRedirected {
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = $script:RealFile } {
                 Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse
             }
         }
 
-        It 'Does not report a path that is not there' {
+        It 'Does not report a path that is not there' -Skip:$script:TempIsRedirected {
             # Nothing to redirect through, and the caller deals with the absence on its own terms.
             InModuleScope -ModuleName PSAppDeployToolkit -Parameters @{ Path = "$TestDrive\NeverExisted" } {
                 Test-ADTPathIsReparsePoint -LiteralPath $Path -ErrorAction Stop | Should -BeFalse

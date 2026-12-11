@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # Pester's test drive sits under the temporary folder.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'TempIsRedirected', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:TempIsRedirected = InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTPathIsReparsePoint -LiteralPath ([System.IO.Path]::GetTempPath()) -ErrorAction Stop }
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -59,7 +68,7 @@ Describe 'Mount-ADTWimFile' {
             { Mount-ADTWimFile -ImagePath $script:DummyImage -Path "$script:JunctionMountPath\Beneath" -Index 1 -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidPathParameterValue,Mount-ADTWimFile'
         }
 
-        It 'Accepts the directory the junction points at' {
+        It 'Accepts the directory the junction points at' -Skip:$script:TempIsRedirected {
             # The refusal has to be about the redirection rather than about the target being unusable,
             # so the same directory named directly must get past the mount path validation.
             $thrown = { Mount-ADTWimFile -ImagePath $script:DummyImage -Path $script:JunctionTarget -Index 1 -ErrorAction Stop } | Should -Throw -PassThru
@@ -67,7 +76,7 @@ Describe 'Mount-ADTWimFile' {
         }
     }
 
-    Context 'A mount path that is not empty' {
+    Context 'A mount path that is not empty' -Skip:$script:TempIsRedirected {
         BeforeAll {
             # Nothing is mounted. Reading the image, the mount lookup and the mount are stood in for.
             Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
@@ -134,7 +143,7 @@ Describe 'Mount-ADTWimFile' {
         }
     }
 
-    Context 'Where its paths are taken from' {
+    Context 'Where its paths are taken from' -Skip:$script:TempIsRedirected {
         BeforeAll {
             # Nothing is mounted. Reading the image, the mount lookup and the mount are stood in for.
             Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
@@ -226,7 +235,7 @@ Describe 'Mount-ADTWimFile' {
         }
     }
 
-    Context 'Handing back its result' {
+    Context 'Handing back its result' -Skip:$script:TempIsRedirected {
         BeforeAll {
             # Nothing is mounted. Reading the image, the mount lookup and the mount are stood in for.
             Mock -ModuleName PSAppDeployToolkit Get-WindowsImage { [pscustomobject]@{ ImageIndex = 1 } }
