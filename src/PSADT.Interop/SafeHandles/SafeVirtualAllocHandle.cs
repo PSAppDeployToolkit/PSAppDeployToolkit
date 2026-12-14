@@ -25,7 +25,7 @@ namespace PSADT.Interop.SafeHandles
         {
             unsafe
             {
-                return new((nint)PInvoke.VirtualAlloc(lpAddress: null, (nuint)length, allocationType, protect), length, ownsHandle: true);
+                return new(NativeMethods.ToAddress(PInvoke.VirtualAlloc(lpAddress: null, (nuint)length, allocationType, protect)), length, ownsHandle: true);
             }
         }
 
@@ -60,7 +60,7 @@ namespace PSADT.Interop.SafeHandles
             BOOL res;
             unsafe
             {
-                res = PInvoke.VirtualFree((void*)handle, default, VIRTUAL_FREE_TYPE.MEM_RELEASE);
+                res = PInvoke.VirtualFree(NativeMethods.ToPointer(handle), default, VIRTUAL_FREE_TYPE.MEM_RELEASE);
             }
             try
             {

@@ -29,7 +29,7 @@ namespace PSADT.Interop.SafeHandles
             {
                 unsafe
                 {
-                    _ = ((WIN32_ERROR)PInvoke.NetApiBufferFree((void*)handle)).ThrowOnFailure();
+                    _ = ((WIN32_ERROR)PInvoke.NetApiBufferFree(NativeMethods.ToPointer(handle))).ThrowOnFailure();
                 }
             }
             finally

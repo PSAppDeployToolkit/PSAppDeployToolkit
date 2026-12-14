@@ -31,7 +31,7 @@ internal static class IntPtrExtensions
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         unsafe
         {
-            return ref Unsafe.AsRef<T>((void*)(handle + offset));
+            return ref Unsafe.AsRef<T>((byte*)PSADT.Interop.NativeMethods.ToPointer(handle) + offset);
         }
     }
 
@@ -51,7 +51,7 @@ internal static class IntPtrExtensions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
         unsafe
         {
-            return new ReadOnlySpan<T>((void*)handle, length);
+            return new ReadOnlySpan<T>(PSADT.Interop.NativeMethods.ToPointer(handle), length);
         }
     }
 
@@ -74,7 +74,7 @@ internal static class IntPtrExtensions
         ReadOnlySpan<char> stringSpan;
         unsafe
         {
-            stringSpan = new ReadOnlySpan<char>((char*)handle, length).TrimRemoveEndNull();
+            stringSpan = new ReadOnlySpan<char>((char*)PSADT.Interop.NativeMethods.ToPointer(handle), length).TrimRemoveEndNull();
         }
         return stringSpan.IsWhiteSpace()
             ? throw new FormatException("The specified pointer does not contain a valid string.")

@@ -36,7 +36,7 @@ namespace PSADT.Interop.SafeHandles
             BOOL res;
             unsafe
             {
-                res = PInvoke.WTSFreeMemoryEx(type, (void*)handle, (uint)(Length / WtsTypeClassSizes[(int)type]));
+                res = PInvoke.WTSFreeMemoryEx(type, NativeMethods.ToPointer(handle), (uint)(Length / WtsTypeClassSizes[(int)type]));
             }
             if (!res)
             {

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace PSADT.Interop.Tests.Extensions
@@ -103,6 +104,37 @@ namespace PSADT.Interop.Tests.Extensions
                     // Act & Assert
                     _ = Assert.Throws<ArgumentOutOfRangeException>(() => handle.ToStringUni(length));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a span is made at an address that reads as negative, as one above 2 GB does in a large-address-aware 32-bit process.
+        /// </summary>
+        [Fact]
+        public void AsReadOnlySpan_TakesAnAddressThatReadsAsNegative()
+        {
+            // Act: made without reading through it
+            const nint highAddress = -65536;
+            ReadOnlySpan<byte> span = highAddress.AsReadOnlySpan<byte>(1);
+
+            // Assert
+            Assert.Equal(1, span.Length);
+        }
+
+        /// <summary>
+        /// Verifies that a structure is reached at an address that reads as negative, as one above 2 GB does in a large-address-aware 32-bit process.
+        /// </summary>
+        [Fact]
+        public void AsReadOnlyStructure_TakesAnAddressThatReadsAsNegative()
+        {
+            // Act: made without reading through it
+            const nint highAddress = -65536;
+            ref readonly int value = ref highAddress.AsReadOnlyStructure<int>(sizeof(int));
+
+            // Assert
+            unsafe
+            {
+                Assert.Equal(highAddress + sizeof(int), PSADT.Interop.NativeMethods.ToAddress(Unsafe.AsPointer(ref Unsafe.AsRef(in value))));
             }
         }
 

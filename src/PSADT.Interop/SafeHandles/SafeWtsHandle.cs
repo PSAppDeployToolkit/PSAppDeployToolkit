@@ -27,7 +27,7 @@ namespace PSADT.Interop.SafeHandles
             }
             unsafe
             {
-                PInvoke.WTSFreeMemory((void*)handle);
+                PInvoke.WTSFreeMemory(NativeMethods.ToPointer(handle));
             }
             handle = default;
             return true;
