@@ -267,6 +267,40 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a new file in a folder whose name ends in white space is accepted.
+        /// </summary>
+        /// <remarks>Windows keeps the white space ending a folder's name inside a path.</remarks>
+        /// <param name="tail">The white space ending the folder's name.</param>
+        [Theory]
+        [InlineData(" ")]
+        [InlineData("\u00A0")]
+        public void ThrowIfFileDirectoryDoesNotExist_AcceptsANewFileInAFolderEndingInWhiteSpace(string tail)
+        {
+            // Arrange: made through \\?\ to keep the white space
+            string directory = Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}{tail}");
+            string plannedFile = Path.Join(directory, "a-file-not-yet-written.txt");
+            _ = Directory.CreateDirectory(@"\\?\" + directory);
+            try
+            {
+                // Act & Assert
+                Assert.Same(plannedFile, plannedFile.ThrowIfFileDirectoryDoesNotExist());
+            }
+            finally
+            {
+                Directory.Delete(@"\\?\" + directory);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a bare file name is refused, as it names no directory.
+        /// </summary>
+        [Fact]
+        public void ThrowIfFileDirectoryDoesNotExist_ThrowsForABareFileName()
+        {
+            _ = Assert.Throws<DirectoryNotFoundException>("a-file-not-yet-written.txt".ThrowIfFileDirectoryDoesNotExist);
+        }
+
+        /// <summary>
         /// Verifies that a fully qualified path is accepted and handed back.
         /// </summary>
         /// <param name="path">The path expected to be accepted.</param>
