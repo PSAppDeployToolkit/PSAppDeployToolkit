@@ -567,6 +567,11 @@ namespace PSADT.Security
             {
                 if (elevatedTokenType is not ElevatedTokenType.None)
                 {
+                    // A user whose own token is elevated has no linked one to give.
+                    if (TokenUtilities.GetTokenInformation<TOKEN_ELEVATION>(hUserToken, TOKEN_INFORMATION_CLASS.TokenElevation).TokenIsElevated is not 0)
+                    {
+                        return GetPrimaryToken(hUserToken, uiAccess);
+                    }
                     try
                     {
                         return GetLinkedPrimaryToken(hUserToken, uiAccess);
