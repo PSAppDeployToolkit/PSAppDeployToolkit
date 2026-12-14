@@ -384,15 +384,34 @@ Describe 'AppDeployToolkitMain.ps1' {
             Mock Uninstall-ADTApplication { [PSADT.ProcessManagement.ProcessResult]::new(0) }
             @(Remove-MSIApplications -Name 'PSADTTest' -PassThru).Count | Should -Be 2
         }
+
+        It 'Removes every product when each removal handled an error inside' {
+            # The handled error still lands in the caller's error variable.
+            Mock Uninstall-ADTApplication { try { $null = [System.Threading.Mutex]::OpenExisting("Global\PSADTNoSuchMutex$([System.Guid]::NewGuid().ToString('N'))") } catch [System.Threading.WaitHandleCannotBeOpenedException] { $null = $_ } }
+            $handled = $null
+            Uninstall-ADTApplication -InstalledApplication $script:Products[0] -ErrorAction SilentlyContinue -ErrorVariable handled
+            $handled | Should -Not -BeNullOrEmpty
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Uninstall-ADTApplication -Times 3 -Exactly
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
     }
 
     Context 'With the real v4 commands' {
         BeforeAll {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-Process') }, $false).Extent.Text))
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Remove-MSIApplications') }, $false).Extent.Text))
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
             [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
             $script:noDepWarnings = $true
             Mock Write-ADTLogEntry { }
+
+            # A stand-in product whose removal exits with the given code.
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'NewRemoval', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+            $script:NewRemoval = {
+                param ([System.String]$Name, [System.Int32]$Code)
+                [PSADT.AppManagement.InstalledApplication]::new("Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE\PSADTTest$Name", 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE', "PSADTTest$Name", $null, $null, "PSADTTest$Name", [NullString]::Value, "`"$([System.Environment]::SystemDirectory)\cmd.exe`" /c exit $Code", [NullString]::Value, $null, $null, $null, [NullString]::Value, $null, $null, $false, $false, $false, $null)
+            }
 
             # A v3 script always runs in a session.
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RealCommandsV3' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
@@ -415,6 +434,20 @@ Describe 'AppDeployToolkitMain.ps1' {
         It 'Ends a run that checked the installer mutex on its failing exit code' {
             Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -Parameters '/c exit 5' -CreateNoWindow -WaitForMsiExec
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 5 }
+            Should -Invoke Exit-Script -Times 1 -Exactly
+        }
+
+        It 'Removes every product whose removal exits with 0' {
+            # Each removal checks the installer mutex nobody holds.
+            Mock Get-ADTApplication { & $script:NewRemoval -Name 'First' -Code 0; & $script:NewRemoval -Name 'Second' -Code 0 }
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Carries on past a removal exiting 1605, then ends on the next one''s 1603' {
+            Mock Get-ADTApplication { & $script:NewRemoval -Name 'First' -Code 1605; & $script:NewRemoval -Name 'Second' -Code 1603 }
+            Remove-MSIApplications -Name 'PSADTTest'
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1603 }
             Should -Invoke Exit-Script -Times 1 -Exactly
         }
     }

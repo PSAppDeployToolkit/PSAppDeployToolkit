@@ -667,22 +667,35 @@ function Remove-MSIApplications
     foreach ($application in $applications)
     {
         $failure = $null
+        $record = $null
         $output = try
         {
             Uninstall-ADTApplication -InstalledApplication $application @uaaParams -ErrorAction SilentlyContinue -ErrorVariable failure
         }
         catch
         {
-            $failure = @($_)
+            $record = $_
         }
 
         # Write the result after the catch to let downstream failures through.
         $output
 
-        # Carry on past msiexec's 1605 and a busy installer under -ContinueOnError.
-        if ($failure)
+        # Judge only what Write-Error reported, not errors handled inside.
+        if (!$record)
         {
-            $record = $failure[0]
+            $record = foreach ($item in $failure)
+            {
+                if (($item -is [System.Management.Automation.ErrorRecord]) -and ($item.CategoryInfo.Activity -eq 'Write-Error'))
+                {
+                    $item
+                    break
+                }
+            }
+        }
+
+        # Carry on past msiexec's 1605 and a busy installer under -ContinueOnError.
+        if ($record)
+        {
             $busy = ($record.Exception -is [System.ComponentModel.Win32Exception]) -and ($record.Exception.NativeErrorCode -eq 1618)
             if ((($record.Exception -is [PSADT.ProcessManagement.ProcessException]) -and ($record.Exception.Result.ExitCode -eq 1605)) -or ($busy -and $ContinueOnError))
             {
