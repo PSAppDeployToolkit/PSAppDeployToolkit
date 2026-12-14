@@ -3225,7 +3225,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// <summary>
             /// Verifies that a hierarchy prunes the older of two versions made in an hour that repeats.
             /// </summary>
-            /// <remarks>The newer one's earlier local time sorts its name first.</remarks>
+            /// <remarks>The newer one has the earlier local creation time.</remarks>
             [Fact]
             public void LogPath_PrunesTheOlderOfTwoVersionsMadeInAnHourThatRepeats()
             {
