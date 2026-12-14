@@ -17,9 +17,8 @@ namespace PSADT.Tests.Security
     /// Tests the privilege queries against the token this process is running with.
     /// </summary>
     /// <remarks>
-    /// Nothing here touches another account's token. Where a privilege is adjusted it is adjusted on this
-    /// process's own token, which is discarded when the test host exits, so the machine is unchanged
-    /// either way.
+    /// Nothing here touches another account's token. A privilege is only adjusted on a copy of this
+    /// process's own token.
     /// <para>
     /// Two privileges anchor the assertions, chosen so that they hold whether or not the run is elevated:
     /// <c language="csharp">SeChangeNotifyPrivilege</c>, which every account holds and which is enabled by default, and
