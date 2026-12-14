@@ -2521,7 +2521,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Verifies that an image mounted twice is recorded once.
         /// </summary>
-        /// <remarks>Two entries for one image failed the dismount's duplicate check at close.</remarks>
+        /// <remarks>Two entries for one image would fail the dismount's duplicate check at close.</remarks>
         [Fact]
         public void AddMountedWimFile_RecordsAnImageOnce()
         {

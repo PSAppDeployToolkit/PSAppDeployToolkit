@@ -813,7 +813,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
             // Act & Assert
             WithDialog(SampleOptions.CustomDialog(), dialog =>
             {
-                // A column no layout gives, so each one has to be set.
+                // Set each button to a column no layout gives.
                 Grid.SetColumn(dialog.ButtonLeft, 3);
                 Grid.SetColumn(dialog.ButtonMiddle, 3);
                 Grid.SetColumn(dialog.ButtonRight, 3);

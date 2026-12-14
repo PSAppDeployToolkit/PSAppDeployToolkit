@@ -400,9 +400,8 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// Verifies that a configuration missing the parts this reads is named rather than dereferenced.
         /// </summary>
         /// <remarks>
-        /// A hand-edited <c language="text">config.psd1</c> can't lose either. The shipped defaults fill in what it leaves
-        /// out. A script can still remove either from the configuration it reads back, and the message names the part it
-        /// removed.
+        /// The shipped defaults refill either part a hand-edited <c language="text">config.psd1</c> leaves out. A script
+        /// can still remove one from the configuration it reads back. The message names the part it removed.
         /// </remarks>
         [Fact]
         public void WriteLogEntry_NamesThePartOfTheConfigurationThatIsMissing()

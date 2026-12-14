@@ -1485,7 +1485,7 @@ namespace PSADT.Interop.Tests
         /// <summary>
         /// Verifies that a section longer than the buffer is raised as a buffer too small.
         /// </summary>
-        /// <remarks>Windows sets no error for it. That is measured, not documented.</remarks>
+        /// <remarks>Windows sets no error for it, measured rather than documented.</remarks>
         [Fact]
         public void GetPrivateProfileSection_RaisesASectionLongerThanTheBuffer()
         {

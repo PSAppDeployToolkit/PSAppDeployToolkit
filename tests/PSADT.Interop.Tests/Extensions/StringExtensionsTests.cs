@@ -137,7 +137,7 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
-        /// Verifies that a file named with a trailing space is refused, since Windows can't open it by that plain path.
+        /// Verifies that the plain path of a file named with a trailing space is refused.
         /// </summary>
         [Fact]
         public void ThrowIfFileDoesNotExist_RefusesWhatThePlainPathCannotOpen()
@@ -255,7 +255,7 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
-        /// Verifies that a null path is reported as a missing file, as it was before the \\?\ form.
+        /// Verifies that a null path is reported as a missing file.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
@@ -421,7 +421,7 @@ namespace PSADT.Interop.Tests.Extensions
         /// <summary>
         /// Texts holding unpaired surrogates, each with the text expected back.
         /// </summary>
-        /// <remarks>Built in code. An attribute stores its text as UTF-8, which can't hold a lone surrogate.</remarks>
+        /// <remarks>An attribute's UTF-8 text can't hold a lone surrogate.</remarks>
         public static TheoryData<string, string> UnpairedSurrogateTexts => new()
         {
             { "Report \uD83D draft", "Report \uFFFD draft" },
@@ -434,7 +434,7 @@ namespace PSADT.Interop.Tests.Extensions
         /// <summary>
         /// Verifies that each unpaired surrogate becomes U+FFFD and a pair stays whole.
         /// </summary>
-        /// <remarks>The rows are read when the test runs. Nothing serializes the text first.</remarks>
+        /// <remarks>The rows reach the test without being serialized first.</remarks>
         /// <param name="value">The text to check.</param>
         /// <param name="expected">The text expected back.</param>
         [Theory(DisableDiscoveryEnumeration = true)]

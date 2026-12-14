@@ -1090,7 +1090,7 @@ namespace PSADT.ClientServer.Client.Tests
         /// </summary>
         /// <remarks>
         /// The error handler reports by serializing the exception. One the serializer refuses arrives as a stand-in naming
-        /// it, so the exit code is reached either way. Whether a <c language="csharp">string[]</c> stays among the
+        /// it. The exit code is reached either way. Whether a <c language="csharp">string[]</c> stays among the
         /// serializer's known types is <c language="csharp">Exception_FromUnreadableInputIsItselfSerializable</c>'s to check.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
@@ -1358,7 +1358,7 @@ namespace PSADT.ClientServer.Client.Tests
             // Act
             ClientResult result = await ClientProcess.RunAsync("/GetEnvironmentVariable", "-Variable", "PATH").ConfigureAwait(true);
 
-            // Assert: that value, or the sentinel for none, and the variable left as it was
+            // Assert: that value or the sentinel, with the variable unchanged
             Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
             Assert.Equal(before ?? ServerInstance.SuccessSentinel, DataSerialization.DeserializeFromString<string>(result.StandardOutput.Trim()));
             Assert.Equal(before, EnvironmentUtilities.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User));

@@ -8,8 +8,8 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
     /// <summary>
     /// Ends a real client that a test is still using once its time is up.
     /// </summary>
-    /// <remarks>A hung client then fails its test rather than hanging the run. Disposing of the watch disposes of the
-    /// instance first, so a client that hangs while closing fails too.</remarks>
+    /// <remarks>A hung client fails its test rather than hanging the run. Disposing of the watch disposes of the
+    /// instance first. A client that hangs while closing fails too.</remarks>
     internal sealed class ClientWatchdog : IAsyncDisposable
     {
         /// <summary>
@@ -54,7 +54,7 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         /// <summary>
         /// Disposes of the instance, then fails if the time ran out first.
         /// </summary>
-        /// <remarks>The instance forgives the exit code its ended client leaves, so this is where a hang shows.</remarks>
+        /// <remarks>The instance forgives its ended client's exit code. A hang shows here instead.</remarks>
         /// <returns>A task that represents the asynchronous dispose operation.</returns>
         /// <exception cref="TimeoutException">Thrown if the client was still in use when its time was up.</exception>
         public async ValueTask DisposeAsync()
