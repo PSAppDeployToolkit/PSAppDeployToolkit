@@ -107,7 +107,7 @@ function Remove-ADTFont
                         continue
                     }
 
-                    # Unregister first. Nothing can then reload the font from its registration.
+                    # Unregister the font before unloading it.
                     if ($displayName)
                     {
                         Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $displayName -InformationAction SilentlyContinue
