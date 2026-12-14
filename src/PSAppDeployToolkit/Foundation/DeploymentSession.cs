@@ -1300,6 +1300,7 @@ namespace PSAppDeployToolkit.Foundation
             uint? deferTimesRemaining = history.Properties["DeferTimesRemaining"]?.Value switch
             {
                 int deferTimesRemainingInt => (uint)deferTimesRemainingInt,
+                uint deferTimesRemainingUInt => deferTimesRemainingUInt,
                 string deferTimesRemainingString when uint.TryParse(deferTimesRemainingString, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint deferTimesRemainingParsed) => deferTimesRemainingParsed,
                 _ => null,
             };

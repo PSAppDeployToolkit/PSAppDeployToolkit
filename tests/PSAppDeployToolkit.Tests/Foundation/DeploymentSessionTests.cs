@@ -1599,6 +1599,31 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a count of deferrals remaining with its top bit set is read back.
+        /// </summary>
+        /// <remarks>The registry provider gives such a value as a <see cref="uint"/>, measured rather than documented.</remarks>
+        /// <param name="count">The count to write and read back.</param>
+        [Theory]
+        [InlineData(2147483648u)]
+        [InlineData(uint.MaxValue)]
+        public void GetDeferHistory_ReadsADeferralCountWithItsTopBitSet(uint count)
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using TempRegistryKey registry = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp, registry), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+
+            // Act
+            session.SetDeferHistory(deferTimesRemaining: count, deferDeadline: null, deferRunInterval: null, deferRunIntervalLastTime: null);
+            DeferHistory? history = session.GetDeferHistory();
+
+            // Assert
+            Assert.Equal(count, history?.DeferTimesRemaining);
+        }
+
+        /// <summary>
         /// Verifies that a count of deferrals remaining written as a string, as 4.0 wrote it, is read back as the number it
         /// holds.
         /// </summary>
