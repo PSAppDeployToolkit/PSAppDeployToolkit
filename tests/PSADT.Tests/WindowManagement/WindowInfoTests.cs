@@ -113,6 +113,15 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
+        /// Verifies that an unpaired surrogate in the owning process name becomes U+FFFD.
+        /// </summary>
+        [Fact]
+        public void WindowInfo_ReplacesAnUnpairedSurrogateInTheParentProcess()
+        {
+            Assert.Equal("app\uFFFD", NewWindowInfo("Untitled - Notepad", 1, "app\uD83D", 100, 2).ParentProcess);
+        }
+
+        /// <summary>
         /// Verifies that a description with no title or process at all is refused, since neither a window with no
         /// title nor one belonging to nothing is something a caller can act on.
         /// </summary>
