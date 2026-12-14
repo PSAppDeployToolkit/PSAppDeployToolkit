@@ -299,21 +299,25 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             $script:ReplacedFontPath = Join-Path $script:FontsDir $script:InstalledFontFile
             $newFont = Join-Path (New-Item -Path "$TestDrive\Third" -ItemType Directory -Force).FullName $script:InstalledFontFile
             Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf" -Destination $newFont
+            $script:LoadedWhenUnregistered = $null
             Mock -ModuleName PSAppDeployToolkit Remove-ADTRegistryKey {
                 # Unloading succeeds only if the old font is still loaded.
                 try
                 {
                     [PSADT.Utilities.FontUtilities]::RemoveFont($script:ReplacedFontPath)
+                    $script:LoadedWhenUnregistered = $true
                 }
                 catch [System.ComponentModel.Win32Exception]
                 {
-                    throw 'The old font was unloaded before its registration was removed.'
+                    $script:LoadedWhenUnregistered = $false
                 }
                 Remove-ItemProperty -LiteralPath $script:FontRegKey -Name $Name -Force
             }
 
             Add-ADTFont -Path $newFont -ErrorAction Stop
 
+            # The stand-in records what it found for checking here.
+            $script:LoadedWhenUnregistered | Should -BeTrue -Because 'the old font should still be loaded when its registration goes'
             Should -Invoke -ModuleName PSAppDeployToolkit Remove-ADTRegistryKey -Times 1 -Exactly
             $regKey = Get-Item -LiteralPath $script:FontRegKey
             @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile }).Count | Should -Be 1
