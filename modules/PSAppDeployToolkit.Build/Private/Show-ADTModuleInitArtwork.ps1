@@ -26,8 +26,10 @@ function Show-ADTModuleInitArtwork
     # Output ANSI art to console and restore console. This uses the .ForEach() method to avoid introduced pipeline latency.
     $null = if ($Script:ModuleConstants.InitializationArtwork.Style.Equals('Raster'))
     {
-        # Get each line. The stopwatch can't be moved by a clock change.
+        # Time each character with a stopwatch.
         $stopwatch = [System.Diagnostics.Stopwatch]::new()
+
+        # Get each line.
         $Script:ModuleConstants.InitializationArtwork.Banner.Split([System.String[]]("`r`n", "`n"), [System.StringSplitOptions]::None).ForEach({
                 # Print each line's character, then place a line feed before continuing.
                 $_.GetEnumerator().ForEach({
