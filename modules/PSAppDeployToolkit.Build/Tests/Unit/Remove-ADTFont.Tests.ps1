@@ -36,9 +36,18 @@ BeforeAll {
         # Skip picks the second TrueType font, named differently.
         $sourceFont = switch ($Extension)
         {
-            '.ttf' { @("$PSScriptRoot\..\Assets\PSADT Test Font One.ttf", "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf")[$Skip] }
-            '.ttc' { "$PSScriptRoot\..\Assets\PSADT Test Font Collection.ttc" }
-            '.otf' { "$PSScriptRoot\..\Assets\PSADT Test Font OpenType.otf" }
+            '.ttf'
+            {
+                @("$PSScriptRoot\..\Assets\PSADT Test Font One.ttf", "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf")[$Skip]
+            }
+            '.ttc'
+            {
+                "$PSScriptRoot\..\Assets\PSADT Test Font Collection.ttc"
+            }
+            '.otf'
+            {
+                "$PSScriptRoot\..\Assets\PSADT Test Font OpenType.otf"
+            }
         }
 
         if (-not $sourceFont)
