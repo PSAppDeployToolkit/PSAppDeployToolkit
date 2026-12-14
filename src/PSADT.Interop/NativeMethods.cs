@@ -2745,9 +2745,13 @@ namespace PSADT.Interop
         /// <param name="lpBuffer">A span of characters that receives the full path. Pass an empty span to ask for the size.</param>
         /// <returns>The number of characters written to <paramref name="lpBuffer"/>, not including the null terminator. For a
         /// span too small, a size that holds the path and its null terminator. Windows can ask for more than it needs.</returns>
-        /// <exception cref="Win32Exception">Thrown if the call fails.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="lpFileName"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="lpFileName"/> is empty or white space.</exception>
+        /// <exception cref="PathTooLongException">Thrown if the path is longer than Windows can resolve.</exception>
+        /// <exception cref="Win32Exception">Thrown if the call fails otherwise.</exception>
         internal static uint GetFullPathName(string lpFileName, Span<char> lpBuffer)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(lpFileName);
             unsafe
             {
                 fixed (char* pFileName = lpFileName, pBuffer = lpBuffer)

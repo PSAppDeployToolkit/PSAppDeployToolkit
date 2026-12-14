@@ -267,6 +267,20 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a path too long for Windows to resolve is reported as missing.
+        /// </summary>
+        /// <remarks>.NET Framework would otherwise ask Windows to resolve a path ending in white space.</remarks>
+        [Fact]
+        public void ThrowIfFileDoesNotExist_ReportsAPathTooLongToResolveAsMissing()
+        {
+            // Arrange
+            string path = @"C:\" + new string('a', 32800) + " ";
+
+            // Act & Assert
+            _ = Assert.Throws<FileNotFoundException>(path.ThrowIfFileDoesNotExist);
+        }
+
+        /// <summary>
         /// Verifies that a new file in a folder whose name ends in white space is accepted.
         /// </summary>
         /// <remarks>Windows keeps the white space ending a folder's name inside a path.</remarks>

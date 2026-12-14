@@ -1233,6 +1233,41 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that a blank path is refused before Windows is asked.
+        /// </summary>
+        /// <param name="path">The blank path.</param>
+        [Theory]
+        [InlineData("")]
+        [InlineData(" ")]
+        public void GetFullPathName_RefusesABlankPath(string path)
+        {
+            _ = Assert.Throws<ArgumentException>(() => NativeMethods.GetFullPathName(path, []));
+        }
+
+        /// <summary>
+        /// Verifies that a null path is refused before Windows is asked.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void GetFullPathName_RefusesANullPath()
+        {
+            _ = Assert.Throws<ArgumentNullException>(static () => NativeMethods.GetFullPathName(null!, []));
+        }
+
+        /// <summary>
+        /// Verifies that a path longer than Windows can resolve is reported as too long.
+        /// </summary>
+        [Fact]
+        public void GetFullPathName_ReportsAPathTooLongToResolve()
+        {
+            // Arrange
+            string path = @"C:\" + new string('a', 32800);
+
+            // Act & Assert
+            _ = Assert.Throws<PathTooLongException>(() => NativeMethods.GetFullPathName(path, []));
+        }
+
+        /// <summary>
         /// Verifies that information the call accepts is set. Clearing the delete disposition of a file that was
         /// never marked for deletion changes nothing, so it exercises the success path without side effects.
         /// </summary>

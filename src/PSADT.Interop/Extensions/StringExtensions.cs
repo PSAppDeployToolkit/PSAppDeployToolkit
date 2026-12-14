@@ -130,7 +130,7 @@ internal static class StringExtensions
     /// Gives a path as Windows would open it, in a form .NET Framework keeps whole.
     /// </summary>
     /// <remarks>Windows trims trailing spaces and periods from a plain path, and .NET Framework trims other white space too.
-    /// Every path on .NET comes back unchanged.</remarks>
+    /// Every path on .NET comes back unchanged, as does a path too long for Windows to resolve.</remarks>
     /// <param name="value">The path a caller gave.</param>
     /// <returns>A path naming what Windows would open for <paramref name="value"/>.</returns>
     private static string ToPathWindowsOpens(this string value)
@@ -142,8 +142,17 @@ internal static class StringExtensions
         }
 
         // Windows resolves the path's segments and trims what it ignores.
-        char[] buffer = new char[PSADT.Interop.NativeMethods.GetFullPathName(value, [])];
-        string full = new(buffer, 0, (int)PSADT.Interop.NativeMethods.GetFullPathName(value, buffer));
+        string full;
+        try
+        {
+            char[] buffer = new char[PSADT.Interop.NativeMethods.GetFullPathName(value, [])];
+            full = new(buffer, 0, (int)PSADT.Interop.NativeMethods.GetFullPathName(value, buffer));
+        }
+        catch (PathTooLongException)
+        {
+            // Windows opens nothing at a path too long to resolve.
+            return value;
+        }
         if (!char.IsWhiteSpace(full[^1]))
         {
             return value;
