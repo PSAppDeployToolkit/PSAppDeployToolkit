@@ -16,11 +16,15 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         /// Initializes a new instance of the <see cref="ClientWatchdog"/> class.
         /// </summary>
         /// <param name="instance">The instance to watch.</param>
+        /// <param name="client">The instance's cancellation for its client.</param>
         /// <param name="timeout">How long the test may use its client.</param>
-        private ClientWatchdog(ServerInstance instance, TimeSpan timeout)
+        private ClientWatchdog(ServerInstance instance, CancellationTokenSource client, TimeSpan timeout)
         {
             watched = instance;
             timeUp = new(timeout);
+
+            // The client ends only once the time is marked as up.
+            expiry = timeUp.Token.Register(() => EndClient(client));
         }
 
         /// <summary>
@@ -44,8 +48,7 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         {
             // The instance's own cancellation ends its client.
             CancellationTokenSource client = ClientCancellation.GetValue(instance) as CancellationTokenSource ?? throw new InvalidOperationException("The instance no longer keeps its client's cancellation in _clientProcessCts.");
-            client.CancelAfter(timeout);
-            return new(instance, timeout);
+            return new(instance, client, timeout);
         }
 
         /// <summary>
@@ -59,7 +62,10 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
             // Closing the client can hang as well.
             using (timeUp)
             {
-                await watched.DisposeAsync().ConfigureAwait(false);
+                using (expiry)
+                {
+                    await watched.DisposeAsync().ConfigureAwait(false);
+                }
                 if (timeUp.IsCancellationRequested)
                 {
                     throw new TimeoutException("The client was still in use when its time was up.");
@@ -68,9 +74,30 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         }
 
         /// <summary>
+        /// Ends a client through its instance's cancellation.
+        /// </summary>
+        /// <param name="client">The instance's cancellation for its client.</param>
+        private static void EndClient(CancellationTokenSource client)
+        {
+            try
+            {
+                client.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The instance has already let its client go.
+            }
+        }
+
+        /// <summary>
         /// The field holding an instance's cancellation for its client.
         /// </summary>
         private static readonly FieldInfo ClientCancellation = typeof(ServerInstance).GetField("_clientProcessCts", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new InvalidOperationException("ServerInstance no longer has a _clientProcessCts field.");
+
+        /// <summary>
+        /// Ends the client once the time is up.
+        /// </summary>
+        private readonly CancellationTokenRegistration expiry;
 
         /// <summary>
         /// Marks the end of the time the test may use its client.
