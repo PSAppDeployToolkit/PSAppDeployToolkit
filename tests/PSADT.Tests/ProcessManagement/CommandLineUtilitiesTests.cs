@@ -1801,6 +1801,10 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData("-k:a b\\\"c")]
         [InlineData("-k:a \"\"b")]
         [InlineData("-Key:a\"b")]
+        [InlineData(" /log:C:\\My Logs\\setup.log")]
+        [InlineData("\"Key\":value with spaces")]
+        [InlineData("x\"ov:\"}")]
+        [InlineData("-o\"x\"C:\\My Dir")]
         public void ArgumentListToCommandLine_PowerShellStyleFlagValues_SurviveWindowsParsing(string argument)
         {
             [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

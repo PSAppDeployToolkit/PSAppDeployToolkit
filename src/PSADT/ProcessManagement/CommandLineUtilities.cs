@@ -821,13 +821,14 @@ namespace PSADT.ProcessManagement
         /// returned as-is, as is a flag joined to a quoted value such as InstallShield's <c language="text">/v"/qn"</c>. So are NSIS's
         /// <c language="text">/D=</c> and <c language="text">_?=</c>, which must never be quoted. All other key-value pairs
         /// are escaped so that a value containing whitespace survives being parsed back out of the command line.
+        /// A flag or name whose value alone is quoted is kept only if the strict rules read it back as the argument given.
         /// For all other cases, strict escaping is applied.</remarks>
         /// <param name="argument">The command-line argument to escape. Can be a key-value pair (e.g., "key=value") or a single value.</param>
         /// <returns>A string representing the escaped argument. If the argument is <see langword="null"/>, returns an empty
-        /// quoted string (<c language="text">""</c>). If the argument is a key-value pair with an already quoted value, a flag joined to a
-        /// quoted value, or NSIS's <c language="text">/D=</c> or <c language="text">_?=</c>, the original argument is returned unchanged.
-        /// Otherwise, the argument is escaped using
-        /// strict escaping rules.</returns>
+        /// quoted string (<c language="text">""</c>). NSIS's <c language="text">/D=</c> or <c language="text">_?=</c> is returned unchanged,
+        /// as is a key-value pair with an already quoted value or a flag joined to a quoted value that stays one argument. A flag or
+        /// name with a separated or attached value has only its value quoted when that reads back as the argument given. Otherwise,
+        /// the argument is escaped using strict escaping rules.</returns>
         private static string EscapeArgumentCompatible(string? argument)
         {
             // Return empty quotes for a null argument.
@@ -844,48 +845,16 @@ namespace PSADT.ProcessManagement
                 return argument;
             }
 
-            // Whichever of the friendlier rules applied, one argument has to arrive as one argument. Passing an
-            // argument list rather than a command line string is the caller saying where each of theirs ends,
-            // so a rule that would hand the child two of them gives way to the escaping that will not.
-            string candidate = EscapeArgumentLeniently();
-            return SurvivesBeingWrittenVerbatim(candidate) ? candidate : EscapeArgumentStrict(argument);
-
-            string EscapeArgumentLeniently()
+            // An installer's quoted value goes out as it stands, if still one argument.
+            if ((equalsPos > 0 && equalsPos < argument.Length - 1 && IsQuotedKeyValueValue(argument, equalsPos)) || IsFlagWithQuotedValue(argument))
             {
-                // A key-value pair whose value is already quoted, which is the form an installer expects.
-                if (equalsPos > 0 && equalsPos < argument.Length - 1 && IsQuotedKeyValueValue(argument, equalsPos))
-                {
-                    return argument;
-                }
-
-                // A flag joined to a quoted value goes out as InstallShield expects it.
-                if (IsFlagWithQuotedValue(argument))
-                {
-                    return argument;
-                }
-
-                // Check for PowerShell-style flag:value patterns (e.g., -Key:value with spaces).
-                if (TryEscapeFlagWithSeparatedValue(argument, out string? escaped))
-                {
-                    return escaped;
-                }
-
-                // Check for flag+path pattern (e.g., -sfx_oC:\Path\To\Output).
-                // This handles cases like 7-Zip's -sfx_o"C:\Path" where the path is attached to the flag.
-                if (TryEscapeFlagWithAttachedPath(argument, out escaped))
-                {
-                    return escaped;
-                }
-
-                // Check for non-flag name:value patterns produced by tokenized PowerShell hashtable keys with spaces.
-                if (TryEscapeSeparatedValue(argument, 0, out escaped))
-                {
-                    return escaped;
-                }
-
-                // For all other cases, use the standard strict escaping.
-                return EscapeArgumentStrict(argument);
+                return SurvivesBeingWrittenVerbatim(argument) ? argument : EscapeArgumentStrict(argument);
             }
+
+            // A value quoted on its own must read back as the argument given.
+            return (TryEscapeFlagWithSeparatedValue(argument, out string? escaped) || TryEscapeFlagWithAttachedPath(argument, out escaped) || TryEscapeSeparatedValue(argument, 0, out escaped)) && ReadsBackAs(escaped, argument)
+                ? escaped
+                : EscapeArgumentStrict(argument);
         }
 
         /// <summary>
@@ -909,6 +878,18 @@ namespace PSADT.ProcessManagement
         private static bool IsFlagWithQuotedValue(string argument)
         {
             return IsFlagWithQuotedString(argument, 0) && argument[^1] == '"' && argument.IndexOf('"', StringComparison.Ordinal) < argument.Length - 1;
+        }
+
+        /// <summary>
+        /// Determines whether an argument written to a command line reads back as the one given.
+        /// </summary>
+        /// <remarks>Read under the strict rules, which are the ones the child applies.</remarks>
+        /// <param name="written">The argument as written to the command line.</param>
+        /// <param name="argument">The argument the caller gave.</param>
+        /// <returns>True if the written argument parses as exactly the one given, otherwise false.</returns>
+        private static bool ReadsBackAs(string written, string argument)
+        {
+            return CommandLineToArgumentListStrict(written) is [string parsed] && parsed.Equals(argument, StringComparison.Ordinal);
         }
 
         /// <summary>
