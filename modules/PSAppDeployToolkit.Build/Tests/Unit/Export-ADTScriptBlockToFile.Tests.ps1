@@ -54,6 +54,16 @@ Describe 'Export-ADTScriptBlockToFile' {
             $lines[2] | Should -BeExactly "Write-Output 'c'"
         }
 
+        It 'Keeps each line inside <Case> as it is' -ForEach @(
+            @{ Case = 'a string spanning lines'; Text = "`n                `$value = 'first`nshort`n  indented'`n                Write-Output `$value`n"; Expected = @("`$value = 'first", 'short', "  indented'", 'Write-Output $value') }
+            @{ Case = 'a here-string'; Text = "`n                `$value = @'`nhere`n  there`n'@`n                Write-Output `$value`n"; Expected = @("`$value = @'", 'here', '  there', "'@", 'Write-Output $value') }
+        ) {
+            # Built from a string so the string's own lines can sit at any indent.
+            $path = "$TestDrive\multiline$([System.Guid]::NewGuid().ToString('N')).ps1"
+            Export-Probe -LiteralPath $path -ScriptBlock ([System.Management.Automation.ScriptBlock]::Create($Text))
+            [System.IO.File]::ReadAllLines($path) | Should -BeExactly $Expected
+        }
+
         It 'Trims blank lines from the end' {
             $path = "$TestDrive\trailing.ps1"
             Export-Probe -LiteralPath $path -ScriptBlock ([System.Management.Automation.ScriptBlock]::Create("Write-Output 'a'`n`n`n"))

@@ -40,14 +40,39 @@ function Private:Export-ADTScriptBlockToFile
     }
 
     # Parse the script block to fix indentation, then return as a string.
-    $stringReader = [System.IO.StringReader]::new($ScriptBlock.ToString())
+    $text = $ScriptBlock.ToString()
+    $stringReader = [System.IO.StringReader]::new($text)
     $lines = [System.Collections.Generic.List[System.String]]::new()
     $substringIndex = -1
+
+    # Lines inside a string that spans lines keep their indent.
+    $tokens = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$null)
+    $stringLines = [System.Collections.Generic.HashSet[System.Int32]]::new()
+    foreach ($token in $tokens)
+    {
+        if ($token -is [System.Management.Automation.Language.StringToken])
+        {
+            for ($lineNumber = $token.Extent.StartLineNumber + 1; $lineNumber -le $token.Extent.EndLineNumber; $lineNumber++)
+            {
+                $null = $stringLines.Add($lineNumber)
+            }
+        }
+    }
+    $lineNumber = 0
     try
     {
         # Read all lines to the end.
         while ($null -ne ($line = $stringReader.ReadLine()))
         {
+            # A line inside a string is part of its value.
+            $lineNumber++
+            if ($stringLines.Contains($lineNumber))
+            {
+                $lines.Add($line)
+                continue
+            }
+
             # Skip over any leading lines that are just whitespace.
             if ($substringIndex -eq -1)
             {

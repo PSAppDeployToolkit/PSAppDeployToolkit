@@ -253,6 +253,21 @@ Describe 'New-ADTTemplate' {
         }
     }
 
+    Context 'A value spanning lines' {
+        It 'Writes a -Strings value spanning lines back whole' {
+            # The second line is longer than the indent the export takes off.
+            $value = "Installing now.`r`nThis second line is long enough to lose its first forty characters.`r`nOk."
+            $template = New-ADTTemplate -Destination "$TestDrive\MultiLineStrings" -ExcludeContent Module -Force -PassThru -Strings @{ en = @{ BalloonTip = @{ Start = @{ Install = $value } } } } -ErrorAction Stop
+            (Import-PowerShellDataFile -LiteralPath (Join-Path -Path $template.FullName -ChildPath 'Strings\strings.psd1')).BalloonTip.Start.Install | Should -BeExactly $value
+        }
+
+        It 'Writes a -Config value spanning lines back whole' {
+            $value = "REBOOT=ReallySuppress`r`n/QN"
+            $template = New-ADTTemplate -Destination "$TestDrive\MultiLineConfig" -ExcludeContent Module -Force -PassThru -Config @{ MSI = @{ InstallParams = $value } } -ErrorAction Stop
+            (Import-PowerShellDataFile -LiteralPath (Join-Path -Path $template.FullName -ChildPath 'Config\config.psd1')).MSI.InstallParams | Should -BeExactly $value
+        }
+    }
+
     Context 'Refusing to overwrite' {
         BeforeEach {
             $script:Destination = "$TestDrive\Occupied$([System.Guid]::NewGuid().ToString('N'))"
