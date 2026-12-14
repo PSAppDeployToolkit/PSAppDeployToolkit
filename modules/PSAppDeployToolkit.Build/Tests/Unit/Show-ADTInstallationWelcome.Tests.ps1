@@ -229,6 +229,7 @@ Describe 'Show-ADTInstallationWelcome' {
 
         It 'Exits gracefully while the deferral run interval has not passed since the last deferral' {
             # The last deferral is compared as an instant, not as a local time.
+            # Local arithmetic on this UTC time goes wrong only east of UTC.
             $lastTime = [System.DateTime]::UtcNow.AddMinutes(-50)
             $deferExitCode = (Get-ADTConfig -ErrorAction Stop).UI.DeferExitCode
             Mock -ModuleName PSAppDeployToolkit Get-ADTDeferHistory { [PSAppDeployToolkit.Foundation.DeferHistory]::new($null, $null, $lastTime, $null) }.GetNewClosure()
