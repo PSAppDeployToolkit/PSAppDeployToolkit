@@ -103,7 +103,7 @@ namespace PSADT.Tests.SMBIOS
             formatted[21] = 5; // SKU index
             formatted[22] = 6; // Family index
 
-            // White space alone in every string the set holds. The last two indexes point past the set.
+            // Every string is white space, and the last two indexes point past the set.
             byte[] buffer = SmbiosTestDataBuilder.BuildRawSmbios(
                 new SmbiosTestDataBuilder.SmbiosStructure(
                     SmbiosType.SystemInformation,

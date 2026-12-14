@@ -101,7 +101,7 @@ namespace PSADT.Tests.WindowManagement
         }
 
         /// <summary>
-        /// Verifies that a window record keeps a blank owning process name, as an image named ".exe" gives.
+        /// Verifies that a window record keeps the blank owning process name an image named ".exe" gives.
         /// </summary>
         /// <param name="parentProcess">The blank process name to keep.</param>
         [Theory]

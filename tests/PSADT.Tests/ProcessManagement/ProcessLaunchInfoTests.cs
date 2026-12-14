@@ -532,8 +532,8 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that every option the public constructor takes is the option read back.
         /// </summary>
         /// <remarks>
-        /// <c language="powershell">Start-ADTProcess</c> calls this constructor, which hands each option on by position. The test above
-        /// binds the internal constructor by name, so it can't see a transposition here.
+        /// <c language="powershell">Start-ADTProcess</c> calls this constructor with each option by position.
+        /// The test above binds the internal constructor by name and can't see a swap here.
         /// </remarks>
         [Fact]
         public void ProcessLaunchInfo_KeepsEveryOptionSeparatelyThroughThePublicConstructor()

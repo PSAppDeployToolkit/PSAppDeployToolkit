@@ -1360,7 +1360,7 @@ namespace PSADT.Tests.Utilities
         /// <summary>
         /// Gets the text this run's variable names start with, once ended runs' user-scope variables are swept away.
         /// </summary>
-        /// <remarks>A host that died mid-test left its user-scope variables behind.</remarks>
+        /// <remarks>A host that dies mid-test leaves its user-scope variables behind.</remarks>
         /// <returns>The text, naming this process and when it started.</returns>
         private static string GetRunPrefix()
         {

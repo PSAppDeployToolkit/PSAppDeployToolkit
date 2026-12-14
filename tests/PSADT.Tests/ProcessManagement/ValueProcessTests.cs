@@ -2614,7 +2614,7 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetParents_RefusesADisposedProcess()
         {
-            // Arrange: opened from a snapshot entry, which knows the parent
+            // Arrange: opened from a snapshot entry that knows the parent
             using Process current = Process.GetCurrentProcess();
             SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)current.Id);
             ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);

@@ -158,8 +158,8 @@ namespace PSADT.Tests.Foundation
         /// brokering and is exact for the session actually running.
         /// </summary>
         /// <remarks>
-        /// An elevated caller's own token is the limited one linked to it. Without the TCB privilege that comes back as
-        /// an identification token. That is measured, not documented. A brokered token is a primary one.
+        /// Without the TCB privilege, an elevated caller's linked token is an identification token. That is measured
+        /// rather than documented. A brokered token is a primary one.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -172,13 +172,15 @@ namespace PSADT.Tests.Foundation
             await ClientServerPermissions.RemediateAsync(AccountUtilities.CallerRunAsActiveUser).ConfigureAwait(true);
             using SafeAccessTokenHandle? token = await GetEffectiveAccessTokenAsync(AccountUtilities.CallerRunAsActiveUser).ConfigureAwait(true);
 
-            // Assert: the same kind of token from the same logon, and this very token where it is the process's own
+            // Assert: a token of the same kind from the same logon
             Assert.NotNull(token);
             using SafeAccessTokenHandle expected = GetRemediationToken();
             TOKEN_STATISTICS used = TokenUtilities.GetTokenInformation<TOKEN_STATISTICS>(token, TOKEN_INFORMATION_CLASS.TokenStatistics);
             TOKEN_STATISTICS own = TokenUtilities.GetTokenInformation<TOKEN_STATISTICS>(expected, TOKEN_INFORMATION_CLASS.TokenStatistics);
             Assert.Equal(own.TokenType, used.TokenType);
             Assert.Equal(own.AuthenticationId, used.AuthenticationId);
+
+            // The very same token where it is the process's own
             if (own.TokenType is TOKEN_TYPE.TokenPrimary)
             {
                 Assert.Equal(own.TokenId, used.TokenId);
