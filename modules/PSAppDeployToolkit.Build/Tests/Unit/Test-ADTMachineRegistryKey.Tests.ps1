@@ -8,6 +8,21 @@ Describe 'Test-ADTMachineRegistryKey' {
         InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion' -ErrorAction Stop } | Should -BeTrue
     }
 
+    It 'Finds a key the caller cannot read' -Skip:([System.Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
+        # Only SYSTEM may read this key.
+        $machineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+        try
+        {
+            $refusal = { $machineKey.OpenSubKey('SAM\SAM') } | Should -Throw -PassThru
+            $refusal.Exception.InnerException | Should -BeOfType ([System.Security.SecurityException])
+        }
+        finally
+        {
+            $machineKey.Dispose()
+        }
+        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path 'SAM\SAM' -ErrorAction Stop } | Should -BeTrue
+    }
+
     It 'Finds no key the machine lacks' {
         InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path "SOFTWARE\PSADTNoSuchKey$([System.Guid]::NewGuid().ToString('N'))" -ErrorAction Stop } | Should -BeFalse
     }

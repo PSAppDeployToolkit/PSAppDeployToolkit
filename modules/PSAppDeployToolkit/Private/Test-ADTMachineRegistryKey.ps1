@@ -27,6 +27,11 @@ function Private:Test-ADTMachineRegistryKey
         $key.Dispose()
         return $true
     }
+    catch [System.Security.SecurityException]
+    {
+        # A key the caller can't read still exists.
+        return $true
+    }
     finally
     {
         $machineKey.Dispose()
