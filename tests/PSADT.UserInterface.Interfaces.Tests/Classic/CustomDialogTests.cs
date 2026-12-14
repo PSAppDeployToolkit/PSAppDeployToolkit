@@ -25,6 +25,19 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
     public sealed class CustomDialogTests
     {
         /// <summary>
+        /// Verifies that every label shows an ampersand as written, not as an access key.
+        /// </summary>
+        [Fact]
+        public void Constructor_ShowsAmpersandsInEveryLabel()
+        {
+            // Act
+            using CustomDialog dialog = Build(SampleOptions.CustomDialog());
+
+            // Assert
+            Assert.All(FormControls.All<Label>(dialog), static label => Assert.False(label.UseMnemonic, label.Name));
+        }
+
+        /// <summary>
         /// Verifies that a button the deployment asked for is shown with the text it asked for.
         /// </summary>
         [Fact]

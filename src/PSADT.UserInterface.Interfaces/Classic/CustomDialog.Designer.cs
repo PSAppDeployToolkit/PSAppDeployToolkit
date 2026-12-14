@@ -88,6 +88,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
     "cididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud" +
     " exercitation ullamco laboris...";
             this.labelMessage.TextAlign = System.Drawing.ContentAlignment.TopCenter;
+            this.labelMessage.UseMnemonic = false;
             // 
             // pictureIcon
             // 

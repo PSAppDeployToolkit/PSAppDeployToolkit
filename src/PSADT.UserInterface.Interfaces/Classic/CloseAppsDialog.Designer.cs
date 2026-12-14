@@ -105,6 +105,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelWelcomeMessage.TabIndex = 0;
             this.labelWelcomeMessage.Text = "The following application is about to be installed:";
             this.labelWelcomeMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelWelcomeMessage.UseMnemonic = false;
             // 
             // labelAppName
             // 
@@ -121,6 +122,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelAppName.TabIndex = 1;
             this.labelAppName.Text = "Adobe Acrobat Unified 25.001.20422";
             this.labelAppName.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelAppName.UseMnemonic = false;
             // 
             // labelCustomMessage
             // 
@@ -137,6 +139,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelCustomMessage.Text = "This is a custom message that you can optionally display here. This could include" +
     " info specific to the app, or general info for your end users.";
             this.labelCustomMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelCustomMessage.UseMnemonic = false;
             // 
             // flowLayoutPanelCloseApps
             // 
@@ -172,6 +175,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
     "e save your work, close the programs, and then continue. Alternatively, save you" +
     "r work and click \"Close Programs\".";
             this.labelCloseProcessesMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelCloseProcessesMessage.UseMnemonic = false;
             // 
             // panelCloseProcesses
             // 
@@ -233,6 +237,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelDeferralExpiryMessage.TabIndex = 0;
             this.labelDeferralExpiryMessage.Text = "You can choose to defer the installation until the deferral expires:";
             this.labelDeferralExpiryMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelDeferralExpiryMessage.UseMnemonic = false;
             // 
             // labelDeferDeadline
             // 
@@ -249,6 +254,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelDeferDeadline.TabIndex = 1;
             this.labelDeferDeadline.Text = "Remaining Deferrals: 3";
             this.labelDeferDeadline.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelDeferDeadline.UseMnemonic = false;
             // 
             // labelDeferWarningMessage
             // 
@@ -264,6 +270,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelDeferWarningMessage.TabIndex = 2;
             this.labelDeferWarningMessage.Text = "Once the deferral has expired, you will no longer have the option to defer.";
             this.labelDeferWarningMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelDeferWarningMessage.UseMnemonic = false;
             // 
             // flowLayoutPanelCountdown
             // 
@@ -298,6 +305,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelCountdownMessage.TabIndex = 0;
             this.labelCountdownMessage.Text = "The installation will automatically continue in:";
             this.labelCountdownMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelCountdownMessage.UseMnemonic = false;
             // 
             // labelCountdown
             // 
@@ -314,6 +322,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelCountdown.TabIndex = 1;
             this.labelCountdown.Text = "1:23:45";
             this.labelCountdown.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelCountdown.UseMnemonic = false;
             // 
             // tableLayoutPanelButton
             // 

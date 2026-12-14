@@ -86,6 +86,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelMessage.TabIndex = 0;
             this.labelMessage.Text = "In order for the installation to complete, you must restart your computer.";
             this.labelMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelMessage.UseMnemonic = false;
             // 
             // labelCustomMessage
             // 
@@ -102,6 +103,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelCustomMessage.Text = "This is an optional custom text message. It can be used to display specific infor" +
     "mation to the user before they reboot their device.";
             this.labelCustomMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelCustomMessage.UseMnemonic = false;
             // 
             // flowLayoutPanelCountdown
             // 
@@ -137,6 +139,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelRestartMessage.Text = "Please save your work and restart within the alloted time. Your computer will be " +
     "automatically restarted at the end of the countdown.";
             this.labelRestartMessage.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelRestartMessage.UseMnemonic = false;
             // 
             // labelTimeRemaining
             // 
@@ -153,6 +156,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelTimeRemaining.TabIndex = 1;
             this.labelTimeRemaining.Text = "Time remaining:";
             this.labelTimeRemaining.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelTimeRemaining.UseMnemonic = false;
             // 
             // labelCountdown
             // 
@@ -169,6 +173,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelCountdown.TabIndex = 2;
             this.labelCountdown.Text = "1:23:45";
             this.labelCountdown.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelCountdown.UseMnemonic = false;
             // 
             // tableLayoutPanelButton
             // 

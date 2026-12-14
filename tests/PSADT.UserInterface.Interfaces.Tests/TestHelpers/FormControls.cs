@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -38,6 +39,33 @@ namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
                 1 => found[0] as TControl ?? throw new InvalidOperationException($"The control named '{name}' is a {found[0].GetType().Name} rather than a {typeof(TControl).Name}."),
                 _ => throw new InvalidOperationException($"The dialog holds {found.Length} controls named '{name}'."),
             };
+        }
+
+        /// <summary>
+        /// Gives every control of a type within a dialog, at any depth.
+        /// </summary>
+        /// <typeparam name="TControl">The controls' type.</typeparam>
+        /// <param name="root">The dialog to search.</param>
+        /// <returns>The controls still parented in the dialog.</returns>
+        public static IEnumerable<TControl> All<TControl>(Control root) where TControl : Control
+        {
+            // Internal implementation to walk each level in turn.
+            static IEnumerable<TControl> AllImpl(Control parent)
+            {
+                foreach (Control child in parent.Controls)
+                {
+                    if (child is TControl match)
+                    {
+                        yield return match;
+                    }
+                    foreach (TControl nested in AllImpl(child))
+                    {
+                        yield return nested;
+                    }
+                }
+            }
+            ArgumentNullException.ThrowIfNull(root);
+            return AllImpl(root);
         }
 
         /// <summary>

@@ -21,6 +21,19 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
     public sealed class ProgressDialogTests
     {
         /// <summary>
+        /// Verifies that every label shows an ampersand as written, not as an access key.
+        /// </summary>
+        [Fact]
+        public void Constructor_ShowsAmpersandsInEveryLabel()
+        {
+            // Act
+            using ProgressDialog dialog = Build(SampleOptions.ProgressDialog());
+
+            // Assert
+            Assert.All(FormControls.All<Label>(dialog), static label => Assert.False(label.UseMnemonic, label.Name));
+        }
+
+        /// <summary>
         /// Verifies that the messages supplied up front are shown, with any markup removed.
         /// </summary>
         [Fact]

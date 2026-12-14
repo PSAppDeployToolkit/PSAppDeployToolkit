@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using PSADT.ProcessManagement;
@@ -58,7 +57,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             {
                 // Set up main options.
                 labelWelcomeMessage.Text = StripFormattingTags(options.Strings.Classic.WelcomeMessage);
-                labelAppName.Text = StripFormattingTags(AmpersandRegex.Replace(options.AppTitle, "&&"));
+                labelAppName.Text = StripFormattingTags(options.AppTitle);
                 labelCloseProcessesMessage.Text = StripFormattingTags(options.Strings.Classic.CloseAppsMessage);
                 labelDeferralExpiryMessage.Text = StripFormattingTags(options.Strings.Classic.ExpiryMessage);
                 labelDeferWarningMessage.Text = StripFormattingTags(options.Strings.Classic.ExpiryWarning);
@@ -464,10 +463,5 @@ namespace PSADT.UserInterface.Interfaces.Classic
         /// </summary>
         /// <remarks>This delegate is invoked to write log messages with optional severity.</remarks>
         private readonly Func<string, LogSeverity, ValueTask>? logAction;
-
-        /// <summary>
-        /// A regular expression used to replace single ampersands with double ampersands, while preserving existing double ampersands. This is necessary because in Windows Forms, a single ampersand is used to denote an accelerator key (e.g., "&amp;File" would display as "File" with 'F' underlined), while a double ampersand is displayed as a literal ampersand character. The regex uses negative lookbehind and lookahead assertions to ensure that only single ampersands that are not already part of a double ampersand sequence are replaced, allowing for correct display of text that includes ampersands without unintended accelerator keys.
-        /// </summary>
-        private static readonly Regex AmpersandRegex = new("(?<!&)&(?!&)", RegexOptions.Compiled);
     }
 }

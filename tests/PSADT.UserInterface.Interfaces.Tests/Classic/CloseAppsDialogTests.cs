@@ -36,24 +36,18 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
     public sealed class CloseAppsDialogTests
     {
         /// <summary>
-        /// Verifies that an ampersand in the application name is shown rather than swallowed.
+        /// Verifies that an ampersand in the application name is shown as given.
         /// </summary>
-        /// <remarks>
-        /// Windows Forms reads a single ampersand in a label as the marker for an access key and hides
-        /// it, underlining the letter after it instead. So "AT&amp;T Connect" would show as "ATT Connect"
-        /// with a T underlined. Doubling the ampersand is what escapes it, and it has to leave one that
-        /// was already doubled alone or the escape would show up as a literal pair.
-        /// </remarks>
+        /// <remarks>The label shows its text with access keys off.</remarks>
         /// <param name="title">The application title as the deployment supplied it.</param>
-        /// <param name="expected">The text the label should carry.</param>
         [Theory]
-        [InlineData("AT&T Connect", "AT&&T Connect")]
-        [InlineData("Research & Development Suite", "Research && Development Suite")]
-        [InlineData("Already && Escaped", "Already && Escaped")]
-        [InlineData("No ampersands here", "No ampersands here")]
-        [InlineData("&Leading", "&&Leading")]
-        [InlineData("Trailing&", "Trailing&&")]
-        public async Task Constructor_EscapesAmpersandsInTheApplicationName(string title, string expected)
+        [InlineData("AT&T Connect")]
+        [InlineData("Research & Development Suite")]
+        [InlineData("Already && Escaped")]
+        [InlineData("No ampersands here")]
+        [InlineData("&Leading")]
+        [InlineData("Trailing&")]
+        public async Task Constructor_ShowsAmpersandsInTheApplicationNameAsGiven(string title)
         {
             // Arrange
             Hashtable table = SampleOptions.CloseAppsDialog();
@@ -64,7 +58,24 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             using CloseAppsDialog dialog = Build(table, state);
 
             // Assert
-            Assert.Equal(expected, FormControls.Find<Label>(dialog, "labelAppName").Text);
+            Label label = FormControls.Find<Label>(dialog, "labelAppName");
+            Assert.Equal(title, label.Text);
+            Assert.False(label.UseMnemonic);
+        }
+
+        /// <summary>
+        /// Verifies that every label shows an ampersand as written, not as an access key.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task Constructor_ShowsAmpersandsInEveryLabel()
+        {
+            // Act
+            await using CloseAppsDialogState state = NothingRunning();
+            using CloseAppsDialog dialog = Build(SampleOptions.CloseAppsDialog(), state);
+
+            // Assert
+            Assert.All(FormControls.All<Label>(dialog), static label => Assert.False(label.UseMnemonic, label.Name));
         }
 
         /// <summary>

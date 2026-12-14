@@ -79,6 +79,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelMessage.TabIndex = 0;
             this.labelMessage.Text = "Installation in progress. Please wait...";
             this.labelMessage.TextAlign = System.Drawing.ContentAlignment.TopCenter;
+            this.labelMessage.UseMnemonic = false;
             // 
             // labelDetail
             // 
@@ -94,6 +95,7 @@ namespace PSADT.UserInterface.Interfaces.Classic
             this.labelDetail.TabIndex = 1;
             this.labelDetail.Text = "This window will close automatically when the installation is complete.";
             this.labelDetail.TextAlign = System.Drawing.ContentAlignment.TopCenter;
+            this.labelDetail.UseMnemonic = false;
             // 
             // progressBar
             // 

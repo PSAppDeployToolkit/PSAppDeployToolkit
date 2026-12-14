@@ -24,6 +24,19 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
     public sealed class RestartDialogTests
     {
         /// <summary>
+        /// Verifies that every label shows an ampersand as written, not as an access key.
+        /// </summary>
+        [Fact]
+        public void Constructor_ShowsAmpersandsInEveryLabel()
+        {
+            // Act
+            using RestartDialog dialog = Build(SampleOptions.RestartDialog());
+
+            // Assert
+            Assert.All(FormControls.All<Label>(dialog), static label => Assert.False(label.UseMnemonic, label.Name));
+        }
+
+        /// <summary>
         /// Verifies that the title comes from the string table rather than the application title.
         /// </summary>
         /// <remarks>
