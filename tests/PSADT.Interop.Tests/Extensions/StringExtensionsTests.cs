@@ -183,6 +183,78 @@ namespace PSADT.Interop.Tests.Extensions
         }
 
         /// <summary>
+        /// Verifies that a directory given with the trailing spaces and periods Windows ignores is found.
+        /// </summary>
+        [Fact]
+        public void ThrowIfDirectoryDoesNotExist_FindsADirectoryGivenWithWhatWindowsIgnores()
+        {
+            // Arrange
+            string directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}")).FullName;
+            try
+            {
+                string spaced = directory + " ";
+                string dotted = directory + " . ";
+
+                // Act & Assert
+                Assert.Same(spaced, spaced.ThrowIfDirectoryDoesNotExist());
+                Assert.Same(dotted, dotted.ThrowIfDirectoryDoesNotExist());
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the plain path of a directory named with a trailing space is refused.
+        /// </summary>
+        [Fact]
+        public void ThrowIfDirectoryDoesNotExist_RefusesWhatThePlainPathCannotOpen()
+        {
+            // Arrange: made through \\?\ to keep the space
+            string directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}")).FullName;
+            try
+            {
+                string named = Path.Join(directory, "named ");
+                _ = Directory.CreateDirectory(@"\\?\" + named);
+
+                // Act & Assert
+                _ = Assert.Throws<DirectoryNotFoundException>(named.ThrowIfDirectoryDoesNotExist);
+            }
+            finally
+            {
+                Directory.Delete(@"\\?\" + directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a directory ending in a no-break space is found through relative segments, slashes and a device path.
+        /// </summary>
+        [Fact]
+        public void ThrowIfDirectoryDoesNotExist_FindsAWhiteSpaceNameHoweverItsPathIsWritten()
+        {
+            // Arrange: made through \\?\ to keep the no-break space on .NET Framework
+            string directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), $"PSADT.Interop.Tests.{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}")).FullName;
+            try
+            {
+                _ = Directory.CreateDirectory(Path.Join(directory, "sub"));
+                _ = Directory.CreateDirectory(@"\\?\" + Path.Join(directory, "dir\u00A0"));
+
+                // Act & Assert: the folder itself, and a new file in it
+                foreach (string path in new[] { Path.Join(directory, "sub", "..", "dir\u00A0"), directory.Replace('\\', '/') + "/dir\u00A0", @"\\.\" + Path.Join(directory, "dir\u00A0") })
+                {
+                    Assert.Same(path, path.ThrowIfDirectoryDoesNotExist());
+                    string planned = Path.Join(path, "planned.txt");
+                    Assert.Same(planned, planned.ThrowIfFileDirectoryDoesNotExist());
+                }
+            }
+            finally
+            {
+                Directory.Delete(@"\\?\" + directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a null path is reported as a missing file, as it was before the \\?\ form.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
