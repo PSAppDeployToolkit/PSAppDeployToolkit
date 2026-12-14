@@ -134,7 +134,7 @@ function Add-ADTFont
                                 # The old font has to be unloaded before its file can go.
                                 Write-ADTLogEntry -Message "Replacing the different font file [$destPath]."
 
-                                # Unregistered first, so nothing can load it again from there.
+                                # Unregister the old font before unloading it.
                                 if ($registered)
                                 {
                                     Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
