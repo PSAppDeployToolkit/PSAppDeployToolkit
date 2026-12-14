@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Globalization;
 using System.IO;
 using System.Management.Automation.Runspaces;
+using System.Reflection;
 using PSADT.PowerShellTestFixture.Tests.TestHelpers;
 using Xunit;
 
@@ -37,6 +39,34 @@ namespace PSADT.PowerShellTestFixture.Tests
             Assert.NotNull(fixtureDirectory);
             string clientDirectory = Path.GetFullPath(Path.Join(fixtureDirectory, "..", "net472"));
             Assert.True(File.Exists(Path.Join(clientDirectory, fileName)), $"Missing client runtime dependency: {fileName}");
+        }
+
+        /// <summary>
+        /// Verifies that a module whose path holds straight and curly quotes is imported.
+        /// </summary>
+        [Fact]
+        public void ImportModule_TakesAPathHoldingQuotes()
+        {
+            // Arrange: a module of its own, in a folder whose name holds three kinds of single quote
+            string name = "PSADTFixtureQuoted" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string directory = Path.Join(Path.GetTempPath(), "PSADT'\u2018\u2019" + name);
+            _ = Directory.CreateDirectory(directory);
+            try
+            {
+                string module = Path.Join(directory, name + ".psm1");
+                File.WriteAllText(module, "function Get-FixtureQuotedAnswer { 42 }");
+                MethodInfo import = typeof(PowerShellFixture).GetMethod("ImportModule", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new InvalidOperationException("The fixture no longer imports through ImportModule.");
+
+                // Act
+                _ = import.Invoke(powerShell, [module]);
+
+                // Assert
+                Assert.Equal(42, powerShell.InvokeInRunspace($"Get-FixtureQuotedAnswer; Remove-Module -Name '{name}'")[0].BaseObject);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
 
         /// <summary>

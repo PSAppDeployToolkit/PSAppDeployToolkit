@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Management.Automation;
+using System.Management.Automation.Language;
 using System.Management.Automation.Runspaces;
 using PSAppDeployToolkit.Foundation;
 
@@ -61,8 +62,8 @@ namespace PSADT.PowerShellTestFixture
             {
                 throw new InvalidOperationException($"The fixture's script module is missing from [{ScriptModulePath}]. The test project has to copy it beside the assembly.");
             }
-            _ = InvokeInRunspace($"Import-Module -Name '{ScriptModulePath}' -Force -ErrorAction Stop");
-            _ = InvokeInRunspace($"Import-Module -Name '{typeof(PowerShellFixture).Assembly.Location}' -Force -ErrorAction Stop");
+            ImportModule(ScriptModulePath);
+            ImportModule(typeof(PowerShellFixture).Assembly.Location);
 
             // Fetched once. A session state is a handle onto a scope rather than anything thread-affine, so the
             // one read here serves every test regardless of which thread asks for it.
@@ -204,6 +205,17 @@ namespace PSADT.PowerShellTestFixture
             Collection<PSObject> output = powerShell.Invoke();
             ThrowIfWroteErrors(powerShell, script);
             return new ReadOnlyCollection<PSObject>(output);
+        }
+
+        /// <summary>
+        /// Imports a module into this fixture's runspace by its path.
+        /// </summary>
+        /// <param name="path">The module's path.</param>
+        /// <exception cref="InvalidOperationException">Thrown when the engine refuses the import.</exception>
+        private void ImportModule(string path)
+        {
+            // A quote in the path would otherwise end the string early.
+            _ = InvokeInRunspace($"Import-Module -Name '{CodeGeneration.EscapeSingleQuotedStringContent(path)}' -Force -ErrorAction Stop");
         }
 
         /// <summary>
