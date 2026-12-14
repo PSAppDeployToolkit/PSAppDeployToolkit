@@ -85,7 +85,7 @@ namespace PSADT.ProcessManagement
         /// <remarks>Call this method to cancel the ongoing polling operation and clean up resources when
         /// polling is no longer required. Failing to stop the polling task may result in resource leaks. This method is
         /// not thread-safe and should not be called concurrently with other operations that start or stop
-        /// polling.</remarks>
+        /// polling. A poll that failed hands its exception on here.</remarks>
         /// <exception cref="InvalidOperationException">Thrown if the polling task is not currently running.</exception>
         internal async ValueTask StopAsync()
         {

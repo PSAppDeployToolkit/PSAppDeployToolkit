@@ -1,8 +1,11 @@
 ﻿using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using PSADT.Collections;
 using PSADT.ProcessManagement;
+using PSADT.Tests.TestHelpers;
 using Xunit;
 
 namespace PSADT.Tests.ProcessManagement
@@ -38,6 +41,34 @@ namespace PSADT.Tests.ProcessManagement
             Assert.Equal("A supplied description", toClose.Description);
             Assert.Equal(host.FileName.FullName, toClose.Path.FullName, StringComparer.OrdinalIgnoreCase);
             Assert.True(toClose.Path.Exists, $"The reported path {toClose.Path.FullName} does not exist.");
+        }
+
+        /// <summary>
+        /// Verifies that a process named with white space alone, or with nothing, carries its name over.
+        /// </summary>
+        /// <param name="imageName">The name the copy of PING runs under.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData(" .exe")]
+        [InlineData(".exe")]
+        public async Task ProcessToClose_CarriesOverABlankNameAsync(string imageName)
+        {
+            // Arrange: a copy of PING in a folder of its own, found by a wildcard there
+            using TempDirectory temp = new();
+            string image = temp.GetPath(imageName);
+            File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            temp.OpenForDeletion(image);
+            RunningPing.CopyMessageResources(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            using RunningPing ping = await RunningPing.StartAsync(image, temp.CreateSubdirectory("held").FullName).ConfigureAwait(true);
+            using DisposableList<RunningProcessInfo>? running = RunningProcessInfo.Get([new(Path.Join(temp.FullName, "*"))]);
+            Assert.NotNull(running);
+            RunningProcessInfo found = Assert.Single(running);
+
+            // Act
+            ProcessToClose toClose = new(found);
+
+            // Assert
+            Assert.Equal(Path.GetFileNameWithoutExtension(imageName), toClose.Name);
         }
     }
 }
