@@ -744,7 +744,7 @@ function Start-ADTMsiProcess
                     }
                 }
 
-                # Build the log path to use. Its directory is made once the operation goes ahead.
+                # Build the log path to use.
                 $logDirectory = $null
                 $logPath = if ($logFile)
                 {
