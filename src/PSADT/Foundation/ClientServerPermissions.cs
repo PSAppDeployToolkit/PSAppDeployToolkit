@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using PSADT.AccountManagement;
@@ -80,12 +81,30 @@ namespace PSADT.Foundation
         }
 
         /// <summary>
-        /// Determines whether the Local System account has the required file system permissions for all client/server assembly files.
+        /// Determines whether the Local System account has the required file system permissions for all client/server assembly
+        /// files on a network path, where it reaches them as this computer's account.
         /// </summary>
-        /// <returns>True if the Local System account has the required permissions; otherwise, false.</returns>
+        /// <remarks>A computer outside a domain has no account there, so the answer is false.</remarks>
+        /// <returns>True if the computer account has the required permissions; otherwise, false.</returns>
         internal static bool SystemAccountHasAccess()
         {
-            return _assemblies.All(static path => FileSystemUtilities.TestEffectiveAccess(path, AccountUtilities.LocalSystemSid, _requiredPermissions));
+            return GetComputerAccountSid() is SecurityIdentifier computer && _assemblies.All(path => FileSystemUtilities.TestEffectiveAccess(path, computer, _requiredPermissions));
+        }
+
+        /// <summary>
+        /// Gets the identifier of this computer's account in its domain.
+        /// </summary>
+        /// <returns>The identifier, or <see langword="null"/> for a computer outside a domain.</returns>
+        private static SecurityIdentifier? GetComputerAccountSid()
+        {
+            try
+            {
+                return (SecurityIdentifier)new NTAccount(Environment.MachineName + "$").Translate(typeof(SecurityIdentifier));
+            }
+            catch (IdentityNotMappedException)
+            {
+                return null;
+            }
         }
 
         /// <summary>

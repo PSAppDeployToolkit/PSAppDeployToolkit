@@ -65,12 +65,14 @@ namespace PSADT.Tests.Foundation
         private static readonly bool CallerReachesTheClient = TestEnvironment.ClientServerExecutablesPresent && CallerReachesTheClientImpl();
 
         /// <summary>
-        /// Verifies that the local system account needs read and execute access to every client/server
-        /// file, including files in subdirectories, and that testing it leaves access control untouched.
+        /// Verifies that the computer account the local system account uses on the network needs read and execute
+        /// access to every client/server file, including files in subdirectories, and that testing it leaves access
+        /// control untouched.
         /// </summary>
         /// <remarks>
-        /// Uses the effective rights actually granted rather than assuming the checkout grants access.
-        /// Unlike remediation, this check uses a well-known identifier and never brokers a token or repairs permissions.
+        /// Uses the effective rights actually granted rather than assuming the checkout grants access. A computer outside
+        /// a domain has no such account, and the answer is then false. Unlike remediation, this check never brokers a
+        /// token or repairs permissions.
         /// </remarks>
         [Fact(Skip = "Requires the client/server executables alongside the test assembly.", SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
         public void SystemAccountHasAccess_RequiresReadAndExecuteOnEveryFileWithoutChangingAccessControl()
@@ -78,11 +80,23 @@ namespace PSADT.Tests.Foundation
             // Arrange
             FileInfo[] files = ClientServerUtilities.ClientServerDirectory.GetFiles("*", SearchOption.AllDirectories);
             Assert.NotEmpty(files);
-            FileSystemRights granted = FileSystemRights.ReadAndExecute;
+            SecurityIdentifier? computer = null;
+            try
+            {
+                computer = (SecurityIdentifier)new NTAccount(Environment.MachineName + "$").Translate(typeof(SecurityIdentifier));
+            }
+            catch (IdentityNotMappedException)
+            {
+                // This computer is outside a domain.
+            }
+            FileSystemRights granted = computer is null ? 0 : FileSystemRights.ReadAndExecute;
             Dictionary<FileInfo, string> accessControl = [];
             foreach (FileInfo file in files)
             {
-                granted &= FileSystemUtilities.GetEffectiveAccess(file, AccountUtilities.LocalSystemSid, FileSystemRights.ReadAndExecute);
+                if (computer is not null)
+                {
+                    granted &= FileSystemUtilities.GetEffectiveAccess(file, computer, FileSystemRights.ReadAndExecute);
+                }
                 accessControl.Add(file, FileSystemUtilities.GetAccessControl(file, AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access));
             }
 

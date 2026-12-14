@@ -592,7 +592,7 @@ namespace PSADT.Security
         /// Indicates whether the current execution context can utilize token brokering to retrieve user tokens from other sessions.
         /// </summary>
         /// <remarks>An administrator brokers via a scheduled task running as the Local System account, which reaches a network
-        /// path as the computer account rather than as itself. On a network path, brokering is allowed only when the Local System
+        /// path as the computer account rather than as itself. On a network path, brokering is allowed only when the computer
         /// account has the required file system access to the client/server assemblies. This does not verify the share's permissions.
         /// Brokering also needs the client launcher the task runs to be on disk.</remarks>
         private static bool CanGetTokenViaBroker => CanGetTokenViaBrokerValue.Value;
