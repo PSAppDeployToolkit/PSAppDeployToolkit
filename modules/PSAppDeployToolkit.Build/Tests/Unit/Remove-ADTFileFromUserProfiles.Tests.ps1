@@ -64,6 +64,21 @@ Describe 'Remove-ADTFileFromUserProfiles' {
             Test-Path -LiteralPath "$($script:Profiles[0].ProfilePath.FullName)\AppData\Local\Vendor" | Should -BeFalse
         }
 
+        It 'Removes only the file a literal path names, not one its brackets would match' {
+            # Made with .NET to keep the brackets literal.
+            foreach ($userProfile in $script:Profiles)
+            {
+                [System.IO.File]::WriteAllText("$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\leftover[1].txt", 'bracketed')
+                [System.IO.File]::WriteAllText("$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\leftover1.txt", 'plain')
+            }
+            Remove-ADTFileFromUserProfiles -LiteralPath 'AppData\Local\Vendor\leftover[1].txt' -ErrorAction Stop
+            foreach ($userProfile in $script:Profiles)
+            {
+                [System.IO.File]::Exists("$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\leftover[1].txt") | Should -BeFalse
+                [System.IO.File]::Exists("$($userProfile.ProfilePath.FullName)\AppData\Local\Vendor\leftover1.txt") | Should -BeTrue
+            }
+        }
+
         It 'Does not object to a path no profile has' {
             # A deployment cleans up after software that may never have run for a given user.
             { Remove-ADTFileFromUserProfiles -Path 'AppData\Local\NeverExisted\nothing.txt' -ErrorAction Stop } | Should -Not -Throw

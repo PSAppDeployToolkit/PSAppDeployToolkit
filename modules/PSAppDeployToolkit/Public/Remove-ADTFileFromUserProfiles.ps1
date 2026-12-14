@@ -134,7 +134,8 @@ function Remove-ADTFileFromUserProfiles
             {
                 continue
             }
-            $RemoveFileSplat.Path = $pathVar.Value | & { process { Join-Path -Path $UserProfilePath -ChildPath $_ } }
+            # A literal path reaches Remove-ADTFile as a literal path.
+            $RemoveFileSplat.($pathVar.Name) = $pathVar.Value | & { process { Join-Path -Path $UserProfilePath -ChildPath $_ } }
             try
             {
                 try
