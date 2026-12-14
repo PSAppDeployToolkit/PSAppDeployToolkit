@@ -923,8 +923,9 @@ function Show-ADTInstallationWelcome
             }
             if ($DeferRunInterval)
             {
+                # The interval runs from the deferral, not the prompt's opening.
                 $sadhParams.Add('DeferRunInterval', $DeferRunInterval)
-                $sadhParams.Add('DeferRunIntervalLastTime', $currentDateTimeLocal)
+                $sadhParams.Add('DeferRunIntervalLastTime', [System.DateTime]::Now)
             }
 
             # Only call `Set-ADTDeferHistory` if there's values to update.

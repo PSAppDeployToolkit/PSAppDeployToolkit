@@ -227,6 +227,21 @@ Describe 'Show-ADTInstallationWelcome' {
             Should -Invoke -ModuleName PSAppDeployToolkit Close-ADTSession -Times 0 -Exactly
         }
 
+        It 'Records the run interval from the <Answer> itself, not from when the prompt opened' -ForEach @(
+            @{ Answer = 'Timeout' }
+            @{ Answer = 'Defer' }
+        ) {
+            # The prompt stays up a moment before it's answered.
+            $script:Found = New-RunningApp -Description 'Pester'
+            $script:Checks.Enqueue($script:Found)
+            $script:AnsweredAt = $null
+            $script:Answer = [PSADT.UserInterface.DialogResults.CloseAppsDialogResult]::$Answer
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { Start-Sleep -Milliseconds 50; $script:AnsweredAt = [System.DateTime]::Now; $script:Answer } -ParameterFilter { $PesterBoundParameters.ContainsKey('ShowModalDialog') }
+            $null = Show-ADTInstallationWelcome -CloseProcesses @{ Name = 'anything' } -Subtitle 'Pester' -AllowDefer -DeferTimes 2 -DeferRunInterval ([System.TimeSpan]::FromHours(1)) -PassThru -ErrorAction Stop
+            $script:AnsweredAt | Should -Not -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Set-ADTDeferHistory -Times 1 -Exactly -ParameterFilter { $DeferRunIntervalLastTime -ge $script:AnsweredAt }
+        }
+
         It 'Exits gracefully while the deferral run interval has not passed since the last deferral' {
             # The last deferral is compared as an instant, not as a local time.
             # Local arithmetic on this UTC time goes wrong only east of UTC.
