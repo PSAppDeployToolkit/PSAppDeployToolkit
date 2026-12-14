@@ -139,24 +139,48 @@ function Add-ADTFont
                                 {
                                     Remove-ADTRegistryKey -Key $fontsRegKeyPath -Name $registered.Name -InformationAction SilentlyContinue
                                 }
-                                $loaded = $true
-                                while ($loaded)
+                                $asidePath = "$destPath.$([System.Guid]::NewGuid().ToString('N')).old"
+                                $unloaded = $false
+                                try
                                 {
-                                    try
+                                    $loaded = $true
+                                    while ($loaded)
                                     {
-                                        [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+                                        try
+                                        {
+                                            [PSADT.Utilities.FontUtilities]::RemoveFont($destPath)
+                                        }
+                                        catch [System.ComponentModel.Win32Exception]
+                                        {
+                                            $loaded = $false
+                                        }
                                     }
-                                    catch [System.ComponentModel.Win32Exception]
+                                    $unloaded = $true
+
+                                    # A file mapped elsewhere can be renamed but not overwritten.
+                                    Move-Item -LiteralPath $destPath -Destination $asidePath
+                                    Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath
+                                    $replaced = $true
+                                }
+                                finally
+                                {
+                                    # Put the old font back if the swap didn't finish.
+                                    if (!$replaced)
                                     {
-                                        $loaded = $false
+                                        if (Test-Path -LiteralPath $asidePath)
+                                        {
+                                            Move-Item -LiteralPath $asidePath -Destination $destPath -Force
+                                        }
+                                        if ($unloaded)
+                                        {
+                                            $null = [PSADT.Utilities.FontUtilities]::AddFont($destPath)
+                                        }
+                                        if ($registered)
+                                        {
+                                            Set-ADTRegistryKey -LiteralPath $fontsRegKeyPath -Name $registered.Name -Value $registered.Value -InformationAction SilentlyContinue
+                                        }
                                     }
                                 }
-
-                                # A file mapped elsewhere can be renamed but not overwritten.
-                                $asidePath = "$destPath.$([System.Guid]::NewGuid().ToString('N')).old"
-                                Move-Item -LiteralPath $destPath -Destination $asidePath
-                                Copy-Item -LiteralPath $fileItem.FullName -Destination $destPath
-                                $replaced = $true
                                 try
                                 {
                                     Remove-Item -LiteralPath $asidePath -Force -ErrorAction Stop

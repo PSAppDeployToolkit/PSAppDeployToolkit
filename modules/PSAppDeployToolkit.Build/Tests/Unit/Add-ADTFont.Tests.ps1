@@ -319,6 +319,28 @@ Describe 'Add-ADTFont' -Skip:(!$script:IsElevated) {
             @($regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile }).Count | Should -Be 1
         }
 
+        It 'Puts the old font back when its replacement cannot be copied in' {
+            $testFont = New-TestFontFile -Extension '.ttf'
+            $script:InstalledFontFile = Split-Path $testFont -Leaf
+            Add-ADTFont -Path $testFont -ErrorAction Stop
+            $regKey = Get-Item -LiteralPath $script:FontRegKey
+            $oldName = $regKey.Property | Where-Object { $regKey.GetValue($_) -eq $script:InstalledFontFile } | Select-Object -First 1
+            $script:ReplacedFontPath = Join-Path $script:FontsDir $script:InstalledFontFile
+            $oldHash = (Get-FileHash -LiteralPath $script:ReplacedFontPath).Hash
+            $newFont = Join-Path (New-Item -Path "$TestDrive\Fourth" -ItemType Directory -Force).FullName $script:InstalledFontFile
+            Copy-Item -LiteralPath "$PSScriptRoot\..\Assets\PSADT Test Font Two.ttf" -Destination $newFont
+
+            # The swap fails once the old font is unloaded and moved aside.
+            Mock -ModuleName PSAppDeployToolkit Copy-Item { throw 'The copy failed.' } -ParameterFilter { $Destination -eq $script:ReplacedFontPath }
+            { Add-ADTFont -Path $newFont -ErrorAction Stop } | Should -Throw
+
+            # The old file, its registration and its load are as they were.
+            (Get-FileHash -LiteralPath $script:ReplacedFontPath).Hash | Should -Be $oldHash
+            Get-ChildItem -LiteralPath $script:FontsDir -Filter "$($script:InstalledFontFile).*.old" | Should -BeNullOrEmpty
+            (Get-Item -LiteralPath $script:FontRegKey).GetValue($oldName) | Should -Be $script:InstalledFontFile
+            [PSADT.Utilities.FontUtilities]::RemoveFont($script:ReplacedFontPath)
+        }
+
         It 'Should skip unsupported file types with exception' {
             # A name the sweep takes, in case a regression copies the file.
             $unsupportedName = "PesterTest_$([guid]::NewGuid().ToString('N').Substring(0, 8)).txt"
