@@ -2541,6 +2541,23 @@ namespace PSAppDeployToolkit.Tests.Foundation
         }
 
         /// <summary>
+        /// Verifies that a null image is refused.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void AddMountedWimFile_RefusesANullImage()
+        {
+            // Arrange
+            using IDisposable scope = powerShell.Enter();
+            using TempDirectory temp = new();
+            using ModuleDatabaseScope database = powerShell.SeatModuleDatabase(Configuration(temp), powerShell.NewEnvironmentTable());
+            DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => session.AddMountedWimFile(null!));
+        }
+
+        /// <summary>
         /// Verifies that closing a session hands back its exit code and marks it closed.
         /// </summary>
         [Fact]
