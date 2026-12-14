@@ -275,9 +275,12 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public async Task LaunchAsync_PassesTheCallersEnvironmentDownWhenDeElevatingAsync()
         {
-            // Arrange: an unsplit token would broker through a SYSTEM task
+            // Arrange: the launch brokers through a SYSTEM task without a limited token
             using SafeAccessTokenHandle token = TokenManager.GetCurrentProcessToken(TOKEN_ACCESS_MASK.TOKEN_QUERY);
             Assert.SkipUnless(TokenUtilities.GetTokenInformation<TOKEN_ELEVATION_TYPE>(token, TOKEN_INFORMATION_CLASS.TokenElevationType) is TOKEN_ELEVATION_TYPE.TokenElevationTypeFull && AccountUtilities.CallerIsLoggedOnUser, "Requires an elevated caller whose token is split, signed into its own session.");
+            bool limitedTokenFound = ProcessTokenProvider.TryGetToken(AccountUtilities.CallerSessionId, AccountUtilities.CallerSid, ElevatedTokenType.None, uiAccess: false, out SafeAccessTokenHandle? limitedToken);
+            limitedToken?.Dispose();
+            Assert.SkipUnless(limitedTokenFound, "Requires a limited token in the caller's session to launch with.");
             string name = $"PSADT_TESTS_{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}";
             try
             {
