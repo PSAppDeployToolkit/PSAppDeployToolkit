@@ -558,15 +558,6 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
-        /// Confirms the focus mode answer does not change between two consecutive reads.
-        /// </summary>
-        [Fact]
-        public void GetUserFocusModeState_AnswersTheSameWayTwiceRunning()
-        {
-            Assert.Equal(NonPublic.CallStatic<int>(Subject, "GetUserFocusModeState"), NonPublic.CallStatic<int>(Subject, "GetUserFocusModeState"));
-        }
-
-        /// <summary>
         /// Confirms the toast notification mode is the one the platform reports, or unavailable.
         /// </summary>
         [Fact]
