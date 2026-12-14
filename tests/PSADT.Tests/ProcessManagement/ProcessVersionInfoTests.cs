@@ -404,6 +404,7 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Equal("\u00A0", found.Name);
             Assert.Equal(directory.Directory.Name, found.Directory?.Name);
+            Assert.EndsWith(@"\" + Path.Join(directory.Directory.Name, "\u00A0"), found.FullName, StringComparison.Ordinal);
         }
 
         /// <summary>

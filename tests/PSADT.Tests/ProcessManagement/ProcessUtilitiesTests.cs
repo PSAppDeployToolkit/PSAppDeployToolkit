@@ -705,6 +705,7 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Equal("\u00A0", found.Name);
             Assert.Equal(temp.Directory.Name, found.Directory?.Name);
+            Assert.EndsWith(@"\" + System.IO.Path.Join(temp.Directory.Name, "\u00A0"), found.FullName, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -765,6 +766,7 @@ namespace PSADT.Tests.ProcessManagement
             // Assert
             Assert.Equal("\u00A0", found.Name);
             Assert.Equal(temp.Directory.Name, found.Directory?.Name);
+            Assert.EndsWith(@"\" + System.IO.Path.Join(temp.Directory.Name, "\u00A0"), found.FullName, StringComparison.Ordinal);
         }
 
         /// <summary>
