@@ -51,11 +51,11 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that every entry read is described and none is reported twice. A wrong stride through the answer
-        /// would leave entries blank.
+        /// Verifies that every entry read has an identifier and a creation time, and none is reported twice. A wrong
+        /// stride through the answer would leave entries blank.
         /// </summary>
         /// <remarks>The idle process is dropped as the entries are read, having an identifier of zero and no image
-        /// at all, so every entry that survives to a caller is expected to describe something.</remarks>
+        /// at all. A name can still be empty, for a process whose image is called ".exe".</remarks>
         [Fact]
         public void Get_DescribesEveryProcessOnTheMachine()
         {
@@ -68,7 +68,6 @@ namespace PSADT.Tests.ProcessManagement
             Assert.All(entries, static entry =>
             {
                 Assert.True(entry.ProcessId > 0, "The idle process was reported, which has no image to describe.");
-                Assert.False(entry.ProcessName.Length is 0, $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no name.");
                 Assert.True(entry.CreateTimeUtc > DateTime.FromFileTimeUtc(0), $"Process {entry.ProcessId.ToString(CultureInfo.InvariantCulture)} was reported with no creation time.");
             });
         }
