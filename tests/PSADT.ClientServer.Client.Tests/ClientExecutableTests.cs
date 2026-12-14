@@ -1589,6 +1589,31 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a process whose name holds an unpaired surrogate is logged with U+FFFD in its place.
+        /// </summary>
+        /// <remarks>The request names it with a wildcard, keeping the surrogate out.</remarks>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task PromptToCloseApps_LogsANameWithAnUnpairedSurrogate()
+        {
+            // Arrange: a process that never runs and has no window
+            using TempDirectory directory = new();
+            string stem = NewProcessName();
+            using TargetProcess process = TargetProcess.StartSuspended(CopyAs(TargetProcess.Build(directory), directory, stem + "\uD83D"));
+            await using ClientSession client = await ClientSession.StartAsync().ConfigureAwait(true);
+            Assert.True(await client.InitCloseAppsDialogAsync(new ProcessDefinition(stem + "*")).ConfigureAwait(true));
+
+            // Act
+            bool result = await client.PromptToCloseAppsAsync(PromptToCloseTimeout).ConfigureAwait(true);
+            IReadOnlyCollection<string> messages = await client.CloseAsync().ConfigureAwait(true);
+
+            // Assert
+            Assert.True(result);
+            Assert.Equal(uint.MaxValue, process.WaitForExitCode());
+            Assert.Contains(messages, message => message.Contains(stem + "\uFFFD", StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// Confirms a window the user closes before the client reaches it is passed over rather than counted as a failure,
         /// so a process left without a window is still ended.
         /// </summary>
