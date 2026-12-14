@@ -452,7 +452,7 @@ Describe 'Start-ADTMsiProcess' {
         }
 
         It 'Names the product code of an application it was handed when asking to go ahead' {
-            # There is no -ProductCode to name, so it has to come off the application.
+            # Without -ProductCode, the code comes off the application.
             Mock -ModuleName PSAppDeployToolkit Start-ADTProcess { }
             $application = Get-ADTApplication -ProductCode $script:ProductCode -InformationAction SilentlyContinue -ErrorAction Stop
             $application | Should -Not -BeNullOrEmpty

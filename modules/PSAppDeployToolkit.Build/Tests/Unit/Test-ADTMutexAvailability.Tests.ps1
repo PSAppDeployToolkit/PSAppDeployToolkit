@@ -262,7 +262,7 @@ Describe 'Test-ADTMutexAvailability' {
         }
 
         It 'Accepts -1 milliseconds as an indefinite wait' {
-            # Nothing holds a mutex of this name, so the wait ends at once.
+            # The wait ends at once on a mutex nobody holds.
             Test-ADTMutexAvailability -MutexName "ADTNoSuchMutex$([System.Guid]::NewGuid().ToString('N'))" -MutexWaitTime ([System.Threading.Timeout]::InfiniteTimeSpan) -ErrorAction Stop | Should -BeTrue
         }
 

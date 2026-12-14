@@ -301,7 +301,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
             Mock Write-ADTLogEntry { }
 
-            # Two products, so a test can tell whether the second removal went ahead.
+            # Two products show whether the second removal went ahead.
             $script:Products = 'PSADTTestFirst', 'PSADTTestSecond' | & {
                 process
                 {

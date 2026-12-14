@@ -80,7 +80,7 @@ catch
 
     Context 'Silent restart' {
         It 'Logs a failed restart and exits with the code it was given' {
-            # The exit sets this process's exit codes, so they're put back.
+            # Put back the exit codes the exit sets on this process.
             $exitCode = [System.Environment]::ExitCode
             $lastExitCode = $Global:LASTEXITCODE
             try

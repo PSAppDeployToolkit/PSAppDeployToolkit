@@ -53,7 +53,7 @@ Describe 'New-ADTMsiTransform' {
         }
 
         It 'Takes relative paths from PowerShell''s location' {
-            # They used to be taken from the process's current directory, which Set-Location doesn't move.
+            # Relative paths come from PowerShell's location, not the process's.
             $name = [System.IO.Path]::GetFileName($script:Package)
             $first = "First$([System.Guid]::NewGuid().ToString('N')).mst"
             $second = "Second$([System.Guid]::NewGuid().ToString('N')).mst"

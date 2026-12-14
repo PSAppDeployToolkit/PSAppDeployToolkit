@@ -16,8 +16,7 @@ AfterAll {
     Import-ADTModuleUnderTest -Force
 }
 Describe 'Block-ADTAppExecution' {
-    # Blocking registers a scheduled task and writes Image File Execution Options entries for the
-    # machine, neither of which can be confined to a test, so every test stops before any of that.
+    # Every test stops before the machine-wide task and IFEO entries.
     Context 'Input Validation' {
         It 'Requires processes to block' {
             Test-ADTMandatoryParameter -Command (Get-Command Block-ADTAppExecution) -Parameter Processes | Should -BeTrue
@@ -36,7 +35,7 @@ Describe 'Block-ADTAppExecution' {
 
     Context 'Cleaning up a previous block' {
         BeforeAll {
-            # Only these tests open a session, which needs the module initialized.
+            # Opening a session here needs the module initialized.
             Mock -ModuleName PSAppDeployToolkit Exit-ADTInvocation { }
             Initialize-ADTTestModule -Path $TestDrive
         }
