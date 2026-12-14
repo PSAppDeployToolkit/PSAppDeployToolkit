@@ -48,26 +48,39 @@ namespace PSADT.PowerShellTestFixture
             initialSessionState.ImportPSModule(typeof(Microsoft.PowerShell.Commands.WriteHostCommand).Assembly.Location, typeof(Microsoft.PowerShell.Commands.SetItemCommand).Assembly.Location);
 #endif
             Runspace = RunspaceFactory.CreateRunspace(initialSessionState);
-            Runspace.Open();
-
-            // The script module supplies $Script:CommandTable and the session state that holds it. Imported by
-            // path rather than by assembly so that the module takes the file's name: an assembly imported with
-            // -Assembly is named "dynamic_code_module_<full assembly name>", and that name reaches
-            // EnvironmentTable.AppDeployToolkitName, from where it is built into install names, log file names
-            // and registry paths.
-            string fixtureDirectory = Path.GetDirectoryName(typeof(PowerShellFixture).Assembly.Location)
-                ?? throw new InvalidOperationException("The fixture assembly has no directory to load its script module from.");
-            ScriptModulePath = Path.Join(fixtureDirectory, $"{ModuleName}.psm1");
-            if (!File.Exists(ScriptModulePath))
+            bool constructed = false;
+            try
             {
-                throw new InvalidOperationException($"The fixture's script module is missing from [{ScriptModulePath}]. The test project has to copy it beside the assembly.");
-            }
-            ImportModule(ScriptModulePath);
-            ImportModule(typeof(PowerShellFixture).Assembly.Location);
+                Runspace.Open();
 
-            // Fetched once. A session state is a handle onto a scope rather than anything thread-affine, so the
-            // one read here serves every test regardless of which thread asks for it.
-            ModuleSessionState = Unwrap<SessionState>(InvokeInRunspace("Get-FixtureSessionState"));
+                // The script module supplies $Script:CommandTable and the session state that holds it. Imported by
+                // path rather than by assembly so that the module takes the file's name: an assembly imported with
+                // -Assembly is named "dynamic_code_module_<full assembly name>", and that name reaches
+                // EnvironmentTable.AppDeployToolkitName, from where it is built into install names, log file names
+                // and registry paths.
+                string fixtureDirectory = Path.GetDirectoryName(typeof(PowerShellFixture).Assembly.Location)
+                    ?? throw new InvalidOperationException("The fixture assembly has no directory to load its script module from.");
+                ScriptModulePath = Path.Join(fixtureDirectory, $"{ModuleName}.psm1");
+                if (!File.Exists(ScriptModulePath))
+                {
+                    throw new InvalidOperationException($"The fixture's script module is missing from [{ScriptModulePath}]. The test project has to copy it beside the assembly.");
+                }
+                ImportModule(ScriptModulePath);
+                ImportModule(typeof(PowerShellFixture).Assembly.Location);
+
+                // Fetched once. A session state is a handle onto a scope rather than anything thread-affine, so the
+                // one read here serves every test regardless of which thread asks for it.
+                ModuleSessionState = Unwrap<SessionState>(InvokeInRunspace("Get-FixtureSessionState"));
+                constructed = true;
+            }
+            finally
+            {
+                // Nothing disposes of a fixture whose constructor threw.
+                if (!constructed)
+                {
+                    Runspace.Dispose();
+                }
+            }
         }
 
         /// <summary>
