@@ -973,7 +973,15 @@ function Start-ADTMsiProcess
             $output = try
             {
                 # Commence the MSI operation, then refresh Explorer as Windows does not consistently update environment variables created by MSIs.
-                if (!$PSCmdlet.ShouldProcess($(if ($FilePath) { "MSI/MSP [$FilePath]" } else { "MSI ProductCode [$msiProduct]" }), $Action))
+                $shouldProcessTarget = if ($FilePath)
+                {
+                    "MSI/MSP [$FilePath]"
+                }
+                else
+                {
+                    "MSI ProductCode [$msiProduct]"
+                }
+                if (!$PSCmdlet.ShouldProcess($shouldProcessTarget, $Action))
                 {
                     return
                 }
