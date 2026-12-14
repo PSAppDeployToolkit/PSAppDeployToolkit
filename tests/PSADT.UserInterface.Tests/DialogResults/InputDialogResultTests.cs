@@ -23,6 +23,19 @@ namespace PSADT.UserInterface.Tests.DialogResults
         }
 
         /// <summary>
+        /// Verifies that an unpaired surrogate in the text becomes U+FFFD.
+        /// </summary>
+        [Fact]
+        public void Constructor_ReplacesAnUnpairedSurrogateInTheText()
+        {
+            // Act
+            InputDialogResult result = new("Continue", "typed \uD83D text");
+
+            // Assert
+            Assert.Equal("typed \uFFFD text", result.Text);
+        }
+
+        /// <summary>
         /// Verifies that a result with no text is a valid one.
         /// </summary>
         /// <remarks>

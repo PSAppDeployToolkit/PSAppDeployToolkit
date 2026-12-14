@@ -1374,6 +1374,32 @@ namespace PSADT.ClientServer.Client.Tests
         }
 
         /// <summary>
+        /// Confirms a value holding an unpaired surrogate comes back with U+FFFD in its place.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
+        public async Task Client_ReplacesAnUnpairedSurrogateInAnEnvironmentVariable()
+        {
+            // Arrange: a variable of our own, written without the slow broadcast
+            string name = "PSADTClientTests" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            using RegistryKey key = Registry.CurrentUser.OpenSubKey("Environment", writable: true) ?? throw new InvalidOperationException("The user's environment key is not there to write to.");
+            key.SetValue(name, "Value \uD83D end");
+            try
+            {
+                // Act
+                ClientResult result = await ClientProcess.RunAsync("/GetEnvironmentVariable", "-Variable", name).ConfigureAwait(true);
+
+                // Assert
+                Assert.Equal(ClientExitCode.Success, result.ExitCodeAsEnum);
+                Assert.Equal("Value \uFFFD end", DataSerialization.DeserializeFromString<string>(result.StandardOutput.Trim()));
+            }
+            finally
+            {
+                key.DeleteValue(name, throwOnMissingValue: false);
+            }
+        }
+
+        /// <summary>
         /// Confirms the client reads its arguments from its real standard input when told to, which is how a standalone
         /// client is handed arguments that only the process starting it can write.
         /// </summary>

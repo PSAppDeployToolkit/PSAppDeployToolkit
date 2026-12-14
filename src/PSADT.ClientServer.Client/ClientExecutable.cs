@@ -646,7 +646,8 @@ namespace PSADT.ClientServer
 
                                         case PipeCommand.GetEnvironmentVariable:
                                             {
-                                                await WriteSuccessAsync(EnvironmentUtilities.GetEnvironmentVariable(DeserializeBytes<EnvironmentVariablePayload>(requestBytes, payloadOffset).Name, EnvironmentVariableTarget.User) ?? ServerInstance.SuccessSentinel).ConfigureAwait(false);
+                                                // The writer can't encode an unpaired surrogate.
+                                                await WriteSuccessAsync(EnvironmentUtilities.GetEnvironmentVariable(DeserializeBytes<EnvironmentVariablePayload>(requestBytes, payloadOffset).Name, EnvironmentVariableTarget.User)?.ReplaceUnpairedSurrogates() ?? ServerInstance.SuccessSentinel).ConfigureAwait(false);
                                                 break;
                                             }
 
@@ -835,7 +836,8 @@ namespace PSADT.ClientServer
                     {
                         throw new ClientException("A required Variable was not specified on the command line.", ClientExitCode.InvalidArguments);
                     }
-                    Console.WriteLine(SerializeToString(EnvironmentUtilities.GetEnvironmentVariable(variable, EnvironmentVariableTarget.User) ?? ServerInstance.SuccessSentinel));
+                    // The writer can't encode an unpaired surrogate.
+                    Console.WriteLine(SerializeToString(EnvironmentUtilities.GetEnvironmentVariable(variable, EnvironmentVariableTarget.User)?.ReplaceUnpairedSurrogates() ?? ServerInstance.SuccessSentinel));
                     return (int)ClientExitCode.Success;
                 }
                 if (arg.Equals("/SetEnvironmentVariable", StringComparison.Ordinal))

@@ -20,16 +20,17 @@ namespace PSADT.UserInterface.DialogResults
         /// </summary>
         /// <param name="result">The result of the input dialog. Cannot be null or empty.</param>
         /// <param name="text">An optional string containing additional text associated with the result. If provided, it must not be empty
-        /// or consist only of whitespace.</param>
+        /// or consist only of whitespace. An unpaired surrogate in it becomes U+FFFD.</param>
         /// <exception cref="ArgumentException">Thrown if the text parameter is provided and is empty or consists only of whitespace.</exception>
         internal InputDialogResult(string result, string? text) : base(result)
         {
-            Text = text;
+            Text = text?.ReplaceUnpairedSurrogates();
         }
 
         /// <summary>
         /// Gets the text entered by the user.
         /// </summary>
+        /// <remarks>An unpaired surrogate in it becomes U+FFFD.</remarks>
         [DataMember]
         public readonly string? Text;
 

@@ -11,6 +11,7 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.Serialization;
 using System.Security.Principal;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 using PSADT.AccountManagement;
 using PSADT.ClientServer.Payloads;
 using PSADT.ClientServer.Server.Tests.TestHelpers;
@@ -321,6 +322,32 @@ namespace PSADT.ClientServer.Server.Tests
                 await instance.GetEnvironmentVariableAsync("TEMP").ConfigureAwait(true));
             Assert.Equal(ServerInstance.SuccessSentinel, await instance.GetEnvironmentVariableAsync("PSADT_A_VARIABLE_NOBODY_HAS_SET").ConfigureAwait(true));
             Assert.Null(instance.GetLogWriterException());
+        }
+
+        /// <summary>
+        /// Verifies that a variable holding an unpaired surrogate comes back with U+FFFD in its place.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact(Skip = "Requires the client executables and a caller that is the logged-on user.", SkipUnless = nameof(TestEnvironment.CanLaunchClient), SkipType = typeof(TestEnvironment))]
+        public async Task GetEnvironmentVariableAsync_ReplacesAnUnpairedSurrogate()
+        {
+            // Arrange: a variable of our own, written without the slow broadcast
+            string name = "PSADTServerTests" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            using RegistryKey key = Registry.CurrentUser.OpenSubKey("Environment", writable: true) ?? throw new InvalidOperationException("The user's environment key is not there to write to.");
+            key.SetValue(name, "Value \uD83D end");
+            try
+            {
+                await using ServerInstance instance = new(AccountUtilities.CallerRunAsActiveUser);
+                await using ClientWatchdog watchdog = ClientWatchdog.Watch(instance);
+                await instance.OpenAsync().ConfigureAwait(true);
+
+                // Act and assert
+                Assert.Equal("Value \uFFFD end", await instance.GetEnvironmentVariableAsync(name).ConfigureAwait(true));
+            }
+            finally
+            {
+                key.DeleteValue(name, throwOnMissingValue: false);
+            }
         }
 
         /// <summary>
