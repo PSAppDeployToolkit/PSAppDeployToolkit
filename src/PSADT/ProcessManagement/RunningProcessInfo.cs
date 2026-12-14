@@ -211,7 +211,7 @@ namespace PSADT.ProcessManagement
                         : processVersionDescription
                     : File.Exists(filePath) && FileVersionInfo.GetVersionInfo(filePath).FileDescription?.Trim() is { Length: > 0 } fileVersionDescription
                     ? fileVersionDescription
-                    : processName;
+                    : GetFallbackDescription(processName, filePath);
             }
 
             // Inline lambda to return a RunningProcessInfo for a given process if it matches the definition, or null if it doesn't.
@@ -413,5 +413,16 @@ namespace PSADT.ProcessManagement
         /// The list recorded for <see cref="ArgumentList"/>.
         /// </summary>
         private readonly EquatableList<string> ArgumentListValue;
+
+        /// <summary>
+        /// Gets the description shown for a process that nothing else describes.
+        /// </summary>
+        /// <param name="processName">The process's name, which can be blank.</param>
+        /// <param name="filePath">The process's image path.</param>
+        /// <returns>The process name, or the image's file name for a blank one.</returns>
+        private static string GetFallbackDescription(string processName, string filePath)
+        {
+            return string.IsNullOrWhiteSpace(processName) ? Path.GetFileName(filePath) : processName;
+        }
     }
 }

@@ -47,6 +47,24 @@ namespace PSADT.Tests.ProcessManagement
     public sealed class RunningProcessInfoTests
     {
         /// <summary>
+        /// Verifies that a process nothing else describes is described by its name, or by its image's file name for a blank one.
+        /// </summary>
+        /// <param name="processName">The process's name.</param>
+        /// <param name="expected">The description expected.</param>
+        [Theory]
+        [InlineData("setup", "setup")]
+        [InlineData(" ", " .exe")]
+        [InlineData("", " .exe")]
+        public void GetFallbackDescription_UsesTheFileNameForABlankName(string processName, string expected)
+        {
+            // Arrange
+            MethodInfo method = typeof(RunningProcessInfo).GetMethod("GetFallbackDescription", BindingFlags.NonPublic | BindingFlags.Static) ?? throw new InvalidOperationException("RunningProcessInfo no longer has GetFallbackDescription.");
+
+            // Act & Assert
+            Assert.Equal(expected, method.Invoke(null, [processName, @"C:\Program Files\Vendor\ .exe"]));
+        }
+
+        /// <summary>
         /// Verifies that the test host is found by its bare process name.
         /// </summary>
         [Fact]
