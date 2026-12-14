@@ -238,6 +238,33 @@ Describe 'AppDeployToolkitMain.ps1' {
             Execute-MSI -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'Package.msi')) -ContinueOnError $true -ExitOnProcessFailure $true
             Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 60002 }
         }
+
+        It 'Passes a <Command> run that handled an error inside, as the installer mutex check does' -ForEach @(
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'cmd.exe' }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi' }
+            @{ Command = 'Execute-MSP'; Target = 'Start-ADTMspProcess'; Path = 'Patch.msp' }
+        ) {
+            # The handled error still lands in the caller's error variable.
+            Mock $Target { try { $null = [System.Threading.Mutex]::OpenExisting("Global\PSADTNoSuchMutex$([System.Guid]::NewGuid().ToString('N'))") } catch [System.Threading.WaitHandleCannotBeOpenedException] { $null = $_ } }
+            Mock Exit-Script { }
+            $handled = $null
+            & $Target -FilePath ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) -ErrorAction SilentlyContinue -ErrorVariable handled
+            $handled | Should -Not -BeNullOrEmpty
+            { & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path)) } | Should -Not -Throw
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Ends a <Command> run on its failing exit code after a handled error' -ForEach @(
+            @{ Command = 'Execute-Process'; Target = 'Start-ADTProcess'; Path = 'cmd.exe' }
+            @{ Command = 'Execute-MSI'; Target = 'Start-ADTMsiProcess'; Path = 'Package.msi' }
+            @{ Command = 'Execute-MSP'; Target = 'Start-ADTMspProcess'; Path = 'Patch.msp' }
+        ) {
+            Mock $Target { try { $null = [System.Threading.Mutex]::OpenExisting("Global\PSADTNoSuchMutex$([System.Guid]::NewGuid().ToString('N'))") } catch [System.Threading.WaitHandleCannotBeOpenedException] { $null = $_ }; Write-Error -Exception ([PSADT.ProcessManagement.ProcessException]::new('A failing exit code.', [PSADT.ProcessManagement.ProcessResult]::new(1603))) }
+            Mock Exit-Script { }
+            & $Command -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, $Path))
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 1603 }
+            Should -Invoke Exit-Script -Times 1 -Exactly
+        }
     }
 
     Context 'Execute-ProcessAsUser' {
@@ -356,6 +383,39 @@ Describe 'AppDeployToolkitMain.ps1' {
         It 'Hands back each removal''s result under -PassThru' {
             Mock Uninstall-ADTApplication { [PSADT.ProcessManagement.ProcessResult]::new(0) }
             @(Remove-MSIApplications -Name 'PSADTTest' -PassThru).Count | Should -Be 2
+        }
+    }
+
+    Context 'With the real v4 commands' {
+        BeforeAll {
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Execute-Process') }, $false).Extent.Text))
+            . ([System.Management.Automation.ScriptBlock]::Create($script:Frontend.Find({ ($args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($args[0].Name -eq 'Exit-Script') }, $false).Extent.Text))
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'noDepWarnings', Justification = 'This variable is used within a function that PSScriptAnalyzer has no visibility of.')]
+            $script:noDepWarnings = $true
+            Mock Write-ADTLogEntry { }
+
+            # A v3 script always runs in a session.
+            $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'RealCommandsV3' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
+        }
+
+        AfterAll {
+            Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
+        }
+
+        BeforeEach {
+            Mock Exit-Script { }
+        }
+
+        It 'Passes a run that checked the installer mutex nobody holds' {
+            # The check handles an error when no installation holds the mutex.
+            { Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -Parameters '/c exit 0' -CreateNoWindow -WaitForMsiExec } | Should -Not -Throw
+            Should -Invoke Exit-Script -Times 0 -Exactly
+        }
+
+        It 'Ends a run that checked the installer mutex on its failing exit code' {
+            Execute-Process -Path ([System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe')) -Parameters '/c exit 5' -CreateNoWindow -WaitForMsiExec
+            Should -Invoke Exit-Script -Times 1 -Exactly -ParameterFilter { $ExitCode -eq 5 }
+            Should -Invoke Exit-Script -Times 1 -Exactly
         }
     }
 

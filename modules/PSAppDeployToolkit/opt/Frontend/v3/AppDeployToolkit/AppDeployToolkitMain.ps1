@@ -2898,30 +2898,40 @@ function Execute-Process
         $failure = $null
     }
 
+    # Judge only what Write-Error reported, not errors handled inside.
+    $record = foreach ($item in $failure)
+    {
+        if (($item -is [System.Management.Automation.ErrorRecord]) -and ($item.CategoryInfo.Activity -eq 'Write-Error'))
+        {
+            $item
+            break
+        }
+    }
+
     # A busy installer ends the deployment with 1618 under the default switches.
-    if ($failure -and ($failure[0].Exception -is [System.ComponentModel.Win32Exception]) -and ($failure[0].Exception.NativeErrorCode -eq 1618))
+    if ($record -and ($record.Exception -is [System.ComponentModel.Win32Exception]) -and ($record.Exception.NativeErrorCode -eq 1618))
     {
         if (!$ContinueOnError -and $ExitOnProcessFailure)
         {
             Exit-Script -ExitCode 1618
         }
     }
-    elseif ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    elseif ($record -and ($record.Exception -isnot [PSADT.ProcessManagement.ProcessException]))
     {
         # A failure other than an exit code means the process never ran.
         if (!$ContinueOnError)
         {
-            $PSCmdlet.ThrowTerminatingError($failure[0])
+            $PSCmdlet.ThrowTerminatingError($record)
         }
         if ($ExitOnProcessFailure)
         {
             Exit-Script -ExitCode 60002
         }
     }
-    elseif ($failure -and $ExitOnProcessFailure -and ($failure[0].Exception.Result.ExitCode -notin $loggedExitCodes))
+    elseif ($record -and $ExitOnProcessFailure -and ($record.Exception.Result.ExitCode -notin $loggedExitCodes))
     {
         # v3.10.2 ended the deployment on any other failing exit code.
-        Exit-Script -ExitCode $failure[0].Exception.Result.ExitCode
+        Exit-Script -ExitCode $record.Exception.Result.ExitCode
     }
 
     # Write the result after the catch to let downstream failures through.
@@ -3085,30 +3095,40 @@ function Execute-MSI
         $failure = $null
     }
 
+    # Judge only what Write-Error reported, not errors handled inside.
+    $record = foreach ($item in $failure)
+    {
+        if (($item -is [System.Management.Automation.ErrorRecord]) -and ($item.CategoryInfo.Activity -eq 'Write-Error'))
+        {
+            $item
+            break
+        }
+    }
+
     # A busy installer ends the deployment with 1618 under the default switches.
-    if ($failure -and ($failure[0].Exception -is [System.ComponentModel.Win32Exception]) -and ($failure[0].Exception.NativeErrorCode -eq 1618))
+    if ($record -and ($record.Exception -is [System.ComponentModel.Win32Exception]) -and ($record.Exception.NativeErrorCode -eq 1618))
     {
         if (!$ContinueOnError -and $ExitOnProcessFailure)
         {
             Exit-Script -ExitCode 1618
         }
     }
-    elseif ($failure -and ($failure[0].Exception -isnot [PSADT.ProcessManagement.ProcessException]))
+    elseif ($record -and ($record.Exception -isnot [PSADT.ProcessManagement.ProcessException]))
     {
         # A failure other than an exit code means the process never ran.
         if (!$ContinueOnError)
         {
-            $PSCmdlet.ThrowTerminatingError($failure[0])
+            $PSCmdlet.ThrowTerminatingError($record)
         }
         if ($ExitOnProcessFailure)
         {
             Exit-Script -ExitCode 60002
         }
     }
-    elseif ($failure -and $ExitOnProcessFailure -and ($failure[0].Exception.Result.ExitCode -notin $loggedExitCodes))
+    elseif ($record -and $ExitOnProcessFailure -and ($record.Exception.Result.ExitCode -notin $loggedExitCodes))
     {
         # v3.10.2 ended the deployment on any other failing exit code.
-        Exit-Script -ExitCode $failure[0].Exception.Result.ExitCode
+        Exit-Script -ExitCode $record.Exception.Result.ExitCode
     }
 
     # Write the result after the catch to let downstream failures through.
@@ -3163,6 +3183,12 @@ function Execute-MSP
     # A patch that never ran fails, and only msiexec's 1605 is logged alone.
     foreach ($record in $failure)
     {
+        # Judge only what Write-Error reported, not errors handled inside.
+        if (($record -isnot [System.Management.Automation.ErrorRecord]) -or ($record.CategoryInfo.Activity -ne 'Write-Error'))
+        {
+            continue
+        }
+
         # A busy installer ends the deployment with 1618, as Execute-MSI's defaults do.
         if (($record.Exception -is [System.ComponentModel.Win32Exception]) -and ($record.Exception.NativeErrorCode -eq 1618))
         {
