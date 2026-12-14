@@ -144,6 +144,27 @@ namespace PSADT.Interop
         }
 
         /// <summary>
+        /// Retrieves the name of one value of the specified registry key, along with its type and data.
+        /// </summary>
+        /// <remarks>This method throws an exception if the underlying Windows API call fails. An index past the last
+        /// value is reported as <see cref="WIN32_ERROR.ERROR_NO_MORE_ITEMS"/>, which is raised like any other failure.</remarks>
+        /// <param name="hKey">A handle to an open registry key. The handle must have been opened with the right to query its
+        /// values.</param>
+        /// <param name="dwIndex">The zero-based index of the value to retrieve.</param>
+        /// <param name="lpValueName">A buffer that receives the name of the value. A value name is at most 16,383 characters long.</param>
+        /// <param name="lpcchValueName">When this method returns, contains the number of characters stored in lpValueName, not
+        /// including the terminating null character.</param>
+        /// <param name="lpType">When this method returns, contains the type of the value's data.</param>
+        /// <param name="lpData">A buffer that receives the value's data. This buffer can be empty if the data is not required.</param>
+        /// <param name="lpcbData">When this method returns, contains the size of the value's data in bytes.</param>
+        /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
+        internal static WIN32_ERROR RegEnumValue(SafeHandle hKey, uint dwIndex, Span<char> lpValueName, out uint lpcchValueName, out REG_VALUE_TYPE lpType, Span<byte> lpData, out uint lpcbData)
+        {
+            ArgumentException.ThrowIfNullOrInvalid(hKey); lpcchValueName = (uint)lpValueName.Length; lpcbData = (uint)lpData.Length;
+            return PInvoke.RegEnumValue(hKey, dwIndex, lpValueName, ref lpcchValueName, out lpType, lpData, ref lpcbData).ThrowOnFailure();
+        }
+
+        /// <summary>
         /// Creates a new access token that duplicates an existing token, with specified access rights, attributes,
         /// impersonation level, and token type.
         /// </summary>

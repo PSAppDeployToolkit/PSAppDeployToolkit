@@ -1372,7 +1372,7 @@ namespace PSADT.Tests.Utilities
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey("Environment", writable: true);
             if (key is not null)
             {
-                foreach (string name in key.GetValueNames())
+                foreach (string name in RegistryUtilities.GetValueNames(key))
                 {
                     if (name.StartsWith(VariablePrefix, StringComparison.OrdinalIgnoreCase) && !name.StartsWith(runPrefix, StringComparison.OrdinalIgnoreCase) && !IsWriterRunning(name))
                     {

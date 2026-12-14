@@ -267,6 +267,154 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that every value is listed, with the default value under an empty name.
+        /// </summary>
+        [Fact]
+        public void GetValueNames_ListsEveryValue()
+        {
+            // Arrange
+            string path = CreateScratchKey();
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path, writable: true);
+                Assert.NotNull(key);
+                key.SetValue(string.Empty, "default");
+                key.SetValue("Alpha", "a");
+                key.SetValue("Beta", 2);
+
+                // Act
+                string[] names = [.. RegistryUtilities.GetValueNames(key)];
+
+                // Assert: in any order
+                Array.Sort(names, StringComparer.Ordinal);
+                Assert.Equal(["", "Alpha", "Beta"], names);
+            }
+            finally
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a key without values lists none.
+        /// </summary>
+        [Fact]
+        public void GetValueNames_ListsNothingForAKeyWithoutValues()
+        {
+            // Arrange
+            string path = CreateScratchKey("Child");
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path);
+                Assert.NotNull(key);
+
+                // Act & Assert
+                Assert.Empty(RegistryUtilities.GetValueNames(key));
+            }
+            finally
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that values removed part way through do not stop the enumeration.
+        /// </summary>
+        /// <remarks>The registry may return values in any order, so whichever name comes first is the one kept.</remarks>
+        [Fact]
+        public void EnumerateValueNames_KeepsGoingWhenValuesAreRemovedPartWay()
+        {
+            // Arrange
+            string[] created = ["v0", "v1", "v2", "v3"];
+            string path = CreateScratchKey();
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path, writable: true);
+                Assert.NotNull(key);
+                foreach (string name in created)
+                {
+                    key.SetValue(name, name);
+                }
+                List<string> names = [];
+
+                // Act: every other value goes once the first name has been read
+                foreach (string name in RegistryUtilities.EnumerateValueNames(key))
+                {
+                    if (names.Count is 0)
+                    {
+                        foreach (string other in created)
+                        {
+                            if (!other.Equals(name, StringComparison.Ordinal))
+                            {
+                                key.DeleteValue(other);
+                            }
+                        }
+                    }
+                    names.Add(name);
+                }
+
+                // Assert
+                Assert.Contains(Assert.Single(names), created, StringComparer.Ordinal);
+            }
+            finally
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a key the caller may not read values from is reported, rather than read as having none.
+        /// </summary>
+        [Fact]
+        public void GetValueNames_ReportsAKeyThatCannotBeRead()
+        {
+            // Arrange
+            string path = CreateScratchKey();
+            try
+            {
+                using (RegistryKey? writable = Registry.CurrentUser.OpenSubKey(path, writable: true))
+                {
+                    Assert.NotNull(writable);
+                    writable.SetValue("Alpha", "a");
+                }
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path, RegistryKeyPermissionCheck.Default, RegistryRights.EnumerateSubKeys);
+                Assert.NotNull(key);
+
+                // Act & Assert
+                _ = Assert.Throws<UnauthorizedAccessException>(() => RegistryUtilities.GetValueNames(key));
+            }
+            finally
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a null key is refused when the value enumeration is asked for, not later when it is read.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void EnumerateValueNames_RefusesANullKeyStraightAway()
+        {
+            _ = Assert.Throws<ArgumentNullException>(static () => RegistryUtilities.EnumerateValueNames(null!));
+        }
+
+        /// <summary>
+        /// Verifies that a disposed key is refused rather than read as having no values.
+        /// </summary>
+        [Fact]
+        public void GetValueNames_RefusesADisposedKey()
+        {
+            // Arrange
+            RegistryKey? key = Registry.LocalMachine.OpenSubKey(CurrentVersionSubKey);
+            Assert.NotNull(key);
+            key.Dispose();
+
+            // Act & Assert
+            _ = Assert.Throws<ObjectDisposedException>(() => RegistryUtilities.GetValueNames(key));
+        }
+
+        /// <summary>
         /// Verifies that a null key is refused when the enumeration is asked for, not later when it is read.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]

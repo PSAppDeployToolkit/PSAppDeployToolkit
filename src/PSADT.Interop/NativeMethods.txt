@@ -346,6 +346,7 @@ QueryServiceStatusEx
 ReadProcessMemory
 REG_OPEN_CREATE_OPTIONS
 RegEnumKeyEx
+RegEnumValue
 RegOpenKeyEx
 RegQueryInfoKey
 ReleaseCapture

@@ -150,7 +150,7 @@ namespace PSAppDeployToolkit.Foundation
                 if (officeC2RKey is not null)
                 {
                     Dictionary<string, object> officeVars = new(StringComparer.OrdinalIgnoreCase);
-                    foreach (string valueName in officeC2RKey.GetValueNames())
+                    foreach (string valueName in RegistryUtilities.GetValueNames(officeC2RKey))
                     {
                         object? value = officeC2RKey.GetValue(valueName);
                         if (!string.IsNullOrWhiteSpace(value as string) || value is not string and not null)

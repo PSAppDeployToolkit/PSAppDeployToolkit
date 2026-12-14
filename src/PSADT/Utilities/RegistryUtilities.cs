@@ -57,6 +57,21 @@ namespace PSADT.Utilities
         }
 
         /// <summary>
+        /// Retrieves the names of the values of the specified registry key.
+        /// </summary>
+        /// <remarks>Unlike .NET Framework's <see cref="RegistryKey.GetValueNames()"/>, this keeps going when another process
+        /// adds or removes a value while it runs. It reads names until the registry reports there are no more, the way .NET
+        /// does. .NET Framework counts the values first and throws when fewer remain to be read.</remarks>
+        /// <param name="key">The registry key whose values are to be listed.</param>
+        /// <returns>A read-only list of the names of the key's values. The default value, when set, has an empty name.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="key"/> is <see langword="null"/>.</exception>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "We need this to be able to refer to it in the document comments.")]
+        public static IReadOnlyList<string> GetValueNames(RegistryKey key)
+        {
+            return new ReadOnlyCollection<string>([.. EnumerateValueNames(key)]);
+        }
+
+        /// <summary>
         /// Retrieves a read-only registry key corresponding to the specified registry path.
         /// </summary>
         /// <remarks>The returned registry key is opened in read-only mode. The method supports both full
@@ -111,6 +126,29 @@ namespace PSADT.Utilities
             }
             ArgumentNullException.ThrowIfNull(key);
             return EnumerateSubKeyNamesImpl(key.Handle);
+        }
+
+        /// <summary>
+        /// Enumerates the names of the values of the specified registry key, reading each one as it is needed.
+        /// </summary>
+        /// <remarks>Names are read by index until the registry reports there are no more. A value added or removed while
+        /// this runs can be missed or seen twice, but the enumeration itself never fails because of it.</remarks>
+        /// <param name="key">The registry key whose values are to be enumerated.</param>
+        /// <returns>The names of the key's values.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="key"/> is <see langword="null"/>.</exception>
+        internal static IEnumerable<string> EnumerateValueNames(RegistryKey key)
+        {
+            // Internal implementation to read each name until there are no more.
+            static IEnumerable<string> EnumerateValueNamesImpl(SafeRegistryHandle hKey)
+            {
+                char[] name = new char[MaxValueNameLength + 1];
+                for (uint index = 0; GetValueName(hKey, index, name) is string valueName; index++)
+                {
+                    yield return valueName;
+                }
+            }
+            ArgumentNullException.ThrowIfNull(key);
+            return EnumerateValueNamesImpl(key.Handle);
         }
 
         /// <summary>
@@ -187,8 +225,36 @@ namespace PSADT.Utilities
         }
 
         /// <summary>
+        /// Reads the name of the value at the specified index.
+        /// </summary>
+        /// <remarks>The end of the values is reported by the native call as a failure, so it is caught here and
+        /// returned as an absent name. Nothing else is: a key that could not be read has to stay distinguishable from a
+        /// key that simply has no more values.</remarks>
+        /// <param name="hKey">A handle to the registry key to read.</param>
+        /// <param name="index">The zero-based index of the value.</param>
+        /// <param name="buffer">A buffer large enough for the longest value name.</param>
+        /// <returns>The name of the value, or <see langword="null"/> if there are no more.</returns>
+        private static string? GetValueName(SafeRegistryHandle hKey, uint index, char[] buffer)
+        {
+            try
+            {
+                _ = NativeMethods.RegEnumValue(hKey, index, buffer, out uint length, out _, [], out _);
+                return new string(buffer, 0, (int)length);
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is (int)WIN32_ERROR.ERROR_NO_MORE_ITEMS)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// The longest name a registry key can have, in characters.
         /// </summary>
         private const int MaxKeyNameLength = 255;
+
+        /// <summary>
+        /// The longest name a registry value can have, in characters.
+        /// </summary>
+        private const int MaxValueNameLength = 16383;
     }
 }
