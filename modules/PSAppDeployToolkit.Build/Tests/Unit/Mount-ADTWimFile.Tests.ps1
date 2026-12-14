@@ -178,6 +178,34 @@ Describe 'Mount-ADTWimFile' {
             Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $Path -eq $expected }
         }
 
+        It 'Empties and mounts a -Path .NET listed from the process''s own directory, wherever PowerShell is' {
+            # Windows PowerShell can't tell such an item from one made from text.
+            $listing = (New-Item -Path "$TestDrive\ProcessListing" -ItemType Directory -Force).FullName
+            $null = New-Item -Path "$listing\Listed" -ItemType Directory -Force
+            Set-Content -LiteralPath "$listing\Listed\Leftover.txt" -Value 'x'
+
+            # A folder of that name where PowerShell stands must be left alone.
+            $location = (New-Item -Path "$TestDrive\ProcessListingElsewhere" -ItemType Directory -Force).FullName
+            $null = New-Item -Path "$location\Listed" -ItemType Directory -Force
+            Set-Content -LiteralPath "$location\Listed\Sentinel.txt" -Value 'keep'
+            $processDirectory = [System.Environment]::CurrentDirectory
+            [System.Environment]::CurrentDirectory = $listing
+            Push-Location -LiteralPath $location
+            try
+            {
+                Mount-ADTWimFile -ImagePath $script:WhereImage -Path ([System.IO.DirectoryInfo]::new('.').GetDirectories('Listed')[0]) -Index 1 -Force -ErrorAction Stop
+            }
+            finally
+            {
+                Pop-Location
+                [System.Environment]::CurrentDirectory = $processDirectory
+            }
+            @(Get-ChildItem -LiteralPath "$listing\Listed" -Force).Count | Should -Be 0
+            Test-Path -LiteralPath "$location\Listed\Sentinel.txt" | Should -BeTrue
+            $expected = [System.IO.Path]::GetFullPath("$listing\Listed")
+            Should -Invoke -ModuleName PSAppDeployToolkit Mount-WindowsImage -Times 1 -Exactly -ParameterFilter { $Path -eq $expected }
+        }
+
         It 'Takes a relative -ImagePath from PowerShell''s location, as Dismount-ADTWimFile does' {
             # .NET reads a relative path from the process's directory. PowerShell's location can differ.
             $location = (New-Item -Path "$TestDrive\ImageBase" -ItemType Directory -Force).FullName

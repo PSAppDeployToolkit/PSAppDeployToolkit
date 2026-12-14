@@ -76,12 +76,6 @@ function Dismount-ADTWimFile
     {
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
 
-        # Take a relative path from PowerShell's location, matching Mount-ADTWimFile.
-        $PSBoundParameters.($PSCmdlet.ParameterSetName) = foreach ($item in $PSBoundParameters.($PSCmdlet.ParameterSetName))
-        {
-            Resolve-ADTFileSystemInfoPath -InputObject $item
-        }
-
         # Get-ADTMountedWimFile takes neither, and this function's own prompt still follows them.
         $null = $PSBoundParameters.Remove('WhatIf')
         $null = $PSBoundParameters.Remove('Confirm')

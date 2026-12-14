@@ -20,7 +20,7 @@ function Get-ADTExecutableInfo
         One or more literal executable paths to retrieve info from.
 
     .PARAMETER InputObject
-        A FileInfo object to retrieve executable info from. Available for pipelining.
+        A FileInfo object to retrieve executable info from. Available for pipelining. A relative path is taken from PowerShell's current location.
 
     .INPUTS
         System.IO.FileInfo
@@ -71,9 +71,9 @@ function Get-ADTExecutableInfo
         [System.String[]]$LiteralPath,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'InputObject', ValueFromPipeline = $true)]
+        [PSAppDeployToolkit.Attributes.FileSystemInfoTransformation()]
         [ValidateScript({
-                # A relative path is taken from PowerShell's location, like the body's.
-                if (![System.IO.File]::Exists((Resolve-ADTFileSystemInfoPath -InputObject $_)))
+                if (![System.IO.File]::Exists($_.FullName))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName InputObject -ProvidedValue $_ -ExceptionMessage 'The specified file does not exist.'))
                 }
@@ -99,14 +99,9 @@ function Get-ADTExecutableInfo
                     $gciParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters[$PSCmdlet.ParameterSetName] }
                     Get-ChildItem @gciParams -File
                 }
-                elseif ($InputObject.PSObject.Properties['PSPath'])
-                {
-                    $InputObject
-                }
                 else
                 {
-                    # One made from text takes a relative path from PowerShell's location.
-                    [System.IO.FileInfo](Resolve-ADTFileSystemInfoPath -InputObject $InputObject)
+                    $InputObject
                 }
             }
             catch

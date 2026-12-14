@@ -86,14 +86,14 @@ function Mount-ADTWimFile
     (
         [Parameter(Mandatory = $true, ParameterSetName = 'Index')]
         [Parameter(Mandatory = $true, ParameterSetName = 'Name')]
+        [PSAppDeployToolkit.Attributes.FileSystemInfoTransformation()]
         [ValidateScript({
                 if ($null -eq $_)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName ImagePath -ProvidedValue $_ -ExceptionMessage 'The specified input is null.'))
                 }
 
-                # A relative path is taken from PowerShell's location, like the begin block's.
-                $fullPath = Resolve-ADTFileSystemInfoPath -InputObject $_
+                $fullPath = $_.FullName
                 if (![System.IO.File]::Exists($fullPath))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName ImagePath -ProvidedValue $_ -ExceptionMessage 'The specified image path cannot be found.'))
@@ -108,14 +108,14 @@ function Mount-ADTWimFile
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Index')]
         [Parameter(Mandatory = $true, ParameterSetName = 'Name')]
+        [PSAppDeployToolkit.Attributes.FileSystemInfoTransformation()]
         [ValidateScript({
                 if ($null -eq $_)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified input is null.'))
                 }
 
-                # A relative path is taken from PowerShell's location, like the begin block's.
-                $fullPath = Resolve-ADTFileSystemInfoPath -InputObject $_
+                $fullPath = $_.FullName
                 if ([System.Uri]::new($fullPath).IsUnc)
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName Path -ProvidedValue $_ -ExceptionMessage 'The specified mount path cannot be a network share.'))
@@ -154,8 +154,8 @@ function Mount-ADTWimFile
         # Attempt to get specified WIM image before initialising.
         $null = try
         {
-            # Take a relative image path from PowerShell's location, not the process's.
-            $ImagePath = Resolve-ADTFileSystemInfoPath -InputObject $ImagePath
+            # Rebuild it from its full path for the steps reading it as text.
+            $ImagePath = $ImagePath.FullName
             $PSBoundParameters.ImagePath = $ImagePath.FullName
             $PSBoundParameters.Remove('PassThru')
             $PSBoundParameters.Remove('Force')
@@ -172,8 +172,8 @@ function Mount-ADTWimFile
         }
         Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
 
-        # Take a relative mount path from PowerShell's location, not the process's.
-        $Path = Resolve-ADTFileSystemInfoPath -InputObject $Path
+        # Rebuild it from its full path for the steps reading it as text.
+        $Path = $Path.FullName
     }
 
     process

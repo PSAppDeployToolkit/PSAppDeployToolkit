@@ -14,7 +14,7 @@ function Get-ADTFileVersion
         The `Get-ADTFileVersion` function retrieves the version information of the specified file. By default, it returns the FileVersion, but it can also return the ProductVersion if the `-ProductVersion` switch is specified.
 
     .PARAMETER File
-        The path of the file.
+        The path of the file. A relative path is taken from PowerShell's current location.
 
     .PARAMETER ProductVersion
         Switch that makes the command return the file's ProductVersion instead of its FileVersion.
@@ -59,9 +59,9 @@ function Get-ADTFileVersion
     param
     (
         [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
+        [PSAppDeployToolkit.Attributes.FileSystemInfoTransformation()]
         [ValidateScript({
-                # A relative path is taken from PowerShell's location, like the body's.
-                $fullPath = Resolve-ADTFileSystemInfoPath -InputObject $_
+                $fullPath = $_.FullName
                 if (![System.IO.File]::Exists($fullPath))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName File -ProvidedValue $_ -ExceptionMessage 'The specified file does not exist.'))
@@ -86,8 +86,7 @@ function Get-ADTFileVersion
 
     process
     {
-        # A relative path is taken from PowerShell's location.
-        $versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-ADTFileSystemInfoPath -InputObject $File))
+        $versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($File.FullName)
         if ($ProductVersion)
         {
             Write-ADTLogEntry -Message "Product version is [$($versionInfo.ProductVersion)]."

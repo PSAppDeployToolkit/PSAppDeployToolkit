@@ -36,6 +36,26 @@ Describe 'Get-ADTExecutableInfo' {
             }
         }
 
+        It 'Reads a file .NET listed from the process''s own directory, not one of its name in PowerShell''s location' {
+            # Windows PowerShell can't tell such an item from one made from text.
+            $listed = (New-Item -Path "$TestDrive\ProcessListed" -ItemType Directory -Force).FullName
+            $here = (New-Item -Path "$TestDrive\ProcessHere" -ItemType Directory -Force).FullName
+            Copy-Item -LiteralPath $script:Notepad -Destination "$listed\same.exe"
+            Copy-Item -LiteralPath $script:Notepad -Destination "$here\same.exe"
+            $processDirectory = [System.Environment]::CurrentDirectory
+            [System.Environment]::CurrentDirectory = $listed
+            Push-Location -LiteralPath $here
+            try
+            {
+                (Get-ADTExecutableInfo -InputObject ([System.IO.DirectoryInfo]::new('.').GetFiles('same.exe')[0]) -ErrorAction Stop).FileInfo.FullName | Should -Be "$listed\same.exe"
+            }
+            finally
+            {
+                Pop-Location
+                [System.Environment]::CurrentDirectory = $processDirectory
+            }
+        }
+
         It 'Reports the machine architecture' {
             # The same header field Get-ADTPEFileArchitecture reads, so the two have to agree.
             $script:Info.Machine | Should -Be (Get-ADTPEFileArchitecture -LiteralPath $script:Notepad -ErrorAction Stop)

@@ -22,7 +22,7 @@ function Get-ADTPEFileArchitecture
         One or more literal executable paths to retrieve info from.
 
     .PARAMETER InputObject
-        A FileInfo object to retrieve executable info from. Available for pipelining.
+        A FileInfo object to retrieve executable info from. Available for pipelining. A relative path is taken from PowerShell's current location.
 
     .PARAMETER PassThru
         Returns a FileInfo object with an additional "BinaryType" property containing the PE file architecture, rather than a IMAGE_FILE_MACHINE enum value.
@@ -80,9 +80,9 @@ function Get-ADTPEFileArchitecture
         [System.String[]]$LiteralPath,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'InputObject', ValueFromPipeline = $true)]
+        [PSAppDeployToolkit.Attributes.FileSystemInfoTransformation()]
         [ValidateScript({
-                # A relative path is taken from PowerShell's location, like the body's.
-                if (![System.IO.File]::Exists((Resolve-ADTFileSystemInfoPath -InputObject $_)))
+                if (![System.IO.File]::Exists($_.FullName))
                 {
                     $PSCmdlet.ThrowTerminatingError((New-ADTValidateScriptErrorRecord -ParameterName InputObject -ProvidedValue $_ -ExceptionMessage 'The specified file does not exist.'))
                 }
@@ -115,14 +115,9 @@ function Get-ADTPEFileArchitecture
                     $gciParams = @{ $PSCmdlet.ParameterSetName = $PSBoundParameters[$PSCmdlet.ParameterSetName] }
                     Get-ChildItem @gciParams -File
                 }
-                elseif ($InputObject.PSObject.Properties['PSPath'])
-                {
-                    $InputObject
-                }
                 else
                 {
-                    # One made from text takes a relative path from PowerShell's location.
-                    [System.IO.FileInfo](Resolve-ADTFileSystemInfoPath -InputObject $InputObject)
+                    $InputObject
                 }
             }
             catch

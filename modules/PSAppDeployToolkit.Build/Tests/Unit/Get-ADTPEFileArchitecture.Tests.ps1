@@ -54,6 +54,26 @@ Describe 'Get-ADTPEFileArchitecture' {
             }
         }
 
+        It 'Reads a file .NET listed from the process''s own directory, not one of its name in PowerShell''s location' {
+            # Windows PowerShell can't tell such an item from one made from text.
+            $listed = (New-Item -Path "$TestDrive\ProcessListed" -ItemType Directory -Force).FullName
+            $here = (New-Item -Path "$TestDrive\ProcessHere" -ItemType Directory -Force).FullName
+            Copy-Item -LiteralPath "$env:SystemRoot\SysWOW64\cmd.exe" -Destination "$listed\same.exe"
+            Copy-Item -LiteralPath "$env:SystemRoot\System32\cmd.exe" -Destination "$here\same.exe"
+            $processDirectory = [System.Environment]::CurrentDirectory
+            [System.Environment]::CurrentDirectory = $listed
+            Push-Location -LiteralPath $here
+            try
+            {
+                Get-ADTPEFileArchitecture -InputObject ([System.IO.DirectoryInfo]::new('.').GetFiles('same.exe')[0]) -ErrorAction Stop | Should -Be ([PSADT.Interop.IMAGE_FILE_MACHINE]::IMAGE_FILE_MACHINE_I386)
+            }
+            finally
+            {
+                Pop-Location
+                [System.Environment]::CurrentDirectory = $processDirectory
+            }
+        }
+
         It 'Reads more than one file at a time' {
             $results = @(Get-ADTPEFileArchitecture -LiteralPath "$env:SystemRoot\System32\notepad.exe", "$env:SystemRoot\SysWOW64\cmd.exe" -ErrorAction Stop)
             $results.Count | Should -Be 2
