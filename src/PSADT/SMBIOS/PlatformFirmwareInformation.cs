@@ -280,12 +280,13 @@ namespace PSADT.SMBIOS
         /// <summary>
         /// Determines whether this BIOS was released after a specified date.
         /// </summary>
-        /// <param name="compareDate">The date to compare against.</param>
+        /// <param name="compareDate">The moment to compare against. A local or unspecified time is read as local.</param>
         /// <returns>True if BIOS was released after the specified date; otherwise, false. A firmware that supplied no
         /// parseable release date cannot be said to be newer, so it answers false.</returns>
         public bool IsReleasedAfter(DateTime compareDate)
         {
-            return ReleaseDate > compareDate;
+            // Compare instants against the UTC release date.
+            return ReleaseDate > compareDate.ToUniversalTime();
         }
 
         /// <summary>

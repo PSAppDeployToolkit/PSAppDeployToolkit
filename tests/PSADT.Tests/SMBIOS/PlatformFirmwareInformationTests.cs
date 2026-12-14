@@ -21,6 +21,7 @@
 using System;
 using System.Globalization;
 using PSADT.SMBIOS;
+using PSADT.Tests.TestHelpers;
 using Xunit;
 
 namespace PSADT.Tests.SMBIOS
@@ -415,6 +416,30 @@ namespace PSADT.Tests.SMBIOS
             for (int i = 0; i < 8; i++)
             {
                 destination[index + i] = (byte)((value >> (8 * i)) & 0xFF);
+            }
+        }
+
+        /// <summary>
+        /// Tests that need this process's local time zone moved.
+        /// </summary>
+        /// <remarks>In a collection of its own because every other test would see the zone move.</remarks>
+        [Collection(LocalTimeZoneCollection.Name)]
+        public sealed class InAnotherZone
+        {
+            /// <summary>
+            /// Verifies that a local time is compared as the moment it names.
+            /// </summary>
+            [Fact]
+            public void IsReleasedAfter_ComparesALocalTimeAsAnInstant()
+            {
+                // Arrange: fourteen hours ahead, 13:00 on release day is the day before in UTC
+                using CachedLocalTimeZone zone = CachedLocalTimeZone.Begin(CachedLocalTimeZone.Ahead);
+                PlatformFirmwareInformation info = BuildWithReleaseDate("01/01/2024", releaseDateIndex: 3);
+                DateTime local = new(2024, 1, 1, 13, 0, 0, DateTimeKind.Local);
+
+                // Act & Assert
+                Assert.True(info.IsReleasedAfter(local));
+                Assert.False(info.IsReleasedAfter(local.AddHours(12)));
             }
         }
     }
