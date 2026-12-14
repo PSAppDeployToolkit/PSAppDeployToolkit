@@ -324,6 +324,7 @@ namespace PSADT.Tests.FileSystem
             string folder = temp.CreateSubdirectory("held").FullName;
             string image = temp.GetPath(imageName);
             File.Copy(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
+            temp.OpenForDeletion(image);
             RunningPing.CopyMessageResources(Path.Join(Environment.SystemDirectory, "PING.EXE"), image);
             using RunningPing ping = await RunningPing.StartAsync(image, folder).ConfigureAwait(true);
 
