@@ -97,8 +97,14 @@ Describe 'Test-ADTEspActive' {
             $oobe = $OobeDone
             $activeUser = switch ($Who)
             {
-                'Caller' { [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser }
-                'Elsewhere' { [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 65535, $false) }
+                'Caller'
+                {
+                    [PSADT.AccountManagement.AccountUtilities]::CallerRunAsActiveUser
+                }
+                'Elsewhere'
+                {
+                    [PSADT.Foundation.RunAsActiveUser]::new([System.Security.Principal.NTAccount]'PESTER\User', [System.Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001', 65535, $false)
+                }
             }
             $syncDone = $IsSyncDone
             Mock -ModuleName PSAppDeployToolkit Test-ADTOobeCompleted { $oobe }.GetNewClosure()
