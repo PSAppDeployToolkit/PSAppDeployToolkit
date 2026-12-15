@@ -141,7 +141,7 @@ Describe 'Remove-ADTDesktopShortcut' {
             # A caller who says nothing about errors gets the default of Stop, and so is told about the
             # failure rather than handed a partial result reported as a success.
             $script:Streams.Add([System.IO.File]::Open("$script:Desktop\Shortcut1.lnk", 'Open', 'Read', 'None'))
-            { Remove-ADTDesktopShortcut -RemoveAllShortcuts -ErrorAction Stop } | Should -Throw -ErrorId 'IOException,Remove-ADTDesktopShortcut'
+            { Remove-ADTDesktopShortcut -RemoveAllShortcuts } | Should -Throw -ErrorId 'IOException,Remove-ADTDesktopShortcut'
         }
 
         It 'Removes the rest when told to carry on' {
