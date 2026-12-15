@@ -2609,6 +2609,41 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that a process refusing every wider set of rights is opened to query limited information alone.
+        /// </summary>
+        [Fact]
+        public void GetProcessWithMaximumAccessRights_FallsBackToQueryingLimitedInformationAlone()
+        {
+            // Arrange: an opener refusing all but the last set of rights
+            using Process current = Process.GetCurrentProcess();
+            List<PROCESS_ACCESS_RIGHTS> asked = [];
+            ValueProcess Open(uint processId, PROCESS_ACCESS_RIGHTS rights)
+            {
+                asked.Add(rights);
+                return rights is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION ? ValueProcess.GetProcessById(processId, rights) : throw new UnauthorizedAccessException("Refused by the test's opener.");
+            }
+
+            // Act
+            using ValueProcess opened = ValueProcess.GetProcessWithMaximumAccessRights<uint>(Open, (uint)current.Id);
+
+            // Assert
+            Assert.Equal(current.Id, opened.Id);
+            Assert.Equal(3, asked.Count);
+            Assert.Equal(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, asked[2]);
+        }
+
+        /// <summary>
+        /// Verifies that a process refusing every set of rights has the last refusal thrown.
+        /// </summary>
+        [Fact]
+        public void GetProcessWithMaximumAccessRights_ThrowsTheLastRefusal()
+        {
+            // Act & Assert: an opener refusing everything, naming what it was asked for
+            UnauthorizedAccessException thrown = Assert.Throws<UnauthorizedAccessException>(static () => ValueProcess.GetProcessWithMaximumAccessRights<uint>(static (_, rights) => throw new UnauthorizedAccessException(((uint)rights).ToString(CultureInfo.InvariantCulture)), 4));
+            Assert.Equal(((uint)PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION).ToString(CultureInfo.InvariantCulture), thrown.Message);
+        }
+
+        /// <summary>
         /// Verifies that a process disposed of is not walked up from, even where its parent is known without the handle.
         /// </summary>
         [Fact]
