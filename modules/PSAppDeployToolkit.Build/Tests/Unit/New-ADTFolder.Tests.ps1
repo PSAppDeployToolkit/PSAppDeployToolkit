@@ -72,7 +72,13 @@ Describe 'New-ADTFolder' {
             { New-ADTFolder -LiteralPath $invalidFileName -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.DriveNotFoundException]) -ErrorId 'DriveNotFound,New-ADTFolder'
             # The message and the ErrorId prefix both differ between Windows PowerShell and PowerShell 7,
             # so this matches only on the part they share.
-            { New-ADTFolder -LiteralPath "$Env:SystemDrive\$invalidFileName" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId '*,Microsoft.PowerShell.Commands.TestPathCommand'
+            { New-ADTFolder -LiteralPath "$Env:SystemDrive\$invalidFileName" -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentException]) -ErrorId '*,New-ADTFolder'
+        }
+        It 'Reports a path it cannot test under the error action it is given' {
+            # The test of the path used to fail before the function's own error handling.
+            $invalidFileName = [System.IO.Path]::GetInvalidFileNameChars() -join ''
+            { New-ADTFolder -LiteralPath "$Env:SystemDrive\$invalidFileName" -ErrorAction SilentlyContinue } | Should -Not -Throw
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like 'Failed to create folder*' } -Times 1 -Exactly
         }
         It 'Should accept pipeline input for the LiteralPath parameter' {
             { [PSCustomObject]@{ LiteralPath = "$TestDrive\NewFolder" } | New-ADTFolder -ErrorAction Stop } | Should -Not -Throw

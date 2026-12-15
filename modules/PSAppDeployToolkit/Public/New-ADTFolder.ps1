@@ -71,33 +71,33 @@ function New-ADTFolder
 
     process
     {
-        if (Test-Path -LiteralPath $LiteralPath -PathType Container)
-        {
-            Write-ADTLogEntry -Message "Folder [$LiteralPath] already exists."
-
-            if ($PassThru)
-            {
-                return (Get-Item -LiteralPath $LiteralPath)
-            }
-
-            return
-        }
-
         $output = try
         {
             try
             {
-                Write-ADTLogEntry -Message "Creating folder [$LiteralPath]."
-                if (!$PSCmdlet.ShouldProcess("Folder [$LiteralPath]", 'Create'))
+                # A path that can't be tested fails here, under the caller's error action.
+                if (Test-Path -LiteralPath $LiteralPath -PathType Container)
                 {
-                    return
+                    Write-ADTLogEntry -Message "Folder [$LiteralPath] already exists."
+                    if ($PassThru)
+                    {
+                        Get-Item -LiteralPath $LiteralPath
+                    }
                 }
-
-                $item = New-Item -Path $LiteralPath -ItemType Directory -Force
-
-                if ($PassThru)
+                else
                 {
-                    $item
+                    Write-ADTLogEntry -Message "Creating folder [$LiteralPath]."
+                    if (!$PSCmdlet.ShouldProcess("Folder [$LiteralPath]", 'Create'))
+                    {
+                        return
+                    }
+
+                    $item = New-Item -Path $LiteralPath -ItemType Directory -Force
+
+                    if ($PassThru)
+                    {
+                        $item
+                    }
                 }
             }
             catch
