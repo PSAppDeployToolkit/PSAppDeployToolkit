@@ -34,6 +34,7 @@ Describe 'Test-ADTSessionActive' {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'InnerProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
             try
             {
+                Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $true
                 Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
                 Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $true
             }
