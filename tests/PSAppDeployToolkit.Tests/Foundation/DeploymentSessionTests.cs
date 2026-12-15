@@ -1604,7 +1604,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <remarks>The registry provider gives such a value as a <see cref="uint"/>, measured rather than documented.</remarks>
         /// <param name="count">The count to write and read back.</param>
         [Theory]
-        [InlineData(2147483648u)]
+        [InlineData(2_147_483_648u)]
         [InlineData(uint.MaxValue)]
         public void GetDeferHistory_ReadsADeferralCountWithItsTopBitSet(uint count)
         {
