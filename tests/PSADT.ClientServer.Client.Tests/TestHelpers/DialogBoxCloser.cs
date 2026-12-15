@@ -115,6 +115,8 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <param name="desktopName">The desktop to run it on.</param>
         /// <returns>The program's exit code.</returns>
         /// <exception cref="TimeoutException">Thrown if the program did not exit in time. It is ended first.</exception>
+        /// <exception cref="Win32Exception">Thrown if the program could not be started or put in the job. One left outside the
+        /// job is ended first.</exception>
         private static uint RunOnDesktop(string imagePath, string desktopName)
         {
             using SafePinnedGCHandle pinnedDesktopName = SafePinnedGCHandle.Alloc($"{desktopName}\0".ToCharArray());
@@ -123,7 +125,16 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
             _ = NativeMethods.CreateProcess(imagePath, ref commandLine, lpProcessAttributes: null, lpThreadAttributes: null, bInheritHandles: false, PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | PROCESS_CREATION_FLAGS.CREATE_DEFAULT_ERROR_MODE, lpEnvironment: null, lpCurrentDirectory: null, in startupInfo, out PROCESS_INFORMATION processInformation);
             using SafeProcessHandle process = new(processInformation.hProcess, ownsHandle: true);
             using SafeFileHandle thread = new(processInformation.hThread, ownsHandle: true);
-            HelperProcessJob.Add(process);
+            try
+            {
+                HelperProcessJob.Add(process);
+            }
+            catch (Win32Exception)
+            {
+                // A process outside the job would outlive the test host.
+                _ = PInvoke.TerminateProcess(process, 1);
+                throw;
+            }
             if (NativeMethods.WaitForSingleObject(process, 30_000) is not WAIT_EVENT.WAIT_OBJECT_0)
             {
                 // A refusal to end leaves nothing more to try.
