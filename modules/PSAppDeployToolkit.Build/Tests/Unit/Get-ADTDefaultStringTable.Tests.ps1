@@ -58,13 +58,13 @@ Describe 'Get-ADTDefaultStringTable' {
 
         It 'Falls back to a parent culture for a regional variant it does not carry' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-US')) -ErrorAction Stop).BalloonTip.Start.Install
+                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly 'Installation started.'
             }
         }
 
         It 'Falls back to English for a language it does not ship' {
             InModuleScope -ModuleName PSAppDeployToolkit {
-                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('en-US')) -ErrorAction Stop).BalloonTip.Start.Install
+                (Get-ADTDefaultStringTable -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ')) -ErrorAction Stop).BalloonTip.Start.Install | Should -BeExactly 'Installation started.'
             }
         }
 

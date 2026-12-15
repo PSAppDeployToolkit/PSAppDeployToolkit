@@ -49,14 +49,14 @@ Describe 'Import-ADTStringTable' {
             # instead of coming back empty.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $variant = Import-ADTStringTable -BaseDirectory $null -UICulture ([System.Globalization.CultureInfo]::new('en-NZ')) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop
-                $variant.BalloonTip.Start.Install | Should -BeExactly (Import-ADTStringTable -BaseDirectory $null -UICulture ([System.Globalization.CultureInfo]::new('en-US')) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop).BalloonTip.Start.Install
+                $variant.BalloonTip.Start.Install | Should -BeExactly 'Installation started.'
             }
         }
 
         It 'Falls back to English for a language it does not ship' {
             InModuleScope -ModuleName PSAppDeployToolkit {
                 $fallback = Import-ADTStringTable -BaseDirectory $null -UICulture ([System.Globalization.CultureInfo]::new('mi-NZ')) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop
-                $fallback.BalloonTip.Start.Install | Should -BeExactly (Import-ADTStringTable -BaseDirectory $null -UICulture ([System.Globalization.CultureInfo]::new('en-US')) -Config (Get-ADTConfig -ErrorAction Stop) -ErrorAction Stop).BalloonTip.Start.Install
+                $fallback.BalloonTip.Start.Install | Should -BeExactly 'Installation started.'
             }
         }
     }
