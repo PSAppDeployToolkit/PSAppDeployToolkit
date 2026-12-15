@@ -89,5 +89,10 @@
         /// writes past the end of the block.
         /// </summary>
         TypeReadsAsA16BitKey = 15,
+
+        /// <summary>
+        /// The fixed file information's flags, and its mask of them, set to the five flags a reader exposes.
+        /// </summary>
+        FlagsAllSet = 16,
     }
 }

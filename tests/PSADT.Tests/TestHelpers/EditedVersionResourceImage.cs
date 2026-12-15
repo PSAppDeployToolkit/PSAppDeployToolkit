@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using PSADT.Interop;
 using Windows.Win32;
+using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Diagnostics.Debug;
 using Windows.Win32.System.SystemServices;
 
@@ -154,6 +155,14 @@ namespace PSADT.Tests.TestHelpers
                         // The type follows the block's length and its value's.
                         image[block + 4] = (byte)'V';
                         image[block + 5] = (byte)'S';
+                        break;
+                    }
+                case VersionResourceEdit.FlagsAllSet:
+                    {
+                        const VS_FIXEDFILEINFO_FILE_FLAGS flags = VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_DEBUG | VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRERELEASE | VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PATCHED | VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_PRIVATEBUILD | VS_FIXEDFILEINFO_FILE_FLAGS.VS_FF_SPECIALBUILD;
+                        ref VS_FIXEDFILEINFO fixedInfo = ref At<VS_FIXEDFILEINFO>(image, FindVersionBlockValue(image, block));
+                        fixedInfo.dwFileFlagsMask = (uint)flags;
+                        fixedInfo.dwFileFlags = flags;
                         break;
                     }
                 default:

@@ -349,6 +349,30 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
+        /// Verifies that each flag a version resource sets is read as set, as Windows' own reader reads it.
+        /// </summary>
+        [Fact(Skip = SkipReason, SkipUnless = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        public void GetVersionInfo_ReadsEveryFlagTheResourceSets()
+        {
+            // Arrange: a copy whose flags are all set, held once its loader has listed it
+            using TempDirectory directory = new();
+            string image = EditedVersionResourceImage.Write(directory, VersionResourceEdit.FlagsAllSet);
+            using LoadedProcess process = LoadedProcess.Start(image);
+            FileVersionInfo expected = FileVersionInfo.GetVersionInfo(image);
+
+            // Act
+            ProcessVersionInfo actual = ProcessVersionInfo.GetVersionInfo(process.Id);
+
+            // Assert: Windows reads every flag as set, and so does this
+            Assert.True(expected.IsDebug && expected.IsPreRelease && expected.IsPatched && expected.IsPrivateBuild && expected.IsSpecialBuild);
+            Assert.True(actual.IsDebug);
+            Assert.True(actual.IsPreRelease);
+            Assert.True(actual.IsPatched);
+            Assert.True(actual.IsPrivateBuild);
+            Assert.True(actual.IsSpecialBuild);
+        }
+
+        /// <summary>
         /// Verifies that an image whose version resource strays from the layout Windows' own lookup needs, or holds no block that
         /// can be read, is described by nothing, rather than its directories being followed wherever they lead, its data read at
         /// whatever size it claims, or its block's failure escaping.
