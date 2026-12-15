@@ -399,18 +399,20 @@ namespace PSADT.ClientServer.Server.Tests
         }
 
         /// <summary>
-        /// Verifies that encrypting before a key has been agreed is refused rather than done with nothing.
+        /// Verifies that encrypting or decrypting before a key has been agreed is refused rather than done with nothing.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
         public async Task Encryption_RefusesToWorkBeforeTheKeyExchange()
         {
-            // Arrange
+            // Arrange: the frame is long enough to reach decryption
             using ServerPipeEncryption encryption = new();
             using MemoryStream wire = new();
+            using MemoryStream frame = new([.. BitConverter.GetBytes(17), .. new byte[17]]);
 
             // Assert
             _ = await Assert.ThrowsAsync<InvalidOperationException>(async () => await encryption.WriteEncryptedAsync(wire, [1, 2, 3]).ConfigureAwait(true)).ConfigureAwait(true);
+            _ = Assert.Throws<InvalidOperationException>(() => encryption.ReadEncryptedBlocking(frame));
         }
 
         /// <summary>
