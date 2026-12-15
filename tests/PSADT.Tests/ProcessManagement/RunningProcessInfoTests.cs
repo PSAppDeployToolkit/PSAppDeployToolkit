@@ -51,6 +51,7 @@ namespace PSADT.Tests.ProcessManagement
         /// </summary>
         /// <param name="processName">The process's name.</param>
         /// <param name="expected">The description expected.</param>
+        /// <exception cref="InvalidOperationException">Thrown if RunningProcessInfo no longer has GetFallbackDescription.</exception>
         [Theory]
         [InlineData("setup", "setup")]
         [InlineData(" ", " .exe")]
