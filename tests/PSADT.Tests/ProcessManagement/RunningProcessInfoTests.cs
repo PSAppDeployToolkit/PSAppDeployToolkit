@@ -282,7 +282,15 @@ namespace PSADT.Tests.ProcessManagement
                 $matched = foreach ($path in {{Wow64PowerShell.ToLiteral(junctionImage)}}, {{Wow64PowerShell.ToLiteral(image)}})
                 {
                     $running = [PSADT.ProcessManagement.RunningProcessInfo]::Get([PSADT.ProcessManagement.ProcessDefinition[]]@([PSADT.ProcessManagement.ProcessDefinition]::new($path, 'PSADT Test')))
-                    if ($running) { $running.Count; $running.Dispose() } else { 0 }
+                    if ($running)
+                    {
+                        $running.Count
+                        $running.Dispose()
+                    }
+                    else
+                    {
+                        0
+                    }
                 }
                 $matched -join '|'
                 """).ConfigureAwait(true);
