@@ -3238,9 +3238,8 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Tests run with this process's local zone moved to one that keeps daylight saving.
         /// </summary>
-        /// <remarks>Only such a zone, while it keeps daylight saving, tells the offset now from the zone's base offset. These
-        /// are nested to keep them in this file, and in a collection of their own because every other test would see the
-        /// zone move.</remarks>
+        /// <remarks>Only a zone keeping daylight saving tells the offset now from its base offset. These are nested to keep
+        /// them in this file. A collection of their own keeps the move from other tests.</remarks>
         /// <param name="powerShell">The hosted engine, shared across the collection.</param>
         [Collection(LocalTimeZoneCollection.Name)]
         public sealed class InAZoneKeepingDaylightSaving(PowerShellFixture powerShell)
@@ -3399,8 +3398,8 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Tests run with this process's local zone moved to an offset no machine keeps.
         /// </summary>
-        /// <remarks>A local time made in that zone disagrees with this machine's clock. They're in a collection of their own
-        /// because every other test would see the zone move.</remarks>
+        /// <remarks>A local time made in that zone disagrees with this machine's clock. A collection of their own keeps the
+        /// move from other tests.</remarks>
         /// <param name="powerShell">The hosted engine, shared across the collection.</param>
         [Collection(LocalTimeZoneCollection.Name)]
         public sealed class InAZoneNoMachineKeeps(PowerShellFixture powerShell)
@@ -3409,7 +3408,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// Verifies that the closing entry converts the deployment's local start to universal time rather than measuring
             /// it against the clock.
             /// </summary>
-            /// <remarks><see cref="DateTime.Now"/> keeps to the machine's own zone, so a measurement taken with it would be
+            /// <remarks><see cref="DateTime.Now"/> keeps to the machine's own zone. A measurement taken with it would be
             /// minutes or hours out.</remarks>
             /// <exception cref="InvalidOperationException">Thrown if the session no longer keeps its start time in a backing field.</exception>
             [SuppressMessage("Major Code Smell", "S3011:Reflection should not be used to increase accessibility of classes, methods, or fields", Justification = "The start time is read-only, and setting its field is the one way to give it a time from the moved zone.")]

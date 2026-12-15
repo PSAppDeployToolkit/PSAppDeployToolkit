@@ -573,9 +573,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// thrown back at the thread that raised it.
         /// </summary>
         /// <remarks>
-        /// The service raises each change from its polling thread, and the dialog only stops listening as it closes,
-        /// so a change can be on its way in as the window goes. Windows Forms refuses to marshal to a window that has
-        /// gone, and that refusal used to end the polling, then stand in for the user's answer once it was stopped.
+        /// A change from the polling thread can arrive while the window closes. Windows Forms refuses to marshal to a
+        /// window that has gone.
         /// </remarks>
         [Fact]
         public async Task ProcessesToCloseChanged_LetsGoOfAChangeArrivingAfterTheDialogHasClosed()
@@ -601,9 +600,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// closes before getting to it costs the thread that raised it nothing.
         /// </summary>
         /// <remarks>
-        /// Raised while the dialog's thread is busy, a change waits in that thread's queue. Marshalled synchronously,
-        /// the raising thread waited with it, and the dialog closing without getting to it failed that wait with an
-        /// <see cref="ObjectDisposedException"/>, ending the polling the same way.
+        /// A change raised while the dialog's thread is busy waits in that thread's queue. A dialog that closes first
+        /// never gets to it.
         /// </remarks>
         [Fact]
         public async Task ProcessesToCloseChanged_QueuesAChangeRatherThanWaitingOnTheDialog()
@@ -650,8 +648,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// failed update to the Fluent dialog is, rather than lost.
         /// </summary>
         /// <remarks>
-        /// Once queued, the update runs on the dialog's thread with nothing waiting on it, so that handler is the only
-        /// place left to hear of a failure. In the client it ends the process, which is how a fault in a dialog is known.
+        /// A queued update runs on the dialog's thread with nothing waiting on it. Only that handler hears of its
+        /// failure. In the client it ends the process.
         /// </remarks>
         [Fact]
         public async Task ProcessesToCloseChanged_ReportsAFailedUpdateToTheDialogManager()
@@ -809,7 +807,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
         /// <summary>
         /// Builds the change the process service raises to list what the state's service finds running now.
         /// </summary>
-        /// <remarks>Built by reflection, as the change and the service are internal to the assembly that raises it.</remarks>
+        /// <remarks>Built by reflection. The change and the service are internal to their assembly.</remarks>
         /// <param name="state">The state whose service to ask.</param>
         /// <returns>The change.</returns>
         private static object ListingWhatIsRunning(CloseAppsDialogState state)

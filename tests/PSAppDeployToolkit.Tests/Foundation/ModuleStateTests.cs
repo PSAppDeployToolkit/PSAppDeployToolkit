@@ -95,7 +95,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// Verifies that the time spent initializing is measured in universal time, whichever kind of time the caller passed.
         /// </summary>
         /// <remarks>
-        /// Local times shift when daylight saving starts or ends, so subtracting them puts an hour into a duration that spans
+        /// Local times shift when daylight saving starts or ends. Subtracting them puts an hour into a duration that spans
         /// the change. A start time already in universal time shows the conversion happens.
         /// </remarks>
         [Fact]
@@ -242,8 +242,8 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Tests run with this process's local zone moved to an offset no machine keeps.
         /// </summary>
-        /// <remarks>A local time made in that zone disagrees with this machine's clock. They're in a collection of their own
-        /// because every other test would see the zone move.</remarks>
+        /// <remarks>A local time made in that zone disagrees with this machine's clock. A collection of their own keeps the
+        /// move from other tests.</remarks>
         /// <param name="powerShell">The hosted engine, shared across the collection.</param>
         [Collection(LocalTimeZoneCollection.Name)]
         public sealed class InAZoneNoMachineKeeps(PowerShellFixture powerShell)
@@ -251,7 +251,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
             /// <summary>
             /// Verifies that a local start is converted to universal time rather than measured against the clock.
             /// </summary>
-            /// <remarks><see cref="DateTime.Now"/> keeps to the machine's own zone, so a measurement taken with it would be
+            /// <remarks><see cref="DateTime.Now"/> keeps to the machine's own zone. A measurement taken with it would be
             /// minutes or hours out.</remarks>
             [Fact]
             public void Constructor_ConvertsALocalStartToUniversalTime()

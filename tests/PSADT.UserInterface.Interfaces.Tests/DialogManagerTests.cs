@@ -24,7 +24,7 @@ namespace PSADT.UserInterface.Interfaces.Tests
     /// Only the checks are covered, plus a close-apps request that returns before showing its dialog.
     /// Everything that would actually put something on screen is left alone: a modal dialog blocks on a
     /// message loop until a user answers it, and the tray icon writes the application's identity into the
-    /// registry and drops an icon file in the temporary directory, which these tests are not permitted to do.
+    /// registry and drops an icon file in the temporary directory. These tests may do neither.
     /// </para>
     /// <para>
     /// The manager starts itself the moment any member is named, so the constructor starts it through

@@ -641,8 +641,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// failed update to the Classic dialog is.
         /// </summary>
         /// <remarks>
-        /// The change is raised from another thread, as the service raises it, while the dialog lives on the apartment, so
-        /// the body awaits rather than blocks there and the update can run.
+        /// The change comes from another thread, like the service's own. The body awaits on the apartment instead of
+        /// blocking it.
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
@@ -654,7 +654,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
             await using CloseAppsDialogState state = SomethingRunning((_, _, _) => refuseEntries ? new ValueTask(Task.FromException(failure)) : default);
             Exception? reported = null;
 
-            // Act: the list empties. The body resumes on the apartment, where the dialog has to be disposed.
+            // Act: the list empties, then the dialog is disposed on the apartment.
             await DialogHost.RunAsync(async () =>
             {
                 using CloseAppsDialog dialog = new(new CloseAppsDialogOptions(DeploymentType.Install, SampleOptions.CloseAppsDialog()), state);

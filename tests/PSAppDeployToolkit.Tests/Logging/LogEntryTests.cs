@@ -496,7 +496,7 @@ namespace PSAppDeployToolkit.Tests.Logging
         /// Tests run with this process's local zone moved to one that keeps daylight saving.
         /// </summary>
         /// <remarks>Only such a zone tells the offset at a time from the zone's base offset. These are nested to keep them in
-        /// this file, and in a collection of their own because every other test would see the zone move.</remarks>
+        /// this file. A collection of their own keeps the move from other tests.</remarks>
         [Collection(LocalTimeZoneCollection.Name)]
         public sealed class InAZoneKeepingDaylightSaving
         {

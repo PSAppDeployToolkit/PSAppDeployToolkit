@@ -741,7 +741,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         /// <summary>
         /// Verifies that a dialog is disposed of when it closes even if something handling its closing fails.
         /// </summary>
-        /// <remarks>Closing is called directly, as the window is never shown.</remarks>
+        /// <remarks>Calls Closing directly on a window that's never shown.</remarks>
         [Fact]
         public void OnClosed_DisposesTheDialogThoughAClosedHandlerFails()
         {

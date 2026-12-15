@@ -130,9 +130,8 @@ namespace PSADT.UserInterface.Interfaces.Tests.TestHelpers
         /// returns what that handler has recorded once the failure arrives or five seconds pass.
         /// </summary>
         /// <remarks>
-        /// The handler only records what it is given, and WPF ends the dispatcher's loop for an exception nothing marks
-        /// handled, which would stop the apartment every remaining test needs. So while the body runs, the expected
-        /// failure, and nothing else, is marked handled.
+        /// The handler only records what it's given. WPF ends the dispatcher's loop for an unhandled exception. Every
+        /// remaining test needs that loop. While the body runs, only the expected failure is marked handled.
         /// </remarks>
         /// <param name="expected">The failure the body is expected to cause.</param>
         /// <param name="body">The body to run.</param>

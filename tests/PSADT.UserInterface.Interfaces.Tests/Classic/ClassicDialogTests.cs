@@ -747,8 +747,7 @@ namespace PSADT.UserInterface.Interfaces.Tests.Classic
             }
 
             /// <summary>
-            /// Runs the load handler as the first showing would, then the closed handler so its
-            /// subscriptions to system events do not outlive the test.
+            /// Runs the load handler like a first showing, then the closed handler to unhook it.
             /// </summary>
             public void RunLoadHandler()
             {
