@@ -475,6 +475,49 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that a forced countdown running out with nothing running continues, though a deferral is left.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ExpiredForcedCountdown_ContinuesWithNothingRunning()
+        {
+            // Arrange
+            Hashtable table = Expired();
+            table["ForcedCountdown"] = true;
+            table["DeferralsRemaining"] = 3u;
+
+            // Act & Assert
+            await using CloseAppsDialogState state = NothingRunning();
+            WithDialog(table, state, static dialog =>
+            {
+                FluentControls.Tick(dialog);
+                Assert.Equal(CloseAppsDialogResult.Continue, dialog.DialogResult);
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a forced countdown running out with Close hidden defers while a deferral is left.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Fact]
+        public async Task ExpiredForcedCountdown_DefersWithCloseHiddenWhileADeferralIsLeft()
+        {
+            // Arrange
+            Hashtable table = Expired();
+            table["ForcedCountdown"] = true;
+            table["HideCloseButton"] = true;
+            table["DeferralsRemaining"] = 3u;
+
+            // Act & Assert
+            await using CloseAppsDialogState state = SomethingRunning();
+            WithDialog(table, state, static dialog =>
+            {
+                FluentControls.Tick(dialog);
+                Assert.Equal(CloseAppsDialogResult.Defer, dialog.DialogResult);
+            });
+        }
+
+        /// <summary>
         /// Verifies that a forced countdown with nothing left to defer closes applications instead.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
