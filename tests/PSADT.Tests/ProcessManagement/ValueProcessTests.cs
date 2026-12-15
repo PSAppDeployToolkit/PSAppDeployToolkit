@@ -2614,17 +2614,16 @@ namespace PSADT.Tests.ProcessManagement
         [Fact]
         public void GetProcessWithMaximumAccessRights_FallsBackToQueryingLimitedInformationAlone()
         {
-            // Arrange: an opener refusing all but the last set of rights
+            // Arrange
             using Process current = Process.GetCurrentProcess();
             List<PROCESS_ACCESS_RIGHTS> asked = [];
-            ValueProcess Open(uint processId, PROCESS_ACCESS_RIGHTS rights)
+
+            // Act: an opener refusing all but the last set of rights
+            using ValueProcess opened = ValueProcess.GetProcessWithMaximumAccessRights<uint>((processId, rights) =>
             {
                 asked.Add(rights);
                 return rights is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION ? ValueProcess.GetProcessById(processId, rights) : throw new UnauthorizedAccessException("Refused by the test's opener.");
-            }
-
-            // Act
-            using ValueProcess opened = ValueProcess.GetProcessWithMaximumAccessRights<uint>(Open, (uint)current.Id);
+            }, (uint)current.Id);
 
             // Assert
             Assert.Equal(current.Id, opened.Id);
