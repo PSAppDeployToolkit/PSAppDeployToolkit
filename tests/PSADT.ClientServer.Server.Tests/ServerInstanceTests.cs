@@ -401,9 +401,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// those ones can carry - and it is the one that matters, since each is a distinct byte on the wire
         /// with a distinct return type to deserialise.
         /// <para>
-        /// Refreshing the desktop is left out even though it changes nothing, since what it does is
-        /// broadcast a settings change to every top-level window on the machine and there is no telling
-        /// what some of them will do about it.
+        /// Refreshing the desktop is left out. It ends the user's Start menu host and broadcasts to every window.
         /// </para>
         /// </remarks>
         /// <returns>A task that represents the asynchronous test.</returns>
