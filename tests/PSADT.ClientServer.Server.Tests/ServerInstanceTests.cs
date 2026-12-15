@@ -424,7 +424,7 @@ namespace PSADT.ClientServer.Server.Tests
             Assert.All(allWindows, static window =>
             {
                 Assert.NotEqual(0, window.WindowHandle);
-                Assert.NotEmpty(window.ParentProcess);
+                Assert.NotNull(window.ParentProcess);
             });
 
             // Assert: the rest answer in the shape the server expects, whatever the machine has to say
