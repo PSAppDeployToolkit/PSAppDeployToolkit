@@ -160,7 +160,8 @@ namespace PSADT.Tests.Collections
         [Fact]
         public void TakeOwnershipOf_RefusesNothingInPlaceOfTheList()
         {
-            _ = Assert.Throws<ArgumentNullException>(static () => DisposableList<Spy>.TakeOwnershipOf(null!));
+            ArgumentNullException thrown = Assert.Throws<ArgumentNullException>(static () => DisposableList<Spy>.TakeOwnershipOf(null!));
+            Assert.Equal("items", thrown.ParamName);
         }
 
         /// <summary>
