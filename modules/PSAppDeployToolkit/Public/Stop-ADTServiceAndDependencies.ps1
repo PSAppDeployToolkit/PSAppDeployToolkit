@@ -23,7 +23,7 @@ function Stop-ADTServiceAndDependencies
         Specifies `ServiceController` object(s) representing the services to be stopped.
 
     .PARAMETER SkipDependentServices
-        Specifies whether a service will be stopped if services that depend on it are running.
+        Specifies that a service is left running while services that depend on it are running. Such a service is reported as an error.
 
     .PARAMETER PendingStatusWait
         The amount of time to wait for a service to get out of a pending state before continuing. Default is 60 seconds. Accepts TimeSpan objects, but also interprets numerical values as seconds.
@@ -188,8 +188,14 @@ function Stop-ADTServiceAndDependencies
 
                     if (($dependentServiceNames = $service.DependentServices | & { process { if ($_.Status.Equals([System.ServiceProcess.ServiceControllerStatus]::Running)) { return $_.ServiceName } } }) -and $SkipDependentServices)
                     {
-                        Write-ADTLogEntry -Message "Service [$($service.ServiceName)] with display name [$($service.DisplayName)] cannot be stopped because the following dependent service(s) are running: [$($dependentServiceNames -join ', ')]" -Severity Warning
-                        continue
+                        $naerParams = @{
+                            Exception = [System.InvalidOperationException]::new("Service [$($service.ServiceName)] with display name [$($service.DisplayName)] cannot be stopped because the following dependent service(s) are running: [$($dependentServiceNames -join ', ')].")
+                            Category = [System.Management.Automation.ErrorCategory]::ResourceBusy
+                            ErrorId = 'DependentServicesRunning'
+                            TargetObject = $service
+                            RecommendedAction = "Stop the dependent services first, or leave out -SkipDependentServices."
+                        }
+                        throw (New-ADTErrorRecord @naerParams)
                     }
 
                     $dependenciesText = if (!$SkipDependentServices)

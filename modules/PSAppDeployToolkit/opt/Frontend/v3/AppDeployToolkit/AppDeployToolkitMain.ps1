@@ -3622,7 +3622,7 @@ function Stop-ServiceAndDependencies
     Write-ADTLogEntry -Message "The function [$($MyInvocation.MyCommand.Name)] has been replaced by [Stop-ADTServiceAndDependencies]. Please migrate your scripts to use the new function." -Severity Warning -DebugMessage:$noDepWarnings
     # .ForEach gives its script block its own $MyInvocation.
     $functionName = $MyInvocation.MyCommand.Name
-    $null = ('ComputerName', 'SkipServiceExistsTest').ForEach({
+    $null = ('ComputerName', 'SkipServiceExistsTest', 'SkipDependentServices').ForEach({
             if ($PSBoundParameters.ContainsKey($_))
             {
                 Write-ADTLogEntry -Message "The parameter '-$_' is discontinued and no longer has any effect." -Severity Warning -Source $functionName

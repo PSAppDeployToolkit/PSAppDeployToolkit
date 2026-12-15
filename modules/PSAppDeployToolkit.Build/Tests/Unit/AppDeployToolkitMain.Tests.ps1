@@ -499,6 +499,7 @@ Describe 'AppDeployToolkitMain.ps1' {
             @{ Name = 'Write-Log'; Parameter = 'WriteHost'; Arguments = @{ Message = 'A message.'; WriteHost = $false } }
             @{ Name = 'Start-ServiceAndDependencies'; Parameter = 'SkipServiceExistsTest'; Arguments = @{ Name = 'ADTNoSuchService'; SkipServiceExistsTest = $true } }
             @{ Name = 'Stop-ServiceAndDependencies'; Parameter = 'ComputerName'; Arguments = @{ Name = 'ADTNoSuchService'; ComputerName = 'localhost' } }
+            @{ Name = 'Stop-ServiceAndDependencies'; Parameter = 'SkipDependentServices'; Arguments = @{ Name = 'ADTNoSuchService'; SkipDependentServices = $true } }
             @{ Name = 'Execute-ProcessAsUser'; Parameter = 'RunLevel'; Arguments = @{ Path = [System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'cmd.exe'); RunLevel = 'LeastPrivilege' } }
         ) {
             # The announcement read $MyInvocation inside .ForEach, where it belongs to the script block and has no name.

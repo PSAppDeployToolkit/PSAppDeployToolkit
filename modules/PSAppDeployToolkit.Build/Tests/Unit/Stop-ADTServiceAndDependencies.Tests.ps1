@@ -68,13 +68,19 @@ Describe 'Stop-ADTServiceAndDependencies' {
             # Refusing outright is the point: stopping the parent would take the dependents with it, which
             # is the very thing the caller asked to avoid.
             $script:DependentCount | Should -BeGreaterThan 1
-            Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop
+            { Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop } | Should -Throw -ErrorId 'DependentServicesRunning,Stop-ADTServiceAndDependencies'
             Should -Not -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit
-            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
+        }
+        It 'Reports the refusal under the error action it is given' {
+            # Left running, the service is the caller's error to handle.
+            $refusals = $null
+            Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction SilentlyContinue -ErrorVariable refusals
+            @($refusals | & { process { if (($_ -is [System.Management.Automation.ErrorRecord]) -and ($_.FullyQualifiedErrorId -like 'DependentServicesRunning*')) { return $_ } } }) | Should -Not -BeNullOrEmpty
+            Should -Not -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit
         }
         It 'Takes -SkipDependentServices without calling it unsupported' {
             # The switch was deprecated and then restored, and the deprecation warning was left behind.
-            Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction Stop
+            Stop-ADTServiceAndDependencies -InputObject $script:Subject -SkipDependentServices -ErrorAction SilentlyContinue
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*not supported*' } -Times 0 -Exactly
         }
         It 'Should accept ServiceController objects through the pipeline' {
