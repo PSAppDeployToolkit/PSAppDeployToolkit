@@ -68,8 +68,7 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that the machine architecture read from the header matches the one the process is
-        /// running as, which it must for a system binary on the same machine.
+        /// Verifies that the machine read from kernel32's header is the operating system's.
         /// </summary>
         [Fact]
         public void Get_ReadsTheMachineArchitecture()
