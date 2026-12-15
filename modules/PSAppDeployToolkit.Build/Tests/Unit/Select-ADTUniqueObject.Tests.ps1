@@ -47,6 +47,14 @@ Describe 'Select-ADTUniqueObject' {
             ($result | Measure-Object).Count | Should -Be 2
         }
 
+        It 'Keeps a number and a string that read alike apart' {
+            # A mixture holding a string used to be compared as strings.
+            $result = @(Select-ADTUniqueObject -InputObject @(1, '1') -ErrorAction Stop)
+            $result.Count | Should -Be 2
+            $result[0] | Should -BeOfType ([System.Int32])
+            $result[1] | Should -BeOfType ([System.String])
+        }
+
         It 'Preserves the element type for a homogeneous set' {
             $result = Select-ADTUniqueObject -InputObject @(1, 2, 2) -ErrorAction Stop
             $result[0] | Should -BeOfType ([System.Int32])
