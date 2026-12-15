@@ -153,9 +153,7 @@ namespace PSADT.Interop.Tests.SafeHandles
         /// Verifies that releasing the handle closes it, and that asking again is harmless.
         /// </summary>
         /// <remarks>
-        /// Idempotence matters for the opposite reason to a memory-owning handle: freeing the underlying
-        /// pin twice throws rather than corrupting anything, but it would throw from a finalizer, where
-        /// there is nothing to catch it.
+        /// SafeHandle releases a handle only once. A second call never reaches the pin.
         /// </remarks>
         [Fact]
         public void Dispose_ClosesTheHandleAndIsIdempotent()
