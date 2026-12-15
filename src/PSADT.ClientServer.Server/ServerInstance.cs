@@ -578,14 +578,13 @@ namespace PSADT.ClientServer
         /// <summary>
         /// Sets, appends to, or removes an environment variable with the specified name and value.
         /// </summary>
-        /// <remarks>If <paramref name="remove"/> is <see langword="true"/>, the environment variable is
-        /// removed regardless of the values of <paramref name="value"/>, <paramref name="expandable"/>, or <paramref
-        /// name="append"/>. If <paramref name="append"/> is <see langword="true"/>, the specified value is appended to
-        /// the existing value, if any. Use <paramref name="expandable"/> to indicate that the value contains references
-        /// to other environment variables (such as %PATH%).</remarks>
+        /// <remarks>Acts on the User scope of the user the client runs as. If <paramref name="remove"/> is <see langword="true"/>,
+        /// the entries in <paramref name="value"/> are taken out of the variable's list, and the variable goes once none are
+        /// left. If <paramref name="append"/> is <see langword="true"/>, the value's entries are added to the end of the list.
+        /// Asking for both fails. Use <paramref name="expandable"/> to indicate that the value contains references to other
+        /// environment variables (such as %PATH%).</remarks>
         /// <param name="variable">The name of the environment variable to set, append to, or remove. Cannot be null or empty.</param>
-        /// <param name="value">The value to assign to the environment variable. If <paramref name="remove"/> is <see langword="true"/>,
-        /// this parameter is ignored.</param>
+        /// <param name="value">The value to assign to the environment variable, or the entries to append or remove.</param>
         /// <param name="expandable">true to mark the variable as expandable (e.g., allows references to other environment variables within its
         /// value); otherwise, false.</param>
         /// <param name="append">true to append the specified value to the existing value of the environment variable; otherwise, false to
@@ -598,7 +597,7 @@ namespace PSADT.ClientServer
         }
 
         /// <summary>
-        /// Removes the specified environment variable from the current environment.
+        /// Removes the specified environment variable from the User scope of the user the client runs as.
         /// </summary>
         /// <param name="variable">The name of the environment variable to remove. Cannot be null or empty.</param>
         /// <returns>Always <see langword="true"/>, once the client has finished. A failure arrives as a <see cref="ServerException"/>.</returns>
