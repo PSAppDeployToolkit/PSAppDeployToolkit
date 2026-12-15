@@ -31,8 +31,12 @@ namespace PSADT.Utilities
         /// <returns>The value associated with the key, trimmed, or null if the file, the section or the key does not
         /// exist.</returns>
         /// <exception cref="DriveNotFoundException">Thrown if <paramref name="filepath"/> isn't a fully qualified path.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="key"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="key"/> is empty or white space.</exception>
         public static string? GetSectionKeyValue(string filepath, string section, string key)
         {
+            // Windows would hand back the section's key names for a null key.
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
             Span<char> buffer = stackalloc char[4096];
             uint len;
             try

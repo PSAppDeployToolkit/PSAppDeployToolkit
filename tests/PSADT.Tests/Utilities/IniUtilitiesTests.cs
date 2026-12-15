@@ -63,6 +63,38 @@ namespace PSADT.Tests.Utilities
         }
 
         /// <summary>
+        /// Verifies that a blank key is refused rather than read as a request for every key name.
+        /// </summary>
+        /// <param name="key">The blank key.</param>
+        [Theory]
+        [InlineData("")]
+        [InlineData(" ")]
+        public void GetSectionKeyValue_RefusesABlankKey(string key)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("blank.ini", "[Section]\r\nKey=value\r\n");
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentException>(() => IniUtilities.GetSectionKeyValue(path, "Section", key));
+        }
+
+        /// <summary>
+        /// Verifies that a null key is refused rather than read as a request for every key name.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [Fact]
+        public void GetSectionKeyValue_RefusesANullKey()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = temp.WriteFile("null.ini", "[Section]\r\nKey=value\r\n");
+
+            // Act & Assert
+            _ = Assert.Throws<ArgumentNullException>(() => IniUtilities.GetSectionKeyValue(path, "Section", null!));
+        }
+
+        /// <summary>
         /// Verifies that section and key names are matched without regard to case, as the profile APIs do.
         /// </summary>
         /// <param name="section">The section name to look up.</param>
