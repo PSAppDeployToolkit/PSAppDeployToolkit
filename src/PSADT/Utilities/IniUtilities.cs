@@ -23,7 +23,8 @@ namespace PSADT.Utilities
         /// </summary>
         /// <remarks>This method uses the Windows API function GetPrivateProfileString to read values from
         /// INI files. The method does not throw an exception if the file, the section or the key is not found; instead, it
-        /// returns null. A value of 4,095 characters or more is raised as too long for its buffer.</remarks>
+        /// returns null. A value from 4,095 to 32,767 characters is raised as too long for its buffer. Windows cuts a longer one by
+        /// a multiple of 32,768 characters and sets no error. That is measured rather than documented.</remarks>
         /// <param name="filepath">The path to the INI configuration file to read from. Must be a valid file path.</param>
         /// <param name="section">The name of the section within the INI file that contains the key. Cannot be null or empty.</param>
         /// <param name="key">The name of the key whose value is to be retrieved. Cannot be null or empty.</param>

@@ -1618,7 +1618,8 @@ namespace PSADT.Interop
         /// Retrieves a string value from the specified section and key in an initialization (INI) file.
         /// </summary>
         /// <remarks>A value or list of key names Windows cuts short is raised as too long for the buffer, from the error Windows
-        /// sets for it. This method throws an exception if a Windows error occurs during the operation.</remarks>
+        /// sets for it. Windows cuts a value of 32,768 characters or more by a multiple of 32,768 and sets no error. That is
+        /// measured rather than documented. This method throws an exception if a Windows error occurs during the operation.</remarks>
         /// <param name="lpAppName">The name of the section containing the key. Cannot be null.</param>
         /// <param name="lpKeyName">The name of the key whose value is to be retrieved. If null, all key names in the specified section are
         /// returned.</param>
