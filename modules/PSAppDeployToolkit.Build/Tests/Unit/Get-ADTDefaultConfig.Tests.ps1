@@ -36,7 +36,7 @@ Describe 'Get-ADTDefaultConfig' {
             }
         }
 
-        It 'Builds no environment table for a config that names none' {
+        It 'Builds no environment table for a config that names none' -Skip:($script:MachinePolicyPresent) {
             # A table costs around a fifth of a second the first time in a process, which is the cost that
             # removing Initialize-ADTModuleIfUninitialized took out of this path. The shipped defaults name
             # environment variables through the provider, which needs nothing in scope.
