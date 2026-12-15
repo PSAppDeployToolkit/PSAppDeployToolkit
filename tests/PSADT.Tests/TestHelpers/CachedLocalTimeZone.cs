@@ -4,12 +4,11 @@ using System.Reflection;
 namespace PSADT.Tests.TestHelpers
 {
     /// <summary>
-    /// Moves this process's cached local time zone, as clearing the cache does once the machine's zone has changed, and
-    /// puts the machine's own back when disposed of.
+    /// Moves this process's cached local time zone, and puts the machine's own back when disposed of.
     /// </summary>
     /// <remarks>
-    /// Only this process is affected, and the machine's settings are left alone. Every test using this belongs to
-    /// <see cref="LocalTimeZoneCollection"/>, as the zone moves for the whole process.
+    /// Only this process is affected, and the machine's settings are left alone. The zone moves for the whole process.
+    /// Every test using this belongs to <see cref="LocalTimeZoneCollection"/>.
     /// </remarks>
     internal sealed class CachedLocalTimeZone : IDisposable
     {
@@ -37,7 +36,7 @@ namespace PSADT.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Puts the machine's own zone back, which clearing the cache does.
+        /// Puts the machine's own zone back by clearing the cache.
         /// </summary>
         public void Dispose()
         {
