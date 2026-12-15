@@ -511,7 +511,8 @@ namespace PSADT.Tests.ProcessManagement
 
             // Assert: the version on its own line, apart from the product version
             Assert.False(string.IsNullOrWhiteSpace(described));
-            Assert.Contains(current.ProcessName, described, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(current.ProcessName, Path.GetFileNameWithoutExtension(info.FileName.Name), ignoreCase: true);
+            Assert.Contains($"File:             {info.FileName}", described, StringComparison.Ordinal);
             Assert.False(string.IsNullOrWhiteSpace(info.FileVersion));
             Assert.Contains($"FileVersion:      {info.FileVersion}", described, StringComparison.Ordinal);
         }
