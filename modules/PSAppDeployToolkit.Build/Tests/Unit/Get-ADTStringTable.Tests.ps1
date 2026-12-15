@@ -50,8 +50,11 @@ Describe 'Get-ADTStringTable' {
         }
 
         It 'Leaves the shared table unexpanded when a copy is taken' {
+            # Its text is compared before and after, not only its reference.
+            $before = InModuleScope PSAppDeployToolkit { $Module.State.StringTable | ConvertTo-Json -Depth 10 -Compress }
             $null = Get-ADTStringTable -SessionState $ExecutionContext.SessionState -ErrorAction Stop
             Get-ADTStringTable -ErrorAction Stop | Should -Be (InModuleScope PSAppDeployToolkit { $Module.State.StringTable })
+            InModuleScope PSAppDeployToolkit { $Module.State.StringTable | ConvertTo-Json -Depth 10 -Compress } | Should -BeExactly $before
         }
     }
 }
