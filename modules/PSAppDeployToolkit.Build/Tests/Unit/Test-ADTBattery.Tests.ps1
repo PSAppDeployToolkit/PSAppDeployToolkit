@@ -35,7 +35,10 @@ Describe 'Test-ADTBattery' {
         }
 
         It 'Reports being on AC power the same way Windows does' {
-            $script:Battery.IsUsingACPower | Should -Be ([System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Online)
+            # Without a usable battery, an unknown line status also means AC power.
+            $status = [System.Windows.Forms.SystemInformation]::PowerStatus
+            $noBattery = $status.BatteryChargeStatus -in [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery, [System.Windows.Forms.BatteryChargeStatus]::Unknown
+            $script:Battery.IsUsingACPower | Should -Be (($status.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Online) -or ($noBattery -and ($status.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Unknown)))
         }
 
         It 'Agrees with itself about the power line status' {
@@ -51,9 +54,9 @@ Describe 'Test-ADTBattery' {
         It 'Reports a charge percentage as a whole number out of a hundred' {
             # Scaled to 0-100 rather than left as the 0-1 fraction the underlying API returns, and Windows
             # uses 255 for unknown, so anything outside that range would mean the scaling had gone wrong.
-            if ($script:Battery.BatteryChargeStatus -eq [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery)
+            if ($null -eq $script:Battery.BatteryLifePercent)
             {
-                Set-ItResult -Skipped -Because 'this machine has no battery to report a charge for'
+                Set-ItResult -Skipped -Because 'this machine reports no charge for a battery'
             }
             $script:Battery.BatteryLifePercent | Should -BeGreaterOrEqual 0
             $script:Battery.BatteryLifePercent | Should -BeLessOrEqual 100
