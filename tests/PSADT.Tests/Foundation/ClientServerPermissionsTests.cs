@@ -65,14 +65,14 @@ namespace PSADT.Tests.Foundation
         private static readonly bool CallerReachesTheClient = TestEnvironment.ClientServerExecutablesPresent && CallerReachesTheClientImpl();
 
         /// <summary>
-        /// Verifies that the computer account the local system account uses on the network needs read and execute
-        /// access to every client/server file, including files in subdirectories, and that testing it leaves access
-        /// control untouched.
+        /// Verifies that the answer for the computer account matches its rights over the client/server files, and that
+        /// asking leaves their access control untouched.
         /// </summary>
         /// <remarks>
         /// Uses the effective rights actually granted rather than assuming the checkout grants access. A computer outside
         /// a domain has no such account, and the answer is then false. Unlike remediation, this check never brokers a
-        /// token or repairs permissions.
+        /// token or repairs permissions. Every file of the build carries the same rights. Needing all of them rather than
+        /// any goes untested.
         /// </remarks>
         [Fact(Skip = "Requires the client/server executables alongside the test assembly.", SkipUnless = nameof(TestEnvironment.ClientServerExecutablesPresent), SkipType = typeof(TestEnvironment))]
         public void SystemAccountHasAccess_RequiresReadAndExecuteOnEveryFileWithoutChangingAccessControl()
