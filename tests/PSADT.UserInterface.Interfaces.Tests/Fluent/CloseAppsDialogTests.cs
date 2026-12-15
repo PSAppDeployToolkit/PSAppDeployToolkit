@@ -145,6 +145,30 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         }
 
         /// <summary>
+        /// Verifies that a dialog set to continue does so on loading with nothing running.
+        /// </summary>
+        /// <param name="continueOnProcessClosure">Whether the dialog is set to continue once the applications close.</param>
+        /// <param name="expectedResult">The answer the dialog should hold once loaded.</param>
+        /// <returns>A task that represents the asynchronous test.</returns>
+        [Theory]
+        [InlineData(true, "Continue")]
+        [InlineData(false, "Timeout")]
+        public async Task FluentDialogLoaded_ContinuesWhenNothingWasRunningFromTheStart(bool continueOnProcessClosure, string expectedResult)
+        {
+            // Arrange
+            Hashtable table = SampleOptions.CloseAppsDialog();
+            table["ContinueOnProcessClosure"] = continueOnProcessClosure;
+
+            // Act & Assert
+            await using CloseAppsDialogState state = NothingRunning();
+            WithDialog(table, state, dialog =>
+            {
+                NonPublic.Call(dialog, "FluentDialog_Loaded", dialog, new RoutedEventArgs());
+                Assert.Equal(expectedResult, dialog.DialogResult.ToString());
+            });
+        }
+
+        /// <summary>
         /// Verifies that hiding the close button leaves the primary action unavailable.
         /// </summary>
         /// <remarks>
