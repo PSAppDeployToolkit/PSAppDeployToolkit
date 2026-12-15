@@ -38,7 +38,7 @@ Describe 'Unblock-ADTAppExecution' {
 
         It 'Hands the unblocking to its worker only for an administrator' {
             Unblock-ADTAppExecution -ErrorAction Stop
-            Should -Invoke -ModuleName PSAppDeployToolkit Unblock-ADTAppExecutionInternal -Times ([System.Int32](Test-ADTCallerIsAdmin)) -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Unblock-ADTAppExecutionInternal -Times ([System.Int32](Test-ADTCallerElevated)) -Exactly
         }
 
         It 'Can be called repeatedly' {
