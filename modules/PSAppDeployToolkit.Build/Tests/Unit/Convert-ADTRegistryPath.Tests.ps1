@@ -32,13 +32,13 @@ Describe 'Convert-ADTRegistryPath' {
             $caller = (Get-ADTCallerSid).Value
             Convert-ADTRegistryPath -Key 'HKCU\SOFTWARE' -SID $caller -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\SOFTWARE'
         }
-        It 'Should return Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node' {
+        It 'Should return Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node' -Skip:(![System.Environment]::Is64BitProcess) {
             Convert-ADTRegistryPath -Key 'HKLM\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
             Convert-ADTRegistryPath -Key 'HKLM:\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
             Convert-ADTRegistryPath -Key 'HKEY_LOCAL_MACHINE\SOFTWARE' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node'
         }
 
-        It 'Should honour -Wow6432Node for a key that names its provider' {
+        It 'Should honour -Wow6432Node for a key that names its provider' -Skip:(![System.Environment]::Is64BitProcess) {
             # The provider used to be stripped only after the view was applied.
             Convert-ADTRegistryPath -Key 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Foo'
             Convert-ADTRegistryPath -Key 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Foo' -Wow6432Node -ErrorAction Stop | Should -Be 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Foo'
