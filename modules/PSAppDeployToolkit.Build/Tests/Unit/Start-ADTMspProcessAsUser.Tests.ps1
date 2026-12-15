@@ -1,4 +1,13 @@
-﻿BeforeAll {
+﻿BeforeDiscovery {
+    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
+    Import-ADTModuleUnderTest
+
+    # A session-0 agent can run with nobody signed in.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'UserSignedIn', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
+    $script:UserSignedIn = $null -ne [PSADT.Foundation.RunAsActiveUser]::GetAsync().ConfigureAwait($false).GetAwaiter().GetResult()
+}
+
+BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 
@@ -8,7 +17,7 @@
 Describe 'Start-ADTMspProcessAsUser' {
     # Contract only, for the same reason as Start-ADTMspProcess.
     Context 'Input Validation' {
-        It 'Refuses a patch that is not there' {
+        It 'Refuses a patch that is not there' -Skip:(!$script:UserSignedIn) {
             { Start-ADTMspProcessAsUser -FilePath "$TestDrive\NeverExisted.msp" -ErrorAction Stop } | Should -Throw -ErrorId 'FilePathNotFound,Start-ADTMspProcessAsUser'
         }
 
