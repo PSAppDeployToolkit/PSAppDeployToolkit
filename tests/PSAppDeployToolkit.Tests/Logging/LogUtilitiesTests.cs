@@ -532,12 +532,13 @@ namespace PSAppDeployToolkit.Tests.Logging
             // Act
             using PowerShell engine = RunWithVerboseOutput(
                 $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('informational'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, $null, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
+                $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a success'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Success, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
                 $"$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a warning'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Warning, $nothing, $nothing, $nothing, $nothing, $null){Environment.NewLine}" +
                 "$null = [PSAppDeployToolkit.Logging.LogUtilities]::WriteLogEntry([System.String[]]('a failure'), [PSAppDeployToolkit.Logging.HostLogStreamType]::Verbose, $false, [PSAppDeployToolkit.Logging.LogSeverity]::Error, $nothing, $nothing, $nothing, $nothing, $null)");
 
             // Assert
             Assert.Empty(engine.Streams.Error);
-            Assert.Equal(["informational"], engine.Streams.Verbose.Select(static record => record.Message), StringComparer.Ordinal);
+            Assert.Equal(["informational", "a success"], engine.Streams.Verbose.Select(static record => record.Message), StringComparer.Ordinal);
             Assert.Equal(["a warning", "a failure"], engine.Streams.Warning.Select(static record => record.Message), StringComparer.Ordinal);
             Assert.Empty(engine.Streams.Information);
             Assert.Empty(console.Output);
