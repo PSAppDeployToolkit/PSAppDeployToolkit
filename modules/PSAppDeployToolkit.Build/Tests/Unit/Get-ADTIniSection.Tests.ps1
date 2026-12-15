@@ -32,9 +32,12 @@ MyKey2=MyValue2
             $IniSection.MyKey | Should -Be 'MyValue'
             $IniSection.MyKey2 | Should -Be 'MyValue2'
         }
-        It 'Should return null' {
-            $IniSection = Get-ADTIniSection -FilePath $IniPath -Section 'MyEmptySection' -ErrorAction Stop
-            $IniSection | Should -BeNullOrEmpty
+        It 'Writes nothing for an empty section' {
+            @(Get-ADTIniSection -FilePath $IniPath -Section 'MyEmptySection' -ErrorAction Stop).Count | Should -Be 0
+        }
+
+        It 'Raises an error for a missing section' {
+            { Get-ADTIniSection -FilePath $IniPath -Section 'NonExistentSection' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentOutOfRangeException])
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(

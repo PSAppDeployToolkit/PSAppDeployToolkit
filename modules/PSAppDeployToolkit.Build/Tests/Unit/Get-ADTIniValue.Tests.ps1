@@ -35,11 +35,11 @@ MyWhitespaceKey=
         It 'Should return empty for whitespace values' {
             Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'MyWhitespaceKey' -ErrorAction Stop | Should -Be ''
         }
-        It 'Should return null for a non-existent Section' {
-            Get-ADTIniValue -FilePath $IniPath -Section 'NonExistentSection' -Key 'MyKey' -ErrorAction Stop | Should -BeNull
+        It 'Writes nothing for a missing section' {
+            @(Get-ADTIniValue -FilePath $IniPath -Section 'NonExistentSection' -Key 'MyKey' -ErrorAction Stop).Count | Should -Be 0
         }
-        It 'Should return null for a non-existent Key' {
-            Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'NonExistentKey' -ErrorAction Stop | Should -BeNull
+        It 'Writes nothing for a missing key' {
+            @(Get-ADTIniValue -FilePath $IniPath -Section 'MySection' -Key 'NonExistentKey' -ErrorAction Stop).Count | Should -Be 0
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
