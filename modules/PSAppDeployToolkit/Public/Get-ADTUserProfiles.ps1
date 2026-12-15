@@ -307,7 +307,7 @@ function Get-ADTUserProfiles
                     # Append additional info if requested.
                     if ($LoadProfilePaths)
                     {
-                        $userProfile = if (Test-Path -LiteralPath "Microsoft.PowerShell.Core\Registry::HKEY_USERS\$securityIdentifier")
+                        $withPaths = if (Test-Path -LiteralPath "Microsoft.PowerShell.Core\Registry::HKEY_USERS\$securityIdentifier")
                         {
                             $userShellFolders = [Microsoft.Win32.Registry]::Users.OpenSubKey("$securityIdentifier\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", $false)
                             $environment = [Microsoft.Win32.Registry]::Users.OpenSubKey("$securityIdentifier\Environment", $false)
@@ -389,6 +389,12 @@ function Get-ADTUserProfiles
                         {
                             # Reading the hive changes nothing and goes ahead under -WhatIf.
                             Invoke-ADTAllUsersRegistryAction -UserProfiles $userProfile -InformationAction SilentlyContinue -WhatIf:$false -ScriptBlock $readProfilePaths
+                        }
+
+                        # A hive that can't be read leaves the base profile.
+                        if ($withPaths)
+                        {
+                            $userProfile = $withPaths
                         }
                     }
 

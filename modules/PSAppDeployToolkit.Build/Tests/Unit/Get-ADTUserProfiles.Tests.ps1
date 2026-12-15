@@ -121,6 +121,16 @@ Describe 'Get-ADTUserProfiles' {
             $default[0].ProfilePath | Should -Not -BeNullOrEmpty
         }
 
+        It 'Keeps a profile when its hive yields nothing' -Skip:($script:CallerIsLocalSystem -or $script:CallerIsServiceAccount) {
+            # A hive that couldn't be read used to drop the profile.
+            Mock -ModuleName PSAppDeployToolkit Test-Path { $false } -ParameterFilter { $LiteralPath -like 'Microsoft.PowerShell.Core\Registry::HKEY_USERS\*' }
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
+            $kept = @(Get-ADTUserProfiles -SID $script:Mine.SID -LoadProfilePaths -ErrorAction Stop)
+            $kept.Count | Should -Be 1
+            $kept[0].ProfilePath | Should -Not -BeNullOrEmpty
+            Should -Invoke -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction -Times 1 -Exactly
+        }
+
         It 'Reads the Default profile''s hive whatever -WhatIf says' {
             # Reading the Default profile's hive ignores -WhatIf.
             Mock -ModuleName PSAppDeployToolkit Invoke-ADTAllUsersRegistryAction { }
