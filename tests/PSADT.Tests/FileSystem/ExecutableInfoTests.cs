@@ -184,13 +184,34 @@ namespace PSADT.Tests.FileSystem
         {
             // Arrange
             using TempDirectory temp = new();
-            string path = WriteImage(temp, "clr.bin", NewImageWithClrDirectory(magic, numberOfRvaAndSizes));
+            string path = WriteImage(temp, "clr.bin", NewImageWithClrDirectory(magic, numberOfRvaAndSizes, 0x2000, 0x48));
 
             // Act
             ExecutableInfo info = ExecutableInfo.Get(path);
 
             // Assert
             Assert.Equal(expected, info.IsDotNetExecutable);
+        }
+
+        /// <summary>
+        /// Verifies that a CLR header needs both an address and a size.
+        /// </summary>
+        /// <param name="virtualAddress">The CLR header's address.</param>
+        /// <param name="size">The CLR header's size.</param>
+        [Theory]
+        [InlineData(0x2000u, 0u)]
+        [InlineData(0u, 0x48u)]
+        public void Get_FindsNoClrHeaderMissingItsAddressOrSize(uint virtualAddress, uint size)
+        {
+            // Arrange
+            using TempDirectory temp = new();
+            string path = WriteImage(temp, "clr.bin", NewImageWithClrDirectory(0x020B, 15, virtualAddress, size));
+
+            // Act
+            ExecutableInfo info = ExecutableInfo.Get(path);
+
+            // Assert
+            Assert.False(info.IsDotNetExecutable);
         }
 
         /// <summary>
@@ -346,12 +367,14 @@ namespace PSADT.Tests.FileSystem
 
         /// <summary>
         /// Builds an image whose headers are complete and otherwise zeroed, declaring the given number of data directories,
-        /// with a CLR header described where the fifteenth would be, whether it is declared or not.
+        /// with the given CLR header described where the fifteenth would be, whether it is declared or not.
         /// </summary>
         /// <param name="magic">The optional header magic number, for a 32-bit or a 64-bit image.</param>
         /// <param name="numberOfRvaAndSizes">How many data directories the image declares.</param>
+        /// <param name="virtualAddress">The CLR header's address.</param>
+        /// <param name="size">The CLR header's size.</param>
         /// <returns>The image bytes.</returns>
-        private static byte[] NewImageWithClrDirectory(ushort magic, uint numberOfRvaAndSizes)
+        private static byte[] NewImageWithClrDirectory(ushort magic, uint numberOfRvaAndSizes, uint virtualAddress, uint size)
         {
             int optionalHeaderEnd = DosHeaderSize + 4 + FileHeaderSize + (magic is 0x020B ? OptionalHeader64Size : OptionalHeader32Size);
             int dataDirectories = optionalHeaderEnd - (16 * DataDirectorySize);
@@ -360,8 +383,8 @@ namespace PSADT.Tests.FileSystem
 
             // The count of data directories comes just before them, and the CLR header's is the fifteenth.
             BitConverter.GetBytes(numberOfRvaAndSizes).CopyTo(image, dataDirectories - 4);
-            BitConverter.GetBytes(0x2000u).CopyTo(image, dataDirectories + (14 * DataDirectorySize));
-            BitConverter.GetBytes(0x48u).CopyTo(image, dataDirectories + (14 * DataDirectorySize) + 4);
+            BitConverter.GetBytes(virtualAddress).CopyTo(image, dataDirectories + (14 * DataDirectorySize));
+            BitConverter.GetBytes(size).CopyTo(image, dataDirectories + (14 * DataDirectorySize) + 4);
             return image;
         }
 
