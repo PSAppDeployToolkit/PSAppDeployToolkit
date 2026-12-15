@@ -27,15 +27,16 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Makes a zone ten hours ahead of UTC that keeps daylight saving for a season around this month.
+        /// Makes a zone 2:17 ahead of UTC that keeps daylight saving for a season around this month.
         /// </summary>
-        /// <remarks>Its transitions are a month or more away, whichever clock reads the date.</remarks>
+        /// <remarks>Its transitions are a month or more away, whichever clock reads the date. No machine keeps its
+        /// offset.</remarks>
         /// <returns>The zone.</returns>
         public static TimeZoneInfo DaylightAroundNow()
         {
             // The season runs from the first of two months back to the first of two months on.
             int month = DateTime.UtcNow.Month;
-            return Daylight("PSAppDeployToolkit.Tests.DaylightAroundNow", ((month + 9) % 12) + 1, ((month + 1) % 12) + 1);
+            return Daylight("PSAppDeployToolkit.Tests.DaylightAroundNow", new TimeSpan(2, 17, 0), ((month + 9) % 12) + 1, ((month + 1) % 12) + 1);
         }
 
         /// <summary>
@@ -61,13 +62,14 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
         }
 
         /// <summary>
-        /// Makes a zone ten hours ahead of UTC that keeps an hour of daylight saving between the given months.
+        /// Makes a zone that keeps an hour of daylight saving between the given months.
         /// </summary>
         /// <param name="id">The zone's identifier.</param>
+        /// <param name="baseUtcOffset">The zone's offset from UTC outside daylight saving.</param>
         /// <param name="startMonth">The month daylight saving starts, on its first day.</param>
         /// <param name="endMonth">The month daylight saving ends, on its first day.</param>
         /// <returns>The zone.</returns>
-        private static TimeZoneInfo Daylight(string id, int startMonth, int endMonth)
+        private static TimeZoneInfo Daylight(string id, TimeSpan baseUtcOffset, int startMonth, int endMonth)
         {
             TimeZoneInfo.AdjustmentRule rule = TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
                 DateTime.MinValue.Date,
@@ -75,13 +77,13 @@ namespace PSAppDeployToolkit.Tests.TestHelpers
                 TimeSpan.FromHours(1),
                 TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 2, 0, 0), startMonth, 1),
                 TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 3, 0, 0), endMonth, 1));
-            return TimeZoneInfo.CreateCustomTimeZone(id, TimeSpan.FromHours(10), id, id, id, [rule]);
+            return TimeZoneInfo.CreateCustomTimeZone(id, baseUtcOffset, id, id, id, [rule]);
         }
 
         /// <summary>
         /// Gets a zone ten hours ahead of UTC that keeps daylight saving from April to October.
         /// </summary>
-        public static TimeZoneInfo NorthernDaylight { get; } = Daylight("PSAppDeployToolkit.Tests.NorthernDaylight", 4, 10);
+        public static TimeZoneInfo NorthernDaylight { get; } = Daylight("PSAppDeployToolkit.Tests.NorthernDaylight", TimeSpan.FromHours(10), 4, 10);
 
         /// <summary>
         /// Gets a zone two hours and seventeen minutes ahead of UTC, an offset no machine keeps.

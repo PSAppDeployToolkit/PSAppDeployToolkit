@@ -3261,7 +3261,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
                 DeploymentSession session = new(MinimalParameters(), noExitOnClose: true, compatibilityMode: false);
 
                 // Assert
-                Assert.Equal(TimeSpan.FromHours(11), session.CurrentTimeZoneBias);
+                Assert.Equal(new TimeSpan(3, 17, 0), session.CurrentTimeZoneBias);
             }
 
             /// <summary>
