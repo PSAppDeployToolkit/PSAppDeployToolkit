@@ -97,6 +97,23 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
+        /// Gets the invocation modes that give the launcher a switch of its own.
+        /// </summary>
+        public static TheoryData<string> SwitchedModeData
+        {
+            get
+            {
+                TheoryData<string> data = [];
+                data.Add(FileX86Mode);
+                if (IsPowerShellCoreAvailable)
+                {
+                    data.Add(FileCoreMode);
+                }
+                return data;
+            }
+        }
+
+        /// <summary>
         /// Gets the invocation modes that run the script in each installed edition of PowerShell.
         /// </summary>
         public static TheoryData<string> PowerShellEditionData => [.. GetEditionModes()];
@@ -722,6 +739,40 @@ namespace PSADT.Invoke.Tests
             Assert.Equal(0, process.ExitCode);
             string[] expectedArguments = ["-CommandLine", "value"];
             Assert.Equal(expectedArguments, ReadArgumentDump(temporaryDirectory.DirectoryPath));
+        }
+
+        /// <summary>
+        /// Verifies that the launcher's own switch doesn't reach the script as an argument.
+        /// </summary>
+        /// <param name="invocationMode">The launcher invocation mode.</param>
+        [Theory]
+        [MemberData(nameof(SwitchedModeData))]
+        public static void Main_KeepsItsOwnSwitchFromTheScript(string invocationMode)
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            string scriptPath = GetScriptPath(temporaryDirectory.DirectoryPath, invocationMode);
+            File.WriteAllText(scriptPath, GetArgumentDumpScript(0), Encoding.UTF8);
+
+            using Process process = StartInvoker(invokerPath, invocationMode, scriptPath);
+            WaitForInvokerExit(process, invocationMode);
+
+            Assert.Equal(0, process.ExitCode);
+            Assert.Empty(ReadArgumentDump(temporaryDirectory.DirectoryPath));
+        }
+
+        /// <summary>
+        /// Verifies that /Debug doesn't reach the script as an argument outside an interactive session.
+        /// </summary>
+        [Fact]
+        public static void Main_KeepsDebugFromTheScriptOutsideAnInteractiveSession()
+        {
+            using TemporaryDirectory temporaryDirectory = TemporaryDirectory.Create();
+            string invokerPath = CopyInvokerTo(temporaryDirectory.DirectoryPath);
+            File.WriteAllText(GetScriptPath(temporaryDirectory.DirectoryPath, DefaultMode), GetArgumentDumpScript(0), Encoding.UTF8);
+
+            Assert.Equal(0, RunHiddenDesktopInvoker(invokerPath, "/Debug", interactive: false).ExitCode);
+            Assert.Empty(ReadArgumentDump(temporaryDirectory.DirectoryPath));
         }
 
         /// <summary>
