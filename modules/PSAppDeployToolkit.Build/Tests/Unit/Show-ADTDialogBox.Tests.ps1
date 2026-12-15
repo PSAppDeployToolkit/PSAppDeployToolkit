@@ -71,6 +71,11 @@ Describe 'Show-ADTDialogBox' {
     }
 
     Context 'Input Validation' {
+        BeforeAll {
+            # A binding that slipped through would otherwise reach the desktop.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
+        }
+
         It 'Requires something to say' {
             Test-ADTMandatoryParameter -Command (Get-Command Show-ADTDialogBox) -Parameter Text | Should -BeTrue
             Test-ADTMandatoryParameter -Command (Get-Command Show-ADTDialogBox) -Parameter Title | Should -BeTrue

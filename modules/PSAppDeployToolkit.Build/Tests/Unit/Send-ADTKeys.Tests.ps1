@@ -52,6 +52,11 @@ Describe 'Send-ADTKeys' {
     }
 
     Context 'Input Validation' {
+        BeforeAll {
+            # A binding that slipped through would otherwise reach the desktop.
+            Mock -ModuleName PSAppDeployToolkit Invoke-ADTClientServerOperation { }
+        }
+
         It 'Requires keys to send' {
             Test-ADTParameterSetSatisfied -Command (Get-Command Send-ADTKeys) -Parameter WindowTitle | Should -BeFalse
         }
