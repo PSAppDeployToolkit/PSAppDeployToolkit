@@ -5,7 +5,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Principal;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 using PSADT.Interop.Exceptions;
 using PSADT.ProcessManagement;
 using PSADT.Tests.TestHelpers;
@@ -527,17 +529,22 @@ namespace PSADT.Tests.ProcessManagement
         /// <summary>
         /// Verifies that every read of a process this caller may not open is refused, and declined by the methods that try.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        /// <remarks>Run on a token whose privileges are disabled, so SeDebugPrivilege can't open csrss.</remarks>
+        [Fact]
         public void Reads_RefuseAProcessThisCallerCannotOpen()
         {
             // Arrange: csrss lets no caller without the privilege open it
             SystemProcessInformation entry = SystemProcessInformation.Get().First(static candidate => candidate.ProcessName.Equals("csrss", StringComparison.OrdinalIgnoreCase));
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
             // Act & Assert
-            _ = Assert.Throws<UnauthorizedAccessException>(entry.GetCommandLine);
-            Assert.False(entry.TryGetCommandLine(out _));
-            _ = Assert.Throws<UnauthorizedAccessException>(entry.GetFilePath);
-            Assert.False(entry.TryGetFilePath(out _));
+            WindowsIdentity.RunImpersonated(token, () =>
+            {
+                _ = Assert.Throws<UnauthorizedAccessException>(entry.GetCommandLine);
+                Assert.False(entry.TryGetCommandLine(out _));
+                _ = Assert.Throws<UnauthorizedAccessException>(entry.GetFilePath);
+                Assert.False(entry.TryGetFilePath(out _));
+            });
         }
 
         /// <summary>
@@ -593,11 +600,6 @@ namespace PSADT.Tests.ProcessManagement
         /// The reason the tests needing an isolated process are skipped where there is none, spelled once.
         /// </summary>
         private const string IsolatedProcessSkipReason = "Credential Guard is not running, so there is no isolated process to read.";
-
-        /// <summary>
-        /// The reason the tests needing an unprivileged caller are gated, spelled once.
-        /// </summary>
-        private const string WithoutDebugPrivilegeSkipReason = "Requires a caller without the privilege to open every process.";
 
         /// <summary>
         /// The reason the tests reading the kernel's own or an isolated process are gated, spelled once.
