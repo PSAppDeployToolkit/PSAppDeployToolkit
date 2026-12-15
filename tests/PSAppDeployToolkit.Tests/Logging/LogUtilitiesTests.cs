@@ -115,6 +115,10 @@ namespace PSAppDeployToolkit.Tests.Logging
             _ = Assert.Throws<ArgumentException>(static () => Write(["a message"], logFileDirectory: "   "));
             _ = Assert.Throws<ArgumentException>(static () => Write(["a message"], logFileName: "   "));
             _ = Write(["a message"]);
+
+            // A dropped debug message leaves only the guards to refuse these.
+            _ = Assert.Throws<ArgumentException>(static () => Write(["a message"], debugMessage: true, scriptSection: "   "));
+            _ = Assert.Throws<ArgumentException>(static () => Write(["a message"], debugMessage: true, logFileDirectory: "   "));
         }
 
         /// <summary>
