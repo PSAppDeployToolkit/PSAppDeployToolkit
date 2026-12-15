@@ -134,7 +134,7 @@ namespace PSADT.Interop.Tests.Extensions
             // Assert
             unsafe
             {
-                Assert.Equal(highAddress + sizeof(int), PSADT.Interop.NativeMethods.ToAddress(Unsafe.AsPointer(ref Unsafe.AsRef(in value))));
+                Assert.Equal(highAddress + sizeof(int), NativeMethods.ToAddress(Unsafe.AsPointer(ref Unsafe.AsRef(in value))));
             }
         }
 
