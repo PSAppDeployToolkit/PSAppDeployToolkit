@@ -38,7 +38,7 @@ Describe 'Show-ADTNotifyIcon' {
 
         It 'Says why it showed nothing' {
             Show-ADTNotifyIcon -ErrorAction Stop
-            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Bypassing*' }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*`[Mode: Silent`]*' }
         }
 
         It 'Leaves no icon behind' {

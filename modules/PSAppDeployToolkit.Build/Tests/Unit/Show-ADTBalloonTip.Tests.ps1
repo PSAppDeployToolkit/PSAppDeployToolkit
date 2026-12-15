@@ -40,7 +40,7 @@ Describe 'Show-ADTBalloonTip' {
 
         It 'Says why it showed nothing' {
             Show-ADTBalloonTip -BalloonTipText 'Nothing should appear' -ErrorAction Stop
-            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*Bypassing*' }
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Message -like '*`[Mode: Silent`]*' }
         }
 
         It 'Returns nothing' {
