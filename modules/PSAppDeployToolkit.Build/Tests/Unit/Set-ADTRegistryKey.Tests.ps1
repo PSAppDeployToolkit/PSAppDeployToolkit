@@ -260,9 +260,9 @@ Describe 'Set-ADTRegistryKey' {
                 ExceptionType = [System.Management.Automation.ParameterBindingException]
                 ErrorId = 'ParameterArgumentValidationError,Set-ADTRegistryKey'
             }
-            { Set-ADTRegistryKey -Path $TestRegistry -Name $null -ErrorAction Stop } | Should @shouldParams
-            { Set-ADTRegistryKey -Path $TestRegistry -Name '' -ErrorAction Stop } | Should @shouldParams
-            { Set-ADTRegistryKey -Path $TestRegistry -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTRegistryKey -LiteralPath $TestRegistry -Name $null -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTRegistryKey -LiteralPath $TestRegistry -Name '' -ErrorAction Stop } | Should @shouldParams
+            { Set-ADTRegistryKey -LiteralPath $TestRegistry -Name " `f`n`r`t`v" -ErrorAction Stop } | Should @shouldParams
         }
         It 'Should verify that SID is not null, empty or whitespace' {
             $shouldParams = @{
