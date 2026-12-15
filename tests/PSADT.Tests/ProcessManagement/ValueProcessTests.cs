@@ -2619,7 +2619,7 @@ namespace PSADT.Tests.ProcessManagement
             List<PROCESS_ACCESS_RIGHTS> asked = [];
 
             // Act: an opener refusing all but the last set of rights
-            using ValueProcess opened = ValueProcess.GetProcessWithMaximumAccessRights<uint>((processId, rights) =>
+            using ValueProcess opened = ValueProcess.GetProcessWithMaximumAccessRights((processId, rights) =>
             {
                 asked.Add(rights);
                 return rights is PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION ? ValueProcess.GetProcessById(processId, rights) : throw new UnauthorizedAccessException("Refused by the test's opener.");
