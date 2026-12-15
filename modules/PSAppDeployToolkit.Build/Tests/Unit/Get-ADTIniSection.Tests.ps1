@@ -37,7 +37,8 @@ MyKey2=MyValue2
         }
 
         It 'Raises an error for a missing section' {
-            { Get-ADTIniSection -FilePath $IniPath -Section 'NonExistentSection' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.ArgumentOutOfRangeException])
+            $failure = { Get-ADTIniSection -FilePath $IniPath -Section 'NonExistentSection' -ErrorAction Stop } | Should -Throw -ExceptionType ([System.Management.Automation.MethodInvocationException]) -PassThru
+            $failure.Exception.InnerException | Should -BeOfType ([System.ArgumentOutOfRangeException])
         }
 
         It 'Lets the failure of a downstream command through as itself, under -ErrorAction <Preference>' -ForEach @(
