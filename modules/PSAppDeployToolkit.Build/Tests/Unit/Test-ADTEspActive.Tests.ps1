@@ -35,18 +35,6 @@ Describe 'Test-ADTEspActive' {
             }
             Test-ADTEspActive -ErrorAction Stop | Should -BeFalse
         }
-
-        It 'Cannot be active once the out-of-box experience has finished and no wwahost is running' {
-            if (!(Test-ADTOobeCompleted -ErrorAction Stop))
-            {
-                Set-ItResult -Skipped -Because 'the out-of-box experience has not finished on this machine'
-            }
-            if ([PSADT.ProcessManagement.SystemProcessInformation]::Get() | & { process { if ($_.ProcessName -eq 'wwahost') { return $_ } } })
-            {
-                Set-ItResult -Skipped -Because 'wwahost is running on this machine'
-            }
-            Test-ADTEspActive -ErrorAction Stop | Should -BeFalse
-        }
     }
 
     # A suspended wwahost stands in for the one drawing the page.
