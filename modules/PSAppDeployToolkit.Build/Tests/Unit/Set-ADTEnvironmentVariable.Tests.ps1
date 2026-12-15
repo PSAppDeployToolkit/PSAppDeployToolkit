@@ -16,9 +16,14 @@ BeforeAll {
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
 }
+
+AfterAll {
+    # A test that fell over can leave a user-scope variable behind.
+    Remove-ADTTestVariables
+}
 Describe 'Set-ADTEnvironmentVariable' {
     BeforeEach {
-        $script:Variable = "ADTTest$([System.Guid]::NewGuid().ToString('N'))"
+        $script:Variable = New-ADTTestVariableName
     }
 
     AfterEach {

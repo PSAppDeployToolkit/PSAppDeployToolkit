@@ -14,12 +14,14 @@ New-Variable -Name ModuleManifest -Option Constant -Value ([System.IO.Path]::Com
 New-Variable -Name ADTTestApplicationRoot -Option Constant -Value 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
 New-Variable -Name ADTTestApplicationRootNative -Option Constant -Value 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
 New-Variable -Name ADTTestApplicationPrefix -Option Constant -Value 'ADTTestApplication'
+New-Variable -Name ADTTestVariablePrefix -Option Constant -Value 'ADTTestVariable'
 
 # Each name carries its run's process and start time.
 $currentProcess = [System.Diagnostics.Process]::GetCurrentProcess()
 try
 {
     New-Variable -Name ADTTestApplicationRunPrefix -Option Constant -Value ('{0}_{1}_{2:x}_' -f $Script:ADTTestApplicationPrefix, $PID, $currentProcess.StartTime.ToFileTimeUtc())
+    New-Variable -Name ADTTestVariableRunPrefix -Option Constant -Value ('{0}_{1}_{2:x}_' -f $Script:ADTTestVariablePrefix, $PID, $currentProcess.StartTime.ToFileTimeUtc())
 }
 finally
 {
@@ -1044,27 +1046,186 @@ function Remove-ADTTestApplicationEntries
         }
 
         # Another run's entry stays while the process that wrote it is still running.
-        if (!$name.StartsWith($script:ADTTestApplicationRunPrefix) -and ($run = $runPattern.Match($name)).Success)
+        if (!$name.StartsWith($script:ADTTestApplicationRunPrefix) -and ($run = $runPattern.Match($name)).Success -and (Test-ADTTestRunActive -Run $run))
         {
-            $writer = Get-Process -Id $run.Groups[1].Value -ErrorAction Ignore
-            if ($writer)
-            {
-                try
-                {
-                    # A start time this run can't read comes back as null.
-                    $startTime = $writer.StartTime
-                    if (($null -eq $startTime) -or ($startTime.ToFileTimeUtc() -eq [System.Convert]::ToInt64($run.Groups[2].Value, 16)))
-                    {
-                        continue
-                    }
-                }
-                finally
-                {
-                    $writer.Dispose()
-                }
-            }
+            continue
         }
         Remove-Item -LiteralPath $entry.PSPath -Recurse -Force
+    }
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: New-ADTTestVariableName
+#
+#-----------------------------------------------------------------------------
+
+function New-ADTTestVariableName
+{
+    <#
+    .SYNOPSIS
+        Invents a name for an environment variable a test sets.
+
+    .DESCRIPTION
+        The `New-ADTTestVariableName` function returns a name carrying this run's process and start time and ending in a GUID, so `Remove-ADTTestVariables` can sweep away any user-scope variable a test left behind.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        System.String
+
+        Returns the invented name.
+
+    .EXAMPLE
+        New-ADTTestVariableName
+
+        Returns a name such as `ADTTestVariable_4242_1dc5f0e9a3b2c10_5f2b1c9e4a7d4f0e8b3c6a1d2e5f8091`.
+    #>
+
+    [CmdletBinding()]
+    [OutputType([System.String])]
+    param
+    (
+    )
+
+    return "$script:ADTTestVariableRunPrefix$([System.Guid]::NewGuid().ToString('N'))"
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: Remove-ADTTestVariables
+#
+#-----------------------------------------------------------------------------
+
+function Remove-ADTTestVariables
+{
+    <#
+    .SYNOPSIS
+        Removes every user-scope environment variable this run's tests set, and any an ended run left behind.
+
+    .DESCRIPTION
+        The `Remove-ADTTestVariables` function removes the variables by the prefix their names carry, so a test which fell over before it could clean up leaves nothing behind. Another run's variables stay while the process that set them is still running. Variables named the older way, `ADTTest` and a GUID with no run, go too.
+
+        The values are taken straight out of the user's environment key, without the broadcast that announces a change.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Remove-ADTTestVariables
+
+        Removes every user-scope variable set by any test in the run.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+    )
+
+    $runPattern = [System.Text.RegularExpressions.Regex]::new("^$([System.Text.RegularExpressions.Regex]::Escape($script:ADTTestVariablePrefix))_(\d+)_([0-9a-f]+)_")
+    $environment = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    if (!$environment)
+    {
+        return
+    }
+    try
+    {
+        foreach ($name in [PSADT.Utilities.RegistryUtilities]::GetValueNames($environment))
+        {
+            if ($name -cmatch '^ADTTest[0-9a-f]{32}$')
+            {
+                $environment.DeleteValue($name, $false)
+                continue
+            }
+            if (!$name.StartsWith($script:ADTTestVariablePrefix))
+            {
+                continue
+            }
+
+            # Another run's variable stays while the process that set it is still running.
+            if (!$name.StartsWith($script:ADTTestVariableRunPrefix) -and ($run = $runPattern.Match($name)).Success -and (Test-ADTTestRunActive -Run $run))
+            {
+                continue
+            }
+            $environment.DeleteValue($name, $false)
+        }
+    }
+    finally
+    {
+        $environment.Dispose()
+    }
+}
+
+
+#-----------------------------------------------------------------------------
+#
+# MARK: Test-ADTTestRunActive
+#
+#-----------------------------------------------------------------------------
+
+function Test-ADTTestRunActive
+{
+    <#
+    .SYNOPSIS
+        Tests whether the run a name was made in is still going.
+
+    .DESCRIPTION
+        The `Test-ADTTestRunActive` function reads the process and start time a run's prefix carries, and answers true while that process is still running.
+
+    .PARAMETER Run
+        The match of a run's prefix, holding the process ID and then its start time as hex.
+
+    .INPUTS
+        None
+
+        You cannot pipe objects to this function.
+
+    .OUTPUTS
+        System.Boolean
+
+        Returns whether the run is still going.
+
+    .EXAMPLE
+        Test-ADTTestRunActive -Run $runPattern.Match($name)
+
+        Returns whether the run that made the name is still going.
+    #>
+
+    [CmdletBinding()]
+    [OutputType([System.Boolean])]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNull()]
+        [System.Text.RegularExpressions.Match]$Run
+    )
+
+    $writer = Get-Process -Id $Run.Groups[1].Value -ErrorAction Ignore
+    if (!$writer)
+    {
+        return $false
+    }
+    try
+    {
+        # A start time this run can't read comes back as null.
+        $startTime = $writer.StartTime
+        return ($null -eq $startTime) -or ($startTime.ToFileTimeUtc() -eq [System.Convert]::ToInt64($Run.Groups[2].Value, 16))
+    }
+    finally
+    {
+        $writer.Dispose()
     }
 }
 
@@ -1666,4 +1827,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTCallerOwnsItsSession, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTCallerOwnsItsSession, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, New-ADTTestVariableName, Remove-ADTTestVariables, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone
