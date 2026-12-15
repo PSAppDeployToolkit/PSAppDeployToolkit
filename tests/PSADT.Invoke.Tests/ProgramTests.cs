@@ -345,10 +345,10 @@ namespace PSADT.Invoke.Tests
         }
 
         /// <summary>
-        /// Verifies that with /Debug, a key pressed at the closing prompt lets the launcher free its console and return
-        /// PowerShell's exit code.
+        /// Verifies that with /Debug, a key pressed at the closing prompt still returns PowerShell's exit code.
         /// </summary>
-        /// <remarks>The other /Debug tests read input from a file, where the prompt throws before the console is freed.</remarks>
+        /// <remarks>The other /Debug tests read input from a file, where the prompt throws before the console is freed. The key
+        /// is queued before the prompt runs. This can't tell whether the prompt waited or the console was freed.</remarks>
         [Fact(Skip = DebugSkipReason, SkipUnless = nameof(IsUserInteractive))]
         public static void Main_ReturnsPowerShellExitCodeOnceAKeyIsPressedInDebugMode()
         {
