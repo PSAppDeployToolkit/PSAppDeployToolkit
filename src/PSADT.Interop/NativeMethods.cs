@@ -158,7 +158,7 @@ namespace PSADT.Interop
         /// <param name="lpData">A buffer that receives the value's data. This buffer can be empty if the data is not required.</param>
         /// <param name="lpcbData">When this method returns, contains the size of the value's data in bytes.</param>
         /// <returns>ERROR_SUCCESS. A failure throws instead.</returns>
-        internal static WIN32_ERROR RegEnumValue(SafeHandle hKey, uint dwIndex, Span<char> lpValueName, out uint lpcchValueName, out REG_VALUE_TYPE lpType, Span<byte> lpData, out uint lpcbData)
+        internal static WIN32_ERROR RegEnumValue(SafeHandle hKey, uint dwIndex, Span<char> lpValueName, out uint lpcchValueName, out uint lpType, Span<byte> lpData, out uint lpcbData)
         {
             ArgumentException.ThrowIfNullOrInvalid(hKey); lpcchValueName = (uint)lpValueName.Length; lpcbData = (uint)lpData.Length;
             return PInvoke.RegEnumValue(hKey, dwIndex, lpValueName, ref lpcchValueName, out lpType, lpData, ref lpcbData).ThrowOnFailure();
