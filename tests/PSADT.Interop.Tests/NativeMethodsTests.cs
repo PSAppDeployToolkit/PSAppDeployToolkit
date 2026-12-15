@@ -1408,6 +1408,32 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that section names filling all but two characters of the buffer are returned whole.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileSectionNames_ReturnsNamesFillingAllButTwoOfTheBuffer()
+        {
+            // Arrange: two names taking five characters with their terminators
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[A]\r\nKey=1\r\n[BC]\r\nKey=2\r\n");
+                char[] buffer = new char[7];
+
+                // Act
+                uint length = NativeMethods.GetPrivateProfileSectionNames(buffer, path);
+
+                // Assert
+                Assert.Equal("A\0BC\0", new string(buffer, 0, (int)length));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a file the call cannot open is raised, rather than answered as an empty section.
         /// </summary>
         [Fact]
