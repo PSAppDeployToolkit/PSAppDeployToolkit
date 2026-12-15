@@ -320,6 +320,7 @@ namespace PSADT.Utilities
         /// <param name="filepath">The path of the file to create.</param>
         /// <exception cref="ArgumentException">Thrown if the path is null, empty or white space.</exception>
         /// <exception cref="IOException">Thrown if the file already exists or can't be created.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown if the folder doesn't let the caller create files.</exception>
         public static void CreateFile(string filepath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filepath);
