@@ -2568,7 +2568,7 @@ namespace PSAppDeployToolkit.Tests.Foundation
         /// <summary>
         /// Verifies that a null image is refused.
         /// </summary>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
+        [SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
         public void AddMountedWimFile_RefusesANullImage()
         {
