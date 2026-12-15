@@ -21,15 +21,15 @@ using Xunit;
 namespace PSADT.Tests.FileSystem
 {
     /// <summary>
-    /// Tests the file system helpers that read rather than modify.
+    /// Tests the file system helpers, both those that read and those that write.
     /// </summary>
     /// <remarks>
     /// The path recogniser is the part with the most reach: the command line parser calls it to decide
     /// whether what it is looking at is a path it should take whole or a run of arguments it should split,
     /// so its answers decide how an unquoted installer command line is understood. The rest of the file
-    /// covers the size walk and the effective access checks, both of which are read-only.
+    /// covers the size walk and the access checks.
     /// <para>
-    /// The members that write access control are covered too. Everything they touch is created for the
+    /// The members that write are covered too. Everything they touch is created for the
     /// test inside a temporary directory that is removed afterwards, so nothing on the machine is
     /// altered; the ones that reassign ownership are gated on the privilege Windows requires for it,
     /// which an ordinary caller does not hold, and the refusal is gated the other way.
