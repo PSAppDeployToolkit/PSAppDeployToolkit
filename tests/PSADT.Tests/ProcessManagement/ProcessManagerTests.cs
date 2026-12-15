@@ -132,8 +132,8 @@ namespace PSADT.Tests.ProcessManagement
         }
 
         /// <summary>
-        /// Verifies that both streams are also collected together, which is what a log wants: the two in
-        /// the order they were actually written rather than one after the other.
+        /// Verifies that both streams are also collected together, which is what a log wants: every line of
+        /// each, in the one list.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Fact]
