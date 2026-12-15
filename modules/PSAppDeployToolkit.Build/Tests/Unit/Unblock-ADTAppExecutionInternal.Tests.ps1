@@ -218,6 +218,15 @@ Describe 'Unblock-ADTAppExecutionInternal' {
         # The enumeration is a wildcard over the whole hive, so it returns keys other products wrote and
         # the Debugger test is the only thing keeping their configuration intact. Driven through mocked
         # registry cmdlets because the real ones would be the machine's own execution options.
+        BeforeAll {
+            # The body also clears the machine's client/server keys.
+            $script:BlockArgumentsLock = Enter-ADTTestLock -Name 'Global\PSADT.Tests.BlockArguments'
+        }
+
+        AfterAll {
+            Exit-ADTTestLock -Lock $script:BlockArgumentsLock
+        }
+
         BeforeEach {
             Mock -ModuleName PSAppDeployToolkit Get-ChildItem { }
             Mock -ModuleName PSAppDeployToolkit Get-ItemProperty { } -ParameterFilter { $null -ne $LiteralPath }
