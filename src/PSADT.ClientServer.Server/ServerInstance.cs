@@ -821,6 +821,7 @@ namespace PSADT.ClientServer
         /// <exception cref="ServerException">Thrown when the request cannot be written, the response cannot be read or deserialized, or the
         /// client returns an error or no data.</exception>
         /// <exception cref="SerializationException">Thrown when the payload can't be serialized.</exception>
+        /// <exception cref="ArgumentException">Thrown when a string in the payload has an unpaired surrogate, which the writer can't encode.</exception>
         private async ValueTask<TResult> InvokeAsync<TPayload, TResult>(PipeCommand command, TPayload payload) where TPayload : IClientServerPayload
         {
             // Build and send the request: [1-byte command][serialized payload], the payload serialized straight after the command.
