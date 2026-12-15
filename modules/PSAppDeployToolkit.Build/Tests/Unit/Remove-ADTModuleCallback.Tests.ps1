@@ -1,15 +1,4 @@
-﻿BeforeDiscovery {
-    Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
-    Import-ADTModuleUnderTest
-
-    # Read from the enumeration so a hookpoint added later is covered without this file being touched.
-    $script:Hookpoints = foreach ($name in [System.Enum]::GetNames([PSAppDeployToolkit.Foundation.CallbackType]))
-    {
-        @{ Hookpoint = $name }
-    }
-}
-
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest
 

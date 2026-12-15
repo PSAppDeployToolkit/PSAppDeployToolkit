@@ -4,10 +4,6 @@
 
     # Mock Write-ADTLogEntry due to its expense when running via Pester.
     Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { }
-
-    # The registry calls are mocked rather than pointed at a test key, because the function reads and
-    # writes a real HKLM Edge policy value and would otherwise change machine policy to run.
-    $script:EdgePolicyKey = 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge'
 }
 
 Describe 'Get-ADTEdgeExtensions' {
