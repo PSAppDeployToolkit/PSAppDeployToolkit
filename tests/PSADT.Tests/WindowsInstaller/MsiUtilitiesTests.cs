@@ -279,7 +279,7 @@ namespace PSADT.Tests.WindowsInstaller
             // Assert
             Assert.False(string.IsNullOrWhiteSpace(message));
             Assert.EndsWith(").", message, StringComparison.Ordinal);
-            Assert.DoesNotContain("..", message, StringComparison.Ordinal);
+            Assert.DoesNotContain(". (", message, StringComparison.Ordinal);
             Assert.Equal(1, message.Split('(').Length - 1);
         }
 
