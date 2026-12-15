@@ -136,7 +136,7 @@ namespace PSADT.WindowsInstaller
                 throw new InvalidDataException($"The specified column number '{column.ToString(CultureInfo.InvariantCulture)}' was not found in the table '{resolvedTableName}'.");
             }
 
-            // Query the database for the specified table and columns, then build a dictionary from the results.
+            // Query the database for the specified table and column, then list the column's values.
             _ = NativeMethods.MsiDatabaseOpenView(hDatabase, $"SELECT `{columnName}` FROM `{resolvedTableName}`", out MsiCloseHandleSafeHandle hView);
             using (hView)
             {
