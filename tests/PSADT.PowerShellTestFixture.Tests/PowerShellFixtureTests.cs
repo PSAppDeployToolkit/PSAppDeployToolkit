@@ -44,6 +44,7 @@ namespace PSADT.PowerShellTestFixture.Tests
         /// <summary>
         /// Verifies that a module whose path holds straight and curly quotes is imported.
         /// </summary>
+        /// <exception cref="InvalidOperationException">Thrown if the fixture no longer imports through ImportModule.</exception>
         [Fact]
         public void ImportModule_TakesAPathHoldingQuotes()
         {
