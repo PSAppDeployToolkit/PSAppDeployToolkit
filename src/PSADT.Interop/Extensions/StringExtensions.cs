@@ -59,7 +59,7 @@ internal static class StringExtensions
     internal static string ThrowIfFileDirectoryDoesNotExist(this string value)
     {
         // A trailing separator keeps white space ending the folder's name.
-        return !File.Exists(value.ToPathWindowsOpens()) && (Path.GetDirectoryName(value) is not string directory || !Directory.Exists(directory.Length == 0 || Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar))
+        return !File.Exists(value.ToPathWindowsOpens()) && (Path.GetDirectoryName(value) is not string directory || !Directory.Exists(directory.Length is 0 || Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar))
             ? throw new DirectoryNotFoundException($"The specified directory for path '{value}' does not exist.")
             : value;
     }
