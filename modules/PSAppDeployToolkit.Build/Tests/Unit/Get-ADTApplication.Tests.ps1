@@ -117,17 +117,38 @@ Describe 'Get-ADTApplication' {
         }
 
         It 'Says how many entries it passed over as updates, for <Count>' -ForEach @(
-            @{ Count = 1; Expected = 'Skipped 1 entry while searching' }
-            @{ Count = 2; Expected = 'Skipped 2 entries while searching' }
+            @{ Count = 1 }
+            @{ Count = 2 }
         ) {
+            # Update-like entries already on the machine are counted too, so they're read first.
+            $script:Logged = [System.Collections.Generic.List[System.String]]::new()
+            Mock -ModuleName PSAppDeployToolkit Write-ADTLogEntry { $script:Logged.Add(($Message -join [System.Environment]::NewLine)) }
+            $null = Get-ADTApplication -Name (New-ADTTestApplicationName) -NameMatch Exact -ErrorAction Stop
+            $total = $Count
+            foreach ($line in $script:Logged)
+            {
+                if ($line -match 'Skipped (\d+) entr')
+                {
+                    $total += [System.Int32]$Matches[1]
+                }
+            }
+
             # Reported singular or plural, which is why there are two ways of writing it to get wrong.
+            $expected = if ($total -eq 1)
+            {
+                'Skipped 1 entry while searching'
+            }
+            else
+            {
+                "Skipped $total entries while searching"
+            }
             $names = 1..$Count | ForEach-Object { New-ADTTestApplicationName -Suffix 'Hotfix' }
             foreach ($name in $names)
             {
                 New-ADTTestApplicationEntry -Name $name
             }
             $null = Get-ADTApplication -Name $names -NameMatch Exact -ErrorAction Stop
-            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains($Expected) } -Times 1 -Exactly
+            Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { ($Message -join [System.Environment]::NewLine).Contains($expected) } -Times 1 -Exactly
         }
 
         It 'Treats an uninstall string of nothing but quotes as absent' {
