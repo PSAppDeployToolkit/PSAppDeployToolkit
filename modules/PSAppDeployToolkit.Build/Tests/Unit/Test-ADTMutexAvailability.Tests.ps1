@@ -261,6 +261,12 @@ Describe 'Test-ADTMutexAvailability' {
             { Test-ADTMutexAvailability -MutexName 'test' -MutexWaitTime $Wait -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidMutexWaitTimeParameterValue,Test-ADTMutexAvailability'
         }
 
+        It 'Refuses a wait time longer than Int32.MaxValue milliseconds' {
+            # A held mutex used to be reported free.
+            $wait = [System.TimeSpan]::FromMilliseconds([System.Int32]::MaxValue) + [System.TimeSpan]::FromMilliseconds(1)
+            { Test-ADTMutexAvailability -MutexName 'test' -MutexWaitTime $wait -ErrorAction Stop } | Should -Throw -ErrorId 'InvalidMutexWaitTimeParameterValue,Test-ADTMutexAvailability'
+        }
+
         It 'Accepts -1 milliseconds as an indefinite wait' {
             # The wait ends at once on a mutex nobody holds.
             Test-ADTMutexAvailability -MutexName "ADTNoSuchMutex$([System.Guid]::NewGuid().ToString('N'))" -MutexWaitTime ([System.Threading.Timeout]::InfiniteTimeSpan) -ErrorAction Stop | Should -BeTrue
