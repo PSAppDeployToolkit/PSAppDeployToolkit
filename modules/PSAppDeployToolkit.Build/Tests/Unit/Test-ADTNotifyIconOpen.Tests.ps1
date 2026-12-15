@@ -35,7 +35,7 @@ Describe 'Test-ADTNotifyIconOpen' {
             # Show-ADTBalloonTip routes through the notification icon when one is already up and falls back
             # to a balloon when it is not, so this decides which of the two the user sees.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTNotifyIconOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeFalse
+                Test-ADTNotifyIconOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Assert-ADTTestBoolean -Expected $false
             }
         }
 

@@ -35,7 +35,7 @@ Describe 'Test-ADTInstallationProgressOpen' {
             # Show-ADTInstallationProgress asks this before deciding whether to open a dialog or update the
             # one already up, so a wrong answer either stacks dialogs or updates one that is not there.
             InModuleScope -ModuleName PSAppDeployToolkit {
-                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Should -BeFalse
+                Test-ADTInstallationProgressOpen -RunAsActiveUser (Get-ADTClientServerUser -ErrorAction Stop) -ErrorAction Stop | Assert-ADTTestBoolean -Expected $false
             }
         }
 

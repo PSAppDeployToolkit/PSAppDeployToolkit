@@ -57,7 +57,7 @@ Describe 'Test-ADTPowerPoint' {
             {
                 Set-ItResult -Skipped -Because 'PowerPoint is running on this machine'
             }
-            Test-ADTPowerPoint -ErrorAction Stop | Should -BeFalse
+            Test-ADTPowerPoint -ErrorAction Stop | Assert-ADTTestBoolean -Expected $false
         }
     }
 

@@ -17,14 +17,14 @@ Describe 'Test-ADTSessionActive' {
         }
 
         It 'Reports false with nothing open' {
-            Test-ADTSessionActive | Should -BeFalse
+            Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $false
         }
 
         It 'Reports true once a session is opened, and false once it closes' {
             $null = Open-ADTSession -SessionState $ExecutionContext.SessionState -AppName 'ActiveProbe' -DeployMode Silent -PassThru -InformationAction SilentlyContinue -ErrorAction Stop
-            Test-ADTSessionActive | Should -BeTrue
+            Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $true
             Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-            Test-ADTSessionActive | Should -BeFalse
+            Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $false
         }
 
         It 'Stays true while a nested session is still open' {
@@ -35,13 +35,13 @@ Describe 'Test-ADTSessionActive' {
             try
             {
                 Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
-                Test-ADTSessionActive | Should -BeTrue
+                Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $true
             }
             finally
             {
                 Close-ADTSession -ExitCode 0 -NoShellExit -InformationAction SilentlyContinue -ErrorAction Stop
             }
-            Test-ADTSessionActive | Should -BeFalse
+            Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $false
         }
     }
 }

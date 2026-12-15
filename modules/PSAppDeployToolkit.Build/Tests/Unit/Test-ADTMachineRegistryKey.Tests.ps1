@@ -5,7 +5,7 @@
 
 Describe 'Test-ADTMachineRegistryKey' {
     It 'Finds a key the machine has' {
-        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion' -ErrorAction Stop } | Should -BeTrue
+        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion' -ErrorAction Stop } | Assert-ADTTestBoolean -Expected $true
     }
 
     It 'Finds a key the caller cannot read' -Skip:([System.Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
@@ -20,11 +20,11 @@ Describe 'Test-ADTMachineRegistryKey' {
         {
             $machineKey.Dispose()
         }
-        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path 'SAM\SAM' -ErrorAction Stop } | Should -BeTrue
+        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path 'SAM\SAM' -ErrorAction Stop } | Assert-ADTTestBoolean -Expected $true
     }
 
     It 'Finds no key the machine lacks' {
-        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path "SOFTWARE\PSADTNoSuchKey$([System.Guid]::NewGuid().ToString('N'))" -ErrorAction Stop } | Should -BeFalse
+        InModuleScope -ModuleName PSAppDeployToolkit { Test-ADTMachineRegistryKey -Path "SOFTWARE\PSADTNoSuchKey$([System.Guid]::NewGuid().ToString('N'))" -ErrorAction Stop } | Assert-ADTTestBoolean -Expected $false
     }
 
     It 'Finds a key only the 64-bit view has when a 32-bit PowerShell runs it' -Skip:(![System.Environment]::Is64BitOperatingSystem -or !(Test-Path -LiteralPath "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe")) {

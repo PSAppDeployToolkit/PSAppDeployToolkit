@@ -64,7 +64,7 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
     Context 'Functionality' {
         It 'Adds the resolved user to the bound parameters' -Skip:(!$script:UserSignedIn) {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe' }
-            $probe.Result | Should -BeTrue
+            $probe.Result | Assert-ADTTestBoolean -Expected $true
             $probe.BoundParameters['RunAsActiveUser'] | Should -Not -BeNullOrEmpty
         }
 
@@ -84,13 +84,13 @@ Describe 'Update-ADTProcessAsUserBoundParameters' {
 
         It 'Resolves the named user when -Username is supplied' -Skip:(!$script:UserSignedIn -or !$script:CallerHasASession) {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe'; Username = $script:LoggedOnUserName }
-            $probe.Result | Should -BeTrue
+            $probe.Result | Assert-ADTTestBoolean -Expected $true
             $probe.BoundParameters['RunAsActiveUser'].UserName | Should -BeExactly $script:LoggedOnUserName
         }
 
         It 'Returns false without erroring when nobody is logged on and the caller allows it' {
             $probe = Invoke-Probe -BoundParameters @{ FilePath = 'cmd.exe'; ContinueWhenNoUserLoggedOn = $true } -NoUser
-            $probe.Result | Should -BeFalse
+            $probe.Result | Assert-ADTTestBoolean -Expected $false
         }
 
         It 'Errors when nobody is logged on and the caller did not allow it' {

@@ -1232,6 +1232,73 @@ function Test-ADTTestRunActive
 
 #-----------------------------------------------------------------------------
 #
+# MARK: Assert-ADTTestBoolean
+#
+#-----------------------------------------------------------------------------
+
+function Assert-ADTTestBoolean
+{
+    <#
+    .SYNOPSIS
+        Asserts that a command answered with exactly one Boolean of the given value.
+
+    .DESCRIPTION
+        The `Assert-ADTTestBoolean` function fails unless exactly one object came down the pipeline, and it is a Boolean equal to `-Expected`. Pester's `-BeTrue` and `-BeFalse` also pass a truthy or falsy object of any type, several objects, or none at all.
+
+    .PARAMETER Expected
+        The value the answer should have.
+
+    .PARAMETER InputObject
+        An object the command wrote.
+
+    .INPUTS
+        System.Object
+
+        You can pipe the command's output to this function.
+
+    .OUTPUTS
+        None
+
+        This function does not return any output.
+
+    .EXAMPLE
+        Test-ADTSessionActive | Assert-ADTTestBoolean -Expected $false
+
+        Fails unless the command answered with one `$false`.
+    #>
+
+    [CmdletBinding()]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [System.Boolean]$Expected,
+
+        [Parameter(Mandatory = $false, ValueFromPipeline = $true)]
+        [AllowNull()]
+        [System.Object]$InputObject
+    )
+
+    begin
+    {
+        $answers = [System.Collections.Generic.List[System.Object]]::new()
+    }
+
+    process
+    {
+        $answers.Add($InputObject)
+    }
+
+    end
+    {
+        $answers.Count | Should -Be 1 -Because 'the command should answer once'
+        $answers[0] | Should -BeOfType ([System.Boolean])
+        $answers[0] | Should -Be $Expected
+    }
+}
+
+
+#-----------------------------------------------------------------------------
+#
 # MARK: Start-ADTTestSuspendedProcess
 #
 #-----------------------------------------------------------------------------
@@ -1827,4 +1894,4 @@ namespace PSADT.Pester
 #
 #-----------------------------------------------------------------------------
 
-Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTCallerOwnsItsSession, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, New-ADTTestVariableName, Remove-ADTTestVariables, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone
+Export-ModuleMember -Function Import-ADTModuleUnderTest, Test-ADTCallerElevated, Get-ADTCallerSid, Get-ADTCallerAccountName, Get-ADTCallerProcessPath, Test-ADTCallerOwnsItsSession, Test-ADTMandatoryParameter, Test-ADTParameterSetSatisfied, Initialize-ADTTestModule, Close-ADTTestSessions, Get-ADTTestApplicationKeyPath, New-ADTTestApplicationName, New-ADTTestApplicationEntry, Get-ADTTestUninstallCommand, Test-ADTTestApplicationEntry, Remove-ADTTestApplicationEntries, New-ADTTestVariableName, Remove-ADTTestVariables, Assert-ADTTestBoolean, Start-ADTTestSuspendedProcess, Add-ADTTestHelperProcess, Enter-ADTTestLock, Exit-ADTTestLock, Enter-ADTTestTimeZone, Exit-ADTTestTimeZone

@@ -27,7 +27,7 @@ Describe 'Test-ADTStringHasUnsafeExpansion' {
             @{ Name = 'more than one'; Value = '$env:Temp$(1)$(2)' }
         ) {
             # A subexpression evaluates whatever it holds, in whatever the toolkit is running as.
-            Test-Probe -InputString $Value | Should -BeTrue
+            Test-Probe -InputString $Value | Assert-ADTTestBoolean -Expected $true
         }
 
         It 'Reports a braced provider path: <Name>' -ForEach @(
@@ -39,7 +39,7 @@ Describe 'Test-ADTStringHasUnsafeExpansion' {
         ) {
             # A braced reference resolves through the provider, so this hands back the item's content
             # rather than a variable's value. It is a read of anything the caller can reach.
-            Test-Probe -InputString $Value | Should -BeTrue
+            Test-Probe -InputString $Value | Assert-ADTTestBoolean -Expected $true
         }
     }
 
@@ -55,7 +55,7 @@ Describe 'Test-ADTStringHasUnsafeExpansion' {
         ) {
             # The toolkit has allowed values to name variables for a long time, and this must not change
             # which of them expand.
-            Test-Probe -InputString $Value | Should -BeFalse
+            Test-Probe -InputString $Value | Assert-ADTTestBoolean -Expected $false
         }
 
         It 'Allows a string with nothing to expand: <Name>' -ForEach @(
@@ -66,7 +66,7 @@ Describe 'Test-ADTStringHasUnsafeExpansion' {
             @{ Name = 'a brace that never closes'; Value = 'open ${ and no close' }
             @{ Name = 'a brace with no dollar'; Value = 'just {braces} here' }
         ) {
-            Test-Probe -InputString $Value | Should -BeFalse
+            Test-Probe -InputString $Value | Assert-ADTTestBoolean -Expected $false
         }
 
         It 'Allows an escaped construct: <Name>' -ForEach @(
@@ -76,7 +76,7 @@ Describe 'Test-ADTStringHasUnsafeExpansion' {
         ) {
             # A backtick escapes the dollar that follows, so the expander treats it as text and there is
             # nothing to refuse. The last case escapes the backtick itself, which leaves the variable live.
-            Test-Probe -InputString $Value | Should -BeFalse
+            Test-Probe -InputString $Value | Assert-ADTTestBoolean -Expected $false
         }
     }
 
