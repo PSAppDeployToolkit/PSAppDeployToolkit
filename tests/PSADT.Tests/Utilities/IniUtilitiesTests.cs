@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using PSADT.FileSystem;
 using PSADT.Tests.TestHelpers;
 using PSADT.Utilities;
@@ -54,9 +55,10 @@ namespace PSADT.Tests.Utilities
         [Fact]
         public void GetSectionKeyValue_TrimsSurroundingWhitespace()
         {
-            // Arrange
+            // Arrange: Windows strips spaces itself but keeps ideographic ones, in a Unicode file
             using TempDirectory temp = new();
-            string path = temp.WriteFile("spaced.ini", "[Section]\r\nKey =   spaced value   \r\n");
+            string path = temp.GetPath("spaced.ini");
+            File.WriteAllText(path, "[Section]\r\nKey =\u3000spaced value\u3000\r\n", Encoding.Unicode);
 
             // Act & Assert
             Assert.Equal("spaced value", IniUtilities.GetSectionKeyValue(path, "Section", "Key"));
