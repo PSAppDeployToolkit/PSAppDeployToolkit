@@ -75,7 +75,7 @@ Describe 'Import-ADTModuleDataFile' {
         }
 
         It 'Falls back to a parent culture when the exact one is missing' {
-            # The module ships en-US only, so any en-* caller has to resolve to it rather than fail.
+            # One culture-neutral table serves en-AU through its parents.
             $data = Import-Probe -Splat @{ BaseDirectory = $null; FileName = 'config.psd1'; UICulture = [System.Globalization.CultureInfo]::new('en-AU'); IgnorePolicy = $true }
             $data.Keys | Should -Contain 'Toolkit'
         }

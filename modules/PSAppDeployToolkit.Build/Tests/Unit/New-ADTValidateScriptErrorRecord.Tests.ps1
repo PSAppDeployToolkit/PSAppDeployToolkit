@@ -52,8 +52,7 @@ Describe 'New-ADTValidateScriptErrorRecord' {
         }
 
         It 'Still carries the rejected value even when it cannot be described' {
-            # TargetName and TargetType are dropped for an empty value, so TargetObject is the only place
-            # left holding what was actually supplied.
+            # TargetObject still holds a blank value that TargetName drops.
             (New-ADTValidateScriptErrorRecord -ParameterName 'Thing' -ProvidedValue '   ' -ExceptionMessage 'x' -ErrorAction Stop).TargetObject | Should -BeExactly '   '
         }
 
