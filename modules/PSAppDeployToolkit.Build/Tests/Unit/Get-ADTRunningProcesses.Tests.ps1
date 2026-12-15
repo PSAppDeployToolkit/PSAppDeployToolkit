@@ -137,7 +137,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Finds a process that is running' {
-            $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName) -ErrorAction Stop)
+            $script:Running = @(Get-ADTRunningProcesses -ProcessDefinition (New-Definition -Name $script:SelfName) -ErrorAction Stop)
             $script:Running.Count | Should -BeGreaterThan 0
             $script:Running[0] | Should -BeOfType ([PSADT.ProcessManagement.RunningProcessInfo])
         }
@@ -164,7 +164,7 @@ Describe 'Get-ADTRunningProcesses' {
         }
 
         It 'Takes the definition through its -ProcessObject alias' {
-            # The parameter is named ProcessDefinition; the toolkit's own callers use the alias.
+            # Callers written against the alias still bind.
             $script:Running = @(Get-ADTRunningProcesses -ProcessObject (New-Definition -Name $script:SelfName) -ErrorAction Stop)
             $script:Running.Count | Should -BeGreaterThan 0
         }
