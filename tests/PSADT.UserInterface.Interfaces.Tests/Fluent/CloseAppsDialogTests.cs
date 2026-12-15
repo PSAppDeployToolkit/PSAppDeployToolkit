@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -266,14 +267,15 @@ namespace PSADT.UserInterface.Interfaces.Tests.Fluent
         {
             // Arrange
             Hashtable table = SampleOptions.CloseAppsDialog();
-            table["DeferralDeadline"] = DateTime.Now.AddDays(7);
+            DateTime deadline = DateTime.Now.AddDays(7);
+            table["DeferralDeadline"] = deadline;
 
             // Act & Assert
             await using CloseAppsDialogState state = NothingRunning();
-            WithDialog(table, state, static dialog =>
+            WithDialog(table, state, dialog =>
             {
                 Assert.Equal(Visibility.Visible, dialog.DeferDeadlineStackPanel.Visibility);
-                Assert.NotEmpty(dialog.DeferDeadlineValueTextBlock.Text);
+                Assert.Equal(new DateTimeOffset(deadline).ToLocalTime().ToString("f", CultureInfo.CurrentCulture), dialog.DeferDeadlineValueTextBlock.Text);
                 Assert.True(dialog.ButtonRight.IsEnabled);
             });
         }
