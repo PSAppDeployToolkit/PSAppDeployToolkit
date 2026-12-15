@@ -1,10 +1,4 @@
-﻿BeforeDiscovery {
-    # Machine policy is laid over the configuration last, overriding these tests' values.
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'MachinePolicyPresent', Justification = 'This variable is used within script blocks that PSScriptAnalyzer has no visibility of.')]
-    $script:MachinePolicyPresent = Test-Path -LiteralPath 'Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Policies\PSAppDeployToolkit'
-}
-
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\Support\PSAppDeployToolkit.TestHelpers.psm1"
     Import-ADTModuleUnderTest -Force
 
@@ -33,7 +27,7 @@ Describe 'Test-ADTCallerOwnsConfiguredPaths' {
             }
         }
 
-        It 'Reads the seated config when none is supplied' -Skip:($script:MachinePolicyPresent) {
+        It 'Reads the seated config when none is supplied' {
             # Every caller but Import-ADTConfig relies on this, since the config is established by then.
             InModuleScope -ModuleName PSAppDeployToolkit {
                 (Get-ADTConfig -ErrorAction Stop).Toolkit.PathsBasedOnSystemContext | Should -BeFalse
