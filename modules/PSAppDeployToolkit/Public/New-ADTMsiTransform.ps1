@@ -136,9 +136,7 @@ function New-ADTMsiTransform
         {
             try
             {
-                # The transform to build on is only passed along when the caller named one. An unbound
-                # string parameter is empty rather than null, and PowerShell has no way of handing null
-                # to a string argument, so the shorter overload is the only way to reach its default.
+                # The transform to build on is passed along only when the caller named one.
                 if ($ApplyTransformPath)
                 {
                     [PSADT.WindowsInstaller.MsiUtilities]::CreatePropertyTransformFile($MsiPath, $NewTransformPath, $propsDict, $ApplyTransformPath)
