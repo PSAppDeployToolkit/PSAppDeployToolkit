@@ -76,6 +76,8 @@ namespace PSADT.UserInterface.DialogOptions
         /// <param name="dialogPersistInterval">The interval at which the dialog persists. If null, the dialog persists indefinitely.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="appTitle"/>, <paramref name="subtitle"/>, <paramref name="appIconImage"/>,
         /// <paramref name="appIconDarkImage"/>, or <paramref name="appBannerImage"/> is null or empty.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="dialogExpiryDuration"/> or <paramref name="dialogPersistInterval"/>
+        /// is longer than Int32.MaxValue milliseconds, about 24.8 days.</exception>
         private protected BaseDialogOptions(string appTitle, string subtitle, string appIconImage, string? appIconDarkImage, string appBannerImage, string? appTaskbarIconImage, bool dialogTopMost, CultureInfo language, int? fluentAccentColor = null, int? fluentAccentColorDark = null, bool fluentAccentColorExact = false, DialogPosition? dialogPosition = null, bool? dialogAllowMove = null, bool? dialogAllowMinimize = null, TimeSpan? dialogExpiryDuration = null, TimeSpan? dialogPersistInterval = null)
         {
             // Set initial string properties.
@@ -110,6 +112,15 @@ namespace PSADT.UserInterface.DialogOptions
             DialogPosition = dialogPosition;
             DialogAllowMove = dialogAllowMove;
             DialogAllowMinimize = dialogAllowMinimize;
+            // A dialog's timers take no more than Int32.MaxValue milliseconds.
+            if (dialogExpiryDuration?.TotalMilliseconds > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(dialogExpiryDuration), dialogExpiryDuration, "A dialog can't expire after more than Int32.MaxValue milliseconds, about 24.8 days.");
+            }
+            if (dialogPersistInterval?.TotalMilliseconds > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(dialogPersistInterval), dialogPersistInterval, "A dialog can't persist at an interval of more than Int32.MaxValue milliseconds, about 24.8 days.");
+            }
             DialogExpiryDuration = dialogExpiryDuration;
             DialogPersistInterval = dialogPersistInterval;
         }

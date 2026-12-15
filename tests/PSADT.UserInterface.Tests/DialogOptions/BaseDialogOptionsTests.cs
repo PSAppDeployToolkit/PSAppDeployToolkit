@@ -157,6 +157,43 @@ namespace PSADT.UserInterface.Tests.DialogOptions
         }
 
         /// <summary>
+        /// Verifies that a duration longer than a dialog's timers take is refused.
+        /// </summary>
+        /// <param name="key">The duration to make too long.</param>
+        /// <param name="parameter">The parameter the refusal names.</param>
+        [Theory]
+        [InlineData("DialogExpiryDuration", "dialogExpiryDuration")]
+        [InlineData("DialogPersistInterval", "dialogPersistInterval")]
+        public void Constructor_RefusesADurationLongerThanATimerTakes(string key, string parameter)
+        {
+            // Arrange
+            Hashtable table = SampleOptions.ProgressDialog();
+            table[key] = TimeSpan.FromMilliseconds(int.MaxValue) + TimeSpan.FromMilliseconds(1);
+
+            // Act & Assert
+            Assert.Equal(parameter, Assert.Throws<ArgumentOutOfRangeException>(() => new ProgressDialogOptions(table)).ParamName);
+        }
+
+        /// <summary>
+        /// Verifies that the longest duration a dialog's timers take is accepted.
+        /// </summary>
+        [Fact]
+        public void Constructor_AcceptsTheLongestDurationATimerTakes()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.ProgressDialog();
+            table["DialogExpiryDuration"] = TimeSpan.FromMilliseconds(int.MaxValue);
+            table["DialogPersistInterval"] = TimeSpan.FromMilliseconds(int.MaxValue);
+
+            // Act
+            ProgressDialogOptions options = new(table);
+
+            // Assert
+            Assert.Equal(TimeSpan.FromMilliseconds(int.MaxValue), options.DialogExpiryDuration);
+            Assert.Equal(TimeSpan.FromMilliseconds(int.MaxValue), options.DialogPersistInterval);
+        }
+
+        /// <summary>
         /// Verifies that the language is rebuilt on each read rather than stored.
         /// </summary>
         /// <remarks>

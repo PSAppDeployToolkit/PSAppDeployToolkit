@@ -70,6 +70,20 @@ namespace PSADT.UserInterface.Tests.DialogOptions
         }
 
         /// <summary>
+        /// Verifies that an expiry longer than the dialog box's timer takes is refused.
+        /// </summary>
+        [Fact]
+        public void Constructor_RefusesAnExpiryLongerThanATimerTakes()
+        {
+            // Arrange
+            Hashtable table = SampleOptions.DialogBox();
+            table["DialogExpiryDuration"] = TimeSpan.FromMilliseconds(int.MaxValue) + TimeSpan.FromMilliseconds(1);
+
+            // Act & Assert
+            Assert.Equal("dialogExpiryDuration", Assert.Throws<ArgumentOutOfRangeException>(() => new DialogBoxOptions(table)).ParamName);
+        }
+
+        /// <summary>
         /// Verifies that the icon is the one optional part.
         /// </summary>
         /// <remarks>

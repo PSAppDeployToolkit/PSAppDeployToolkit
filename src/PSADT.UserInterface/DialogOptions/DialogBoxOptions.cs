@@ -45,6 +45,7 @@ namespace PSADT.UserInterface.DialogOptions
         /// <param name="dialogTopMost">A value indicating whether the dialog box should appear as the topmost window. <see langword="true"/> if the
         /// dialog box is topmost; otherwise, <see langword="false"/>.</param>
         /// <param name="dialogExpiryDuration">The duration after which the dialog box will automatically close if no user action is taken.</param>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="dialogExpiryDuration"/> is longer than Int32.MaxValue milliseconds, about 24.8 days.</exception>
         private DialogBoxOptions(string appTitle, string messageText, DialogBoxButtons dialogButtons, DialogBoxDefaultButton dialogDefaultButton, DialogBoxIcon? dialogIcon, bool dialogTopMost, TimeSpan dialogExpiryDuration)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(appTitle);
@@ -55,6 +56,12 @@ namespace PSADT.UserInterface.DialogOptions
             DialogDefaultButton = dialogDefaultButton;
             DialogIcon = dialogIcon;
             DialogTopMost = dialogTopMost;
+
+            // The dialog box's timer takes no more than Int32.MaxValue milliseconds.
+            if (dialogExpiryDuration.TotalMilliseconds > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(dialogExpiryDuration), dialogExpiryDuration, "A dialog box can't expire after more than Int32.MaxValue milliseconds, about 24.8 days.");
+            }
             DialogExpiryDuration = dialogExpiryDuration;
         }
 
