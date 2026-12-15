@@ -2638,9 +2638,10 @@ namespace PSADT.Tests.ProcessManagement
         [InlineData("SafeHandle.SetHandleAsInvalid")]
         public void GetParents_RefusesAProcessWhoseHandleWasClosedOtherwise(string route)
         {
-            // Arrange
+            // Arrange: opened from a snapshot entry that knows the parent
             using Process current = Process.GetCurrentProcess();
-            using ValueProcess opened = ValueProcess.GetProcessById(current.Id);
+            SystemProcessInformation entry = SystemProcessInformation.Get().Single(candidate => candidate.ProcessId == (uint)current.Id);
+            using ValueProcess opened = ValueProcess.GetProcessBySystemProcessInformation(entry);
 
             // Act
             CloseHandleOtherwise(opened, route);
