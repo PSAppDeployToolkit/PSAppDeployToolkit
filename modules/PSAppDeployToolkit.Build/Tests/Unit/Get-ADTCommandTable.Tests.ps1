@@ -43,7 +43,7 @@ Describe 'Get-ADTCommandTable' {
         }
 
         It 'Resolves an entry to something invocable' {
-            & (Get-ADTCommandTable)['Out-ADTPowerShellEncodedCommand'] -Command 'Get-Process' | Should -BeExactly 'RwBlAHQALQBQAHIAbwBjAGUAcwBzAA=='
+            & (Get-ADTCommandTable)['Out-ADTPowerShellEncodedCommand'] -Command 'Get-Process' -ErrorAction Stop | Should -BeExactly 'RwBlAHQALQBQAHIAbwBjAGUAcwBzAA=='
         }
     }
 }
