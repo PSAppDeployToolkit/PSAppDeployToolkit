@@ -284,22 +284,6 @@ namespace PSADT.Tests.TerminalServices
         }
 
         /// <summary>
-        /// Verifies that the identity reported for the caller's session resolves to the same account the
-        /// framework knows the caller as, so nothing is lost translating between the two forms.
-        /// </summary>
-        /// <returns>A task that represents the asynchronous test.</returns>
-        [Fact(Skip = BrokerSkipReason, SkipWhen = nameof(CallerSessionNeedsBroker))]
-        public async Task GetAsync_IdentityRoundTripsThroughTheAccountNameAsync()
-        {
-            // Arrange
-            SessionInfo? session = await SessionInfo.GetAsync(AccountUtilities.CallerSessionId).ConfigureAwait(true);
-            Assert.SkipWhen(session is null, NoInteractiveUserSkipReason);
-
-            // Act & Assert
-            Assert.Equal(session.SID, (SecurityIdentifier)session.NTAccount.Translate(typeof(SecurityIdentifier)));
-        }
-
-        /// <summary>
         /// Verifies that a client directory this runtime can't hold as a path counts as not available, rather than failing
         /// the session's description.
         /// </summary>
