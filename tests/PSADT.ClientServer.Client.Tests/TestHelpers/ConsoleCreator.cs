@@ -129,6 +129,8 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
         /// <param name="key">The key the program sends once the command writes <c language="text">ready</c>, if any.</param>
         /// <param name="hasConsole">Whether the program has a console for the launcher to share.</param>
         /// <returns>The started program, which the caller must dispose of.</returns>
+        /// <exception cref="Win32Exception">Thrown if the program could not be started or put in the job. One left outside the
+        /// job is ended first.</exception>
         private static SafeProcessHandle Start(string creatorPath, string desktopName, AnonymousPipeServerStream output, string command, ConsoleSpecialKey? key, bool hasConsole)
         {
             nint outputHandle = output.ClientSafePipeHandle.DangerousGetHandle();
@@ -155,7 +157,16 @@ namespace PSADT.ClientServer.Client.Tests.TestHelpers
                 SafeProcessHandle? process = new(processInformation.hProcess, ownsHandle: true);
                 try
                 {
-                    HelperProcessJob.Add(process);
+                    try
+                    {
+                        HelperProcessJob.Add(process);
+                    }
+                    catch (Win32Exception)
+                    {
+                        // A process outside the job would outlive the test host.
+                        _ = PInvoke.TerminateProcess(process, 1);
+                        throw;
+                    }
                     SafeProcessHandle started = process;
                     process = null;
                     return started;
