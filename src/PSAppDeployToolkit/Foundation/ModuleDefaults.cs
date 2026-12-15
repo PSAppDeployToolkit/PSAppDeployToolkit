@@ -69,6 +69,7 @@ namespace PSAppDeployToolkit.Foundation
         /// </summary>
         /// <param name="locale">The culture info representing the locale for which to retrieve the default string values.</param>
         /// <returns>A hashtable containing the default string values for the module.</returns>
+        /// <exception cref="System.Collections.Generic.KeyNotFoundException">Thrown if the module has no default strings for <paramref name="locale"/>.</exception>
         public IDictionary GetDefaultStringTable(CultureInfo? locale = null)
         {
             return (Hashtable)((CommandExpressionAst)((PipelineAst)((ScriptBlockAst)Strings[locale?.Name ?? string.Empty].Ast).EndBlock.Statements[0]).PipelineElements[0]).Expression.SafeGetValue();

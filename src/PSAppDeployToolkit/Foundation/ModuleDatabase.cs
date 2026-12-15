@@ -243,6 +243,7 @@ namespace PSAppDeployToolkit.Foundation
         /// Retrieves the import duration of the module from the database state.
         /// </summary>
         /// <returns>The import duration of the module.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module's data is not available.</exception>
         internal static TimeSpan GetImportDuration()
         {
             return GetModuleData().ImportDuration;
@@ -262,6 +263,7 @@ namespace PSAppDeployToolkit.Foundation
         /// Retrieves the default configuration values from the module's database. This method accesses the 'Defaults' property of the database and returns the default configuration as a dictionary.
         /// </summary>
         /// <returns>An IDictionary containing the default configuration values for the module.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module's data is not available.</exception>
         internal static IDictionary GetDefaultConfig()
         {
             return GetModuleData().Defaults.GetDefaultConfig();
@@ -272,6 +274,8 @@ namespace PSAppDeployToolkit.Foundation
         /// </summary>
         /// <param name="locale">An optional CultureInfo parameter representing the locale for which to retrieve the default string values. If null, the default locale is used.</param>
         /// <returns>An IDictionary containing the default string values for the module.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module's data is not available.</exception>
+        /// <exception cref="System.Collections.Generic.KeyNotFoundException">Thrown if the module has no default strings for <paramref name="locale"/>.</exception>
         internal static IDictionary GetDefaultStringTable(CultureInfo? locale = null)
         {
             return GetModuleData().Defaults.GetDefaultStringTable(locale);
@@ -281,6 +285,7 @@ namespace PSAppDeployToolkit.Foundation
         /// Retrieves the last exit code from the module's state. This method accesses the 'LastExitCode' property of the module's state and returns the most recent exit code recorded during the module's execution.
         /// </summary>
         /// <returns>The last exit code of the module, or null if no exit code is available.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the module's state is not available.</exception>
         internal static int? GetLastExitCode()
         {
             return GetModuleState().LastExitCode;
@@ -314,6 +319,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="scriptBlock">The script block to execute. This parameter must not be null.</param>
         /// <param name="args">An array of arguments to pass to the script block. This parameter can be null or empty if no arguments are
         /// required.</param>
+        /// <exception cref="InvalidOperationException">Thrown if the session state is not available.</exception>
         internal static void InvokeScript(ScriptBlock scriptBlock, params object[] args)
         {
             GetSessionState().InvokeScript(scriptBlock, args);
@@ -329,6 +335,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="args">An array of arguments to pass to the script block. This parameter can be null or empty if no arguments are
         /// required.</param>
         /// <returns>A read-only collection of objects of type <typeparamref name="T"/> that represent the results of the script execution.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the session state is not available.</exception>
         internal static IEnumerable<T> InvokeScript<T>(ScriptBlock scriptBlock, params object[] args)
         {
             return GetSessionState().InvokeScript<T>(scriptBlock, args);
