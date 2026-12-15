@@ -1510,15 +1510,16 @@ namespace PSADT.ClientServer.Client.Tests
         /// Confirms an environment operation with no variable named is refused before it acts.
         /// </summary>
         /// <param name="operation">The operation switch to run.</param>
+        /// <param name="arguments">The switches that leave only the missing name to refuse.</param>
         /// <returns>A task that represents the asynchronous test.</returns>
         [Theory]
         [InlineData("/GetEnvironmentVariable")]
-        [InlineData("/SetEnvironmentVariable")]
+        [InlineData("/SetEnvironmentVariable", "-Value", "x", "-Expandable", "False", "-Append", "False", "-Remove", "False")]
         [InlineData("/RemoveEnvironmentVariable")]
-        public async Task Client_RefusesAnEnvironmentOperationWithNoVariableNamed(string operation)
+        public async Task Client_RefusesAnEnvironmentOperationWithNoVariableNamed(string operation, params string[] arguments)
         {
             Assert.SkipUnless(TestEnvironment.CanRunClient, ClientRequired);
-            ClientResult result = await ClientProcess.RunAsync(operation).ConfigureAwait(true);
+            ClientResult result = await ClientProcess.RunAsync([operation, .. arguments]).ConfigureAwait(true);
             Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
         }
 
@@ -1529,7 +1530,7 @@ namespace PSADT.ClientServer.Client.Tests
         [Fact(Skip = ClientRequired, SkipUnless = nameof(TestEnvironment.CanRunClient), SkipType = typeof(TestEnvironment))]
         public async Task Client_RefusesToSetAnEnvironmentVariableWithNoValue()
         {
-            ClientResult result = await ClientProcess.RunAsync("/SetEnvironmentVariable", "-Variable", "PSADTClientTestsNeverSet").ConfigureAwait(true);
+            ClientResult result = await ClientProcess.RunAsync("/SetEnvironmentVariable", "-Variable", "PSADTClientTestsNeverSet", "-Expandable", "False", "-Append", "False", "-Remove", "False").ConfigureAwait(true);
             Assert.Equal(ClientExitCode.InvalidArguments, result.ExitCodeAsEnum);
         }
 
