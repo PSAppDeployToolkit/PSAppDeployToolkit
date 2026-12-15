@@ -29,7 +29,7 @@ function Get-ADTIniSection
     .OUTPUTS
         Collections.Specialized.OrderedDictionary
 
-        Returns the specified section as an ordered dictionary of key-value pairs. Writes nothing for a section that is missing or empty.
+        Returns the specified section as an ordered dictionary of key-value pairs. Writes nothing for an empty section. A missing section is an error.
 
     .EXAMPLE
         Get-ADTIniSection -FilePath "$envProgramFilesX86\IBM\Notes\notes.ini" -Section 'Notes'
