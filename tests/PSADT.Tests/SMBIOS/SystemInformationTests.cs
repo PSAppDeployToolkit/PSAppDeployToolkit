@@ -87,9 +87,7 @@ namespace PSADT.Tests.SMBIOS
         /// Verifies that the Get method normalizes empty or whitespace-only string fields to null when parsing system
         /// information data.
         /// </summary>
-        /// <remarks>This test ensures that fields containing only empty strings or whitespace are treated
-        /// as null values by the SystemInformation.Get method, matching expected normalization behavior for SMBIOS
-        /// string fields.</remarks>
+        /// <remarks>This pins only the end result. The string reader already gives null for blank text.</remarks>
         [Fact]
         public void Get_NormalizesEmptyStrings()
         {
