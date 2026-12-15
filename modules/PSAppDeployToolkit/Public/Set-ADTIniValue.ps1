@@ -116,17 +116,8 @@ function Set-ADTIniValue
         {
             try
             {
-                # Create the INI file as Unicode if it does not exist.
-                if (!$exists)
-                {
-                    Write-ADTLogEntry -Message "Creating INI file: $FilePath."
-                    if ($PSCmdlet.ShouldProcess($FilePath, 'Create INI file'))
-                    {
-                        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($FilePath))
-                        [PSADT.Utilities.IniUtilities]::CreateFile($FilePath)
-                    }
-                }
-                elseif ([PSADT.Utilities.IniUtilities]::HasUtf8ByteOrderMark($FilePath))
+                # A missing file is created as Unicode under the write's own question.
+                if ($exists -and [PSADT.Utilities.IniUtilities]::HasUtf8ByteOrderMark($FilePath))
                 {
                     Write-ADTLogEntry -Message "The INI file [$FilePath] starts with a UTF-8 byte order mark, which hides its first section from Windows' INI functions." -Severity Warning
                 }
@@ -135,6 +126,12 @@ function Set-ADTIniValue
                 Write-ADTLogEntry -Message "Writing INI value: [FilePath = $FilePath] [Section = $Section] [Key = $Key] [Value = $Value]."
                 if ($PSCmdlet.ShouldProcess("$FilePath\$Section\$Key", "Set INI value to [$Value]"))
                 {
+                    if (!$exists)
+                    {
+                        Write-ADTLogEntry -Message "Creating INI file: $FilePath."
+                        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($FilePath))
+                        [PSADT.Utilities.IniUtilities]::CreateFile($FilePath)
+                    }
                     [PSADT.Utilities.IniUtilities]::WriteSectionKeyUnverifiedValue($FilePath, $Section, $Key, $Value)
                 }
             }

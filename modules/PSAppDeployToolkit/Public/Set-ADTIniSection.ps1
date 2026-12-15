@@ -129,17 +129,8 @@ function Set-ADTIniSection
         {
             try
             {
-                # Create the INI file as Unicode if it does not exist.
-                if (!$exists)
-                {
-                    Write-ADTLogEntry -Message "Creating INI file: $FilePath."
-                    if ($PSCmdlet.ShouldProcess($FilePath, 'Create INI file'))
-                    {
-                        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($FilePath))
-                        [PSADT.Utilities.IniUtilities]::CreateFile($FilePath)
-                    }
-                }
-                elseif ([PSADT.Utilities.IniUtilities]::HasUtf8ByteOrderMark($FilePath))
+                # A missing file is created as Unicode under the write's own question.
+                if ($exists -and [PSADT.Utilities.IniUtilities]::HasUtf8ByteOrderMark($FilePath))
                 {
                     Write-ADTLogEntry -Message "The INI file [$FilePath] starts with a UTF-8 byte order mark, which hides its first section from Windows' INI functions." -Severity Warning
                 }
@@ -151,6 +142,13 @@ function Set-ADTIniSection
 
                 if (!$Overwrite -and ($Content.Count -eq 0))
                 {
+                    # With nothing to write, a missing file is still created on its own question.
+                    if (!$exists -and $PSCmdlet.ShouldProcess($FilePath, 'Create INI file'))
+                    {
+                        Write-ADTLogEntry -Message "Creating INI file: $FilePath."
+                        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($FilePath))
+                        [PSADT.Utilities.IniUtilities]::CreateFile($FilePath)
+                    }
                     Write-ADTLogEntry -Message "No content provided to write to INI section: [FilePath = $FilePath] [Section = $Section]."
                     return
                 }
@@ -169,6 +167,13 @@ function Set-ADTIniSection
                 Write-ADTLogEntry -Message "$(('Writing', 'Overwriting')[$Overwrite.ToBool()]) INI section: [FilePath = $FilePath] [Section = $Section] Content:$($Content.GetEnumerator() | & { process { "`n$($_.Key)=$($_.Value)" } })"
                 if ($PSCmdlet.ShouldProcess("$FilePath\$Section", "$(('Write', 'Overwrite')[$Overwrite.ToBool()]) INI section"))
                 {
+                    if (!$exists)
+                    {
+                        Write-ADTLogEntry -Message "Creating INI file: $FilePath."
+                        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($FilePath))
+                        [PSADT.Utilities.IniUtilities]::CreateFile($FilePath)
+                    }
+
                     # A merge writes only the given keys, leaving the section's other lines.
                     if ($Overwrite)
                     {

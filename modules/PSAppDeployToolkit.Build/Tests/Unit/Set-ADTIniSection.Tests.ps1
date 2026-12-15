@@ -18,6 +18,14 @@ MyKey2=MyValue2
     }
 
     Context 'Functionality' {
+        It 'Asks once before creating a missing file and writing to it' {
+            # Each question ShouldProcess asks shows as a verbose record under -Verbose.
+            $path = "$TestDrive\AskOnce$([System.Guid]::NewGuid().ToString('N')).ini"
+            $records = Set-ADTIniSection -FilePath $path -Section 'Section' -Content @{ Key = 'Value' } -Force -Verbose -ErrorAction Stop 4>&1
+            @($records | & { process { if (($_ -is [System.Management.Automation.VerboseRecord]) -and $_.Message.StartsWith('Performing the operation')) { return $_ } } }).Count | Should -Be 1
+            [System.IO.File]::ReadAllBytes($path)[0..1] | Should -Be @(0xFF, 0xFE)
+        }
+
         It 'Creates a missing file as Unicode, so text outside the ANSI code page is kept' {
             $newIniPath = "$TestDrive\Unicode\NewIniFile.ini"
             $value = "Checked $([System.Char]0x2713)"
