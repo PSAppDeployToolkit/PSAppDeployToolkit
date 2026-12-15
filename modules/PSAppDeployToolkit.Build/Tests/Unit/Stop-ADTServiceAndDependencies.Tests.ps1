@@ -57,9 +57,7 @@ Describe 'Stop-ADTServiceAndDependencies' {
             }
         }
         It 'Should stop all dependent services' {
-            # One forced call is all this function makes: Stop-Service -Force is what brings the dependents
-            # down with the parent, rather than the function stopping each of them itself. A failure to stop
-            # a service is logged as an error, never thrown.
+            # One forced call brings the dependents down with the parent.
             Stop-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction Stop
             Should -Invoke -CommandName Stop-Service -ModuleName PSAppDeployToolkit -Times 1 -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly

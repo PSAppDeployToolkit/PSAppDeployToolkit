@@ -57,9 +57,7 @@ Describe 'Start-ADTServiceAndDependencies' {
             }
         }
         It 'Should start all dependent services' {
-            # This function starts the parent and then each stopped dependent itself, so the call
-            # count follows the number of them. A failure to start the parent is logged as an error,
-            # never thrown.
+            # The parent starts first, then each stopped dependent on its own.
             Start-ADTServiceAndDependencies -InputObject $script:Subject -ErrorAction Stop
             Should -Invoke -CommandName Start-Service -ModuleName PSAppDeployToolkit -Times ($script:DependentCount + 1) -Exactly
             Should -Invoke -ModuleName PSAppDeployToolkit Write-ADTLogEntry -ParameterFilter { $Severity -eq 'Error' } -Times 0 -Exactly
