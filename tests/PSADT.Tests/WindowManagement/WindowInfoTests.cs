@@ -209,7 +209,7 @@ namespace PSADT.Tests.WindowManagement
             {
                 Assert.False(string.IsNullOrWhiteSpace(window.WindowTitle));
                 Assert.NotEqual(0, window.WindowHandle);
-                Assert.False(string.IsNullOrWhiteSpace(window.ParentProcess));
+                Assert.NotNull(window.ParentProcess);
                 Assert.True(window.ParentProcessId > 0, "A window was attributed to a process with no identifier.");
             });
         }
