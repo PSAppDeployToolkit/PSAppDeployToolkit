@@ -773,15 +773,20 @@ namespace PSADT.Tests.ProcessManagement
         /// Verifies that a process the caller cannot open is still named, since the kernel query needs no handle and
         /// every route after it does.
         /// </summary>
-        [Fact(Skip = WithoutDebugPrivilegeSkipReason, SkipWhen = nameof(TestEnvironment.HasDebugPrivilege), SkipType = typeof(TestEnvironment))]
+        /// <remarks>Run on a token whose privileges are disabled, so SeDebugPrivilege can't open csrss.</remarks>
+        [Fact]
         public void GetProcessImageName_NamesAProcessTheCallerCannotOpen()
         {
             // Arrange: csrss runs as the system account, so only the kernel query can name it
             int processId = GetCsrssProcessId();
-            Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This account can open csrss, so the routes after the kernel query could answer instead.");
+            using SafeAccessTokenHandle token = PrivilegeFreeToken.Create();
 
             // Act
-            System.IO.FileInfo imageName = ProcessUtilities.GetProcessImageName((uint)processId);
+            System.IO.FileInfo imageName = WindowsIdentity.RunImpersonated(token, () =>
+            {
+                Assert.False(CanOpen(processId, PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION), "This token can open csrss, so the routes after the kernel query could answer instead.");
+                return ProcessUtilities.GetProcessImageName((uint)processId);
+            });
 
             // Assert
             Assert.Equal(CsrssImage, imageName.FullName, ignoreCase: true);
@@ -1027,11 +1032,6 @@ namespace PSADT.Tests.ProcessManagement
         /// The reason the WOW64 test needing an unprivileged caller is gated, spelled once.
         /// </summary>
         private const string Wow64WithoutDebugPrivilegeSkipReason = "Requires the net472 test host on 64-bit Windows, and a caller without the privilege to open every process.";
-
-        /// <summary>
-        /// The reason the test needing an unprivileged caller is gated, spelled once.
-        /// </summary>
-        private const string WithoutDebugPrivilegeSkipReason = "Requires a caller without the privilege to open every process.";
 
         /// <summary>
         /// The image every csrss process runs.
