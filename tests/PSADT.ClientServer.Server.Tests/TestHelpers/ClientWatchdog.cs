@@ -77,6 +77,7 @@ namespace PSADT.ClientServer.Server.Tests.TestHelpers
         /// Ends a client through its instance's cancellation.
         /// </summary>
         /// <param name="client">The instance's cancellation for its client.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0045:Do not use blocking calls, even when the calling method must become async", Justification = "A cancellation registration's callback can't await.")]
         private static void EndClient(CancellationTokenSource client)
         {
             try
