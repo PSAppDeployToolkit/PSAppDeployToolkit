@@ -174,7 +174,29 @@ namespace PSADT.Tests.WindowManagement
         [Fact]
         public void GetWindowText_ReportsTrimmedTextOrNothing()
         {
-            Assert.All(TextOfEveryWindowStillOpen(), static text => Assert.Equal(text.Trim(), text));
+            Assert.All(TextOfEveryWindowStillOpen(), static text =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(text));
+                Assert.Equal(text.Trim(), text);
+            });
+        }
+
+        /// <summary>
+        /// Verifies that a padded title comes back trimmed and a blank one as nothing.
+        /// </summary>
+        [Fact]
+        public void GetWindowText_TrimsAPaddedTitleAndGivesNothingForABlankOne()
+        {
+            PrivateDesktop.Run(static () =>
+            {
+                // Arrange
+                HWND padded = PrivateDesktop.CreateWindow(HWND.Null, visible: false, title: "  padded  ");
+                HWND blank = PrivateDesktop.CreateWindow(HWND.Null, visible: false, title: "   ");
+
+                // Act & Assert
+                Assert.Equal("padded", WindowTools.GetWindowText(padded));
+                Assert.Null(WindowTools.GetWindowText(blank));
+            });
         }
 
         /// <summary>
