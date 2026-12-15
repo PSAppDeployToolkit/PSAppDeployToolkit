@@ -50,7 +50,7 @@ namespace PSAppDeployToolkit.Tests.Attributes
         [Fact]
         public void Transform_LeavesNullAsItIs()
         {
-            Assert.Null(Transform(null));
+            Assert.Null(Transform(inputData: null));
         }
 
         /// <summary>
@@ -61,7 +61,7 @@ namespace PSAppDeployToolkit.Tests.Attributes
         {
             // Arrange: PowerShell's location differs from the process's directory
             using TempDirectory location = new();
-            Assert.NotEqual(location.FullName, Environment.CurrentDirectory);
+            Assert.NotEqual(location.FullName, Environment.CurrentDirectory, StringComparer.OrdinalIgnoreCase);
 
             // Act
             ReadOnlyCollection<PSObject> written = InvokeAt(location.FullName, "Get-TransformedPath -File 'name.txt'");
@@ -99,7 +99,7 @@ namespace PSAppDeployToolkit.Tests.Attributes
             ReadOnlyCollection<PSObject> written = InvokeAt(location.FullName, "try { Get-TransformedPath -File 'HKLM:\\SOFTWARE' } catch { $_.Exception.GetType().Name; $_.Exception.Message }");
 
             // Assert
-            Assert.Equal(nameof(ParameterBindingArgumentTransformationException), written[0].BaseObject);
+            Assert.Equal("ParameterBindingArgumentTransformationException", written[0].BaseObject);
             Assert.Contains("The path 'HKLM:\\SOFTWARE' is not in the file system.", (string)written[1].BaseObject, StringComparison.Ordinal);
         }
 
@@ -109,6 +109,7 @@ namespace PSAppDeployToolkit.Tests.Attributes
         /// <param name="location">The location PowerShell runs the script from.</param>
         /// <param name="script">The script to run.</param>
         /// <returns>What the script wrote out.</returns>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "MA0136:Raw String contains an implicit end of line character", Justification = "The literal is PowerShell source, which parses either line ending, so the source file's choice cannot change what this does.")]
         private ReadOnlyCollection<PSObject> InvokeAt(string location, string script)
         {
             return powerShell.InvokeInRunspace($$"""
