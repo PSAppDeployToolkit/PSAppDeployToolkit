@@ -944,8 +944,9 @@ namespace PSADT.ClientServer.Server.Tests
             await instance.OpenAsync().ConfigureAwait(true);
             KillClientOf(instance);
 
-            // Assert
-            _ = await Assert.ThrowsAsync<ServerException>(async () => await instance.ProgressDialogOpenAsync().ConfigureAwait(true)).ConfigureAwait(true);
+            // Assert: whichever half failed names the client
+            ServerException failure = await Assert.ThrowsAsync<ServerException>(async () => await instance.ProgressDialogOpenAsync().ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.Same(ClientOfAsync(instance), failure.ClientProcess);
         }
 
         /// <summary>
