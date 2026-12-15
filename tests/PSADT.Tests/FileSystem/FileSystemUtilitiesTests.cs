@@ -934,7 +934,7 @@ namespace PSADT.Tests.FileSystem
         }
 
         /// <summary>
-        /// Verifies that a missing directory or blank archive path is refused before anything is created.
+        /// Verifies that a null directory or blank archive path is refused before anything is created.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "MA0191:Do not use the null-forgiving operator", Justification = "This is deliberate as part of unit testing.")]
         [Fact]
@@ -947,6 +947,19 @@ namespace PSADT.Tests.FileSystem
             _ = Assert.Throws<ArgumentNullException>(() => FileSystemUtilities.CreateZipFromDirectory(null!, temp.GetPath("logs.zip")));
             _ = Assert.Throws<ArgumentException>(() => FileSystemUtilities.CreateZipFromDirectory(temp.Directory, " "));
             Assert.False(File.Exists(temp.GetPath("logs.zip")));
+        }
+
+        /// <summary>
+        /// Verifies that a directory that isn't there is refused.
+        /// </summary>
+        [Fact]
+        public void CreateZipFromDirectory_RefusesAMissingDirectory()
+        {
+            // Arrange
+            using TempDirectory temp = new();
+
+            // Act & Assert
+            _ = Assert.Throws<DirectoryNotFoundException>(() => FileSystemUtilities.CreateZipFromDirectory(new(temp.GetPath("missing")), temp.GetPath("logs.zip")));
         }
 
         /// <summary>

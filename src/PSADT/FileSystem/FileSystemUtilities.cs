@@ -197,6 +197,7 @@ namespace PSADT.FileSystem
         /// <param name="destinationArchiveFileName">The path of the archive to create. Nothing may exist there yet.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="sourceDirectory"/> or <paramref name="destinationArchiveFileName"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="destinationArchiveFileName"/> is empty or consists only of white space.</exception>
+        /// <exception cref="DirectoryNotFoundException">Thrown if <paramref name="sourceDirectory"/> does not exist.</exception>
         /// <exception cref="IOException">Thrown if anything already exists at <paramref name="destinationArchiveFileName"/>.</exception>
         internal static void CreateZipFromDirectory(DirectoryInfo sourceDirectory, string destinationArchiveFileName)
         {
