@@ -275,7 +275,7 @@ namespace PSAppDeployToolkit.Foundation
         /// <param name="locale">An optional CultureInfo parameter representing the locale for which to retrieve the default string values. If null, the default locale is used.</param>
         /// <returns>An IDictionary containing the default string values for the module.</returns>
         /// <exception cref="InvalidOperationException">Thrown if the module's data is not available.</exception>
-        /// <exception cref="System.Collections.Generic.KeyNotFoundException">Thrown if the module has no default strings for <paramref name="locale"/>.</exception>
+        /// <exception cref="KeyNotFoundException">Thrown if the module has no default strings for <paramref name="locale"/>.</exception>
         internal static IDictionary GetDefaultStringTable(CultureInfo? locale = null)
         {
             return GetModuleData().Defaults.GetDefaultStringTable(locale);
