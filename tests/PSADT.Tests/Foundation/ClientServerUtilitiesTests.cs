@@ -128,6 +128,7 @@ namespace PSADT.Tests.Foundation
             string mappedRoot = FindRootOfType(DriveType.Network);
             Assert.SkipUnless(mappedRoot.Length > 0, "Requires a mapped network drive on the machine.");
             Assert.True(ClientServerUtilities.GetPathIsNetworked(mappedRoot), "A mapped drive was not recognised as a network path.");
+            Assert.True(ClientServerUtilities.GetPathIsNetworked($@"\\?\{mappedRoot}"), @"A mapped drive behind the \\?\ prefix was not recognised as a network path.");
             Assert.True(ClientServerUtilities.GetPathIsNetworked($@"\\.\{mappedRoot}"), @"A mapped drive behind the \\.\ prefix was not recognised as a network path.");
         }
 
