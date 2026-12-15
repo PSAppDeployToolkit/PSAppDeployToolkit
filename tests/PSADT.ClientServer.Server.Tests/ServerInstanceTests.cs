@@ -328,6 +328,7 @@ namespace PSADT.ClientServer.Server.Tests
         /// Verifies that a variable holding an unpaired surrogate comes back with U+FFFD in its place.
         /// </summary>
         /// <returns>A task that represents the asynchronous test.</returns>
+        /// <exception cref="InvalidOperationException">Thrown if the user's environment key is not there.</exception>
         [Fact(Skip = "Requires the client executables and a caller that is the logged-on user.", SkipUnless = nameof(TestEnvironment.CanLaunchClient), SkipType = typeof(TestEnvironment))]
         public async Task GetEnvironmentVariableAsync_ReplacesAnUnpairedSurrogate()
         {
