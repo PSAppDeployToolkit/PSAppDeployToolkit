@@ -1604,6 +1604,32 @@ namespace PSADT.Interop.Tests
         }
 
         /// <summary>
+        /// Verifies that key names filling all but two characters of the buffer are returned whole.
+        /// </summary>
+        [Fact]
+        public void GetPrivateProfileString_ReturnsKeyNamesFillingAllButTwoOfTheBuffer()
+        {
+            // Arrange: two names taking thirteen characters with their terminators
+            string directory = CreateScratchDirectory();
+            try
+            {
+                string path = Path.Join(directory, "file.ini");
+                File.WriteAllText(path, "[Section]\r\nFirst=1\r\nSecond=2\r\n");
+                char[] buffer = new char[15];
+
+                // Act
+                uint length = NativeMethods.GetPrivateProfileString("Section", lpKeyName: null, lpDefault: null, buffer, path);
+
+                // Assert
+                Assert.Equal("First\0Second\0", new string(buffer, 0, (int)length));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies that a registry key opens for reading and reports a shape consistent with a key that
         /// exists, which covers both wrappers and the handle handed between them.
         /// </summary>
